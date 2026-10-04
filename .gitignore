@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+
+# Raw datasets are downloaded locally and must not enter Git history.
+/data/raw/
