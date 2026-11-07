@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
+
 # TODO: these are hypothetical and may not be the right set of actions or outcomes
 class ActionType(Enum):
     PASS = "pass"

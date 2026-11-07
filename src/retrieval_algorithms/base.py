@@ -1,15 +1,9 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol, Sequence
+from typing import Protocol
 
-from .situation import Situation
-
-
-class DistanceFunction(Protocol):
-    def __call__(
-        self,
-        a: Situation,
-        b: Situation,
-    ) -> float: ...
+from distance_similarity_functions.base import DistanceFunction
+from soccer_situation_domain.situation import Situation
 
 
 @dataclass(frozen=True)

@@ -6,4 +6,3 @@ given one, and see what happened next.
 - `tracking.py`: ball and player positions over time
 - `situation.py`: possessions and the situations inside them
 - `events.py`: actions and outcomes
-- `retrieval.py`: interfaces for comparing and searching situations
