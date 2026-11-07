@@ -17,7 +17,7 @@ from data.inspect_pff import inspect as inspect_pff  # noqa: E402
 from data.inspect_skillcorner import inspect as inspect_skillcorner  # noqa: E402
 from data.inspect_soccertrack import inspect as inspect_soccertrack  # noqa: E402
 from data.inspect_soccertrack_v2 import inspect as inspect_soccertrack_v2  # noqa: E402
-from data.inspection import format_result  # noqa: E402
+from data.view import format_message, format_result, format_summary  # noqa: E402
 
 
 INSPECTORS = {
@@ -38,18 +38,28 @@ def main() -> int:
     raw_root = PROJECT_ROOT / "data" / "raw"
     selected = args.datasets or list(INSPECTORS)
     rendered = []
+    summary = []
     for name in selected:
         directory, inspector = INSPECTORS[name]
         path = raw_root / directory
         if not path.exists():
-            rendered.append(f"Dataset: {name}\nStatus: unavailable ({path} is absent)")
+            status = f"unavailable ({path} is absent)"
+            rendered.append(format_message(name, status))
+            summary.append((name, status, ""))
             continue
         try:
-            rendered.append(format_result(inspector(path)))
+            result = inspector(path)
         except (OSError, ValueError, KeyError, StopIteration) as error:
-            rendered.append(f"Dataset: {name}\nStatus: inspection failed: {error}")
+            status = f"inspection failed: {error}"
+            rendered.append(format_message(name, status))
+            summary.append((name, status, ""))
+            continue
+        rendered.append(format_result(result))
+        summary.append((result.dataset, result.status, result.sampling_rate))
 
-    print("\n\n".join(rendered))
+    print("\n\n\n".join(rendered))
+    if len(summary) > 1:
+        print("\n\n" + format_summary(summary))
     return 0
 
 

@@ -6,7 +6,8 @@ import csv
 import json
 from pathlib import Path
 
-from .inspection import InspectionResult, format_result, is_lfs_pointer
+from .inspection import InspectionResult, is_lfs_pointer
+from .view import format_result
 
 
 def _read_json_lines(path: Path, limit: int = 3) -> list[dict]:

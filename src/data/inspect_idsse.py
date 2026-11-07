@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from .inspection import InspectionResult, format_result, is_lfs_pointer
+from .inspection import InspectionResult, is_lfs_pointer
+from .view import format_result
 
 
 def _first_event(path: Path) -> dict[str, str]:

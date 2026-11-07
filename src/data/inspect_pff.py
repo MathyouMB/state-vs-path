@@ -8,7 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .inspection import InspectionResult, format_result
+from .inspection import InspectionResult
+from .view import format_result
 
 
 def _load_array(path: Path) -> list[dict[str, Any]]:

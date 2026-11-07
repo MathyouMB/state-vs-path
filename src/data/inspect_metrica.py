@@ -7,7 +7,8 @@ import math
 from pathlib import Path
 from typing import Any
 
-from .inspection import InspectionResult, format_result
+from .inspection import InspectionResult
+from .view import format_result
 
 
 def _number(value: str) -> int | float | None:

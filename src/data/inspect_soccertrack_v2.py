@@ -13,7 +13,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterator
 
-from .inspection import InspectionResult, format_result
+from .inspection import InspectionResult
+from .view import format_result
 
 
 def _value_start(data: mmap.mmap, key: str) -> int:
