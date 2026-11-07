@@ -3,3 +3,5 @@ __pycache__/
 
 # Raw datasets are downloaded locally and must not enter Git history.
 /data/raw/
+
+.venv/
