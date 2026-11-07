@@ -10,8 +10,9 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .inspection import InspectionResult
 from .view import format_result
@@ -83,10 +84,7 @@ def _sample_gsr(path: Path, frame_limit: int = 3) -> tuple[dict[str, Any], list[
         if frame not in frames and len(frames) == frame_limit:
             break
         frames.setdefault(frame, []).append(annotation)
-    return info, [
-        {"frame": frame, "objects": objects}
-        for frame, objects in sorted(frames.items())
-    ]
+    return info, [{"frame": frame, "objects": objects} for frame, objects in sorted(frames.items())]
 
 
 def _read_npy_member(archive: zipfile.ZipFile, name: str) -> tuple[dict[str, Any], tuple[Any, ...]]:
@@ -116,9 +114,12 @@ def _read_npy_member(archive: zipfile.ZipFile, name: str) -> tuple[dict[str, Any
 
 def _ball_sample(path: Path) -> dict[str, Any]:
     with zipfile.ZipFile(path) as archive:
-        arrays = {name: _read_npy_member(archive, f"{name}.npy")[1] for name in ("frame", "x", "y", "status")}
+        arrays = {
+            name: _read_npy_member(archive, f"{name}.npy")[1]
+            for name in ("frame", "x", "y", "status")
+        }
         y_flipped = _read_npy_member(archive, "y_flipped.npy")[1][0]
-    missing = sum(x != x or y != y for x, y in zip(arrays["x"], arrays["y"]))
+    missing = sum(x != x or y != y for x, y in zip(arrays["x"], arrays["y"], strict=True))
     return {
         "rows": len(arrays["frame"]),
         "first": {
@@ -193,7 +194,9 @@ def _team_mapping(
             player = players.get(str(attributes.get("player_id")), {})
             side = attributes.get("team")
             if side and player:
-                mapping.setdefault(side, set()).add((player.get("teamId"), player.get("teamNameEn")))
+                mapping.setdefault(side, set()).add(
+                    (player.get("teamId"), player.get("teamNameEn"))
+                )
     return {
         side: sorted(f"{team_id} ({name})" for team_id, name in teams)
         for side, teams in mapping.items()
@@ -241,7 +244,9 @@ def inspect(root: Path) -> InspectionResult:
     event_alignment = "unknown"
     if first_event_frame is not None and first_event_position is not None:
         expected_frame = round(int(first_event_position) * fps / 1000) + 1
-        event_alignment = f"event frame {first_event_frame}; time-derived one-based frame {expected_frame}"
+        event_alignment = (
+            f"event frame {first_event_frame}; time-derived one-based frame {expected_frame}"
+        )
 
     return InspectionResult(
         dataset="SoccerTrack-v2",
@@ -305,8 +310,8 @@ def inspect(root: Path) -> InspectionResult:
             f"and aligned frame ({event_alignment}); first event is {first_action.get('label')}. "
             "Release v1.2 aligns GSR, BAS, and ball by half-local frame"
         ),
-        home_players=f"provider roster available in raw metadata; GSR uses side labels rather than home/away",
-        away_players=f"provider roster available in raw metadata; GSR uses side labels rather than home/away",
+        home_players="provider roster available in raw metadata; GSR uses side labels rather than home/away",
+        away_players="provider roster available in raw metadata; GSR uses side labels rather than home/away",
         example_frame=example,
         notes=[
             (

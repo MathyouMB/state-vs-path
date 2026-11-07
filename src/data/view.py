@@ -16,42 +16,54 @@ from pprint import pformat
 
 from .inspection import InspectionResult
 
-
 MAX_WIDTH = 100
 LABEL_WIDTH = 22
 INDENT = "  "
 
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
-    ("Overview", [
-        ("Match", "match"),
-        ("Tracking file", "tracking_file"),
-        ("Sampling rate", "sampling_rate"),
-        ("Frames read", "frames"),
-    ]),
-    ("Identity & time", [
-        ("Match ID", "match_id"),
-        ("Frame number", "frame_number"),
-        ("Timestamp / clock", "clock"),
-        ("Player / track ID", "player_id"),
-        ("Team", "team"),
-        ("Home players", "home_players"),
-        ("Away players", "away_players"),
-    ]),
-    ("Space & motion", [
-        ("Player position", "player_position"),
-        ("Ball position", "ball_position"),
-        ("Velocity", "velocity"),
-        ("Pitch / coordinates", "pitch"),
-        ("Attacking direction", "attacking_direction"),
-    ]),
-    ("Quality & events", [
-        ("Visibility / missing", "visibility"),
-        ("Events", "events"),
-    ]),
+    (
+        "Overview",
+        [
+            ("Match", "match"),
+            ("Tracking file", "tracking_file"),
+            ("Sampling rate", "sampling_rate"),
+            ("Frames read", "frames"),
+        ],
+    ),
+    (
+        "Identity & time",
+        [
+            ("Match ID", "match_id"),
+            ("Frame number", "frame_number"),
+            ("Timestamp / clock", "clock"),
+            ("Player / track ID", "player_id"),
+            ("Team", "team"),
+            ("Home players", "home_players"),
+            ("Away players", "away_players"),
+        ],
+    ),
+    (
+        "Space & motion",
+        [
+            ("Player position", "player_position"),
+            ("Ball position", "ball_position"),
+            ("Velocity", "velocity"),
+            ("Pitch / coordinates", "pitch"),
+            ("Attacking direction", "attacking_direction"),
+        ],
+    ),
+    (
+        "Quality & events",
+        [
+            ("Visibility / missing", "visibility"),
+            ("Events", "events"),
+        ],
+    ),
 ]
 
 
 # --- styling -----------------------------------------------------------------
+
 
 def _use_color() -> bool:
     return sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -77,6 +89,7 @@ def width() -> int:
 
 # --- status ------------------------------------------------------------------
 
+
 def status_kind(status: str) -> str:
     """Classify a free-text status as 'ok', 'partial' or 'error'."""
 
@@ -101,6 +114,7 @@ def status_badge(status: str) -> str:
 
 
 # --- building blocks ---------------------------------------------------------
+
 
 def header(title: str, status: str) -> str:
     """A full-width banner: '══ Title ═══…═══ ✔ LOADED'."""
@@ -133,9 +147,11 @@ def field_row(label: str, value: str) -> str:
     parts = [part.strip() for part in value.split("; ") if part.strip()] or ["—"]
 
     lines: list[str] = []
-    for index, part in enumerate(parts):
+    for part in parts:
         bullet = "" if len(parts) == 1 else "• "
-        wrapped = textwrap.wrap(part, text_width - len(bullet), break_long_words=False, break_on_hyphens=False) or [""]
+        wrapped = textwrap.wrap(
+            part, text_width - len(bullet), break_long_words=False, break_on_hyphens=False
+        ) or [""]
         for line_index, line in enumerate(wrapped):
             marker = bullet if line_index == 0 else " " * len(bullet)
             lines.append(marker + line)
@@ -161,6 +177,7 @@ def pretty_block(value: object) -> str:
 
 
 # --- public renderers --------------------------------------------------------
+
 
 def format_result(result: InspectionResult) -> str:
     """Render one inspection as a sectioned, wrapped terminal report."""
@@ -202,7 +219,11 @@ def format_summary(rows: list[tuple[str, str, str]]) -> str:
     rate_w = max(width() - name_w - badge_w - 8, 20)
 
     out = [style("══ Summary " + "═" * max(width() - 11, 3), "cyan")]
-    out.append(style(f"{INDENT}{'Dataset'.ljust(name_w)}  {'Status'.ljust(badge_w)}  Sampling rate", "bold"))
+    out.append(
+        style(
+            f"{INDENT}{'Dataset'.ljust(name_w)}  {'Status'.ljust(badge_w)}  Sampling rate", "bold"
+        )
+    )
     for name, status, rate in rows:
         plain = _BADGES[status_kind(status)][0]
         badge = status_badge(status) + " " * (badge_w - len(plain))

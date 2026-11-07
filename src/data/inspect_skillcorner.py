@@ -34,7 +34,9 @@ def inspect(root: Path) -> InspectionResult:
     metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
     home_id = metadata["home_team"]["id"]
     away_id = metadata["away_team"]["id"]
-    active_players = [player for player in metadata["players"] if player.get("playing_time", {}).get("total")]
+    active_players = [
+        player for player in metadata["players"] if player.get("playing_time", {}).get("total")
+    ]
     home_count = sum(player.get("team_id") == home_id for player in active_players)
     away_count = sum(player.get("team_id") == away_id for player in active_players)
     with event_file.open(newline="", encoding="utf-8-sig") as handle:
@@ -53,13 +55,20 @@ def inspect(root: Path) -> InspectionResult:
         }
 
     status = "blocked: tracking payload is a Git LFS pointer" if pointer else "loaded"
-    frames = "0 tracking frames loaded (pointer detected)" if pointer else f"loaded {len(records)} frames"
+    frames = (
+        "0 tracking frames loaded (pointer detected)"
+        if pointer
+        else f"loaded {len(records)} frames"
+    )
     notes = [
         "Broadcast tracking may omit off-camera players; extrapolated observations are distinguished from detections.",
         "Player identity is documented as approximately 97% accurate.",
     ]
     if pointer:
-        notes.insert(0, f"The 133-byte file points to an {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.")
+        notes.insert(
+            0,
+            f"The 133-byte file points to an {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.",
+        )
 
     return InspectionResult(
         dataset="SkillCorner",

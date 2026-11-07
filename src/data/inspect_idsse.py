@@ -60,7 +60,10 @@ def inspect(root: Path) -> InspectionResult:
         "Events and tracking both carry absolute timestamps; later synchronization should preserve provider timing rather than rely on row order.",
     ]
     if pointer:
-        notes.insert(0, f"The 134-byte file points to a {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.")
+        notes.insert(
+            0,
+            f"The 134-byte file points to a {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.",
+        )
 
     return InspectionResult(
         dataset="IDSSE (Sportec)",
@@ -68,7 +71,9 @@ def inspect(root: Path) -> InspectionResult:
         match=f"{general.get('MatchTitle')} ({general.get('MatchId')})",
         tracking_file=str(tracking_file),
         sampling_rate="25 Hz (dataset documentation)",
-        frames="0 tracking frames loaded (pointer detected)" if pointer else f"loaded {len(frames)} frame elements",
+        frames="0 tracking frames loaded (pointer detected)"
+        if pointer
+        else f"loaded {len(frames)} frame elements",
         match_id="General.MatchId in metadata; also encoded in all filenames/feeds",
         frame_number="Frame.N (example starts at 10000)",
         clock="absolute Frame.T timestamp; period from FrameSet.GameSection",

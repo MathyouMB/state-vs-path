@@ -42,4 +42,3 @@ def is_lfs_pointer(path: Path) -> bool:
         return False
     with path.open("rb") as handle:
         return handle.read(200).startswith(b"version https://git-lfs.github.com/spec/v1")
-

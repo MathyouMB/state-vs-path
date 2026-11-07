@@ -30,10 +30,13 @@ def inspect(root: Path) -> InspectionResult:
     for index in range(0, len(attributes), 4):
         key = f"team={team_ids[index]},player={player_ids[index]}"
         entities[key] = {
-            attributes[index + offset]: _value(values[1 + index + offset])
-            for offset in range(4)
+            attributes[index + offset]: _value(values[1 + index + offset]) for offset in range(4)
         }
-    observed = {key: value for key, value in entities.items() if any(item is not None for item in value.values())}
+    observed = {
+        key: value
+        for key, value in entities.items()
+        if any(item is not None for item in value.values())
+    }
     home = {key: value for key, value in observed.items() if key.startswith("team=0,")}
     away = {key: value for key, value in observed.items() if key.startswith("team=1,")}
     ball = next((value for key, value in observed.items() if key.startswith("team=3,")), None)
@@ -78,4 +81,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

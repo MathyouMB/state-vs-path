@@ -1,0 +1,35 @@
+[project]
+name = "p4a"
+version = "0.1.0"
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "scripts"]
+extend-exclude = ["data/raw", "data/interim"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # import sorting
+    "B",       # bugbear: likely bugs
+    "UP",      # pyupgrade: modern syntax
+    "SIM",     # simplifications
+    "C4",      # comprehensions
+    "PTH",     # prefer pathlib
+    "RUF",     # ruff-specific
+]
+ignore = [
+    "E501",    # line length is handled by the formatter; long text strings are fine
+    "RUF001",  # allow unicode like '–' and '×' in strings (used in human-readable output)
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]  # scripts put src/ on sys.path before importing
+
+[tool.ruff.format]
+quote-style = "double"

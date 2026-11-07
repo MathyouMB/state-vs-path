@@ -48,7 +48,10 @@ def _roster_player(
 ) -> dict[str, Any] | None:
     jersey = str(tracking_player.get("jerseyNum"))
     for entry in roster:
-        if entry.get("team", {}).get("name") == team_name and str(entry.get("shirtNumber")) == jersey:
+        if (
+            entry.get("team", {}).get("name") == team_name
+            and str(entry.get("shirtNumber")) == jersey
+        ):
             player = entry.get("player", {})
             return {
                 "id": player.get("id"),
