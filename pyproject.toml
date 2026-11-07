@@ -17,6 +17,7 @@ packages = [
     "src/retrieval_algorithms",
     "src/data_inspection",
     "src/dataset_loaders",
+    "src/segmentation",
 ]
 
 [tool.ruff]
