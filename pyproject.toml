@@ -20,6 +20,7 @@ packages = [
     "src/dataset_loaders",
     "src/segmentation",
     "src/visualization",
+    "src/pitch_orientation",
 ]
 
 [tool.ruff]

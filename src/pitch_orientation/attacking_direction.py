@@ -1,0 +1,124 @@
+"""Attacking-direction normalisation: the team in possession always attacks toward +x.
+
+Convention
+----------
+Coordinates are centre-origin metres. A direction is +1 (attacking toward +x) or
+-1 (toward -x). Normalising a team with direction -1 applies a 180° rotation about
+the centre spot:
+
+    (x, y) -> (-x, -y)        (any further ball columns, e.g. height, are unchanged)
+
+This is exactly the transformation of teams swapping ends, so each team's left and
+right flanks are preserved (a pure x-reflection would swap them). Direction +1 is
+the identity. NaN (missing) coordinates stay NaN. Inputs are never modified; new
+arrays are always returned.
+
+Direction inference
+-------------------
+Per period, each team's goalkeeper is taken to be the player whose mean x is
+furthest from the centre line; the team attacks away from that goal. The two
+teams must come out opposite, with both goalkeepers clearly in their own half,
+otherwise AmbiguousAttackingDirectionError is raised rather than guessing.
+"""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Mapping
+from dataclasses import replace
+
+import numpy as np
+from numpy.typing import NDArray
+
+from segmentation.possessions import SituationWindow
+from soccer_situation_domain.tracking import TrackingSequence
+
+HOME, AWAY = "Home", "Away"
+MIN_GOALKEEPER_DEPTH_M = 25.0  # goalkeeper mean |x| must exceed this to count as evidence
+
+AttackingDirections = dict[tuple[int, str], int]  # (period, team) -> +1 | -1
+
+
+class AmbiguousAttackingDirectionError(ValueError):
+    """Tracking does not clearly establish which way a team attacks."""
+
+
+def _goalkeeper_mean_x(players: NDArray[np.float64]) -> float:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN columns (unused squad slots)
+        mean_x = np.nanmean(players[..., 0], axis=0)
+    if np.isnan(mean_x).all():
+        raise AmbiguousAttackingDirectionError("no player observations")
+    return float(mean_x[np.nanargmax(np.abs(mean_x))])
+
+
+def infer_period_directions(seq: TrackingSequence) -> dict[str, int]:
+    """{"Home": ±1, "Away": ±1} for one period, from goalkeeper positions."""
+
+    keepers = {
+        HOME: _goalkeeper_mean_x(seq.home_players),
+        AWAY: _goalkeeper_mean_x(seq.away_players),
+    }
+    for team, x in keepers.items():
+        if abs(x) < MIN_GOALKEEPER_DEPTH_M:
+            raise AmbiguousAttackingDirectionError(
+                f"{team} goalkeeper mean x {x:+.1f} m is too close to the centre line"
+            )
+    directions = {team: -int(np.sign(x)) for team, x in keepers.items()}
+    if directions[HOME] == directions[AWAY]:
+        raise AmbiguousAttackingDirectionError(
+            f"both teams appear to attack {directions[HOME]:+d}x"
+        )
+    return directions
+
+
+def infer_attacking_directions(tracking: Mapping[int, TrackingSequence]) -> AttackingDirections:
+    """Directions for every (period, team) in a match's per-period tracking."""
+
+    return {
+        (period, team): direction
+        for period, seq in tracking.items()
+        for team, direction in infer_period_directions(seq).items()
+    }
+
+
+def _rotate_xy(array: NDArray[np.float64], direction: int) -> NDArray[np.float64]:
+    out = np.array(array, dtype=np.float64, copy=True)
+    if direction == -1:
+        out[..., 0] *= -1
+        out[..., 1] *= -1
+    return out
+
+
+def orient_tracking(seq: TrackingSequence, direction: int) -> TrackingSequence:
+    """New TrackingSequence rotated so a team attacking `direction` attacks toward +x."""
+
+    if direction not in (1, -1):
+        raise ValueError(f"direction must be +1 or -1, got {direction!r}")
+    return TrackingSequence(
+        timestamps=np.array(seq.timestamps, copy=True),
+        ball=_rotate_xy(seq.ball, direction),
+        home_players=_rotate_xy(seq.home_players, direction),
+        away_players=_rotate_xy(seq.away_players, direction),
+    )
+
+
+def normalize_window(window: SituationWindow, directions: AttackingDirections) -> SituationWindow:
+    """Situation and continuation oriented so the possessing team attacks toward +x.
+
+    The returned window's ``segment`` still refers to the original, unrotated
+    possession; only ``situation.tracking`` and ``continuation`` are transformed.
+    """
+
+    possession = window.segment.possession
+    key = (possession.period, possession.team_id)
+    if key not in directions:
+        raise KeyError(f"no attacking direction for period {key[0]}, team {key[1]!r}")
+    direction = directions[key]
+    return replace(
+        window,
+        situation=replace(
+            window.situation, tracking=orient_tracking(window.situation.tracking, direction)
+        ),
+        continuation=orient_tracking(window.continuation, direction),
+    )

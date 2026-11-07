@@ -137,3 +137,19 @@ def test_demo_script_end_to_end(tmp_path: Path, capsys) -> None:
     ]
     distances = [d for _, d in summary["neighbours"]]
     assert distances == sorted(distances)
+
+
+@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
+def test_demo_query_id_option(tmp_path: Path, capsys) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "demo_retrieval", ROOT / "scripts/demo_retrieval.py"
+    )
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+
+    chosen = "Sample_Game_1-P2-0210-prefix5s"
+    summary = demo.run(output=tmp_path / "q.png", query_id=chosen)
+    assert summary["query"] == chosen
+    assert len(summary["neighbours"]) == 3
+    with pytest.raises(SystemExit, match="not a valid"):
+        demo.run(output=tmp_path / "bad.png", query_id="Sample_Game_1-nope")
