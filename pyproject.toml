@@ -16,6 +16,7 @@ packages = [
     "src/distance_similarity_functions",
     "src/retrieval_algorithms",
     "src/data_inspection",
+    "src/dataset_loaders",
 ]
 
 [tool.ruff]
