@@ -1,0 +1,83 @@
+"""Dynamic Time Warping distance between two situations' ball trajectories.
+
+Score definition (kept consistent everywhere):
+    score = C / n
+where C is the cumulative cost of the optimal DTW alignment, i.e. the sum of
+Euclidean distances (metres) between aligned ball positions, and n is the
+sequence length. The score is therefore the mean metres per frame along the
+alignment: 0 for identical trajectories, d for a stationary ball displaced by
+d metres. For equal-length inputs dividing by n is a constant, so rankings are
+identical to ranking by cumulative cost.
+
+Constraints:
+- Both trajectories must have the same length (e.g. 5 s at 25 Hz = 125 frames).
+- Alignment is limited by a Sakoe–Chiba band: frame i may only match frames
+  j with |i - j| <= window. window=0 is plain frame-by-frame (lockstep) distance.
+- Only ball x, y are used; any further columns (e.g. height) are ignored.
+- Missing observations (NaN) are rejected, never interpolated.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from soccer_situation_domain.situation import Situation
+
+DEFAULT_WINDOW_FRAMES = 10  # 0.4 s at 25 Hz
+
+
+class MissingBallObservationError(ValueError):
+    """A trajectory contains NaN ball positions."""
+
+
+def _validate(trajectory: NDArray[np.float64], name: str) -> NDArray[np.float64]:
+    array = np.asarray(trajectory, dtype=np.float64)
+    if array.ndim != 2 or array.shape[1] < 2:
+        raise ValueError(f"{name}: expected shape (T, 2+) ball positions, got {array.shape}")
+    if len(array) == 0:
+        raise ValueError(f"{name}: trajectory is empty")
+    xy = array[:, :2]
+    if np.isnan(xy).any():
+        missing = int(np.isnan(xy).any(axis=1).sum())
+        raise MissingBallObservationError(f"{name}: {missing} frame(s) have missing ball positions")
+    if not np.isfinite(xy).all():
+        raise ValueError(f"{name}: trajectory contains infinite values")
+    return xy
+
+
+def dtw_distance(
+    a: NDArray[np.float64], b: NDArray[np.float64], window: int = DEFAULT_WINDOW_FRAMES
+) -> float:
+    """Normalised DTW cost (mean metres per frame) between two (T, 2+) trajectories."""
+
+    if isinstance(window, bool) or not isinstance(window, (int, np.integer)) or window < 0:
+        raise ValueError(f"window must be a non-negative integer, got {window!r}")
+    xa, xb = _validate(a, "a"), _validate(b, "b")
+    n = len(xa)
+    if len(xb) != n:
+        raise ValueError(f"trajectories must have equal length, got {n} and {len(xb)}")
+
+    cost = np.linalg.norm(xa[:, None, :] - xb[None, :, :], axis=-1)  # (n, n) metres
+    acc = np.full((n + 1, n + 1), np.inf)
+    acc[0, 0] = 0.0
+    for i in range(1, n + 1):
+        for j in range(max(1, i - window), min(n, i + window) + 1):
+            acc[i, j] = cost[i - 1, j - 1] + min(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
+    return float(acc[n, n] / n)
+
+
+@dataclass(frozen=True)
+class BallDTWDistance:
+    """DistanceFunction: DTW over Situation.tracking.ball (see module docstring)."""
+
+    window: int = DEFAULT_WINDOW_FRAMES
+
+    def __post_init__(self) -> None:
+        if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
+            raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
+
+    def __call__(self, a: Situation, b: Situation) -> float:
+        return dtw_distance(a.tracking.ball, b.tracking.ball, self.window)

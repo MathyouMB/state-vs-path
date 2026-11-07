@@ -37,6 +37,9 @@ Situations
 Each eligible possession yields one observation prefix: its first ``prefix_seconds`` of
 tracking at the native rate. The rest of the possession is returned separately as the
 continuation, so the Situation never contains future observations.
+
+By default a prefix with any missing ball observation is rejected (see
+MAX_MISSING_BALL_FRACTION); the thresholds are parameters of extract_situations.
 """
 
 from __future__ import annotations
@@ -58,8 +61,10 @@ IGNORED_TYPES = frozenset({"CHALLENGE", "CARD"})
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
 
 PREFIX_SECONDS = 5.0
-MAX_MISSING_BALL_FRACTION = 0.1
-MAX_BALL_GAP_SECONDS = 0.4
+# Prototype default: any missing ball frame rejects the prefix, because BallDTWDistance
+# rejects NaN rather than interpolating. Loosen these once gaps are handled downstream.
+MAX_MISSING_BALL_FRACTION = 0.0
+MAX_BALL_GAP_SECONDS = 0.0
 
 
 @dataclass(frozen=True)

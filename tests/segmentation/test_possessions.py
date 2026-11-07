@@ -201,10 +201,20 @@ def test_exactly_five_seconds_is_accepted_with_empty_continuation() -> None:
 # --- missing ball -----------------------------------------------------------------------
 
 
-def test_short_ball_gaps_are_kept_as_nan() -> None:
+LENIENT = {"max_missing_ball_fraction": 0.1, "max_ball_gap_seconds": 0.4}
+
+
+def test_any_missing_ball_frame_is_rejected_by_default() -> None:
+    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
+    result = extract_situations(segment_possessions(make_match(events, ball_nan_frames=[60])))
+    assert result.windows == ()
+    assert result.rejections == {"ball_missing_fraction": 1}
+
+
+def test_short_ball_gaps_are_kept_as_nan_when_allowed() -> None:
     events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
     match = make_match(events, ball_nan_frames=range(50, 55))  # 5 frames = 0.2 s
-    (window,) = extract_situations(segment_possessions(match)).windows
+    (window,) = extract_situations(segment_possessions(match), **LENIENT).windows
     assert np.isnan(window.situation.tracking.ball[49:54]).all()
 
 
@@ -218,7 +228,8 @@ def test_short_ball_gaps_are_kept_as_nan() -> None:
 )
 def test_unusable_ball_prefix_is_rejected(nan_frames, reason) -> None:
     events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
-    result = extract_situations(segment_possessions(make_match(events, ball_nan_frames=nan_frames)))
+    match = make_match(events, ball_nan_frames=nan_frames)
+    result = extract_situations(segment_possessions(match), **LENIENT)
     assert result.windows == ()
     assert result.rejections == {reason: 1}
 
@@ -246,5 +257,6 @@ def test_real_game_invariants(game: str) -> None:
         assert all(e.period == s.possession.period for e in s.events)
     for w in result.windows:
         assert len(w.situation.tracking.timestamps) == PREFIX
+        assert not np.isnan(w.situation.tracking.ball).any()
         assert w.situation.period == w.segment.possession.period
     assert sum(result.rejections.values()) + len(result.windows) == len(segments)

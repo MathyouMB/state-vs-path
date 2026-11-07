@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 packages = [
     "src/soccer_situation_domain",
     "src/distance_similarity_functions",
-    "src/retrieval_algorithms",
+    "src/nearest_neighbor_retrieval_algorithms",
     "src/data_inspection",
     "src/dataset_loaders",
     "src/segmentation",
