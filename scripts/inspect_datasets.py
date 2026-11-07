@@ -30,6 +30,35 @@ INSPECTORS = {
 }
 
 
+def _comparison_summary(raw_root: Path) -> str:
+    """Return a concise, live inventory after the full inspector run."""
+
+    counts = {
+        "Metrica": len(list((raw_root / "metrica" / "data").glob("Sample_Game_*"))),
+        "SkillCorner": len(list((raw_root / "skillcorner" / "data" / "matches").glob("*/"))),
+        "IDSSE": len(list((raw_root / "idsse").glob("*positions*.xml"))),
+        "SoccerTrack-v2": len(list((raw_root / "soccertrack-v2" / "gsr").glob("*/"))),
+        "PFF tracking": len(
+            list((raw_root / "pff-world-cup-2022" / "Tracking Data").glob("*.jsonl.bz2"))
+        ),
+        "PFF metadata": len(list((raw_root / "pff-world-cup-2022" / "Metadata").glob("*.json"))),
+    }
+    return "\n".join(
+        [
+            "Cross-provider comparison summary:",
+            (
+                f"  Local matches: Metrica {counts['Metrica']}, SkillCorner {counts['SkillCorner']}, "
+                f"IDSSE {counts['IDSSE']}, SoccerTrack-v2 {counts['SoccerTrack-v2']}, "
+                f"PFF tracking {counts['PFF tracking']}/64 (metadata {counts['PFF metadata']}/64)."
+            ),
+            "  Native rates differ: 10 Hz, 25 Hz, and 29.97 Hz; no resampling was performed.",
+            "  Every provider supplies player and ball x/y, but units, axes, identity, and missingness differ.",
+            "  Provider velocity is absent from Metrica, SkillCorner, and SoccerTrack-v2.",
+            "  Detailed evidence and unresolved questions: docs/dataset_comparison.md",
+        ]
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("datasets", nargs="*", choices=INSPECTORS, help="inspect only these datasets")
@@ -48,6 +77,9 @@ def main() -> int:
             rendered.append(format_result(inspector(path)))
         except (OSError, ValueError, KeyError, StopIteration) as error:
             rendered.append(f"Dataset: {name}\nStatus: inspection failed: {error}")
+
+    if not args.datasets:
+        rendered.append(_comparison_summary(raw_root))
 
     print("\n\n".join(rendered))
     return 0

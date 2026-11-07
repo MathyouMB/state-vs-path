@@ -3,3 +3,6 @@ __pycache__/
 
 # Raw datasets are downloaded locally and must not enter Git history.
 /data/raw/
+
+# Intermediate outputs of scripts/feasibility (parsed caches are multi-GB).
+/data/interim/
