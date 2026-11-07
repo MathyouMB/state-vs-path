@@ -10,13 +10,13 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from data.inspect_idsse import inspect as inspect_idsse
-from data.inspect_metrica import inspect as inspect_metrica
-from data.inspect_pff import inspect as inspect_pff
-from data.inspect_skillcorner import inspect as inspect_skillcorner
-from data.inspect_soccertrack import inspect as inspect_soccertrack
-from data.inspect_soccertrack_v2 import inspect as inspect_soccertrack_v2
-from data.view import format_message, format_result, format_summary
+from data_inspection.inspect_idsse import inspect as inspect_idsse
+from data_inspection.inspect_metrica import inspect as inspect_metrica
+from data_inspection.inspect_pff import inspect as inspect_pff
+from data_inspection.inspect_skillcorner import inspect as inspect_skillcorner
+from data_inspection.inspect_soccertrack import inspect as inspect_soccertrack
+from data_inspection.inspect_soccertrack_v2 import inspect as inspect_soccertrack_v2
+from data_inspection.view import format_message, format_result, format_summary
 
 INSPECTORS = {
     "metrica": ("metrica", inspect_metrica),
