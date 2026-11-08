@@ -1,0 +1,325 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.interaction import (
+    INTERACTION_FEATURE_NAMES,
+    InteractionAwareDistance,
+    InteractionWeights,
+    interaction_features,
+)
+from distance_similarity_functions.multi_agent import (
+    MissingPlayerObservationError,
+    MultiAgentDistance,
+)
+from pitch_orientation.attacking_direction import normalize_window
+from segmentation.possessions import PossessionSegment, SituationWindow
+from soccer_situation_domain.situation import Possession, Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+NAN = float("nan")
+REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
+PRESSURE, SUPPORT_NEAREST, SUPPORT_MEAN3, CLOSING = range(4)
+assert INTERACTION_FEATURE_NAMES == (
+    "pressure",
+    "support_nearest",
+    "support_mean3",
+    "closing_speed",
+)
+
+# Home (in possession, attacking +x): carrier at (0.5, 0), keeper and 3 far-away players.
+# Teammates at 3, 4 and 5 m from the carrier.
+HOME = np.array(
+    [[-50, 0], [0.5, 0], [3.5, 0], [0.5, 4], [0.5, -5], [-30, 20], [-30, -20]], dtype=float
+)
+# Away (defending the +x goal): nearest opponent 5 m from the carrier (3-4-5 triangle).
+AWAY = np.array([[50, 0], [3.5, 4], [30, 10], [30, -10], [20, 25], [20, -25], [40, 0]], float)
+
+
+def scene(n=10, ball=(0.0, 0.0), home=HOME, away=AWAY, dt=0.04) -> TrackingSequence:
+    def frames(x):
+        x = np.asarray(x, float)
+        return np.repeat(x[None], n, axis=0).copy() if x.ndim == 2 else x.copy()
+
+    ball = np.asarray(ball, float)
+    return TrackingSequence(
+        timestamps=np.arange(n) * dt,
+        ball=np.repeat(ball[None], n, axis=0) if ball.ndim == 1 else ball.copy(),
+        home_players=frames(home),
+        away_players=frames(away),
+    )
+
+
+def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
+    return Situation(sid, f"{sid}-pos", "M", period, seq)
+
+
+def distance(**kwargs) -> InteractionAwareDistance:
+    teams = {("M", sid): "Home" for sid in ("a", "b", "c")}
+    return InteractionAwareDistance(teams, **kwargs)
+
+
+def approaching_defender(n: int, step: float) -> np.ndarray:
+    """Away players over n frames; the nearest opponent moves `step` m/frame toward -x."""
+    away = np.repeat(AWAY[None], n, axis=0).copy()
+    away[:, 1] = np.column_stack([10.5 - step * np.arange(n), np.zeros(n)])  # along y = 0
+    return away
+
+
+# --- hand-computed features ------------------------------------------------------------------
+
+
+def test_pressure_and_support_match_hand_calculation() -> None:
+    f = interaction_features(scene(), "Home")
+    assert f.assigned.all()
+    np.testing.assert_allclose(f.carrier_distance, 0.5)
+    np.testing.assert_allclose(f.values[:, PRESSURE], 5.0)  # sqrt(3^2 + 4^2)
+    np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 3.0)
+    np.testing.assert_allclose(f.values[:, SUPPORT_MEAN3], 4.0)  # mean(3, 4, 5)
+
+
+def test_closing_speed_approaching_vs_retreating() -> None:
+    n = 10
+    toward = interaction_features(scene(n, away=approaching_defender(n, 0.1)), "Home")
+    away = interaction_features(scene(n, away=approaching_defender(n, -0.1)), "Home")
+    # 0.1 m/frame over 0.04 s/frame = 2.5 m/s; first 5 frames have no past to compare to.
+    assert np.isnan(toward.values[:5, CLOSING]).all()
+    np.testing.assert_allclose(toward.values[5:, CLOSING], 2.5)
+    np.testing.assert_allclose(away.values[5:, CLOSING], -2.5)
+
+
+def test_closing_speed_uses_timestamps_and_lag() -> None:
+    n = 10
+    seq = scene(n, away=approaching_defender(n, 0.1), dt=0.1)  # 10 Hz
+    f = interaction_features(seq, "Home", velocity_lag_frames=2)
+    # Lag 2 frames = 0.2 s; distance shrinks 0.2 m in that time -> 1.0 m/s.
+    assert np.isnan(f.values[:2, CLOSING]).all()
+    np.testing.assert_allclose(f.values[2:, CLOSING], 1.0)
+
+    seq.timestamps[:] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4]  # uneven spacing
+    f = interaction_features(seq, "Home", velocity_lag_frames=1)
+    np.testing.assert_allclose(f.values[1:5, CLOSING], 1.0)
+    np.testing.assert_allclose(f.values[5:, CLOSING], 0.5)
+
+
+def test_closing_speed_follows_the_same_pair_of_players() -> None:
+    # A second opponent appears close by at frame 5; closing speed compares the new
+    # nearest opponent's distance now with that same player's distance 5 frames ago.
+    n = 6
+    away = np.repeat(AWAY[None], n, axis=0).copy()
+    away[:, 2] = [30, 10]
+    away[5, 2] = [0.5, 3]  # 3 m from the carrier at frame 5 only
+    f = interaction_features(scene(n, away=away), "Home")
+    before = np.hypot(30 - 0.5, 10)
+    assert f.values[5, PRESSURE] == pytest.approx(3.0)
+    assert f.values[5, CLOSING] == pytest.approx((before - 3.0) / 0.2)
+
+
+def test_only_past_frames_are_used() -> None:
+    n = 10
+    full = interaction_features(scene(n, away=approaching_defender(n, 0.1)), "Home")
+    changed_future = approaching_defender(n, 0.1)
+    changed_future[7:, 1] = [40.0, 0.0]
+    partial = interaction_features(scene(n, away=changed_future), "Home")
+    np.testing.assert_array_equal(full.values[:7], partial.values[:7])
+
+
+# --- uncertain carrier ------------------------------------------------------------------------
+
+
+def test_ball_far_from_attackers_is_unassigned_not_zero() -> None:
+    ball = np.zeros((10, 2))
+    ball[3:6] = [10.0, 10.0]  # pass in flight: > 2 m from every attacker
+    f = interaction_features(scene(ball=ball), "Home")
+    assert f.assigned.tolist() == [True] * 3 + [False] * 3 + [True] * 4
+    assert (f.carrier[3:6] == -1).all()
+    assert np.isnan(f.values[3:6]).all()
+    assert not np.isnan(f.values[[0, 1, 2], :3]).any()
+
+
+def test_carrier_threshold_is_configurable() -> None:
+    seq = scene(ball=(0.5, 3.0))  # 3 m from the carrier slot, 1 m from the (0.5, 4) teammate
+    assert interaction_features(seq, "Home", max_carrier_distance=0.5).assigned.sum() == 0
+    f = interaction_features(seq, "Home", max_carrier_distance=1.0)
+    assert f.assigned.all()
+    np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 4.0)  # now carrier is (0.5, 4)
+
+
+def test_unassigned_frames_compare_consistently() -> None:
+    ball = np.zeros((10, 2))
+    ball[3:6] = [10.0, 10.0]
+    uncertain = situation("a", scene(ball=ball))
+    fn = distance()
+    assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
+    certain = situation("b", scene())
+    d = fn(uncertain, certain)
+    assert np.isfinite(d) and d > 0  # carrier present vs absent is a real difference
+    no_status = distance(interaction_weights=InteractionWeights(carrier_status=0.0))
+    assert no_status(uncertain, certain) < d
+
+
+def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
+    ball = np.zeros((10, 2))
+    ball[:] = [10.0, 10.0]  # never assigned
+    fn = distance(window=0)
+    rep = fn.representation(situation("a", scene(ball=ball)))
+    costs = fn.frame_costs(rep, rep)
+    assert np.isfinite(costs).all()
+    np.testing.assert_allclose(np.diag(costs), 0.0)
+
+
+# --- distance ----------------------------------------------------------------------------------
+
+
+def test_satisfies_distance_function_protocol() -> None:
+    fn: DistanceFunction = distance()
+    result = fn(situation("a", scene()), situation("b", scene(ball=(0.6, 0.1))))
+    assert isinstance(result, float) and result > 0
+
+
+def test_identical_situations_have_zero_distance() -> None:
+    seq = scene(away=approaching_defender(10, 0.1))
+    assert distance()(situation("a", seq), situation("b", seq)) == 0.0
+
+
+def test_player_order_does_not_change_distance() -> None:
+    seq = scene(away=approaching_defender(10, 0.1))
+    rng = np.random.default_rng(3)
+    shuffled = TrackingSequence(
+        seq.timestamps,
+        seq.ball,
+        seq.home_players[:, rng.permutation(7)],
+        seq.away_players[:, rng.permutation(7)],
+    )
+    fn = distance()
+    np.testing.assert_allclose(
+        fn.features(situation("a", seq)).values, fn.features(situation("b", shuffled)).values
+    )
+    other = situation("c", scene())
+    assert fn(situation("a", seq), other) == pytest.approx(fn(situation("b", shuffled), other))
+
+
+def test_increased_pressure_increases_distance() -> None:
+    def with_defender_at(x, y):
+        away = AWAY.copy()
+        away[1] = [x, y]
+        return situation("b", scene(away=away))
+
+    base = situation("a", scene())
+    fn = distance()
+    shape_only = distance(interaction_weights=InteractionWeights(0, 0, 0, 0))
+    tight = with_defender_at(0.5 + 1.2, 1.6)  # 2 m from the carrier instead of 5 m
+    tighter = with_defender_at(0.5 + 0.6, 0.8)  # 1 m
+    assert fn(base, tighter) > fn(base, tight) > 0
+    # The interaction features add distance beyond the small shape change.
+    assert fn(base, tight) > shape_only(base, tight)
+
+
+def test_teammate_support_affects_distance() -> None:
+    home = HOME.copy()
+    home[2] = [1.5, 0]  # nearest teammate 1 m away instead of 3 m
+    f = interaction_features(scene(home=home), "Home")
+    np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 1.0)
+    np.testing.assert_allclose(f.values[:, SUPPORT_MEAN3], (1 + 4 + 5) / 3)
+    weights = InteractionWeights(pressure=0, support=1, closing_speed=0, carrier_status=0)
+    no_interaction = InteractionWeights(0, 0, 0, 0)
+    a, b = situation("a", scene()), situation("b", scene(home=home))
+    assert distance(interaction_weights=weights)(a, b) > distance(
+        interaction_weights=no_interaction
+    )(a, b)
+
+
+def test_approaching_vs_retreating_defender_distance() -> None:
+    a = situation("a", scene(away=approaching_defender(10, 0.1)))
+    b = situation("b", scene(away=approaching_defender(10, -0.1)))
+    closing_only = InteractionWeights(pressure=0, support=0, closing_speed=1, carrier_status=0)
+    assert distance(interaction_weights=closing_only)(a, b) > distance(
+        interaction_weights=InteractionWeights(0, 0, 0, 0)
+    )(a, b)
+
+
+def test_zero_interaction_weights_reduce_to_multi_agent() -> None:
+    a = situation("a", scene(away=approaching_defender(10, 0.1)))
+    b = situation("b", scene(ball=(0.7, -0.2)))
+    teams = {("M", "a"): "Home", ("M", "b"): "Home"}
+    off = InteractionWeights(0, 0, 0, 0)
+    assert InteractionAwareDistance(teams, interaction_weights=off)(a, b) == pytest.approx(
+        MultiAgentDistance(teams)(a, b)
+    )
+
+
+def test_possessing_team_comes_from_lookup() -> None:
+    seq = scene()
+    fn = InteractionAwareDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    assert fn.features(situation("h", seq)).assigned.all()
+    # Away in possession: no Away player is near the ball -> no carrier.
+    assert not fn.features(situation("w", seq)).assigned.any()
+    with pytest.raises(KeyError, match="no possessing team"):
+        fn(situation("x", seq), situation("h", seq))
+
+
+def test_orientation_normalized_equivalents_are_equal() -> None:
+    first = scene(away=approaching_defender(10, 0.1))
+    second = TrackingSequence(
+        first.timestamps, -first.ball, -first.home_players, -first.away_players
+    )
+    directions = {(1, "Home"): 1, (2, "Home"): -1}
+
+    def oriented(seq, period):
+        possession = Possession("p", "M", period, "Home", seq)
+        segment = PossessionSegment(possession, 1, 10, (), "SET PIECE", "BALL OUT")
+        sit = Situation(f"s{period}", "p", "M", period, seq)
+        return normalize_window(SituationWindow(sit, seq, segment, 1, 10), directions).situation
+
+    fn = InteractionAwareDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
+    a, b = oriented(first, 1), oriented(second, 2)
+    np.testing.assert_allclose(fn.features(a).values, fn.features(b).values)
+    assert fn(a, b) == pytest.approx(0.0)
+
+
+# --- validation / missing data ------------------------------------------------------------------
+
+
+def test_missing_player_observations_are_rejected() -> None:
+    seq = scene()
+    seq.home_players[4, 2] = NAN
+    with pytest.raises(MissingPlayerObservationError):
+        interaction_features(seq, "Home")
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"max_carrier_distance": 0}, {"velocity_lag_frames": 0}, {"velocity_lag_frames": 1.5}],
+)
+def test_invalid_settings_rejected(kwargs) -> None:
+    with pytest.raises(ValueError):
+        interaction_features(scene(), "Home", **kwargs)
+
+
+def test_invalid_weights_rejected() -> None:
+    with pytest.raises(ValueError, match="weights"):
+        InteractionWeights(pressure=-1)
+
+
+@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
+def test_real_situations_have_finite_distances() -> None:
+    from dataset_loaders.metrica import load_match
+    from pitch_orientation.attacking_direction import infer_attacking_directions
+    from segmentation.possessions import extract_situations, segment_possessions
+
+    match = load_match(REAL_GAMES / "Sample_Game_1")
+    directions = infer_attacking_directions(match.tracking)
+    windows = [
+        normalize_window(w, directions)
+        for w in extract_situations(segment_possessions(match)).windows[:6]
+    ]
+    fn = InteractionAwareDistance(
+        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows}
+    )
+    for w in windows:
+        f = fn.features(w.situation)
+        assert f.assigned.any()
+        assert np.isnan(f.values[~f.assigned]).all()
+        assert np.isfinite(fn(w.situation, windows[0].situation))

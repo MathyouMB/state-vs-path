@@ -13,3 +13,7 @@ swapped and compared.
   defenders. Needs a `(match_id, situation_id) -> team` lookup for the team in
   possession, and situations oriented first (`pitch_orientation`) so that team
   attacks +x. Unitless score; see the module docstring.
+- `interaction.py`: `InteractionAwareDistance`, the multi-agent features plus
+  ball-carrier interactions (pressure, teammate support, closing speed) in one
+  DTW. Same team lookup and orientation requirement; frames with no confident
+  carrier are marked unassigned, never zero-filled. See the module docstring.
