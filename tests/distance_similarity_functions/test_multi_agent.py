@@ -1,0 +1,271 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from distance_similarity_functions.ball_dtw import BallDTWDistance, MissingBallObservationError
+from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.multi_agent import (
+    FEATURE_NAMES,
+    MIN_PLAYERS_PER_TEAM,
+    FeatureWeights,
+    MissingPlayerObservationError,
+    MultiAgentDistance,
+    team_shape_features,
+)
+from pitch_orientation.attacking_direction import normalize_window
+from segmentation.possessions import PossessionSegment, SituationWindow
+from soccer_situation_domain.situation import Possession, Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+NAN = float("nan")
+N = 30
+REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
+
+
+def team(rng, keeper_x: float, spread: float = 15.0, shift: float = 0.0, n: int = N):
+    """(n, 11, 2): a goalkeeper at keeper_x and 10 outfield players drifting slowly."""
+    start = np.column_stack([rng.uniform(-25, 25, 10) + shift, rng.uniform(-1, 1, 10) * spread])
+    drift = np.cumsum(rng.normal(scale=0.1, size=(n, 10, 2)), axis=0)
+    outfield = start[None] + drift
+    keeper = np.tile([keeper_x, 0.0], (n, 1, 1))
+    return np.concatenate([keeper, outfield], axis=1)
+
+
+def tracking(seed: int = 0, home=None, away=None, ball=None) -> TrackingSequence:
+    rng = np.random.default_rng(seed)
+    return TrackingSequence(
+        timestamps=np.arange(N) * 0.04,
+        ball=np.column_stack([np.linspace(-10, 20, N), np.linspace(0, 5, N)])
+        if ball is None
+        else ball,
+        home_players=team(rng, -48.0) if home is None else home,  # Home attacks +x
+        away_players=team(rng, 48.0) if away is None else away,
+    )
+
+
+def situation(sid: str, seq: TrackingSequence, match: str = "M", period: int = 1) -> Situation:
+    return Situation(sid, f"{sid}-pos", match, period, seq)
+
+
+def distance(teams: dict[str, str], **kwargs) -> MultiAgentDistance:
+    return MultiAgentDistance({("M", sid): t for sid, t in teams.items()}, **kwargs)
+
+
+# --- protocol / basics ----------------------------------------------------------------------
+
+
+def test_satisfies_distance_function_protocol() -> None:
+    fn: DistanceFunction = distance({"a": "Home", "b": "Home"})
+    result = fn(situation("a", tracking(0)), situation("b", tracking(1)))
+    assert isinstance(result, float) and result > 0
+
+
+def test_identical_situations_have_zero_distance() -> None:
+    seq = tracking(0)
+    assert distance({"a": "Home", "b": "Home"})(situation("a", seq), situation("b", seq)) == 0.0
+
+
+def test_distance_is_symmetric() -> None:
+    fn = distance({"a": "Home", "b": "Home"})
+    a, b = situation("a", tracking(0)), situation("b", tracking(1))
+    assert fn(a, b) == pytest.approx(fn(b, a))
+
+
+def test_default_window_matches_ball_dtw() -> None:
+    assert MultiAgentDistance({}).window == BallDTWDistance().window
+
+
+def test_only_ball_weight_reduces_to_ball_only_ranking() -> None:
+    # With every team group switched off, only ball features remain: same ball = 0.
+    ball_only = FeatureWeights(centroids=0, compactness=0, extent=0, defensive_line=0)
+    fn = distance({"a": "Home", "b": "Home"}, weights=ball_only)
+    assert fn(situation("a", tracking(0)), situation("b", tracking(1))) == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"ball": -1.0},
+        {"ball": NAN},
+        dict.fromkeys(["ball", "centroids", "compactness", "extent", "defensive_line"], 0.0),
+    ],
+)
+def test_invalid_weights_rejected(bad) -> None:
+    with pytest.raises(ValueError, match="weights"):
+        FeatureWeights(**bad)
+
+
+def test_unknown_situation_is_an_error() -> None:
+    with pytest.raises(KeyError, match="no possessing team"):
+        distance({})(situation("a", tracking(0)), situation("b", tracking(0)))
+
+
+# --- features ----------------------------------------------------------------------------
+
+
+def test_feature_definitions_on_a_known_shape() -> None:
+    home = np.zeros((1, 11, 2))
+    home[0, 0] = [-50, 0]  # goalkeeper
+    home[0, 1:] = [[x, y] for x in (-10, 10) for y in (-20, -10, 0, 10, 20)]
+    away = np.zeros((1, 11, 2))
+    away[0, 0] = [50, 0]
+    away[0, 1:] = [[x, y] for x in (20, 30) for y in (-5, -2.5, 0, 2.5, 5)]
+    seq = tracking(home=home, away=away, ball=np.array([[1.0, 2.0]]))
+    f = dict(zip(FEATURE_NAMES, team_shape_features(seq, "Home")[0], strict=True))
+
+    assert (f["ball_x"], f["ball_y"]) == (1.0, 2.0)
+    assert (f["att_centroid_x"], f["att_centroid_y"]) == (0.0, 0.0)  # goalkeeper excluded
+    assert (f["def_centroid_x"], f["def_centroid_y"]) == (25.0, 0.0)
+    assert (f["att_width"], f["att_depth"]) == (40.0, 20.0)
+    assert (f["def_width"], f["def_depth"]) == (10.0, 10.0)
+    assert f["def_line_x"] == 30.0  # deepest defending outfield player, not the keeper
+    expected = np.mean([np.hypot(10, y) for y in (-20, -10, 0, 10, 20)])
+    assert f["att_compactness"] == pytest.approx(expected)
+
+
+def test_player_order_does_not_change_features_or_distance() -> None:
+    seq = tracking(0)
+    rng = np.random.default_rng(7)
+    shuffled = TrackingSequence(
+        seq.timestamps,
+        seq.ball,
+        seq.home_players[:, rng.permutation(11)],
+        seq.away_players[:, rng.permutation(11)],
+    )
+    np.testing.assert_allclose(
+        team_shape_features(seq, "Home"), team_shape_features(shuffled, "Home")
+    )
+    other = situation("o", tracking(3))
+    fn = distance({"a": "Home", "b": "Home", "o": "Home"})
+    assert fn(situation("a", seq), other) == pytest.approx(fn(situation("b", shuffled), other))
+
+
+def test_different_team_shapes_give_larger_distances() -> None:
+    rng = np.random.default_rng(1)
+    base = tracking(home=team(rng, -48.0, spread=15.0), away=team(rng, 48.0, spread=15.0))
+    rng = np.random.default_rng(1)
+    narrow = tracking(home=team(rng, -48.0, spread=15.0), away=team(rng, 48.0, spread=3.0))
+    rng = np.random.default_rng(1)
+    very_narrow = tracking(home=team(rng, -48.0, spread=15.0), away=team(rng, 48.0, spread=0.5))
+    fn = distance({"a": "Home", "b": "Home", "c": "Home"})
+    a, b, c = situation("a", base), situation("b", narrow), situation("c", very_narrow)
+    assert 0 < fn(a, b) < fn(a, c)
+    # Ball-only DTW cannot tell these apart: the ball path is identical.
+    assert BallDTWDistance()(a, c) == 0.0
+
+
+def test_possessing_team_decides_attackers_and_defenders() -> None:
+    seq = tracking(0)
+    names = list(FEATURE_NAMES)
+    home_ball, away_ball = team_shape_features(seq, "Home"), team_shape_features(seq, "Away")
+    home_outfield, away_outfield = seq.home_players[:, 1:], seq.away_players[:, 1:]
+    np.testing.assert_allclose(
+        home_ball[:, names.index("att_centroid_x")], home_outfield[..., 0].mean(axis=1)
+    )
+    np.testing.assert_allclose(
+        home_ball[:, names.index("def_centroid_x")], away_outfield[..., 0].mean(axis=1)
+    )
+    # Swapped: the Away players are now treated as the attackers.
+    np.testing.assert_allclose(
+        away_ball[:, names.index("att_centroid_y")],
+        np.delete(seq.away_players, seq.away_players[..., 0].mean(0).argmin(), axis=1)[..., 1].mean(
+            axis=1
+        ),
+    )
+    fn = MultiAgentDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    assert fn(situation("h", seq), situation("w", seq)) > 0
+    with pytest.raises(ValueError, match="possessing_team"):
+        team_shape_features(seq, "home")
+
+
+def test_orientation_normalized_equivalents_have_equal_representations() -> None:
+    first_half = tracking(0)  # Home attacks +x in period 1
+    second_half = TrackingSequence(  # the same play after the teams swap ends
+        first_half.timestamps,
+        -first_half.ball,
+        -first_half.home_players,
+        -first_half.away_players,
+    )
+    directions = {(1, "Home"): 1, (2, "Home"): -1}
+
+    def window(seq, period):
+        possession = Possession("p", "M", period, "Home", seq)
+        segment = PossessionSegment(possession, 1, N, (), "SET PIECE", "BALL OUT")
+        sit = Situation(f"s{period}", "p", "M", period, seq)
+        return normalize_window(SituationWindow(sit, seq, segment, 1, N), directions)
+
+    a, b = window(first_half, 1).situation, window(second_half, 2).situation
+    fn = MultiAgentDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
+    np.testing.assert_allclose(fn.features(a), fn.features(b))
+    assert fn(a, b) == pytest.approx(0.0)
+
+
+# --- missing observations -------------------------------------------------------------------
+
+
+def test_unused_squad_slots_are_ignored() -> None:
+    seq = tracking(0)
+    padded = TrackingSequence(
+        seq.timestamps,
+        seq.ball,
+        np.concatenate([seq.home_players, np.full((N, 3, 2), NAN)], axis=1),
+        seq.away_players,
+    )
+    np.testing.assert_allclose(
+        team_shape_features(seq, "Home"), team_shape_features(padded, "Home")
+    )
+
+
+def test_partly_observed_player_is_rejected() -> None:
+    seq = tracking(0)
+    seq.home_players[5, 3] = NAN
+    with pytest.raises(MissingPlayerObservationError, match="only some frames"):
+        team_shape_features(seq, "Home")
+
+
+def test_too_few_players_is_rejected() -> None:
+    seq = tracking(0)
+    seq.away_players[:, MIN_PLAYERS_PER_TEAM - 1 :] = NAN
+    with pytest.raises(MissingPlayerObservationError, match="Away: 6 observed"):
+        team_shape_features(seq, "Home")
+    seq.away_players[:, MIN_PLAYERS_PER_TEAM - 1] = 0.0  # exactly the minimum is fine
+    team_shape_features(seq, "Home")
+
+
+def test_missing_ball_is_rejected_like_ball_dtw() -> None:
+    seq = tracking(0)
+    seq.ball[3] = NAN
+    with pytest.raises(MissingBallObservationError):
+        distance({"a": "Home", "b": "Home"})(situation("a", seq), situation("b", tracking(1)))
+
+
+def test_unequal_lengths_rejected() -> None:
+    short = tracking(0)
+    short = TrackingSequence(
+        short.timestamps[:10], short.ball[:10], short.home_players[:10], short.away_players[:10]
+    )
+    with pytest.raises(ValueError, match="equal length"):
+        distance({"a": "Home", "b": "Home"})(situation("a", short), situation("b", tracking(1)))
+
+
+# --- real data -------------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
+def test_every_valid_real_situation_meets_completeness() -> None:
+    from dataset_loaders.metrica import load_match
+    from pitch_orientation.attacking_direction import infer_attacking_directions
+    from segmentation.possessions import extract_situations, segment_possessions
+
+    match = load_match(REAL_GAMES / "Sample_Game_1")
+    directions = infer_attacking_directions(match.tracking)
+    windows = [
+        normalize_window(w, directions)
+        for w in extract_situations(segment_possessions(match)).windows
+    ]
+    fn = MultiAgentDistance(
+        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows}
+    )
+    for w in windows:
+        assert np.isfinite(fn.features(w.situation)).all()

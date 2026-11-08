@@ -8,3 +8,7 @@ swapped and compared.
 - `ball_dtw.py`: `BallDTWDistance`, DTW over ball x/y with a Sakoe–Chiba
   window (default 10 frames). Score = cumulative cost / length, i.e. mean
   metres per frame. Rejects missing ball positions.
+- `multi_agent.py`: `MultiAgentDistance`, one DTW over ball + team shape
+  (centroids, compactness, width/depth, defensive line) for attackers and
+  defenders. Needs oriented situations and a `(match_id, situation_id) -> team`
+  lookup for the team in possession. Unitless score; see the module docstring.
