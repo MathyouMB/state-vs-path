@@ -7,6 +7,7 @@ from distance_similarity_functions.ball_dtw import BallDTWDistance, MissingBallO
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.multi_agent import (
     FEATURE_NAMES,
+    FEATURE_SCALES,
     MIN_PLAYERS_PER_TEAM,
     FeatureWeights,
     MissingPlayerObservationError,
@@ -44,30 +45,32 @@ def tracking(seed: int = 0, home=None, away=None, ball=None) -> TrackingSequence
     )
 
 
-def situation(sid: str, seq: TrackingSequence, match: str = "M", period: int = 1) -> Situation:
-    return Situation(sid, f"{sid}-pos", match, period, seq)
+def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
+    return Situation(sid, f"{sid}-pos", "M", period, seq)
 
 
-def distance(teams: dict[str, str], **kwargs) -> MultiAgentDistance:
-    return MultiAgentDistance({("M", sid): t for sid, t in teams.items()}, **kwargs)
+def distance(**kwargs) -> MultiAgentDistance:
+    """Home in possession for every test situation id."""
+    teams = {("M", sid): "Home" for sid in ("a", "b", "c", "o", "s1", "s2")}
+    return MultiAgentDistance(teams, **kwargs)
 
 
 # --- protocol / basics ----------------------------------------------------------------------
 
 
 def test_satisfies_distance_function_protocol() -> None:
-    fn: DistanceFunction = distance({"a": "Home", "b": "Home"})
+    fn: DistanceFunction = distance()
     result = fn(situation("a", tracking(0)), situation("b", tracking(1)))
     assert isinstance(result, float) and result > 0
 
 
 def test_identical_situations_have_zero_distance() -> None:
     seq = tracking(0)
-    assert distance({"a": "Home", "b": "Home"})(situation("a", seq), situation("b", seq)) == 0.0
+    assert distance()(situation("a", seq), situation("b", seq)) == 0.0
 
 
 def test_distance_is_symmetric() -> None:
-    fn = distance({"a": "Home", "b": "Home"})
+    fn = distance()
     a, b = situation("a", tracking(0)), situation("b", tracking(1))
     assert fn(a, b) == pytest.approx(fn(b, a))
 
@@ -79,7 +82,7 @@ def test_default_window_matches_ball_dtw() -> None:
 def test_only_ball_weight_reduces_to_ball_only_ranking() -> None:
     # With every team group switched off, only ball features remain: same ball = 0.
     ball_only = FeatureWeights(centroids=0, compactness=0, extent=0, defensive_line=0)
-    fn = distance({"a": "Home", "b": "Home"}, weights=ball_only)
+    fn = distance(weights=ball_only)
     assert fn(situation("a", tracking(0)), situation("b", tracking(1))) == pytest.approx(0.0)
 
 
@@ -98,7 +101,7 @@ def test_invalid_weights_rejected(bad) -> None:
 
 def test_unknown_situation_is_an_error() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
-        distance({})(situation("a", tracking(0)), situation("b", tracking(0)))
+        MultiAgentDistance({})(situation("a", tracking(0)), situation("b", tracking(0)))
 
 
 # --- features ----------------------------------------------------------------------------
@@ -119,7 +122,7 @@ def test_feature_definitions_on_a_known_shape() -> None:
     assert (f["def_centroid_x"], f["def_centroid_y"]) == (25.0, 0.0)
     assert (f["att_width"], f["att_depth"]) == (40.0, 20.0)
     assert (f["def_width"], f["def_depth"]) == (10.0, 10.0)
-    assert f["def_line_x"] == 30.0  # deepest defending outfield player, not the keeper
+    assert f["def_deepest_outfield_x"] == 30.0  # deepest defending outfield player, not the keeper
     expected = np.mean([np.hypot(10, y) for y in (-20, -10, 0, 10, 20)])
     assert f["att_compactness"] == pytest.approx(expected)
 
@@ -137,7 +140,7 @@ def test_player_order_does_not_change_features_or_distance() -> None:
         team_shape_features(seq, "Home"), team_shape_features(shuffled, "Home")
     )
     other = situation("o", tracking(3))
-    fn = distance({"a": "Home", "b": "Home", "o": "Home"})
+    fn = distance()
     assert fn(situation("a", seq), other) == pytest.approx(fn(situation("b", shuffled), other))
 
 
@@ -148,7 +151,7 @@ def test_different_team_shapes_give_larger_distances() -> None:
     narrow = tracking(home=team(rng, -48.0, spread=15.0), away=team(rng, 48.0, spread=3.0))
     rng = np.random.default_rng(1)
     very_narrow = tracking(home=team(rng, -48.0, spread=15.0), away=team(rng, 48.0, spread=0.5))
-    fn = distance({"a": "Home", "b": "Home", "c": "Home"})
+    fn = distance()
     a, b, c = situation("a", base), situation("b", narrow), situation("c", very_narrow)
     assert 0 < fn(a, b) < fn(a, c)
     # Ball-only DTW cannot tell these apart: the ball path is identical.
@@ -173,7 +176,9 @@ def test_possessing_team_decides_attackers_and_defenders() -> None:
             axis=1
         ),
     )
+    # The distance takes the role assignment from its possessing-team lookup.
     fn = MultiAgentDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    np.testing.assert_allclose(fn.features(situation("w", seq)), away_ball / FEATURE_SCALES)
     assert fn(situation("h", seq), situation("w", seq)) > 0
     with pytest.raises(ValueError, match="possessing_team"):
         team_shape_features(seq, "home")
@@ -196,7 +201,7 @@ def test_orientation_normalized_equivalents_have_equal_representations() -> None
         return normalize_window(SituationWindow(sit, seq, segment, 1, N), directions)
 
     a, b = window(first_half, 1).situation, window(second_half, 2).situation
-    fn = MultiAgentDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
+    fn = distance()
     np.testing.assert_allclose(fn.features(a), fn.features(b))
     assert fn(a, b) == pytest.approx(0.0)
 
@@ -237,7 +242,7 @@ def test_missing_ball_is_rejected_like_ball_dtw() -> None:
     seq = tracking(0)
     seq.ball[3] = NAN
     with pytest.raises(MissingBallObservationError):
-        distance({"a": "Home", "b": "Home"})(situation("a", seq), situation("b", tracking(1)))
+        distance()(situation("a", seq), situation("b", tracking(1)))
 
 
 def test_unequal_lengths_rejected() -> None:
@@ -246,7 +251,7 @@ def test_unequal_lengths_rejected() -> None:
         short.timestamps[:10], short.ball[:10], short.home_players[:10], short.away_players[:10]
     )
     with pytest.raises(ValueError, match="equal length"):
-        distance({"a": "Home", "b": "Home"})(situation("a", short), situation("b", tracking(1)))
+        distance()(situation("a", short), situation("b", tracking(1)))
 
 
 # --- real data -------------------------------------------------------------------------------

@@ -10,5 +10,6 @@ swapped and compared.
   metres per frame. Rejects missing ball positions.
 - `multi_agent.py`: `MultiAgentDistance`, one DTW over ball + team shape
   (centroids, compactness, width/depth, defensive line) for attackers and
-  defenders. Needs oriented situations and a `(match_id, situation_id) -> team`
-  lookup for the team in possession. Unitless score; see the module docstring.
+  defenders. Needs a `(match_id, situation_id) -> team` lookup for the team in
+  possession, and situations oriented first (`pitch_orientation`) so that team
+  attacks +x. Unitless score; see the module docstring.

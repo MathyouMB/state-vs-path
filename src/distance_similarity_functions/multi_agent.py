@@ -1,13 +1,19 @@
 """Multi-agent DTW distance: ball trajectory + team shape under one temporal alignment.
 
-Input convention
-----------------
-Situations must already be in the canonical attacking direction (see
-``pitch_orientation``): the team in possession attacks toward +x. Coordinates are
-centre-origin metres. ``Situation`` does not record which team has the ball, so
-the possessing team ("Home" or "Away") is supplied per situation through
-``possessing_teams``, keyed by ``(match_id, situation_id)``. Attackers and
-defenders come from that, never from home/away labels.
+Input requirements
+------------------
+Canonical attacking direction (required, not checked): every situation must
+already be normalised with ``pitch_orientation.normalize_window`` so that the
+team in possession attacks toward +x, in centre-origin metres. Goalkeepers,
+the defensive line and all positional features are defined relative to that
+direction; raw (unoriented) coordinates give wrong goalkeepers and misleading
+distances without raising an error, because ``Situation`` does not record
+whether it has been oriented.
+
+Possession: ``Situation`` does not record which team has the ball, so the
+possessing team ("Home" or "Away") is supplied per situation through
+``possessing_teams``, keyed by ``(match_id, situation_id)``. That team attacks;
+the other defends. Home/away labels are never used to decide roles.
 
 Per-frame features (all in metres, in the canonical frame)
 ------------------------------------------------------------
@@ -22,9 +28,12 @@ a team's set of positions, so player order and slot identity don't matter.
     att/def_compactness         mean distance of outfield players from their centroid
     att/def_width               outfield y-range (max y - min y)
     att/def_depth               outfield x-range (max x - min x)
-    def_line_x                  x of the deepest defending outfield player (the
-                                last defender, nearest the defenders' goal at +x);
-                                a higher line has a smaller x
+    def_deepest_outfield_x      x of the defending outfield player nearest the
+                                defenders' goal (+x): a simple proxy for how
+                                high the back line sits (smaller x = higher).
+                                Not the offside line, which is set by the
+                                second-last defender counting the goalkeeper
+                                and is also bounded by the ball and halfway line.
 
 Normalisation
 -------------
@@ -92,7 +101,7 @@ FEATURES: dict[str, tuple[float, str]] = {
     "def_width": (PITCH_WIDTH_M, "extent"),
     "att_depth": (PITCH_LENGTH_M, "extent"),
     "def_depth": (PITCH_LENGTH_M, "extent"),
-    "def_line_x": (PITCH_LENGTH_M, "defensive_line"),
+    "def_deepest_outfield_x": (PITCH_LENGTH_M, "defensive_line"),
 }
 FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array([scale for scale, _ in FEATURES.values()])
@@ -153,7 +162,10 @@ def _shape(outfield: NDArray[np.float64]) -> tuple[NDArray[np.float64], ...]:
 
 
 def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
-    """(T, len(FEATURE_NAMES)) raw features in metres; see the module docstring."""
+    """(T, len(FEATURE_NAMES)) raw features in metres.
+
+    `tracking` must be in canonical coordinates (possessing team attacks +x).
+    """
 
     if possessing_team not in (HOME, AWAY):
         raise ValueError(f"possessing_team must be {HOME!r} or {AWAY!r}, got {possessing_team!r}")
@@ -230,8 +242,9 @@ def _dtw(cost: NDArray[np.float64], window: int) -> float:
 class MultiAgentDistance:
     """DistanceFunction: DTW over ball + team-shape features (see module docstring).
 
-    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to "Home" or
-    "Away". It exists only because ``Situation`` does not carry the team in possession.
+    Situations must be in canonical attacking-direction coordinates.
+    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to the team in
+    possession, "Home" or "Away".
     """
 
     possessing_teams: Mapping[tuple[str, str], str] = field(repr=False)
