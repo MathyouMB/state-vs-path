@@ -37,6 +37,7 @@ class PanelSpec:
     window: SituationWindow
     label: str  # e.g. "Query" or "#1"
     distance: float | None = None
+    score_format: str = "DTW {:.2f} m/frame"  # how `distance` is shown in the title
 
 
 def draw_pitch(ax: Axes) -> None:
@@ -107,7 +108,9 @@ def panel_title(spec: PanelSpec) -> str:
     team = spec.window.segment.possession.team_id
     future_s = len(spec.window.continuation.timestamps) * _frame_seconds(spec.window)
     head = (
-        spec.label if spec.distance is None else f"{spec.label}  ·  DTW {spec.distance:.2f} m/frame"
+        spec.label
+        if spec.distance is None
+        else f"{spec.label}  ·  {spec.score_format.format(spec.distance)}"
     )
     return (
         f"{head}\n{situation.id}\n"
@@ -121,21 +124,8 @@ def _frame_seconds(window: SituationWindow) -> float:
     return float(np.median(np.diff(t))) if len(t) > 1 else 0.0
 
 
-def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: str = "") -> Figure:
-    """2x2 figure: the query (top-left) and up to three neighbours, identical axes."""
-
-    if len(neighbours) > 3:
-        raise ValueError(f"at most 3 neighbours fit the 2x2 layout, got {len(neighbours)}")
-    fig = Figure(figsize=(15, 10.5), layout="constrained")
-    axes = fig.subplots(2, 2, sharex=True, sharey=True).ravel()
-    for ax, spec in zip(axes, [query, *neighbours], strict=False):
-        draw_pitch(ax)
-        plot_window(ax, spec.window)
-        ax.set_title(panel_title(spec), fontsize=9.5, loc="left")
-    for ax in axes[1 + len(neighbours) :]:
-        ax.set_visible(False)
-
-    legend = [
+def _legend_handles() -> list[Line2D]:
+    return [
         Line2D(
             [],
             [],
@@ -180,7 +170,66 @@ def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: s
             label="Away players at 5 s",
         ),
     ]
-    fig.legend(handles=legend, loc="outside lower center", ncols=3, frameon=False, fontsize=9)
+
+
+def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: str = "") -> Figure:
+    """2x2 figure: the query (top-left) and up to three neighbours, identical axes."""
+
+    if len(neighbours) > 3:
+        raise ValueError(f"at most 3 neighbours fit the 2x2 layout, got {len(neighbours)}")
+    fig = Figure(figsize=(15, 10.5), layout="constrained")
+    axes = fig.subplots(2, 2, sharex=True, sharey=True).ravel()
+    for ax, spec in zip(axes, [query, *neighbours], strict=False):
+        draw_pitch(ax)
+        plot_window(ax, spec.window)
+        ax.set_title(panel_title(spec), fontsize=9.5, loc="left")
+    for ax in axes[1 + len(neighbours) :]:
+        ax.set_visible(False)
+
+    fig.legend(
+        handles=_legend_handles(), loc="outside lower center", ncols=3, frameon=False, fontsize=9
+    )
+    if title:
+        fig.suptitle(title, fontsize=13)
+    return fig
+
+
+def comparison_figure(
+    query: PanelSpec, rows: Sequence[tuple[str, Sequence[PanelSpec]]], title: str = ""
+) -> Figure:
+    """The query once (left column) and one row of up to three neighbours per method.
+
+    ``rows`` is ``[(method_name, neighbours), ...]``; every panel shares the same axes.
+    """
+
+    if not rows:
+        raise ValueError("need at least one method row")
+    if any(len(neighbours) > 3 for _, neighbours in rows):
+        raise ValueError("at most 3 neighbours per method row")
+    n_rows = len(rows)
+    fig = Figure(figsize=(21, 4.6 * n_rows + 1.2), layout="constrained")
+    grid = fig.add_gridspec(n_rows, 4)
+
+    query_ax = fig.add_subplot(grid[:, 0])
+    draw_pitch(query_ax)
+    plot_window(query_ax, query.window)
+    query_ax.set_title(panel_title(query), fontsize=9.5, loc="left")
+
+    for row, (method, neighbours) in enumerate(rows):
+        for col in range(3):
+            ax = fig.add_subplot(grid[row, col + 1])
+            if col >= len(neighbours):
+                ax.set_visible(False)
+                continue
+            draw_pitch(ax)
+            plot_window(ax, neighbours[col].window)
+            ax.set_title(panel_title(neighbours[col]), fontsize=8.5, loc="left")
+            if col == 0:
+                ax.set_ylabel(method, fontsize=12, fontweight="bold")
+
+    fig.legend(
+        handles=_legend_handles(), loc="outside lower center", ncols=6, frameon=False, fontsize=9
+    )
     if title:
         fig.suptitle(title, fontsize=13)
     return fig

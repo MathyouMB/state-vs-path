@@ -15,3 +15,10 @@ uv run python -B scripts/demo_retrieval.py --query-id Sample_Game_1-P2-0210-pref
 Loads Metrica Games 1 and 2, extracts 5 s situations, rotates each so the team
 in possession attacks →, ranks Game 2 situations by ball DTW against a Game 1
 query, and saves `outputs/demo_retrieval.png`.
+
+Compare all three distance functions on the same query and corpus:
+
+    uv run python -B scripts/compare_retrieval.py
+
+Writes `outputs/compare_retrieval.png`: the query on the left, one row of top-3
+neighbours per method.
