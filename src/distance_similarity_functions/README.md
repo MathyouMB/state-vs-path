@@ -16,4 +16,9 @@ swapped and compared.
 - `interaction.py`: `InteractionAwareDistance`, the multi-agent features plus
   ball-carrier interactions (pressure, teammate support, closing speed) in one
   DTW. Same team lookup and orientation requirement; frames with no confident
-  carrier are marked unassigned, never zero-filled. See the module docstring.
+  carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
+  10 m/s); `carrier_status` weight 0 by default. `original_configuration()`
+  rebuilds the first version. See the module docstring.
+- `interaction_diagnostics.py`: read-only breakdown of an interaction-aware score
+  into per-group contributions along its actual DTW path. Used by
+  `scripts/diagnose_interaction.py`.

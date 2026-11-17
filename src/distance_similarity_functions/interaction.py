@@ -32,11 +32,28 @@ Interaction features per frame (raw units; NaN where undefined)
 All four are distances between players, so they don't depend on player order
 or on pitch orientation.
 
-Normalisation (same principle as multi_agent: divide by the plausible range)
-------------------------------------------------------------------------------
-Distances ÷ 125 m (pitch diagonal, the largest possible player-player
-distance); closing speed ÷ 20 m/s (two players sprinting at ~10 m/s straight
-toward each other).
+Normalisation: local, physically motivated scales (``InteractionScales``)
+------------------------------------------------------------------------
+Each feature is divided by the range over which it is meaningful for the
+ball carrier's local situation, not by the size of the pitch:
+
+    pressure          ÷ 10 m    an opponent more than ~10 m away is not
+                                pressing the carrier; ~2 s for a defender
+                                at ~5 m/s to close.
+    support_nearest,  ÷ 20 m    the range of a short, controlled pass;
+    support_mean3               teammates beyond that are not immediate
+                                support. One shared scale keeps the support
+                                group's RMS meaningful in metres.
+    closing_speed     ÷ 10 m/s  about one player's top sprint speed.
+
+The original scales (``ORIGINAL_SCALES``: 125 m pitch diagonal and 20 m/s)
+measured these local quantities on a whole-pitch scale. A typical frame-pair
+difference then came to about 0.03 for pressure and support, roughly 10x
+smaller than ball (0.31) or centroids (0.18). With the local scales they
+land at a similar size: pressure about 0.39, support about 0.22, closing
+speed about 0.20 (medians over random frame pairs in the Metrica sample
+games). That is a check on magnitudes; the scales were not fitted to the
+data or chosen to produce particular neighbours.
 
 Distance
 --------
@@ -46,24 +63,31 @@ multi_agent, over these groups:
     multi-agent:  ball, centroids, compactness, extent, defensive_line
     interaction:  pressure, support, closing_speed, carrier_status
 
-``carrier_status`` is 1 for assigned frames and 0 for unassigned ones, so its
-cost is 1 when exactly one of the two frames has a carrier, else 0. A group
-whose value is undefined in either frame (unassigned frame, or the first k
-frames for closing speed) is dropped from that frame pair's mean, and the
-remaining weights are renormalised:
+Carrier availability acts as a **validity mask**. A group whose value is
+undefined in either frame (unassigned frame, or the first k frames for closing
+speed) is dropped from that frame pair's mean, and the remaining weights are
+renormalised; nothing is set to zero:
 
     cost(i, j) = sum_g w_g m_g(i,j) rms_g(i,j) / sum_g w_g m_g(i,j)
 
-where m_g(i,j) = 1 if group g is defined in both frames. The multi-agent and
-carrier_status groups are always defined, so the denominator is never zero.
+where m_g(i,j) = 1 if group g is defined in both frames. The multi-agent
+groups are always defined, so the denominator is never zero.
+
+``carrier_status`` (1 for assigned frames, 0 otherwise; cost 1 when exactly
+one of the two frames has a carrier) is an optional extra group with default
+weight 0. The diagnostics showed that at weight 1 it outweighed every graded
+interaction feature: it rewarded matching *when* a carrier exists rather than
+*what* the carrier faces. It is kept for ablation.
 One DTW alignment runs over this combined cost (Sakoe-Chiba band, default
 10 frames, same as BallDTWDistance). Score = C / n, unitless.
 
 A situation with no assigned frames is still comparable: its interaction
-groups simply never contribute, apart from carrier_status. (In the Metrica
-sample games every valid situation has assigned frames at 2 m.)
+groups simply never contribute. (In the Metrica sample games every valid
+situation has assigned frames at 2 m.)
 
-Default weights: every group 1.0. These are provisional and untuned.
+Default weights: every group 1.0 except carrier_status 0.0. These are
+provisional and untuned. ``original_configuration`` rebuilds the first
+version (pitch scales, carrier_status 1.0) for comparison.
 """
 
 from __future__ import annotations
@@ -95,15 +119,36 @@ SUPPORT_TEAMMATES = 3
 PITCH_DIAGONAL_M = float(np.hypot(105.0, 68.0))
 MAX_RELATIVE_SPEED_MS = 20.0
 
-# name -> (normalisation scale, group)
-INTERACTION_FEATURES: dict[str, tuple[float, str]] = {
-    "pressure": (PITCH_DIAGONAL_M, "pressure"),
-    "support_nearest": (PITCH_DIAGONAL_M, "support"),
-    "support_mean3": (PITCH_DIAGONAL_M, "support"),
-    "closing_speed": (MAX_RELATIVE_SPEED_MS, "closing_speed"),
+# name -> group
+INTERACTION_FEATURES: dict[str, str] = {
+    "pressure": "pressure",
+    "support_nearest": "support",
+    "support_mean3": "support",
+    "closing_speed": "closing_speed",
 }
 INTERACTION_FEATURE_NAMES = tuple(INTERACTION_FEATURES)
-INTERACTION_SCALES = np.array([scale for scale, _ in INTERACTION_FEATURES.values()])
+
+
+@dataclass(frozen=True)
+class InteractionScales:
+    """Normalisation divisors (see module docstring for the reasoning)."""
+
+    pressure_m: float = 10.0
+    support_m: float = 20.0
+    closing_speed_ms: float = 10.0
+
+    def __post_init__(self) -> None:
+        for f in fields(self):
+            v = getattr(self, f.name)
+            if not (np.isfinite(v) and v > 0):
+                raise ValueError(f"scale {f.name} must be finite and > 0, got {v!r}")
+
+    def as_array(self) -> NDArray[np.float64]:
+        """Divisors in INTERACTION_FEATURE_NAMES order."""
+        return np.array([self.pressure_m, self.support_m, self.support_m, self.closing_speed_ms])
+
+
+ORIGINAL_SCALES = InteractionScales(PITCH_DIAGONAL_M, PITCH_DIAGONAL_M, MAX_RELATIVE_SPEED_MS)
 
 
 @dataclass(frozen=True)
@@ -113,7 +158,7 @@ class InteractionWeights:
     pressure: float = 1.0
     support: float = 1.0
     closing_speed: float = 1.0
-    carrier_status: float = 1.0
+    carrier_status: float = 0.0  # optional; see module docstring
 
     def __post_init__(self) -> None:
         values = [getattr(self, f.name) for f in fields(self)]
@@ -189,15 +234,15 @@ def interaction_features(
 # --- distance -------------------------------------------------------------------------------
 
 
-def _group_columns(features: Mapping[str, tuple[float, str]]) -> dict[str, list[int]]:
+def _group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
     groups: dict[str, list[int]] = {}
-    for i, (_, group) in enumerate(features.values()):
+    for i, group in enumerate(groups_in_order):
         groups.setdefault(group, []).append(i)
     return groups
 
 
-SHAPE_GROUPS = _group_columns(FEATURES)
-INTERACTION_GROUPS = _group_columns(INTERACTION_FEATURES)
+SHAPE_GROUPS = _group_columns([group for _, group in FEATURES.values()])
+INTERACTION_GROUPS = _group_columns(list(INTERACTION_FEATURES.values()))
 
 
 def _rms(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -223,6 +268,7 @@ class InteractionAwareDistance:
     window: int = DEFAULT_WINDOW_FRAMES
     shape_weights: FeatureWeights = field(default_factory=FeatureWeights)
     interaction_weights: InteractionWeights = InteractionWeights()
+    scales: InteractionScales = InteractionScales()
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
 
@@ -251,7 +297,7 @@ class InteractionAwareDistance:
         inter = self.features(situation)
         return _Representation(
             shape=normalize_features(team_shape_features(situation.tracking, team)),
-            interaction=inter.values / INTERACTION_SCALES,
+            interaction=inter.values / self.scales.as_array(),
             assigned=inter.assigned,
         )
 
@@ -284,3 +330,16 @@ class InteractionAwareDistance:
                 f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
             )
         return _dtw(self.frame_costs(ra, rb), self.window)
+
+
+ORIGINAL_WEIGHTS = InteractionWeights(carrier_status=1.0)
+
+
+def original_configuration(
+    possessing_teams: Mapping[tuple[str, str], str],
+) -> InteractionAwareDistance:
+    """The first version: pitch-scale normalisation and carrier_status weight 1.0."""
+
+    return InteractionAwareDistance(
+        possessing_teams, interaction_weights=ORIGINAL_WEIGHTS, scales=ORIGINAL_SCALES
+    )

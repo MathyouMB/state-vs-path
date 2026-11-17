@@ -6,9 +6,13 @@ import pytest
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import (
     INTERACTION_FEATURE_NAMES,
+    ORIGINAL_SCALES,
+    ORIGINAL_WEIGHTS,
     InteractionAwareDistance,
+    InteractionScales,
     InteractionWeights,
     interaction_features,
+    original_configuration,
 )
 from distance_similarity_functions.multi_agent import (
     MissingPlayerObservationError,
@@ -151,13 +155,35 @@ def test_unassigned_frames_compare_consistently() -> None:
     ball = np.zeros((10, 2))
     ball[3:6] = [10.0, 10.0]
     uncertain = situation("a", scene(ball=ball))
-    fn = distance()
-    assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
     certain = situation("b", scene())
-    d = fn(uncertain, certain)
-    assert np.isfinite(d) and d > 0  # carrier present vs absent is a real difference
-    no_status = distance(interaction_weights=InteractionWeights(carrier_status=0.0))
-    assert no_status(uncertain, certain) < d
+    for fn in (distance(), distance(interaction_weights=ORIGINAL_WEIGHTS)):
+        assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
+        assert np.isfinite(fn(uncertain, certain)) and fn(uncertain, certain) > 0
+    # Opt-in carrier_status adds a cost for carrier present vs absent.
+    with_status = distance(interaction_weights=ORIGINAL_WEIGHTS)
+    assert with_status(uncertain, certain) > distance()(uncertain, certain)
+
+
+def test_default_ignores_carrier_status_and_uses_it_only_as_a_mask() -> None:
+    assert InteractionWeights().carrier_status == 0.0
+    ball = np.zeros((10, 2))
+    ball[3:6] = [10.0, 10.0]
+    fn = distance(window=0)
+    a = fn.representation(situation("a", scene(ball=ball)))
+    closer_support = HOME.copy()
+    closer_support[2] = [1.5, 0]  # nearest teammate 1 m instead of 3 m
+    b = fn.representation(situation("b", scene(home=closer_support)))
+    costs = fn.frame_costs(a, b)
+    teams = {("M", "a"): "Home", ("M", "b"): "Home"}
+    shape_only = InteractionAwareDistance(
+        teams, window=0, interaction_weights=InteractionWeights(0, 0, 0, 0)
+    )
+    shape_costs = shape_only.frame_costs(a, b)
+    # Where one side has no carrier, interaction groups drop out: shape-only cost.
+    np.testing.assert_allclose(costs[3:6], shape_costs[3:6])
+    # Where both have a carrier, interaction groups take part.
+    both = np.ix_([6, 7, 8, 9], [6, 7, 8, 9])
+    assert not np.allclose(costs[both], shape_costs[both])
 
 
 def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
@@ -323,3 +349,39 @@ def test_real_situations_have_finite_distances() -> None:
         assert f.assigned.any()
         assert np.isnan(f.values[~f.assigned]).all()
         assert np.isfinite(fn(w.situation, windows[0].situation))
+
+
+# --- normalisation scales --------------------------------------------------------------------
+
+
+def test_default_scales_are_local_and_original_scales_are_pitch_wide() -> None:
+    scales = InteractionScales()
+    assert (scales.pressure_m, scales.support_m, scales.closing_speed_ms) == (10.0, 20.0, 10.0)
+    np.testing.assert_array_equal(scales.as_array(), [10.0, 20.0, 20.0, 10.0])
+    np.testing.assert_allclose(
+        ORIGINAL_SCALES.as_array(), [125.10, 125.10, 125.10, 20.0], atol=0.01
+    )
+
+
+def test_representation_divides_raw_features_by_scales() -> None:
+    seq = scene(away=approaching_defender(10, 0.1))
+    raw = interaction_features(seq, "Home").values
+    for scales in (InteractionScales(), ORIGINAL_SCALES, InteractionScales(1.0, 2.0, 4.0)):
+        rep = distance(scales=scales).representation(situation("a", seq))
+        np.testing.assert_allclose(rep.interaction, raw / scales.as_array())
+    # Hand check, default scales: pressure 10 m / 10 m, support 3 m and 4 m / 20 m.
+    rep = distance().representation(situation("a", seq))
+    np.testing.assert_allclose(rep.interaction[0, :3], [1.0, 0.15, 0.2], atol=1e-9)
+    np.testing.assert_allclose(rep.interaction[5:, 3], 0.25)  # 2.5 m/s / 10 m/s
+
+
+@pytest.mark.parametrize("bad", [{"pressure_m": 0}, {"support_m": -1}, {"closing_speed_ms": NAN}])
+def test_invalid_scales_rejected(bad) -> None:
+    with pytest.raises(ValueError, match="scale"):
+        InteractionScales(**bad)
+
+
+def test_original_configuration_reproduces_first_version() -> None:
+    fn = original_configuration({("M", "a"): "Home"})
+    assert fn.scales == ORIGINAL_SCALES
+    assert fn.interaction_weights == InteractionWeights(1.0, 1.0, 1.0, 1.0)
