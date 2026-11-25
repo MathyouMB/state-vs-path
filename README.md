@@ -1,4 +1,8 @@
-# P4A
+<p align="center">
+  <img src="assets/logo.svg" alt="P4A logo" width="128">
+</p>
+
+<h1 align="center">P4A</h1>
 
 ## Getting the data
 
