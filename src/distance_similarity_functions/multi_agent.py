@@ -205,13 +205,16 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
 
 
 def normalize_features(features: NDArray[np.float64]) -> NDArray[np.float64]:
-    return features / FEATURE_SCALES
+    normalized: NDArray[np.float64] = features / FEATURE_SCALES
+    return normalized
 
 
 # --- distance -------------------------------------------------------------------------------
 
 
-def _frame_costs(a: NDArray[np.float64], b: NDArray[np.float64], weights: FeatureWeights):
+def _frame_costs(
+    a: NDArray[np.float64], b: NDArray[np.float64], weights: FeatureWeights
+) -> NDArray[np.float64]:
     """(n, n) weighted mean over groups of per-group RMS differences."""
 
     groups = [g for _, g in FEATURES.values()]

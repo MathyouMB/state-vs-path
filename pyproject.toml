@@ -40,23 +40,128 @@ select = [
     "C4",      # comprehensions
     "PTH",     # prefer pathlib
     "RUF",     # ruff-specific
+    # --- guardrails aimed at agent-written code ---
+    "PGH",     # no blanket `# type: ignore` / `# noqa`: suppressions must name the rule
+    "BLE",     # no blind `except Exception`
+    "S110",    # no `try: ... except: pass`
+    "S112",    # no `try: ... except: continue`
+    "S102",    # no exec()
+    "S307",    # no eval()
+    "T10",     # no leftover debugger breakpoints
+    "ERA",     # no commented-out code
+    "ARG",     # no unused arguments
+    "TID",     # banned imports (see flake8-tidy-imports below)
+    "N",       # pep8 naming
+    "PIE", "PERF", "RET", "ISC", "ICN", "FURB",
+    "C90",     # cyclomatic complexity
+    "PLE", "PLW",  # pylint errors and warnings
 ]
 ignore = [
     "E501",    # line length is handled by the formatter; long text strings are fine
     "RUF001",  # allow unicode like '–' and '×' in strings (used in human-readable output)
     "RUF002",
     "RUF003",
+    "FURB192", # sorted(...)[0] raises IndexError on empty input, min() raises ValueError; keep explicit
 ]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pickle".msg = "Do not introduce pickle; use JSON, CSV, or numpy .npy/.npz files."
+"os.system".msg = "Use subprocess.run with a list of arguments."
+"shutil.rmtree".msg = "Deleting directory trees is not allowed in this codebase."
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/*" = ["E402"]  # scripts put src/ on sys.path before importing
+"tests/*" = ["ARG"]     # test helpers and fixtures often take arguments they ignore
 
 [tool.ruff.format]
 quote-style = "double"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = ["src", "scripts"]
+files = ["src", "scripts"]
+explicit_package_bases = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+strict_equality = true
+enable_error_code = ["ignore-without-code", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+# Scripts are thin CLI drivers; library code in src/ is held to the full standard.
+module = ["demo_retrieval", "compare_retrieval", "diagnose_interaction", "inspect_datasets", "segment_possessions"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+[tool.importlinter]
+include_external_packages = true
+root_packages = [
+    "soccer_situation_domain",
+    "dataset_loaders",
+    "segmentation",
+    "pitch_orientation",
+    "visualization",
+    "distance_similarity_functions",
+    "nearest_neighbor_retrieval_algorithms",
+    "data_inspection",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain model depends on nothing else in the project"
+type = "forbidden"
+source_modules = ["soccer_situation_domain"]
+forbidden_modules = [
+    "dataset_loaders",
+    "segmentation",
+    "pitch_orientation",
+    "visualization",
+    "distance_similarity_functions",
+    "nearest_neighbor_retrieval_algorithms",
+    "data_inspection",
+]
+
+[[tool.importlinter.contracts]]
+name = "Pipeline layers only depend downward"
+type = "layers"
+layers = [
+    "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
+    "segmentation | distance_similarity_functions",
+    "dataset_loaders",
+    "soccer_situation_domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Data inspection stays standalone (stdlib only, no project imports)"
+type = "forbidden"
+source_modules = ["data_inspection"]
+forbidden_modules = [
+    "soccer_situation_domain",
+    "dataset_loaders",
+    "segmentation",
+    "pitch_orientation",
+    "visualization",
+    "distance_similarity_functions",
+    "nearest_neighbor_retrieval_algorithms",
+    "numpy",
+    "matplotlib",
 ]
 
 [tool.pytest.ini_options]

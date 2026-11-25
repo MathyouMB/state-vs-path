@@ -1,0 +1,52 @@
+# Rules for coding agents
+
+These rules apply to every AI agent working in this repository (Claude Code, Codex, Cursor, …).
+Several are enforced mechanically; the rest are expected.
+
+## The quality gate
+
+```bash
+scripts/check.sh          # ruff format, ruff lint, mypy, import contracts, pytest
+scripts/check.sh --fast   # same, without the test suite
+```
+
+Work is not finished until `scripts/check.sh` passes. The same script runs in the git
+pre-commit hook and in CI (`.github/workflows/check.yml`).
+
+## Never
+
+- **Weaken a check to make code pass.** No new `# noqa`, `# type: ignore`, `# pragma: no cover`,
+  `# fmt: off`, `pytest.mark.skip`/`xfail`, and no edits to the `[tool.ruff]`, `[tool.mypy]`,
+  `[tool.importlinter]` or `[tool.pytest]` sections of `pyproject.toml`. If you think a rule is
+  wrong, stop and ask the user.
+- **Delete or rewrite a test so it passes.** If a test fails, fix the code, or explain to the user
+  why the test is wrong.
+- **Touch `data/raw/`.** It is ~71 GB of source data and read-only. Write outputs to `outputs/`.
+- **Edit `uv.lock` by hand or use `pip install`.** Use `uv add <pkg>` / `uv add --dev <pkg>`.
+- **Run destructive git:** `push --force`, `reset --hard`, `clean -f`, `checkout -- .`,
+  `branch -D`, `stash drop`, history rewrites, or `--no-verify`. Do not push to `master`;
+  use a branch and a PR.
+- **Edit the guardrails:** `.claude/`, `.githooks/`, `.github/workflows/`, `scripts/check.sh`.
+- Run `rm -r`/`rm -rf`, `find -delete`, `sudo`, or upload to Hugging Face.
+
+## Architecture
+
+Packages live in `src/` and may only import downward (enforced by import-linter):
+
+```
+visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms
+segmentation  | distance_similarity_functions
+dataset_loaders
+soccer_situation_domain        <- depends on nothing in the project
+```
+
+`data_inspection` is standalone: standard library only, no project imports, no numpy/matplotlib.
+If a change seems to need an upward import, move the shared piece down a layer instead.
+
+## Code standards
+
+- Python 3.13+. Fully type-annotate everything in `src/` (mypy enforces it).
+- Keep changes small and focused; do not reformat or refactor code unrelated to the task.
+- New behaviour comes with tests under `tests/<package>/`, mirroring `src/`.
+- Each package has a `README.md`; update it when you change what the package does.
+- Prefer sibling-relative imports inside a package (`from .base import X`); never `from ..`.
