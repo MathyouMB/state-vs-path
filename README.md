@@ -4,6 +4,17 @@
 
 <h1 align="center">P4A</h1>
 
+## Development
+
+```bash
+uv sync                               # install dependencies, including dev tools
+git config core.hooksPath .githooks   # run the quality gate before every commit
+scripts/check.sh                      # ruff, mypy, import contracts, tests
+```
+
+Rules for AI coding agents, and the guardrails that enforce them, are in
+[AGENTS.md](AGENTS.md).
+
 ## Getting the data
 
 The raw datasets are not in Git (`data/raw/` is ignored). They are stored in a

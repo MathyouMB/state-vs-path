@@ -22,7 +22,7 @@ def main() -> int:
     print(
         f"Situation = first {PREFIX_SECONDS:g} s ({prefix_frames} frames @ 25 Hz) of a possession\n"
     )
-    rows = []
+    rows: list[tuple[str, int, int, int]] = []
     for game in GAMES:
         match = load_match(GAMES_DIR / game)
         segments = segment_possessions(match)
@@ -42,8 +42,10 @@ def main() -> int:
     print(f"{'Game':<15} {'Possessions':>11} {'Eligible':>9} {'Valid 5s':>9}")
     for game, total, eligible, valid in rows:
         print(f"{game:<15} {total:>11} {eligible:>9} {valid:>9}")
-    totals = [sum(r[i] for r in rows) for i in (1, 2, 3)]
-    print(f"{'Total':<15} {totals[0]:>11} {totals[1]:>9} {totals[2]:>9}")
+    total = sum(r[1] for r in rows)
+    eligible = sum(r[2] for r in rows)
+    valid = sum(r[3] for r in rows)
+    print(f"{'Total':<15} {total:>11} {eligible:>9} {valid:>9}")
     return 0
 
 

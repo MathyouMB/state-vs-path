@@ -34,6 +34,7 @@ from pathlib import Path
 
 from dataset_loaders.metrica import FRAME_SECONDS, MetricaMatch, load_match
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.base import DistanceFunction
 from nearest_neighbor_retrieval_algorithms.base import SearchResult
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
@@ -120,7 +121,7 @@ def select(
 
 
 def retrieve(
-    query: SituationWindow, corpus: list[SituationWindow], distance: BallDTWDistance
+    query: SituationWindow, corpus: list[SituationWindow], distance: DistanceFunction
 ) -> list[SearchResult]:
     return BruteForceRetriever().search(
         query.situation, [w.situation for w in corpus], distance, k=K

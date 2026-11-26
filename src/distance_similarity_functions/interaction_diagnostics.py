@@ -20,6 +20,8 @@ two-feature support group.
 
 from __future__ import annotations
 
+import functools
+import operator
 from dataclasses import dataclass
 
 import numpy as np
@@ -120,7 +122,7 @@ def explain(fn: InteractionAwareDistance, a: Situation, b: Situation) -> Explana
     """Decompose ``fn(a, b)`` into group contributions along its own DTW path."""
 
     terms = group_terms(fn, a, b)
-    total = sum(terms.values())
+    total = functools.reduce(operator.add, terms.values())
     score, path = dtw_path(total, fn.window)
     rows, cols = np.array(path).T
     n = len(total)

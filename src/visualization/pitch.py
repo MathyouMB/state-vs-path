@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -44,7 +45,7 @@ def draw_pitch(ax: Axes) -> None:
     """Draw pitch markings and fix limits/aspect so every panel is identical."""
 
     half_l, half_w = PITCH_LENGTH / 2, PITCH_WIDTH / 2
-    style = {"color": LINE_COLOUR, "linewidth": 1.0, "fill": False, "zorder": 1}
+    style: dict[str, Any] = {"color": LINE_COLOUR, "linewidth": 1.0, "fill": False, "zorder": 1}
     ax.set_facecolor(PITCH_COLOUR)
     ax.add_patch(Rectangle((-half_l, -half_w), PITCH_LENGTH, PITCH_WIDTH, **style))
     ax.plot([0, 0], [-half_w, half_w], color=LINE_COLOUR, linewidth=1.0, zorder=1)

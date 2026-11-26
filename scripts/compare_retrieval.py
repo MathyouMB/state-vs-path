@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import demo_retrieval as demo
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from visualization.pitch import PanelSpec, comparison_figure
@@ -37,7 +38,7 @@ SCORE_FORMATS = {
 }
 
 
-def distances(teams: dict[tuple[str, str], str]) -> dict[str, object]:
+def distances(teams: dict[tuple[str, str], str]) -> dict[str, DistanceFunction]:
     return {
         "Ball-only": BallDTWDistance(),
         "Multi-agent": MultiAgentDistance(teams),
