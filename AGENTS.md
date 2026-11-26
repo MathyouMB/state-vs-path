@@ -3,6 +3,13 @@
 These rules apply to every AI agent working in this repository (Claude Code, Codex, Cursor, …).
 Several are enforced mechanically; the rest are expected.
 
+## Project decisions
+
+Read [`docs/decisions.md`](docs/decisions.md) before you work on the corpus, the experiments or
+the paper. It records what has been agreed (for example, which datasets are in the corpus) and
+the questions that are still open. Follow it, do not act on an open question without asking,
+and add a new decision there once the user settles it.
+
 ## The quality gate
 
 ```bash
