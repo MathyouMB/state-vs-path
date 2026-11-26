@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COMP 5118 - Trends in Big Data Management</title>
+    <meta name="description" content="Course page for COMP 5118, Fall 2026, at Carleton University.">
+    <meta name="author" content="Ahmed El-Roby">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="images/carleton-u-logo.jpg">
+
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Fall 2026 palette: deep teal and pine */
+        :root {
+            --primary-color: #0f766e;  /* Deep teal: links and accents */
+            --primary-hover: #0b5b55;
+            --deep-color:    #103f3c;  /* Pine: table headers, footer */
+            --dark-color:    #12312f;
+            --light-bg:      #f3f8f7;
+            --text-color:    #33413f;
+            --heading-color: #123b38;
+            --white-color:   #ffffff;
+            --border-color:  #dde9e7;
+            --soft-accent:   #e7f4f1;  /* Callout background */
+            --muted-color:   #78908d;
+        }
+
+        html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+        body { font-family: 'Lato', sans-serif; line-height: 1.7; color: var(--text-color); background-color: var(--white-color); margin: 0; padding-top: 70px; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        section { padding: 80px 0; overflow: hidden; }
+        section:nth-of-type(odd) { background-color: var(--light-bg); }
+        h1, h2, h3, h4 { font-family: 'Montserrat', sans-serif; font-weight: 700; color: var(--heading-color); }
+        h2 { font-size: 2.5em; text-align: center; margin-bottom: 50px; }
+        h2 .section-icon { display: block; font-size: 0.7em; color: var(--primary-color); margin-bottom: 10px; }
+        h3 { font-size: 1.8em; color: var(--primary-color); margin-bottom: 25px; padding-bottom: 10px; border-bottom: 2px solid var(--border-color); }
+        h4 { font-size: 1.3em; margin-top: 30px; margin-bottom: 15px; }
+        a { color: var(--primary-color); text-decoration: none; transition: color 0.3s ease; }
+        a:hover { color: var(--primary-hover); text-decoration: underline; }
+        a:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; border-radius: 2px; }
+
+        /* Header & Navigation */
+        .site-header { background-color: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgba(16, 63, 60, 0.12); border-bottom: 3px solid var(--primary-color); position: fixed; top: 0; left: 0; width: 100%; z-index: 1000; height: 70px; }
+        .site-header .container { display: flex; justify-content: space-between; align-items: center; height: 100%; }
+        .logo { font-size: 1.4em; font-family: 'Montserrat', sans-serif; font-weight: 700; color: var(--heading-color); }
+        .main-nav ul { margin: 0; padding: 0; list-style: none; display: flex; }
+        .main-nav li { margin-left: 30px; }
+        .main-nav a { font-weight: 700; font-size: 0.9em; text-transform: uppercase; letter-spacing: 0.5px; color: var(--deep-color); }
+        .main-nav a:hover { color: var(--primary-color); text-decoration: none; }
+
+        /* Hero Section with Logo */
+        #home { background-color: var(--white-color); padding: 60px 0; display: flex; align-items: center; min-height: 70vh; }
+        .hero-grid { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 50px; }
+        .hero-image img { max-width: 100%; height: auto; }
+        .hero-text h1 { font-size: 3.2em; line-height: 1.2; margin-bottom: 10px; color: var(--dark-color); }
+        .hero-text .subtitle { font-size: 1.6em; font-family: 'Lato', sans-serif; color: var(--text-color); margin-bottom: 5px; }
+
+        /* Overview Section */
+        .overview-grid { display: grid; grid-template-columns: 300px 1fr; gap: 40px; }
+        .info-box { background: var(--white-color); padding: 25px; border-radius: 8px; border-left: 5px solid var(--primary-color); box-shadow: 0 4px 20px rgba(16, 63, 60, 0.08); }
+        .info-box h3 { font-size: 1.5em; margin-top: 0; border: none; padding-bottom: 0; color: var(--heading-color); }
+        .info-box p { margin: 0 0 15px 0; line-height: 1.6; }
+        .info-box i { color: var(--primary-color); width: 25px; }
+
+        /* Topic pills */
+        .topic-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+        .topic-list li { background: var(--soft-accent); color: var(--heading-color); border: 1px solid var(--border-color); border-radius: 999px; padding: 6px 16px; font-size: 0.95em; }
+
+        /* Card Layout */
+        .card { background-color: var(--white-color); border-radius: 8px; padding: 30px; box-shadow: 0 4px 20px rgba(16, 63, 60, 0.08); margin-bottom: 30px; }
+        .grade-breakdown { list-style: none; padding: 0; font-size: 1.1em; }
+        .grade-breakdown li { padding: 10px 0; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; }
+        .grade-breakdown li:last-child { border-bottom: none; }
+        .grade-breakdown span { font-weight: bold; color: var(--primary-color); }
+        blockquote { background: var(--soft-accent); border-left: 5px solid var(--primary-color); margin: 20px 0; padding: 15px 20px; font-style: normal; }
+        .policy-warning { background: #fdf1f0; border-left: 5px solid #b42318; border-radius: 4px; margin: 20px 0; padding: 12px 20px; }
+        .policy-warning p { margin: 6px 0; }
+        .policy-warning i { color: #b42318; margin-right: 8px; }
+
+        /* Call-to-action button */
+        .cta-button { display: inline-block; background-color: var(--primary-color); color: var(--white-color); padding: 12px 26px; border-radius: 6px; font-weight: 700; margin-top: 10px; }
+        .cta-button:hover { background-color: var(--primary-hover); color: var(--white-color); text-decoration: none; }
+        .cta-button i { margin-right: 8px; }
+
+        /* Deadline strip */
+        .deadline-strip { display: flex; flex-wrap: wrap; gap: 20px; margin: 25px 0 5px 0; }
+        .deadline { flex: 1 1 220px; background: var(--soft-accent); border-top: 4px solid var(--primary-color); border-radius: 6px; padding: 18px 20px; }
+        .deadline .label { display: block; font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; color: var(--muted-color); font-weight: 700; }
+        .deadline .date { display: block; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 1.25em; color: var(--heading-color); }
+
+        /* Tables */
+        .schedule-table-wrapper { overflow-x: auto; }
+        .schedule-table { border-collapse: collapse; width: 100%; margin-top: 20px; font-size: 0.95em; background: var(--white-color); }
+        .schedule-table th, .schedule-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+        .schedule-table th { background-color: var(--deep-color); color: var(--white-color); font-family: 'Montserrat', sans-serif; }
+        .schedule-table tr:nth-child(even) { background-color: var(--light-bg); }
+        .schedule-table tr:hover { background-color: var(--soft-accent); }
+        .schedule-table ol { padding-left: 20px; margin: 0; }
+        .schedule-table li { margin-bottom: 8px; }
+        .topic-cell { font-weight: 700; color: var(--heading-color); }
+        .tba { color: var(--muted-color); font-style: italic; }
+        .no-class td { background-color: #eef2f1 !important; color: var(--muted-color); font-style: italic; }
+        .deadline-row td { background-color: var(--soft-accent) !important; }
+        .deadline-note { color: var(--primary-color); font-weight: 700; }
+        .deadline-note i { margin-right: 8px; }
+        .no-class-note { color: var(--muted-color); font-style: italic; }
+
+        /* Project stage table */
+        .project-table { border-collapse: collapse; width: 100%; margin-top: 15px; font-size: 0.95em; }
+        .project-table th, .project-table td { padding: 14px; text-align: left; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+        .project-table th { background-color: var(--deep-color); color: var(--white-color); font-family: 'Montserrat', sans-serif; }
+        .project-table tr:nth-child(even) { background-color: var(--light-bg); }
+        .project-id { font-family: 'Montserrat', sans-serif; font-weight: 700; color: var(--primary-color); white-space: nowrap; }
+
+        /* Footer */
+        .site-footer { background-color: var(--deep-color); color: rgba(255, 255, 255, 0.75); text-align: center; padding: 30px 0; }
+        .site-footer a { color: var(--white-color); }
+
+        /* Animation & Responsive */
+        .fade-in { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
+        .fade-in.is-visible { opacity: 1; transform: translateY(0); }
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .fade-in { opacity: 1; transform: none; transition: none; }
+        }
+
+        @media (max-width: 992px) {
+            .overview-grid { grid-template-columns: 1fr; }
+            .info-box { margin-bottom: 30px; }
+        }
+        @media (max-width: 768px) {
+            body { padding-top: 60px; }
+            .site-header { height: 60px; }
+            .main-nav { display: none; }
+            .logo { text-align: center; width: 100%; }
+            .hero-grid { grid-template-columns: 1fr; text-align: center; }
+            .hero-image { order: -1; max-width: 300px; margin: 0 auto 30px; }
+            .hero-text h1 { font-size: 2.5em; }
+            h2 { font-size: 2em; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="container">
+            <div class="logo">COMP 5118</div>
+            <nav class="main-nav">
+                <ul>
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#overview">Overview</a></li>
+                    <li><a href="#grading">Grading</a></li>
+                    <li><a href="#papers">Papers</a></li>
+                    <li><a href="#schedule">Schedule</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- Home Section -->
+        <section id="home">
+            <div class="container">
+                <div class="hero-grid">
+                    <div class="hero-image">
+                        <img src="images/logo.png" alt="COMP 5118 - Trends in Big Data Management Logo">
+                    </div>
+                    <div class="hero-text">
+                        <h1>COMP 5118</h1>
+                        <p class="subtitle">Fall 2026</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Overview Section -->
+        <section id="overview">
+            <div class="container">
+                <h2 class="fade-in"><span class="section-icon"><i class="fas fa-info-circle"></i></span>Course Overview</h2>
+                <div class="overview-grid fade-in">
+                    <aside class="info-box">
+                        <h3>Quick Info</h3>
+                        <p><i class="fas fa-calendar-alt"></i><b>Time:</b> Monday, 11:35 AM - 2:25 PM</p>
+                        <p><i class="fas fa-map-marker-alt"></i><b>Location:</b> NI 3040</p>
+                        <p><i class="fas fa-video"></i><b>Virtual Class:</b> <a href="https://carleton-ca.zoom.us/j/94194965941" target="_blank" rel="noopener">Zoom Link</a> (if needed)</p>
+                        <hr style="border: 1px solid var(--border-color); margin: 20px 0;">
+                        <h3>Instructor</h3>
+                        <p><i class="fas fa-user"></i>Dr. Ahmed El-Roby</p>
+                        <p><i class="fas fa-building"></i>Herzberg 5433</p>
+                        <p><i class="fas fa-envelope"></i><a href="mailto:ahmed.elroby@carleton.ca">ahmed.elroby@carleton.ca</a></p>
+                        <hr style="border: 1px solid var(--border-color); margin: 20px 0;">
+                        <p><i class="fas fa-comment-dots"></i><a href="https://forms.gle/1TLExefokY2DqW7t8" target="_blank" rel="noopener">Anonymous Feedback Form</a></p>
+                    </aside>
+                    <div class="course-description">
+                        <p><b>Welcome to COMP 5118!</b> This is a graduate-level course for students at Carleton University and the University of Ottawa. Each year, we focus on cutting-edge research topics in the general field of data management. These topics change from one offering to another depending on what's new and hot.</p>
+                        <p>This term, we will explore a variety of exciting areas that represent the forefront of data management research. This will give you a strong understanding of what the research community is currently working on and hopefully inspire ideas for your course project, which you should take very seriously.</p>
+                        <h4>This Semester's Topics Include:</h4>
+                        <ul class="topic-list">
+                            <li>Graph Data Management</li>
+                            <li>Natural Language to SQL</li>
+                            <li>Query Processing and Optimization</li>
+                            <li>Vector Search</li>
+                            <li>LLM Applications</li>
+                            <li>Unstructured and Document Data</li>
+                            <li>Entity Resolution</li>
+                            <li>Time Series</li>
+                            <li>Geospatial and Scientific Data</li>
+                            <li>Healthcare Analytics</li>
+                            <li>Industrial and Cloud Data Systems</li>
+                            <li>Sports Analytics</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grading Section -->
+        <section id="grading">
+            <div class="container">
+                <h2 class="fade-in"><span class="section-icon"><i class="fas fa-graduation-cap"></i></span>Grading Scheme</h2>
+                <div class="fade-in">
+                    <p style="text-align: center; max-width: 800px; margin: 0 auto 40px auto;">In this course, students will be reading and reviewing papers for each class. During the class, some students will present the papers for the week, and we will all discuss them. There is also a term-long project, which is worth the biggest chunk of your grade.</p>
+                    <div class="card">
+                        <ul class="grade-breakdown">
+                            <li>Project <span>45%</span></li>
+                            <li>Presentations <span>20%</span></li>
+                            <li>Paper Reviews <span>20%</span></li>
+                            <li>Class Participation <span>15%</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="card" id="project">
+                        <h3><i class="fas fa-rocket" style="margin-right: 10px;"></i>Project (45%)</h3>
+                        <p>This year the course project is tied to the lab's research program in real-time soccer analytics, described in <a href="Sports_Analytics_Program.pdf" target="_blank" rel="noopener"><b>From Pixels to Decisions: A Research Program in Real-Time, Large-Scale Soccer Analytics</b> (PDF)</a>. Read it before you write your proposal. Section 2 (Preliminaries) defines the data, datasets, metrics, and tools that every project shares, and Section 9 (Working Norms) states the evaluation rules your results will be held to.</p>
+                        <p><b>Each project must be one of the Stage 1 sub-projects listed below.</b> Stage 1 sub-projects have no dependencies on any other stage, run mostly on public data, and can start in week one. Projects can be done individually or in groups, and assessment will consider group size. Each sub-project section in the document gives you the problem statement, the proposed approach, the concrete steps, and the exit criteria, so use those exit criteria as the definition of "done" for your proposal.</p>
+
+                        <div class="schedule-table-wrapper">
+                            <table class="project-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Sub-project</th>
+                                        <th>What you will build</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="project-id">P1-a</td>
+                                        <td>Causal Tier-1 broadcast tracking and the motivation study</td>
+                                        <td>A live, causal pipeline that turns a broadcast video stream into anonymous team- and role-labelled player tracks in pitch coordinates within a stated latency budget, plus the baseline study that motivates it.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="project-id">P2-a</td>
+                                        <td>An open, calibrated xG model</td>
+                                        <td>A shot-quality model trained on the StatsBomb open corpus, with explicit calibration and an honest comparison against the provider's own xG values.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="project-id">P3-a1</td>
+                                        <td>PitchQL language design and formal semantics</td>
+                                        <td>The grammar, type system, and formal event-time semantics of a declarative tactical pattern language over events and 25 Hz tracking state, with both compilation targets worked through on paper.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="project-id">P3-c</td>
+                                        <td>TactiBench: the pattern corpus and benchmark</td>
+                                        <td>A public benchmark of tactical patterns, each with several natural-language phrasings, a sketch, and a gold query, built entirely from written sources and provider specifications.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="project-id">P4-a</td>
+                                        <td>Unified corpus, multi-agent distance, and the predictive-validity pilot</td>
+                                        <td>A role-permutation-invariant distance over 22-player tracking segments, plus the experiment that tests whether retrieved precedents actually predict what happens next.</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="project-id">P6-a</td>
+                                        <td>Set-piece mining on open data</td>
+                                        <td>Per-team corner routine and outcome distributions mined from tens of thousands of open-data corners, and the first version of the pre-match dossier. No tracking data needed.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <p>Once you have picked a sub-project, add yourself to the shared spreadsheet so I can see who is working on what and spot duplicate interest early. Write your name and email on one line, in this format: <code>John Smith (js@gmail.com)</code>.</p>
+                        <p><a class="cta-button" href="https://docs.google.com/spreadsheets/d/1UCgi8t4baCmv1xFrHre25Lhe2x0cAp8xX787umbRy-g/edit?usp=sharing" target="_blank" rel="noopener"><i class="fas fa-table-list"></i>Express your project interest</a></p>
+
+                        <div class="deadline-strip">
+                            <div class="deadline">
+                                <span class="label">Proposal due</span>
+                                <span class="date">October 19</span>
+                                11:59 PM
+                            </div>
+                            <div class="deadline">
+                                <span class="label">Project paper due</span>
+                                <span class="date">December 18</span>
+                                11:59 PM
+                            </div>
+                        </div>
+
+                        <h4>Project Deliverables:</h4>
+                        <ul>
+                            <li><b>Project Proposal:</b> Max 2 pages in the <a href="https://www.acm.org/publications/proceedings-template" target="_blank" rel="noopener">ACM format</a>. Use the <b>ACM conference proceedings format specifically</b> (the <code>sigconf</code> option of <code>acmart</code>). LaTeX is mandatory. Name the Stage 1 sub-project you are taking on, and state which of its exit criteria you expect to meet. Due: <b>October 19 at 11:59 PM</b>. Early submissions are STRONGLY encouraged. Submit via <a href="https://forms.gle/m547YPXhi8nZjrSR8" target="_blank" rel="noopener">this form</a>.</li>
+                            <li><b>Project Paper:</b> Min 7 pages in the ACM conference proceedings format (<code>sigconf</code>). Due: <b>December 18 at 11:59 PM</b>. Submit via <a href="https://forms.gle/m547YPXhi8nZjrSR8" target="_blank" rel="noopener">this form</a>.</li>
+                            <li><b>Source Code:</b> Publicly available on GitHub with a good README. Link must be in the project paper.</li>
+                        </ul>
+                        <blockquote>
+                            <b>Before you start:</b> the datasets, loaders, and benchmarks you need are cited in the program document, so you can download everything in your first week. Two rules from Section 9 apply to every project. <b>Independence hygiene:</b> never evaluate a detector, metric, or model on reference data derived from your own input data. <b>Latency honesty:</b> every real-time claim states the hardware and the budget, and reports quality as a curve against latency rather than a single point.
+                        </blockquote>
+                    </div>
+
+                    <div class="card">
+                        <h3><i class="fas fa-chalkboard-teacher" style="margin-right: 10px;"></i>Presentations (20%)</h3>
+                        <p>Each presentation should be 30-45 minutes, followed by a 30-45 minute discussion. The presenter is responsible for leading the discussion.</p>
+                        <p>Tell me which papers you want to present. Enter your name and email, then tick every paper you are interested in. The more papers you tick, the more likely you are to get one of your choices.</p>
+                        <p>Please note that you are limited to ONE RESPONSE in the form. So, please think carefully about your choices.</p>
+                        <p><a class="cta-button" href="https://docs.google.com/forms/d/1SX_TzkofPFEyaqfH2Am5T7NFWXBgRHgzXtWjUTnTMSw/viewform" target="_blank" rel="noopener"><i class="fas fa-list-check"></i>Choose your papers</a></p>
+                    </div>
+
+                    <div class="card">
+                        <h3><i class="fas fa-edit" style="margin-right: 10px;"></i>Paper Reviews (20%)</h3>
+                        <p>Reviews are due at <b>11:00 AM on the day of the class</b> via the <a href="https://forms.gle/AdkKPS7eAJKHtZ3m7" target="_blank" rel="noopener">Paper Review Submission Link</a>. Format: Summary, 2+ strong points, 2+ weak points, and additional comments. <b>Your two worst reviews will be dropped.</b></p>
+                        <div class="policy-warning">
+                            <p><i class="fas fa-ban"></i><b>No LLMs in paper reviews.</b> The use of large language models, such as ChatGPT, Claude, Gemini, or Copilot, is prohibited in any way, shape, or form when writing your paper reviews. This includes using them to summarize or explain the paper, to generate or draft points, to paraphrase, or to edit or polish your text. Your review must be your own reading and your own judgment.</p>
+                            <p><b>Penalty:</b> if a review is flagged as LLM-generated, you will lose the grade for that review <b>plus the grades of four additional reviews</b>.</p>
+                        </div>
+                        <blockquote>
+                            <b>How to Write a Good Review:</b>
+                            <ol>
+                                <li>Do not copy/paste from the paper. Use your own words.</li>
+                                <li>Enumerate strong and weak points; do not write one large paragraph.</li>
+                                <li>Justify your points. Why is a deep learning approach good *in this specific case*?</li>
+                                <li>Elaborate! "Using templates" is not a strong point on its own. Explain why it is effective.</li>
+                                <li>Focus on the technical substance, not just the writing style.</li>
+                                <li>Avoid stating the obvious as a strong point (e.g., "they beat the state-of-the-art").</li>
+                            </ol>
+                            <b>References:</b> <a href="https://pages.cpsc.ucalgary.ca/~pwlfong/Pub/inroads2009.pdf" target="_blank" rel="noopener">Reading a CS Paper</a>, <a href="https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf" target="_blank" rel="noopener">How to Read a Paper</a>, and a <a href="./Paper_Reviews/Review_Refined_Redacted.pdf" target="_blank" rel="noopener">real-world sample review</a>.
+                        </blockquote>
+                    </div>
+                     <div class="card">
+                        <h3><i class="fas fa-users" style="margin-right: 10px;"></i>Class Participation (15%)</h3>
+                        <p>This is a seminar-based class, meaning that your participation is essential. You are encouraged to ask questions, answer other students' questions, and give comments on the papers we discuss.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Papers Section -->
+        <section id="papers">
+            <div class="container">
+                <h2 class="fade-in"><span class="section-icon"><i class="fas fa-book-open"></i></span>Papers List</h2>
+                <div class="schedule-table-wrapper fade-in">
+                    <table class="schedule-table">
+                        <thead>
+                            <tr>
+                                <th>Topic</th>
+                                <th>Title</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="topic-cell">Graph Data Management</td>
+                                <td><a href="http://www.vldb.org/pvldb/vol11/p420-sahu.pdf" target="_blank" rel="noopener">The Ubiquity of Large Graphs and Surprising Challenges of Graph Processing (2017).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Natural Language to SQL</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p1145-zhao.pdf" target="_blank" rel="noopener">Sphinteract: Resolving Ambiguities in NL2SQL Through User Interaction (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://arxiv.org/pdf/2501.12372" target="_blank" rel="noopener">Is Long Context All You Need? Leveraging LLM's Extended Context for NL2SQL (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Query Processing and Optimization</td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3786689" target="_blank" rel="noopener">Reqo: A Comprehensive Learning-Based Cost Model for Robust and Explainable Query Optimization (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3786684" target="_blank" rel="noopener">GenRewrite: Query Rewriting via Large Language Models (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3803077" target="_blank" rel="noopener">CoddSpeed: Hardware Accelerated Query Processing in Microsoft Fabric (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Vector Search</td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3769799" target="_blank" rel="noopener">High-Throughput, Cost-Effective Billion-Scale Vector Search with a Single GPU (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">LLM Applications</td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3725256" target="_blank" rel="noopener">A Cost-Effective LLM-based Approach to Identify Wildlife Trafficking in Online Marketplaces (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3801880" target="_blank" rel="noopener">Building, Serving, and Growing a Conversational AI Assistant for Enterprise (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3786626" target="_blank" rel="noopener">AutoDDG: Automated Dataset Description Generation using Large Language Models (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3803099" target="_blank" rel="noopener">ConDABench: Interactive Evaluation of Language Models for Data Analysis (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Unstructured and Document Data</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p3035-shankar.pdf" target="_blank" rel="noopener">DocETL: Agentic Query Rewriting and Evaluation for Complex Document Processing (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3769840" target="_blank" rel="noopener">Visual Template Inference for Data Extraction from Documents (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Entity Resolution</td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3749170" target="_blank" rel="noopener">In-context Clustering-based Entity Resolution with Large Language Models: A Design Space Exploration (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Time Series</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p2775-hu.pdf" target="_blank" rel="noopener">TAB: Unified Benchmarking of Time Series Anomaly Detection Methods (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol17/p4723-abduvakhobov.pdf" target="_blank" rel="noopener">Scalable Model-Based Management of Massive High Frequency Wind Turbine Data with ModelarDB (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Geospatial and Scientific Data</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol17/p525-musleh.pdf" target="_blank" rel="noopener">Kamel: A Scalable BERT-based System for Trajectory Imputation (2023).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3748636.3764606" target="_blank" rel="noopener">Enhancing Point of Interest Search with Semantic and Spatial Information (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p4644-mokbel.pdf" target="_blank" rel="noopener">Polaris: An Interactive and Scalable Data Infrastructure for Polar Science (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Healthcare Analytics</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol17/p2487-cai.pdf" target="_blank" rel="noopener">CohortNet: Empowering Cohort Discovery for Interpretable Healthcare Analytics (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Industrial and Cloud Data Systems</td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p5197-puttaswamy.pdf" target="_blank" rel="noopener">Delta Sharing: An Open Protocol for Cross-Platform Data Sharing (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p4817-karpathiotakis.pdf" target="_blank" rel="noopener">Scribe: How Meta Transports Terabytes per Second in Real Time (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p4938-carey.pdf" target="_blank" rel="noopener">Cloudy With a Chance of JSON (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p5126-bress.pdf" target="_blank" rel="noopener">Workload Insights From The Snowflake Data Cloud: What Do Production Analytic Queries Really Look Like? (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.vldb.org/pvldb/vol18/p4887-yang.pdf" target="_blank" rel="noopener">Unlocking the Power of CI/CD for Data Pipelines in Distributed Data Warehouses (2025).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3803091" target="_blank" rel="noopener">SQLens: Continuous Code-to-SQL Visibility in the Wild (2026).</a></td>
+                            </tr>
+                            <tr>
+                                <td class="topic-cell">Sports Analytics</td>
+                                <td><a href="https://link.springer.com/article/10.1007/s10994-024-06585-0" target="_blank" rel="noopener">Methodology and Evaluation in Sports Analytics: Challenges, Approaches, and Lessons Learned (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://www.nature.com/articles/s41467-024-45965-x" target="_blank" rel="noopener">TacticAI: An AI Assistant for Football Tactics (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://cdn.prod.website-files.com/68d6be744d7efccc2207f571/68d6be744d7efccc22080813_193961%20-%20Player%20Pressure%20Map%20-%20A%20Novel%20Representation%20of%20Pressure%20in%20Soccer.pdf" target="_blank" rel="noopener">Player Pressure Map: A Novel Representation of Pressure in Soccer for Evaluating Player Performance in Different Game Contexts (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://cdn.prod.website-files.com/68d6be744d7efccc2207f571/68d6be744d7efccc220807dd_193972%20-%20Approaching%20In-Venue%20Quality%20Tracking%20from%20Broadcast%20Video%20using%20Generative%20AI.pdf" target="_blank" rel="noopener">Approaching In-Venue Quality Tracking from Broadcast Video using Generative AI (2024).</a></td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td><a href="https://arxiv.org/pdf/2512.17266" target="_blank" rel="noopener">EventGPT: Capturing Player Impact from Team Action Sequences Using GPT-Based Framework (2025).</a></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Schedule Section -->
+        <section id="schedule">
+            <div class="container">
+                <h2 class="fade-in"><span class="section-icon"><i class="fas fa-calendar-week"></i></span>Course Schedule</h2>
+                <div class="schedule-table-wrapper fade-in">
+                    <table class="schedule-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Topics</th>
+                                <th>Papers</th>
+                                <th>Speakers</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Sep 14</td>
+                                <td>Course Introduction</td>
+                                <td>N/A</td>
+                                <td>Ahmed El-Roby</td>
+                            </tr>
+                            <tr>
+                                <td>Sep 21</td>
+                                <td>Graph Data Management<br>Sports Analytics</td>
+                                <td><ol><li><a href="http://www.vldb.org/pvldb/vol11/p420-sahu.pdf" target="_blank" rel="noopener">The Ubiquity of Large Graphs and Surprising Challenges of Graph Processing (2017).</a></li>
+                                <li><a href="https://www.nature.com/articles/s41467-024-45965-x" target="_blank" rel="noopener">TacticAI: An AI Assistant for Football Tactics (2024).</a></li></ol></td>
+                                <td>1. Ethan Yang and Shivam Khanna.<br>2. Francis D&rsquo;Souza and Khush Golani.</td>
+                            </tr>
+                            <tr>
+                                <td>Sep 28</td>
+                                <td>Sports Analytics<br>Geospatial and Scientific Data</td>
+                                <td><ol><li><a href="https://link.springer.com/article/10.1007/s10994-024-06585-0" target="_blank" rel="noopener">Methodology and Evaluation in Sports Analytics: Challenges, Approaches, and Lessons Learned (2024).</a></li>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p4644-mokbel.pdf" target="_blank" rel="noopener">Polaris: An Interactive and Scalable Data Infrastructure for Polar Science (2025).</a></li></ol></td>
+                                <td>1. Raiqah Islam and Jayashree Maharajan.<br>2. Noah Kasdorf and Justin Laalo.</td>
+                            </tr>
+                            <tr>
+                                <td>Oct 5</td>
+                                <td>Industrial and Cloud Data Systems</td>
+                                <td><ol><li><a href="https://www.vldb.org/pvldb/vol18/p5126-bress.pdf" target="_blank" rel="noopener">Workload Insights From The Snowflake Data Cloud: What Do Production Analytic Queries Really Look Like? (2025).</a></li>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p4887-yang.pdf" target="_blank" rel="noopener">Unlocking the Power of CI/CD for Data Pipelines in Distributed Data Warehouses (2025).</a></li></ol></td>
+                                <td>1. Shiv Avashia and Shantanu Dattatray Gumaste.<br>2. Diego Fuentes Abrego and Aayeshasiddiqua Shaikh.</td>
+                            </tr>
+                            <tr class="no-class">
+                                <td>Oct 12</td>
+                                <td>NO CLASS (Thanksgiving)</td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr class="deadline-row">
+                                <td>Oct 19</td>
+                                <td><span class="no-class-note">NO CLASS (Instructor traveling)</span><br><span class="deadline-note"><i class="fas fa-flag"></i>Project Proposal due, 11:59 PM</span></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr class="no-class">
+                                <td>Oct 26</td>
+                                <td>NO CLASS (Fall Break)</td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td>Nov 2</td>
+                                <td>LLM Applications</td>
+                                <td><ol>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3801880" target="_blank" rel="noopener">Building, Serving, and Growing a Conversational AI Assistant for Enterprise (2026).</a></li>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3725256" target="_blank" rel="noopener">A Cost-Effective LLM-based Approach to Identify Wildlife Trafficking in Online Marketplaces (2025).</a></li></ol></td>
+                                <td>1. Austin Thambipillai, Jonah Pasquantonio, and Avery Zeng.<br>2. Ebtesam Aloubid and Viraj Rakeshkumar Patel.</td>
+                            </tr>
+                            <tr>
+                                <td>Nov 9</td>
+                                <td>Sports Analytics<br>Project Check-in</td>
+                                <td><ol>
+                                <li><a href="https://arxiv.org/pdf/2512.17266" target="_blank" rel="noopener">EventGPT: Capturing Player Impact from Team Action Sequences Using GPT-Based Framework (2025).</a></li></ol></td>
+                                <td>1. Kevin Ngeleka and Mahnoor Azim.<br>Project check-in: all students.</td>
+                            </tr>
+                            <tr>
+                                <td>Nov 16</td>
+                                <td>Natural Language to SQL<br>Query Processing and Optimization</td>
+                                <td><ol>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p1145-zhao.pdf" target="_blank" rel="noopener">Sphinteract: Resolving Ambiguities in NL2SQL Through User Interaction (2024).</a></li>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3788853.3803077" target="_blank" rel="noopener">CoddSpeed: Hardware Accelerated Query Processing in Microsoft Fabric (2026).</a></li></ol></td>
+                                <td>1. Kieran Aston and Omkumar Sanjaykumar Patel.<br>2. Zesan Rahim and Fatema Lokhandwala.</td>
+                            </tr>
+                            <tr>
+                                <td>Nov 23</td>
+                                <td>LLM Applications<br>Entity Resolution</td>
+                                <td><ol>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3786626" target="_blank" rel="noopener">AutoDDG: Automated Dataset Description Generation using Large Language Models (2026).</a></li>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3749170" target="_blank" rel="noopener">In-context Clustering-based Entity Resolution with Large Language Models: A Design Space Exploration (2025).</a></li></ol></td>
+                                <td>1. Mackenzie Martins and Abdul Karim Al Jundi.<br>2. Mohammed Akeef, Jasmit Pareshbhai Parekh, and Antony Ren.</td>
+                            </tr>
+                            <tr>
+                                <td>Nov 30</td>
+                                <td>Vector Search<br>Unstructured and Document Data</td>
+                                <td><ol>
+                                <li><a href="https://dl.acm.org/doi/pdf/10.1145/3769799" target="_blank" rel="noopener">High-Throughput, Cost-Effective Billion-Scale Vector Search with a Single GPU (2025).</a></li>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p3035-shankar.pdf" target="_blank" rel="noopener">DocETL: Agentic Query Rewriting and Evaluation for Complex Document Processing (2025).</a></li></ol></td>
+                                <td>1. Matthew MacRae-Bovell and Mohamed Hamail.<br>2. Taqwaa Osman, Utkarsh Kohli, and Amr Altaweel.</td>
+                            </tr>
+                            <tr>
+                                <td>Dec 7</td>
+                                <td>Time Series<br>Healthcare Analytics</td>
+                                <td><ol>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p2775-hu.pdf" target="_blank" rel="noopener">TAB: Unified Benchmarking of Time Series Anomaly Detection Methods (2025).</a></li>
+                                <li><a href="https://www.vldb.org/pvldb/vol17/p2487-cai.pdf" target="_blank" rel="noopener">CohortNet: Empowering Cohort Discovery for Interpretable Healthcare Analytics (2024).</a></li></ol></td>
+                                <td>1. Gael Atta and Annie Diella Ishimwe.<br>2. Elham Hekmatnia, Ryan Herzog, and Mikhail Pyatakhin.</td>
+                            </tr>
+                            <tr>
+                                <td>Dec 11<br><span class="tba">(Friday)</span></td>
+                                <td>Industrial and Cloud Data Systems<br>Sports Analytics</td>
+                                <td><ol>
+                                <li><a href="https://www.vldb.org/pvldb/vol18/p4938-carey.pdf" target="_blank" rel="noopener">Cloudy With a Chance of JSON (2025).</a></li>
+                                <li><a href="https://cdn.prod.website-files.com/68d6be744d7efccc2207f571/68d6be744d7efccc22080813_193961%20-%20Player%20Pressure%20Map%20-%20A%20Novel%20Representation%20of%20Pressure%20in%20Soccer.pdf" target="_blank" rel="noopener">Player Pressure Map: A Novel Representation of Pressure in Soccer for Evaluating Player Performance in Different Game Contexts (2024).</a></li></ol></td>
+                                <td>1. Anuj Dinkar Abhyankar and Bashir Kadri.<br>2. Mohammed Hassan and Asaad Husein.</td>
+                            </tr>
+                            <tr class="deadline-row">
+                                <td>Dec 18</td>
+                                <td><span class="deadline-note"><i class="fas fa-flag"></i>Project Paper due, 11:59 PM</span></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>&copy; Copyright 2026 Ahmed El-Roby. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript for Fade-in Animation -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const fadeInElements = document.querySelectorAll('.fade-in');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+            fadeInElements.forEach(element => { observer.observe(element); });
+        });
+    </script>
+</body>
+</html>
