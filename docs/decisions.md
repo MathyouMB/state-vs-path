@@ -73,12 +73,39 @@ decisions at the end of the log, and move an open question into the log once it 
   multi-gigabyte SoccerNet-COCO JSON and must be streamed rather than loaded whole.
 - **Open:** how to handle the v2 ball track. See the open questions below.
 
+### D4. PFF's estimated positions are used like any other position
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** PFF World Cup 2022 tracking is used as delivered. Positions marked `ESTIMATED`
+  (and those with `LOW` confidence) are treated exactly like `VISIBLE` ones: no filtering, no
+  down-weighting, no separate analysis.
+- **Why:** PFF tracking comes from the broadcast, so off-camera players are estimated. Filtering
+  is not workable: in a sample of 3 matches (every 30th frame, about 20,000 frames), 53–61% of
+  player positions and 32–38% of ball positions were `ESTIMATED`, and **no frame had every player
+  `VISIBLE`**.
+- **Consequences:**
+  - The PFF loader does not need to keep the visibility or confidence flags.
+  - The paper must say that about half of PFF's player positions are estimates, not
+    observations, and give the figures above.
+
+### D5. The corpus is normalised to 25 Hz
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** every dataset in the corpus is delivered to the rest of the pipeline at 25 Hz
+  (0.04 s per frame), the most common native rate.
+- **Per dataset:** Metrica, IDSSE and SoccerTrack v2 are already 25 Hz and pass through
+  unchanged. PFF World Cup 2022 (29.97 Hz) is downsampled to 25 Hz in its loader. The resampling
+  method is chosen when the PFF loader is built and documented there.
+- **Why:** one frame rate means a 5 s situation is always 125 frames, and DTW windows, velocity
+  lags and segmentation thresholds mean the same thing in every dataset.
+- **Consequences:** loaders resample; nothing downstream needs to know a dataset's native rate.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
-- **Common sampling rate.** Proposal: 25 Hz, which is native for Metrica and IDSSE, with PFF
-  (29.97 Hz) resampled to it.
 - **SoccerTrack v2 ball track.** It is reconstructed by linear interpolation between event
   anchors, not observed. Inside a 5 s situation, positions after the last event in the window are
   interpolated toward the next event, which can leak future information into the query. Options
@@ -86,5 +113,3 @@ Not decided yet. Do not act on these without asking the user.
   SoccerTrack.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally. Can the rest be
   recovered, or do we use 33?
-- **Broadcast estimated positions.** Whether to accept PFF's estimated off-camera player
-  positions, and report results both with and without them.
