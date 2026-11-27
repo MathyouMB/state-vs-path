@@ -12,26 +12,49 @@ Each tracking CSV has three header rows (team label, jersey number, column
 name), then one row per frame: Period, Frame, Time [s], then an x,y pair per
 player, then a Ball x,y pair. Both files carry the same frames and ball.
 
-Coordinates are converted from Metrica's normalised [0, 1] pitch (origin top
-left, y pointing down) to centre-origin metres with y pointing up:
+Parsing
+-------
+Tracking is parsed by kloppy (``kloppy.metrica.load_tracking_csv``). kloppy has
+no reader for the legacy CSV *event* files, so events are still parsed here.
+
+kloppy does not check everything this loader guarantees, so a cheap pass over
+the raw files runs first: team labels, header layout, equal frame counts, and
+x/y missing together. kloppy itself rejects files that disagree on frame
+numbers or ball position.
+
+Coordinates
+-----------
+Metrica's README defines the normalised pitch: "(0,0) is the top left, (1,1) is
+the bottom right", so raw y points down. kloppy's legacy-CSV reader stores
+``1 - y`` instead, which mirrors the pitch top to bottom. This loader undoes
+that flip, so positions follow Metrica's documented convention, and converts to
+centre-origin metres with y pointing up:
     x_m = (x - 0.5) * 105
     y_m = (0.5 - y) * 68
 Attacking direction is left as recorded (teams swap ends at half-time).
+
+Timestamps are on the match clock (they do not reset at half-time):
+frame * 0.04 s, which equals the files' Time [s] column.
 """
 
 from __future__ import annotations
 
 import csv
+import itertools
+import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from kloppy import metrica as kloppy_metrica
 from numpy.typing import NDArray
 
 from soccer_situation_domain.tracking import TrackingSequence
 
 PITCH_LENGTH_M = 105.0
 PITCH_WIDTH_M = 68.0
+FRAME_RATE_HZ = 25
 FRAME_SECONDS = 0.04  # 25 Hz
 
 _HEADER_ROWS = 3
@@ -104,19 +127,12 @@ def to_metres(xy: NDArray[np.float64]) -> NDArray[np.float64]:
     return out
 
 
-# --- tracking ------------------------------------------------------------------
+# --- raw-file checks (what kloppy does not verify) -------------------------------
 
 
-@dataclass(frozen=True)
-class _TeamFile:
-    team: str
-    player_ids: tuple[str, ...]
-    meta: NDArray[np.float64]  # (N, 3): period, frame, time
-    players: NDArray[np.float64]  # (N, n_players, 2), Metrica units
-    ball: NDArray[np.float64]  # (N, 2), Metrica units
+def _read_header(path: Path, expected_team: str) -> tuple[str, ...]:
+    """Check one tracking file's header rows; return its player IDs in column order."""
 
-
-def _read_team_file(path: Path, expected_team: str) -> _TeamFile:
     with path.open(newline="") as handle:
         reader = csv.reader(handle)
         team_row, _jersey_row, name_row = (next(reader) for _ in range(_HEADER_ROWS))
@@ -128,60 +144,87 @@ def _read_team_file(path: Path, expected_team: str) -> _TeamFile:
         raise ValueError(f"{path.name}: expected final Ball x,y columns, found {name_row[-2:]}")
 
     player_names = name_row[_LEADING_COLUMNS:-2]
-    player_ids = tuple(player_names[0::2])
     if len(player_names) % 2 or any(player_names[1::2]):
         raise ValueError(f"{path.name}: player columns are not x,y pairs")
-
-    data = np.loadtxt(path, delimiter=",", skiprows=_HEADER_ROWS, dtype=np.float64, ndmin=2)
-    if data.shape[1] != len(name_row):
-        raise ValueError(f"{path.name}: {data.shape[1]} data columns, header has {len(name_row)}")
-
-    players = data[:, _LEADING_COLUMNS:-2].reshape(len(data), len(player_ids), 2)
-    return _TeamFile(
-        team=expected_team,
-        player_ids=player_ids,
-        meta=data[:, :_LEADING_COLUMNS],
-        players=players,
-        ball=data[:, -2:],
-    )
+    return tuple(player_names[0::2])
 
 
-def _validate_sync(home: _TeamFile, away: _TeamFile) -> None:
-    if home.meta.shape != away.meta.shape:
-        raise ValueError(f"home has {len(home.meta)} frames, away has {len(away.meta)}")
-    if not np.array_equal(home.meta[:, :2], away.meta[:, :2]):
-        raise ValueError("home and away files disagree on period/frame")
-    if not np.allclose(home.meta[:, 2], away.meta[:, 2]):
-        raise ValueError("home and away files disagree on timestamps")
-    if not np.array_equal(home.ball, away.ball, equal_nan=True):
-        raise ValueError("home and away files disagree on ball position")
-
-    frames = home.meta[:, 1]
-    if np.any(np.diff(frames) != 1):
-        raise ValueError("frames are not contiguous")
-    if not np.allclose(home.meta[:, 2], frames * FRAME_SECONDS):
-        raise ValueError(f"timestamps do not match frame * {FRAME_SECONDS}s")
-
-    for name, xy in (("ball", home.ball), ("home", home.players), ("away", away.players)):
-        if np.any(np.isnan(xy[..., 0]) != np.isnan(xy[..., 1])):
-            raise ValueError(f"{name}: x and y are not missing together")
+def _data_rows(path: Path) -> Iterator[list[str]]:
+    with path.open(newline="") as handle:
+        yield from itertools.islice(csv.reader(handle), _HEADER_ROWS, None)
 
 
-def _split_periods(
-    home: _TeamFile, away: _TeamFile
+def _check_rows(home_path: Path, away_path: Path) -> None:
+    """Equal frame counts, and every x,y pair (players and ball) missing together."""
+
+    home_rows = away_rows = 0
+    for home, away in itertools.zip_longest(_data_rows(home_path), _data_rows(away_path)):
+        for name, row in (("home", home), ("away", away)):
+            if row is None:
+                continue
+            values = row[_LEADING_COLUMNS:]
+            for x, y in zip(values[0::2], values[1::2], strict=True):
+                if math.isnan(float(x)) != math.isnan(float(y)):
+                    raise ValueError(f"{name} frame {row[1]}: x and y are not missing together")
+        home_rows += home is not None
+        away_rows += away is not None
+    if home_rows != away_rows:
+        raise ValueError(f"home has {home_rows} frames, away has {away_rows}")
+
+
+# --- tracking (parsed by kloppy) ------------------------------------------------
+
+
+def _load_tracking(
+    home_path: Path, away_path: Path, n_home: int, n_away: int
 ) -> tuple[dict[int, TrackingSequence], dict[int, NDArray[np.int64]]]:
-    periods = home.meta[:, 0].astype(np.int64)
+    with home_path.open("rb") as home_file, away_path.open("rb") as away_file:
+        dataset = kloppy_metrica.load_tracking_csv(
+            home_data=home_file, away_data=away_file, coordinates="metrica"
+        )
+
+    teams = {str(team.ground): team for team in dataset.metadata.teams}
+    # kloppy keeps each team's players in file column order, the same order as our IDs.
+    slot = {
+        player: (side, index)
+        for side, team in teams.items()
+        for index, player in enumerate(team.players)
+    }
+    if (len(teams["home"].players), len(teams["away"].players)) != (n_home, n_away):
+        raise ValueError("kloppy and the file headers disagree on squad sizes")
+
+    n = len(dataset.frames)
+    frame_ids = np.empty(n, dtype=np.int64)
+    periods = np.empty(n, dtype=np.int64)
+    ball = np.full((n, 2), np.nan)
+    players = {"home": np.full((n, n_home, 2), np.nan), "away": np.full((n, n_away, 2), np.nan)}
+    for row, frame in enumerate(dataset.frames):
+        frame_ids[row] = frame.frame_id
+        periods[row] = frame.period.id
+        if frame.ball_coordinates is not None:
+            ball[row] = frame.ball_coordinates.x, frame.ball_coordinates.y
+        for player, data in frame.players_data.items():
+            side, index = slot[player]
+            players[side][row, index] = data.coordinates.x, data.coordinates.y
+
+    if np.any(np.diff(frame_ids) != 1):
+        raise ValueError("frames are not contiguous")
+
+    # Undo kloppy's y flip (see module docstring): back to Metrica's raw convention.
+    for xy in (ball, players["home"], players["away"]):
+        xy[..., 1] = 1.0 - xy[..., 1]
+
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
     for period in np.unique(periods):
         rows = periods == period
         tracking[int(period)] = TrackingSequence(
-            timestamps=home.meta[rows, 2].copy(),
-            ball=to_metres(home.ball[rows]),
-            home_players=to_metres(home.players[rows]),
-            away_players=to_metres(away.players[rows]),
+            timestamps=frame_ids[rows] / FRAME_RATE_HZ,
+            ball=to_metres(ball[rows]),
+            home_players=to_metres(players["home"][rows]),
+            away_players=to_metres(players["away"][rows]),
         )
-        frames[int(period)] = home.meta[rows, 1].astype(np.int64)
+        frames[int(period)] = frame_ids[rows]
     return tracking, frames
 
 
@@ -220,36 +263,76 @@ def load_events(path: Path) -> tuple[MetricaEvent, ...]:
 # --- public entry point --------------------------------------------------------
 
 
-def load_match(game_dir: Path) -> MetricaMatch:
-    """Load one legacy-CSV Metrica game directory, e.g. data/raw/metrica/data/Sample_Game_1."""
+_CacheKey = tuple[str, tuple[tuple[int, int], ...]]
+_cache: dict[_CacheKey, MetricaMatch] = {}
+CACHE_SIZE = 4  # matches kept in memory per process (a Metrica game is about 70 MB)
 
-    game_dir = Path(game_dir)
+
+def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
     name = game_dir.name
-    home_path = game_dir / f"{name}_RawTrackingData_Home_Team.csv"
-    away_path = game_dir / f"{name}_RawTrackingData_Away_Team.csv"
-    events_path = game_dir / f"{name}_RawEventsData.csv"
-    for path in (home_path, away_path, events_path):
+    paths = (
+        game_dir / f"{name}_RawTrackingData_Home_Team.csv",
+        game_dir / f"{name}_RawTrackingData_Away_Team.csv",
+        game_dir / f"{name}_RawEventsData.csv",
+    )
+    for path in paths:
         if not path.is_file():
             raise FileNotFoundError(
                 f"{path} not found (only the legacy CSV games are supported; "
                 "Sample_Game_3 uses FIFA EPTS)"
             )
+    return paths
 
-    home = _read_team_file(home_path, "Home")
-    away = _read_team_file(away_path, "Away")
-    _validate_sync(home, away)
-    tracking, frames = _split_periods(home, away)
+
+def _freeze(match: MetricaMatch) -> MetricaMatch:
+    """Make every array read-only: cached matches are shared between callers."""
+
+    for seq in match.tracking.values():
+        for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players):
+            array.flags.writeable = False
+    for frame_ids in match.frames.values():
+        frame_ids.flags.writeable = False
+    return match
+
+
+def load_match(game_dir: Path) -> MetricaMatch:
+    """Load one legacy-CSV Metrica game directory, e.g. data/raw/metrica/data/Sample_Game_1.
+
+    Parsing a game takes several seconds, so results are cached in memory for the life of
+    the process. Loading the same directory again returns the same MetricaMatch object, as
+    long as none of its three files has changed (size and modification time). Because
+    callers share it, all of its arrays are read-only; copy an array before modifying it.
+    """
+
+    game_dir = Path(game_dir)
+    paths = _game_files(game_dir)
+    key = (str(game_dir.resolve()), tuple((p.stat().st_size, p.stat().st_mtime_ns) for p in paths))
+    if key not in _cache:
+        if len(_cache) >= CACHE_SIZE:
+            del _cache[next(iter(_cache))]  # evict the oldest entry
+        _cache[key] = _freeze(_parse_match(game_dir, *paths))
+    return _cache[key]
+
+
+def _parse_match(
+    game_dir: Path, home_path: Path, away_path: Path, events_path: Path
+) -> MetricaMatch:
+    name = game_dir.name
+    home_ids = _read_header(home_path, "Home")
+    away_ids = _read_header(away_path, "Away")
+    _check_rows(home_path, away_path)
+    tracking, frames = _load_tracking(home_path, away_path, len(home_ids), len(away_ids))
 
     events = load_events(events_path)
-    known = set(home.player_ids) | set(away.player_ids)
+    known = set(home_ids) | set(away_ids)
     unknown = {p for e in events for p in (e.from_player, e.to_player) if p and p not in known}
     if unknown:
         raise ValueError(f"events reference players not in tracking: {sorted(unknown)}")
 
     return MetricaMatch(
         match_id=name,
-        home_player_ids=home.player_ids,
-        away_player_ids=away.player_ids,
+        home_player_ids=home_ids,
+        away_player_ids=away_ids,
         tracking=tracking,
         frames=frames,
         events=events,
