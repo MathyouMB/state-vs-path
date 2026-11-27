@@ -52,6 +52,8 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.tracking import TrackingSequence
 
+from ._cache import MatchCache
+
 PITCH_LENGTH_M = 105.0
 PITCH_WIDTH_M = 68.0
 FRAME_RATE_HZ = 25
@@ -263,9 +265,7 @@ def load_events(path: Path) -> tuple[MetricaEvent, ...]:
 # --- public entry point --------------------------------------------------------
 
 
-_CacheKey = tuple[str, tuple[tuple[int, int], ...]]
-_cache: dict[_CacheKey, MetricaMatch] = {}
-CACHE_SIZE = 4  # matches kept in memory per process (a Metrica game is about 70 MB)
+_cache: MatchCache[MetricaMatch] = MatchCache()
 
 
 def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
@@ -284,17 +284,6 @@ def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
     return paths
 
 
-def _freeze(match: MetricaMatch) -> MetricaMatch:
-    """Make every array read-only: cached matches are shared between callers."""
-
-    for seq in match.tracking.values():
-        for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players):
-            array.flags.writeable = False
-    for frame_ids in match.frames.values():
-        frame_ids.flags.writeable = False
-    return match
-
-
 def load_match(game_dir: Path) -> MetricaMatch:
     """Load one legacy-CSV Metrica game directory, e.g. data/raw/metrica/data/Sample_Game_1.
 
@@ -306,12 +295,7 @@ def load_match(game_dir: Path) -> MetricaMatch:
 
     game_dir = Path(game_dir)
     paths = _game_files(game_dir)
-    key = (str(game_dir.resolve()), tuple((p.stat().st_size, p.stat().st_mtime_ns) for p in paths))
-    if key not in _cache:
-        if len(_cache) >= CACHE_SIZE:
-            del _cache[next(iter(_cache))]  # evict the oldest entry
-        _cache[key] = _freeze(_parse_match(game_dir, *paths))
-    return _cache[key]
+    return _cache.get(paths, lambda: _parse_match(game_dir, *paths))
 
 
 def _parse_match(

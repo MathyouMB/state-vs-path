@@ -2,6 +2,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from numpy.typing import ArrayLike
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from pitch_orientation.attacking_direction import (
@@ -25,8 +26,10 @@ def team(gk_x: float, outfield_x: float = 0.0, n: int = 5) -> np.ndarray:
     return np.repeat(frame[None], n, axis=0)
 
 
-def seq(ball, home, away) -> TrackingSequence:
-    return TrackingSequence(np.arange(len(ball)) * 0.04, np.asarray(ball, float), home, away)
+def seq(ball: ArrayLike, home: np.ndarray, away: np.ndarray) -> TrackingSequence:
+    ball_xy = np.asarray(ball, dtype=np.float64)
+    timestamps = np.asarray(np.arange(len(ball_xy)) * 0.04, dtype=np.float64)
+    return TrackingSequence(timestamps, ball_xy, home, away)
 
 
 def window(
@@ -46,7 +49,9 @@ def window(
     ("home_gk", "away_gk", "expected"),
     [(-45.0, 44.0, {"Home": 1, "Away": -1}), (46.0, -43.0, {"Home": -1, "Away": 1})],
 )
-def test_team_attacks_away_from_its_goalkeeper(home_gk, away_gk, expected) -> None:
+def test_team_attacks_away_from_its_goalkeeper(
+    home_gk: float, away_gk: float, expected: dict[str, int]
+) -> None:
     tracking = seq(np.zeros((5, 2)), team(home_gk, -5), team(away_gk, 5))
     assert infer_period_directions(tracking) == expected
 
@@ -54,6 +59,30 @@ def test_team_attacks_away_from_its_goalkeeper(home_gk, away_gk, expected) -> No
 def test_inference_ignores_unused_squad_slots() -> None:
     home = np.concatenate([team(-45.0), np.full((5, 2, 2), NAN)], axis=1)  # substitutes never on
     tracking = seq(np.zeros((5, 2)), home, team(45.0))
+    assert infer_period_directions(tracking) == {"Home": 1, "Away": -1}
+
+
+def _substitute(x: float, on_from: int, n: int = 20) -> np.ndarray:
+    """(n frames, 1 player, 2): a player at x who is only on the pitch from frame on_from."""
+    player = np.full((n, 1, 2), NAN)
+    player[on_from:] = (x, 0.0)
+    return player
+
+
+def test_brief_substitute_deep_in_the_opponents_box_is_not_the_keeper() -> None:
+    # Home keeper at +45 (home attacks -x); a home sub on for the last 3 of 20 frames
+    # stands at -48, further from the centre line than the real keeper.
+    home = np.concatenate([team(45.0, n=20), _substitute(-48.0, on_from=17)], axis=1)
+    tracking = seq(np.zeros((20, 2)), home, team(-45.0, n=20))
+    assert infer_period_directions(tracking) == {"Home": -1, "Away": 1}
+
+
+def test_goalkeeper_substitution_still_finds_a_keeper() -> None:
+    # The keeper is replaced after 8 of 20 frames: the replacement was on for 60%.
+    first = np.full((20, 1, 2), NAN)
+    first[:8] = (-45.0, 0.0)
+    home = np.concatenate([team(-5.0, n=20)[:, 1:], first, _substitute(-44.0, on_from=8)], axis=1)
+    tracking = seq(np.zeros((20, 2)), home, team(45.0, n=20))
     assert infer_period_directions(tracking) == {"Home": 1, "Away": -1}
 
 
@@ -135,7 +164,7 @@ def test_ball_height_is_not_rotated() -> None:
 
 
 @pytest.mark.parametrize("bad", [0, 2, -2, 0.5])
-def test_invalid_direction_is_rejected(bad) -> None:
+def test_invalid_direction_is_rejected(bad: int) -> None:  # 0.5 is deliberately invalid
     with pytest.raises(ValueError, match="direction"):
         orient_tracking(seq([[0.0, 0.0]], team(-45.0, n=1), team(45.0, n=1)), bad)
 
@@ -146,7 +175,7 @@ def test_invalid_direction_is_rejected(bad) -> None:
 @pytest.mark.parametrize(
     ("period", "team_id"), [(1, "Home"), (1, "Away"), (2, "Home"), (2, "Away")]
 )
-def test_possessing_team_always_ends_up_attacking_positive_x(period, team_id) -> None:
+def test_possessing_team_always_ends_up_attacking_positive_x(period: int, team_id: str) -> None:
     directions = {(1, "Home"): 1, (1, "Away"): -1, (2, "Home"): -1, (2, "Away"): 1}
     d = directions[(period, team_id)]
     attack = np.column_stack([np.linspace(0, 30, 10) * d, np.zeros(10)])  # moving toward its goal
@@ -209,7 +238,9 @@ def test_missing_direction_is_an_error() -> None:
         ("Sample_Game_2", {(1, "Home"): -1, (1, "Away"): 1, (2, "Home"): 1, (2, "Away"): -1}),
     ],
 )
-def test_real_directions_match_goalkeepers_and_shots(game, expected) -> None:
+def test_real_directions_match_goalkeepers_and_shots(
+    game: str, expected: dict[tuple[int, str], int]
+) -> None:
     from dataset_loaders.metrica import load_match
 
     match = load_match(REAL_GAMES / game)
