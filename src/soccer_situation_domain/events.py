@@ -1,6 +1,6 @@
 """Outcome labels: what happened after a situation, for scoring precedent retrieval.
 
-Definitions are recorded in docs/decisions.md (D4). Provider-specific code maps raw
+Definitions are recorded in docs/decisions.md (D6). Provider-specific code maps raw
 events onto these classes; nothing here knows about any provider's event names.
 """
 

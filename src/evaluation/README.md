@@ -3,7 +3,7 @@
 The predictive-validity pilot (P4-a, step 4): does the outcome distribution of a
 situation's retrieved precedents forecast what actually happens next better than the
 global base rate, and better than ball-only retrieval? Targets and protocol are
-recorded in `docs/decisions.md` (D4).
+recorded in `docs/decisions.md` (D6).
 
 - `protocol.py`: leave-one-match-out evaluation. `cross_match_rankings` ranks each
   situation's nearest situations from *other* matches under one distance;

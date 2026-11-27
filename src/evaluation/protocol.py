@@ -1,4 +1,4 @@
-"""Leave-one-match-out evaluation of precedent retrieval (docs/decisions.md, D4).
+"""Leave-one-match-out evaluation of precedent retrieval (docs/decisions.md, D6).
 
 Every situation is a query in turn. Its precedents are searched for only among
 situations from *other* matches, and the base rate it is compared against is also

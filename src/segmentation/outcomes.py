@@ -1,6 +1,6 @@
 """Outcome labels for Metrica situations: what happened after each 5 s window.
 
-Definitions (docs/decisions.md, D4)
+Definitions (docs/decisions.md, D6)
 -----------------------------------
 A situation is the first ``prefix_seconds`` of a possession; everything after its
 last frame (``prefix_end_frame``) is the future we try to predict.

@@ -3,7 +3,7 @@
 
 For every 5 s situation, retrieve its k nearest situations from the *other* matches
 with each distance function, turn their outcomes into a forecast, and score it with
-Brier score and log-loss against what actually happened (docs/decisions.md, D4).
+Brier score and log-loss against what actually happened (docs/decisions.md, D6).
 Methods are compared against the global base rate and against ball-only retrieval;
 the interaction-aware distance is also ablated one interaction group at a time.
 
