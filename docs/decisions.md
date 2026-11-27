@@ -243,7 +243,35 @@ decisions at the end of the log, and move an open question into the log once it 
   - The command-line entry points use a `stratalign` prefix (for example `stratalign prepare`
     and `stratalign evaluate`), not `p4a`.
   - The paper calls the ball-only baseline "ball-only (StratAlign 1.0)".
-  - The repository, the `p4a` project name in `pyproject.toml`, and the logo are not renamed yet.
+  - The GitHub repository was renamed to `stratalign2` on 2026-11-27, and the `pyproject.toml`
+    project follows it (D12). The logo and the local folder are not renamed.
+
+### D12. The command line: a `cli` package and a prepared corpus of whole matches
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:**
+  - **Entry points.** The project has one command, `stratalign`, with a subcommand per entry
+    point: `stratalign prepare` now, `stratalign evaluate` next. They live in the `src/cli`
+    package, which only parses arguments, calls library code and prints the result. Pipeline
+    logic stays in the other packages.
+  - **Prepared corpus.** `stratalign prepare` writes whole normalised matches, not situations:
+    one folder per match with `match.json` (metadata and events, readable JSON) and
+    `tracking.npz` (the arrays, exactly as the loader returned them). The format is described
+    in `src/dataset_loaders/prepared.py`. Whole matches keep the tracking after each
+    situation, so new outcomes or window lengths never need the raw data again.
+  - **Targets.** `stratalign evaluate` starts with the three D6 targets only. Player-based
+    targets need their own decision first.
+  - **Old script.** `scripts/evaluate_retrieval.py` is deleted once `stratalign evaluate`
+    reproduces its `scores.csv` and `comparisons.csv` exactly on Metrica.
+  - **Project name.** The `pyproject.toml` project is renamed from `p4a` to `stratalign2`, the
+    repository's name (D11).
+- **Checked:** every match prepared so far reads back equal to its raw loader's output
+  (events, and every array including NaNs). A prepared match loads in about 0.01 s, against
+  7-19 s from raw (Metrica, IDSSE), and takes 65-100 MB on disk.
+- **Needs Matthew:** `cli` should be added to `[tool.importlinter]` (to `root_packages`, and as
+  the top layer above `evaluation`), which agents may not edit. Until then nothing stops a
+  lower package from importing `cli`.
 
 ## Open questions
 

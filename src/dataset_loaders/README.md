@@ -51,6 +51,14 @@ what the pipeline uses: team, type, period and start/end frame.
     into the shared `EventType` vocabulary; a carry, tackle or block by the other
     team is a RECOVERY, and turnovers are otherwise seen as the other team's next
     action.
+- `registry.py`: `DATASETS`, the four corpus datasets by name. Each knows its
+  folder under `data/raw` and has `list_matches(raw_root)` and
+  `load_match(raw_root, match_id)`, so every dataset is loaded the same way.
+- `prepared.py`: the prepared corpus. `write_match` and `read_match` save and load a
+  `Match` as `<corpus>/<dataset>/<match_id>/match.json` (readable metadata and
+  events) plus `tracking.npz` (the arrays, exactly as loaded). `prepare_corpus`
+  writes every match of the chosen datasets, skipping ones already prepared, and
+  `list_prepared` finds them again. `stratalign prepare` runs it.
 - `_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
