@@ -39,7 +39,7 @@ decisions at the end of the log, and move an open question into the log once it 
   | Metrica Games 1–2 (legacy CSV) | kloppy, tested in full | **not supported**: own parser |
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | IDSSE (Sportec XML) | kloppy, tested in full (equals raw XML) | kloppy, tested (orientation and alignment) |
-  | PFF World Cup 2022 | kloppy, smoke-tested only | **not supported**: own parser |
+  | PFF World Cup 2022 | players: kloppy (smoothed); ball: own parser (raw, see D6); tested | **not supported**: own parser, tested |
   | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser | **not supported**: own parser |
 
   "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
@@ -96,11 +96,33 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Decision:** every dataset in the corpus is delivered to the rest of the pipeline at 25 Hz
   (0.04 s per frame), the most common native rate.
 - **Per dataset:** Metrica, IDSSE and SoccerTrack v2 are already 25 Hz and pass through
-  unchanged. PFF World Cup 2022 (29.97 Hz) is downsampled to 25 Hz in its loader. The resampling
-  method is chosen when the PFF loader is built and documented there.
+  unchanged. PFF World Cup 2022 (29.97 Hz) is downsampled to 25 Hz in its loader.
+- **Method (PFF):** linear interpolation onto a 25 Hz grid on PFF's video clock (output frame `k`
+  is at `k / 25` s), after dropping PFF's intentionally duplicated frames. A position is missing
+  if either neighbouring source frame lacks it, or if they are more than 1.5 source frames apart.
+  Details are in `src/dataset_loaders/pff.py`.
 - **Why:** one frame rate means a 5 s situation is always 125 frames, and DTW windows, velocity
   lags and segmentation thresholds mean the same thing in every dataset.
 - **Consequences:** loaders resample; nothing downstream needs to know a dataset's native rate.
+
+### D6. PFF: raw ball, smoothed players
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** the PFF loader uses PFF's *raw* ball track (`balls`) and its *smoothed* player
+  positions (`homePlayersSmoothed` / `awayPlayersSmoothed`).
+- **Why:**
+  - Per PFF's tracking specification, the smoothed ball is built from the event data: it is
+    placed at the ball carrier and linearly interpolated between events. Inside a 5 s situation
+    it therefore drifts toward where the *next* event happens, which leaks the future into the
+    query. Measured raw vs smoothed ball distance: median 1.8–3.6 m, 90th percentile 7–24 m.
+  - The smoothed players are only a Kalman filter over the tracked trajectories, with no event
+    input, and sit a median 0.3–0.6 m from the raw positions.
+- **Consequences:**
+  - kloppy reads only the smoothed positions, so it is used for the players and the raw ball is
+    read by our own code (one extra pass over the tracking file).
+  - The raw ball is missing in about 30–40% of frames. Situations with any missing ball frame are
+    rejected by the existing extraction rule, which removes some PFF situations.
 
 ## Open questions
 
@@ -111,5 +133,5 @@ Not decided yet. Do not act on these without asking the user.
   interpolated toward the next event, which can leak future information into the query. Options
   include cutting each situation at its last event anchor, or reporting results with and without
   SoccerTrack.
-- **PFF coverage.** Only 33 of 64 matches have tracking files locally. Can the rest be
-  recovered, or do we use 33?
+- **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
+  10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
