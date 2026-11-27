@@ -25,7 +25,7 @@ def window(sid: str, n_prefix: int = 125, n_future: int = 50) -> SituationWindow
 
     possession = Possession(f"{sid}-pos", "M", 1, "Home", seq(path))
     segment = PossessionSegment(possession, 1, n, (), "SET PIECE", "BALL OUT")
-    situation = Situation(sid, possession.id, "M", 1, seq(path[:n_prefix]))
+    situation = Situation(sid, "M", 1, seq(path[:n_prefix]))
     return SituationWindow(situation, seq(path[n_prefix:]), segment, 1, n_prefix)
 
 

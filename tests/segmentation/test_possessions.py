@@ -17,22 +17,13 @@ REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 # --- builders ---------------------------------------------------------------------
 
 
-def ev(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1, subtype=None):
+def ev(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1):
     return MatchEvent(
         team=team,
         type=EventType(type_),
-        subtype=subtype,
         period=period,
         start_frame=start,
-        start_time=start * FRAME_SECONDS,
         end_frame=end,
-        end_time=end * FRAME_SECONDS if end else None,
-        from_player=None,
-        to_player=None,
-        start_x=NAN,
-        start_y=NAN,
-        end_x=NAN,
-        end_y=NAN,
     )
 
 
@@ -51,7 +42,7 @@ def make_match(events, period_lengths=(1000,), ball_nan_frames=()):
         )
         frames[period] = f
         first += length
-    return Match("M", ("H1", "H2"), ("A1", "A2"), tracking, frames, tuple(events))
+    return Match("M", tracking, frames, tuple(events))
 
 
 def spans(segments):
@@ -63,7 +54,7 @@ def spans(segments):
 
 def test_restart_passes_and_turnover() -> None:
     events = [
-        ev("Home", "SET PIECE", 1, subtype="KICK OFF"),
+        ev("Home", "SET PIECE", 1),
         ev("Home", "PASS", 1, 40),
         ev("Home", "PASS", 60, 90),
         ev("Home", "BALL LOST", 120, 130),
@@ -83,8 +74,8 @@ def test_challenges_and_cards_do_not_change_possession() -> None:
     events = [
         ev("Home", "SET PIECE", 1),
         ev("Home", "PASS", 1, 30),
-        ev("Away", "CHALLENGE", 35, subtype="TACKLE-LOST"),
-        ev("Away", "CARD", 36, subtype="YELLOW"),
+        ev("Away", "CHALLENGE", 35),
+        ev("Away", "CARD", 36),
         ev("Home", "PASS", 40, 80),
         ev("Home", "BALL OUT", 90, 100),
     ]
@@ -113,8 +104,8 @@ def test_late_ball_lost_closes_previous_possession() -> None:
     events = [
         ev("Home", "SET PIECE", 1),
         ev("Home", "PASS", 1, 50),
-        ev("Away", "RECOVERY", 60, subtype="THEFT"),
-        ev("Home", "BALL LOST", 62, subtype="THEFT"),
+        ev("Away", "RECOVERY", 60),
+        ev("Home", "BALL LOST", 62),
         ev("Away", "PASS", 70, 150),
         ev("Away", "BALL OUT", 160, 170),
     ]
@@ -141,7 +132,7 @@ def test_possessions_do_not_cross_period_boundary() -> None:
     events = [
         ev("Home", "SET PIECE", 900, period=1),
         ev("Home", "PASS", 900, 1200, period=1),  # end beyond period 1's last frame (1000)
-        ev("Away", "SET PIECE", 1001, period=2, subtype="KICK OFF"),
+        ev("Away", "SET PIECE", 1001, period=2),
         ev("Away", "BALL OUT", 1050, 1060, period=2),
     ]
     segments = segment_possessions(make_match(events, period_lengths=(1000, 1000)))
@@ -179,7 +170,6 @@ def test_situation_is_prefix_and_continuation_is_the_rest() -> None:
     np.testing.assert_array_equal(prefix.ball[:, 0], np.arange(101, 226))
     np.testing.assert_array_equal(future.ball[:, 0], np.arange(226, 401))
     assert prefix.timestamps[-1] < future.timestamps[0]  # no future observations in the Situation
-    assert window.situation.possession_id == window.segment.possession.id
 
 
 # --- duration -------------------------------------------------------------------------

@@ -122,8 +122,7 @@ def test_splits_by_period_with_expected_shapes(tmp_path: Path) -> None:
 def test_teams_can_have_different_squad_sizes(tmp_path: Path) -> None:
     away = {f"Player{i}": [(0.6, 0.6)] * 4 for i in (15, 16, 17)}
     match = load_match(make_game(tmp_path, away=away))
-    assert match.home_player_ids == ("Player1", "Player2")
-    assert match.away_player_ids == ("Player15", "Player16", "Player17")
+    assert match.tracking[1].home_players.shape == (2, 2, 2)
     assert match.tracking[1].away_players.shape == (2, 3, 2)
 
 
@@ -135,11 +134,10 @@ def test_timestamps_and_frames_are_preserved(tmp_path: Path) -> None:
     np.testing.assert_array_equal(match.frames[2], [3, 4])
 
 
-def test_player_axis_follows_player_id_order(tmp_path: Path) -> None:
+def test_player_axis_follows_file_column_order(tmp_path: Path) -> None:
     home = {"Player7": [(0.0, 0.5)] * 4, "Player3": [(1.0, 0.5)] * 4}
     events = ["Home,PASS,,1,1,0.04,2,0.08,Player7,Player3,0.5,0.5,0.5,0.5"]
     match = load_match(make_game(tmp_path, home=home, events=events))
-    assert match.home_player_ids == ("Player7", "Player3")
     assert match.tracking[1].home_players[0, 0, 0] == pytest.approx(-52.5)
     assert match.tracking[1].home_players[0, 1, 0] == pytest.approx(52.5)
 
@@ -199,29 +197,17 @@ def test_unsupported_format_gives_clear_error(tmp_path: Path) -> None:
 # --- events -------------------------------------------------------------------------
 
 
-def test_events_keep_raw_labels_and_convert_coordinates(tmp_path: Path) -> None:
+def test_events_keep_team_type_period_and_frames(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     (event,) = match.events
-    assert (event.team, event.type.value, event.subtype, event.period) == ("Home", "PASS", None, 1)
+    assert (event.team, event.type.value, event.period) == ("Home", "PASS", 1)
     assert (event.start_frame, event.end_frame) == (1, 2)
-    assert (event.from_player, event.to_player) == ("Player1", "Player2")
-    assert (event.start_x, event.start_y) == pytest.approx((0.0, 0.0))
-    assert (event.end_x, event.end_y) == pytest.approx((-26.25, -17.0))
 
 
-def test_instantaneous_event_without_location(tmp_path: Path) -> None:
+def test_instantaneous_event_has_no_end_frame(tmp_path: Path) -> None:
     events = ["Away,SET PIECE,KICK OFF,1,1,0.04,0,0,Player15,,NaN,NaN,NaN,NaN"]
     (event,) = load_match(make_game(tmp_path, events=events)).events
-    assert event.subtype == "KICK OFF"
-    assert event.end_frame is None and event.end_time is None
-    assert event.to_player is None
-    assert np.isnan([event.start_x, event.start_y, event.end_x, event.end_y]).all()
-
-
-def test_rejects_events_for_unknown_players(tmp_path: Path) -> None:
-    events = ["Home,PASS,,1,1,0.04,2,0.08,Player1,Player99,0.5,0.5,0.5,0.5"]
-    with pytest.raises(ValueError, match="Player99"):
-        load_match(make_game(tmp_path, events=events))
+    assert event.end_frame is None
 
 
 # --- in-memory cache ------------------------------------------------------------------
@@ -280,12 +266,12 @@ def test_real_first_frame_keeps_metricas_documented_orientation() -> None:
 @pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
 def test_loads_real_sample_game_1() -> None:
     match = load_match(REAL_GAME)
-    assert len(match.home_player_ids) == len(match.away_player_ids) == 14
     assert sorted(match.tracking) == [1, 2]
     total = sum(len(t.timestamps) for t in match.tracking.values())
     assert total == 145_006
     assert match.frames[2][0] == match.frames[1][-1] + 1
     for seq in match.tracking.values():
+        assert seq.home_players.shape[1] == seq.away_players.shape[1] == 14
         assert np.nanmax(np.abs(seq.home_players[..., 0])) < 60  # within ~105 m pitch + margin
         assert np.nanmax(np.abs(seq.home_players[..., 1])) < 40  # within ~68 m pitch + margin
         assert np.isnan(seq.ball).any()  # ball gaps are kept, not zero-filled

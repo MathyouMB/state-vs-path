@@ -32,18 +32,9 @@ def ev(type_: str, start: int, team: str = "Home") -> MatchEvent:
     return MatchEvent(
         team=team,
         type=EventType(type_),
-        subtype=None,
         period=1,
         start_frame=start,
-        start_time=start * FRAME_SECONDS,
         end_frame=start + 1,
-        end_time=(start + 1) * FRAME_SECONDS,
-        from_player=None,
-        to_player=None,
-        start_x=NAN,
-        start_y=NAN,
-        end_x=NAN,
-        end_y=NAN,
     )
 
 
@@ -71,7 +62,7 @@ def window(
         start_reason="RECOVERY",
         end_reason=end_reason,
     )
-    situation = Situation(id="S", possession_id="P", match_id="M", period=1, tracking=seq)
+    situation = Situation(id="S", match_id="M", period=1, tracking=seq)
     return SituationWindow(
         situation=situation,
         continuation=tracking(continuation_ball_x if continuation_ball_x is not None else [0.0]),

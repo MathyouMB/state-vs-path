@@ -32,7 +32,6 @@ def window(sid: str, n_prefix: int = 125, n_future: int = 50) -> SituationWindow
     segment = PossessionSegment(possession, 1, n_prefix + n_future, (), "SET PIECE", "BALL OUT")
     situation = Situation(
         id=sid,
-        possession_id=possession.id,
         match_id="M",
         period=2,
         tracking=tracking(path[:n_prefix]),

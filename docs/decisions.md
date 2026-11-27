@@ -207,6 +207,27 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** the shared types are what a prepared-corpus file format and a single evaluation entry
   point will be built on, so they should not be named after one provider.
 
+### D10. The domain types keep only what the pipeline reads
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** a field stays in `soccer_situation_domain` only if code after the loaders
+  (segmentation, orientation, distances, retrieval, evaluation, visualization, scripts) reads it.
+  Each dataset has been validated, so fields that only the loaders' own checks or the tests read
+  are removed.
+- **Removed:** `MatchEvent.subtype`, `start_time`, `end_time`, `from_player`, `to_player`,
+  `start_x/y`, `end_x/y`; `Match.home_player_ids`/`away_player_ids`; `Situation.possession_id`.
+  A `MatchEvent` is now team, type, period, start frame and end frame.
+- **Checks removed with them:** each loader's check that every event's players are on the team
+  sheet, and the real-data tests that IDSSE and PFF event positions line up with the tracked ball
+  and that Metrica shots point toward the goal the team attacks. The measurements those tests
+  made are kept in D2. The tests that tracking positions equal the raw files are kept; they now
+  match each raw position against the players at its frame instead of looking it up by player id.
+- **Checked:** pipeline output for one match per dataset (tracking, events, possessions,
+  situations, rejection counts, outcome labels) hashed identically before and after.
+- **Consequence:** a prepared-corpus file only needs these fields. Adding one back (for example
+  event positions) means re-adding it to every loader.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

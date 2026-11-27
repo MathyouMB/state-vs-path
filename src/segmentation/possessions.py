@@ -283,7 +283,6 @@ def extract_situations(
             SituationWindow(
                 situation=Situation(
                     id=f"{possession.id}-prefix{prefix_seconds:g}s",
-                    possession_id=possession.id,
                     match_id=possession.match_id,
                     period=possession.period,
                     tracking=prefix,

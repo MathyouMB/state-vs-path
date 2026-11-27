@@ -23,7 +23,7 @@ def situation(ball: np.ndarray, sid: str = "s") -> Situation:
         home_players=np.zeros((n, 11, 2)),
         away_players=np.zeros((n, 11, 2)),
     )
-    return Situation(id=sid, possession_id="p", match_id="m", period=1, tracking=tracking)
+    return Situation(id=sid, match_id="m", period=1, tracking=tracking)
 
 
 def straight_run(n: int = N, speed: float = 0.4) -> np.ndarray:
