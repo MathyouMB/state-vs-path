@@ -27,3 +27,10 @@ Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to co
 each situation's features once, keyed by `(match_id, situation id)`. It is off by
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
+
+`banded_dtw.py`: scores one query against many candidates at once. Each distance
+has `distances_to(query, candidates)`, equal to `[d(query, c) for c in candidates]`
+exactly (same float64 arithmetic, tested for equality), but 10-50x faster: frame
+costs are computed only inside the DTW band, and the recursion runs once per band
+cell for all candidates together. `base.BatchDistanceFunction` describes the method;
+`BruteForceRetriever` uses it when a distance has it.

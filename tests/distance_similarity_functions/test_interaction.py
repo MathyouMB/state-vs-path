@@ -401,3 +401,24 @@ def test_cache_computes_each_representation_once_and_changes_no_distance() -> No
 
 def test_cache_is_off_by_default() -> None:
     assert distance().cache is False
+
+
+# --- batched distances ---------------------------------------------------------------------
+
+
+def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> None:
+    n = 12
+    query = situation("a", scene(n=n, away=approaching_defender(n, 0.3)))
+    loose = scene(n=n, ball=(30.0, 30.0))  # nobody near the ball: interactions undefined
+    candidates = [
+        situation("b", scene(n=n, away=approaching_defender(n, -0.2))),
+        situation("c", loose),
+    ]
+    for fn in (
+        distance(),
+        distance(window=2),
+        distance(interaction_weights=InteractionWeights(pressure=0.0)),
+        distance(interaction_weights=InteractionWeights(carrier_status=1.0)),
+    ):
+        expected = [fn(query, c) for c in candidates]
+        np.testing.assert_array_equal(fn.distances_to(query, candidates), expected)

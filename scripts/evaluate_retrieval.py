@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
@@ -37,6 +39,7 @@ from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
+from numpy.typing import NDArray
 
 from dataset_loaders import idsse, pff
 from dataset_loaders.metrica import MetricaMatch, load_match
@@ -70,6 +73,8 @@ from pitch_orientation.attacking_direction import infer_attacking_directions, no
 from segmentation.outcomes import label_window
 from segmentation.possessions import SituationWindow, extract_situations, segment_possessions
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES_DIR = ROOT / "data" / "raw" / "metrica" / "data"
@@ -78,6 +83,7 @@ IDSSE_DIR = ROOT / "data" / "raw" / "idsse"
 PFF_DIR = ROOT / "data" / "raw" / "pff-world-cup-2022"
 DATASETS = ("metrica", "idsse", "pff")
 DEFAULT_OUTPUT_DIR = ROOT / "outputs" / "evaluation"
+CORPUS_CACHE_DIR = ROOT / "outputs" / "evaluation_cache"
 
 PRIMARY_K = 20
 K_GRID = (5, 10, 20, 40)
@@ -158,6 +164,118 @@ def corpus_from(matches: Iterable[MetricaMatch], progress: bool = False) -> Corp
         kept.append(w)
         outcomes[key_of(w.situation)] = outcome
     return Corpus(tuple(kept), outcomes, teams, excluded)
+
+
+@dataclass(frozen=True)
+class Evaluated:
+    """What the evaluation needs from a corpus: small enough to cache on disk."""
+
+    situations: tuple[Situation, ...]
+    outcomes: dict[Key, SituationOutcome]
+    teams: dict[Key, str]
+    excluded: Counter[str]
+
+
+def evaluated(corpus: Corpus) -> Evaluated:
+    kept = {key_of(w.situation) for w in corpus.windows}
+    return Evaluated(
+        situations=tuple(w.situation for w in corpus.windows),
+        outcomes=corpus.outcomes,
+        teams={k: v for k, v in corpus.teams.items() if k in kept},
+        excluded=corpus.excluded,
+    )
+
+
+def _source_files(datasets: Sequence[str], games_dir: Path) -> list[Path]:
+    roots = {"metrica": games_dir, "idsse": IDSSE_DIR, "pff": PFF_DIR}
+    return sorted(p for d in datasets for p in roots[d].rglob("*") if p.is_file())
+
+
+def corpus_cache_key(datasets: Sequence[str], games_dir: Path) -> str:
+    """Changes whenever the chosen data or any project source file changes."""
+
+    digest = hashlib.sha256(repr(sorted(datasets)).encode())
+    for path in _source_files(datasets, games_dir):
+        stat = path.stat()
+        digest.update(f"{path}:{stat.st_size}:{stat.st_mtime_ns}".encode())
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def _save_evaluated(result: Evaluated, path: Path) -> None:
+    """Arrays to ``<path>.npz``, everything else to ``<path>.json``."""
+
+    arrays: dict[str, NDArray[np.float64]] = {}
+    for i, situation in enumerate(result.situations):
+        seq = situation.tracking
+        for name in ("timestamps", "ball", "home_players", "away_players"):
+            arrays[f"{i}_{name}"] = getattr(seq, name)
+    meta = {
+        "situations": [[s.id, s.possession_id, s.match_id, s.period] for s in result.situations],
+        "outcomes": [
+            [
+                list(key),
+                None if o.next_action is None else o.next_action.value,
+                None if o.possession_end is None else o.possession_end.value,
+                o.reaches_final_third,
+            ]
+            for key, o in result.outcomes.items()
+        ],
+        "teams": [[list(key), team] for key, team in result.teams.items()],
+        "excluded": dict(result.excluded),
+    }
+    np.savez(path.with_suffix(".npz"), allow_pickle=False, **arrays)
+    path.with_suffix(".json").write_text(json.dumps(meta))
+
+
+def _read_evaluated(path: Path) -> Evaluated:
+    meta = json.loads(path.with_suffix(".json").read_text())
+    with np.load(path.with_suffix(".npz")) as arrays:
+        situations = tuple(
+            Situation(
+                id=sid,
+                possession_id=pid,
+                match_id=match,
+                period=period,
+                tracking=TrackingSequence(
+                    timestamps=arrays[f"{i}_timestamps"],
+                    ball=arrays[f"{i}_ball"],
+                    home_players=arrays[f"{i}_home_players"],
+                    away_players=arrays[f"{i}_away_players"],
+                ),
+            )
+            for i, (sid, pid, match, period) in enumerate(meta["situations"])
+        )
+    outcomes = {
+        (key[0], key[1]): SituationOutcome(
+            next_action=None if action is None else NextAction(action),
+            possession_end=None if end is None else PossessionEnd(end),
+            reaches_final_third=final_third,
+        )
+        for key, action, end, final_third in meta["outcomes"]
+    }
+    teams = {(key[0], key[1]): team for key, team in meta["teams"]}
+    return Evaluated(situations, outcomes, teams, Counter(meta["excluded"]))
+
+
+def load_evaluated(datasets: Sequence[str], games_dir: Path, cache_dir: Path | None) -> Evaluated:
+    """The evaluated corpus, from the disk cache when the data and code are unchanged."""
+
+    path = None
+    if cache_dir is not None:
+        stem = f"corpus-{'-'.join(datasets)}-{corpus_cache_key(datasets, games_dir)}"
+        path = cache_dir / stem
+        if path.with_suffix(".json").is_file() and path.with_suffix(".npz").is_file():
+            print(f"Corpus from cache: {stem}")
+            return _read_evaluated(path)
+    print(f"Loading {', '.join(datasets)}:")
+    result = evaluated(corpus_from(load_matches(datasets, games_dir), progress=True))
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _save_evaluated(result, path)
+        print(f"Cached the corpus as {path.name}")
+    return result
 
 
 def targets(outcomes: dict[Key, SituationOutcome]) -> list[Target]:
@@ -369,6 +487,9 @@ def main(argv: list[str] | None = None) -> int:
         "--datasets", nargs="+", choices=DATASETS, default=["metrica"], help="corpus to evaluate"
     )
     parser.add_argument("--workers", type=int, default=1, help="processes for ranking")
+    parser.add_argument(
+        "--no-corpus-cache", action="store_true", help="always rebuild the corpus from raw data"
+    )
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--k", type=int, default=PRIMARY_K, help="primary k (fixed in advance)")
@@ -376,9 +497,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     k_grid = tuple(sorted({*K_GRID, args.k}))
 
-    print(f"Loading {', '.join(args.datasets)}:")
-    corpus = corpus_from(load_matches(args.datasets, args.games_dir), progress=True)
-    situations = [w.situation for w in corpus.windows]
+    corpus = load_evaluated(
+        args.datasets, args.games_dir, None if args.no_corpus_cache else CORPUS_CACHE_DIR
+    )
+    situations = list(corpus.situations)
     n_matches = len({s.match_id for s in situations})
     print(f"Situations evaluated: {len(situations)} from {n_matches} matches")
     for reason, count in corpus.excluded.most_common():

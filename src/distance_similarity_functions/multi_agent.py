@@ -67,7 +67,7 @@ Minimum tracking completeness (otherwise an error is raised; nothing is interpol
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 
 import numpy as np
@@ -79,6 +79,8 @@ from distance_similarity_functions.ball_dtw import (
 )
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
+
+from .banded_dtw import band_cells, banded_dtw
 
 HOME, AWAY = "Home", "Away"
 MIN_PLAYERS_PER_TEAM = 7
@@ -285,3 +287,33 @@ class MultiAgentDistance:
         if len(fa) != len(fb):
             raise ValueError(f"situations must have equal length, got {len(fa)} and {len(fb)}")
         return _dtw(_frame_costs(fa, fb, self.weights), self.window)
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+
+        fq = self.features(query)
+        if not candidates:
+            return np.empty(0)
+        stacked = []
+        for candidate in candidates:
+            fc = self.features(candidate)
+            if len(fc) != len(fq):
+                raise ValueError(f"situations must have equal length, got {len(fq)} and {len(fc)}")
+            stacked.append(fc)
+        fs = np.stack(stacked)  # (B, n, F)
+        rows, cols = band_cells(len(fq), self.window)
+        q_band, c_band = fq[rows][:, None, :], fs[:, cols, :].transpose(1, 0, 2)  # (cells, B, F)
+        groups = [g for _, g in FEATURES.values()]
+        total = np.zeros((len(rows), len(fs)))
+        weight_sum = 0.0
+        for name in dict.fromkeys(groups):  # same order and arithmetic as _frame_costs
+            w = getattr(self.weights, name)
+            if w == 0:
+                continue
+            idx = [i for i, g in enumerate(groups) if g == name]
+            diff = q_band[..., idx] - c_band[..., idx]
+            total += w * np.sqrt((diff**2).mean(axis=-1))
+            weight_sum += w
+        return banded_dtw(total / weight_sum, len(fq), self.window)

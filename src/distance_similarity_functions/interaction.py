@@ -92,7 +92,7 @@ version (pitch scales, carrier_status 1.0) for comparison.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 
 import numpy as np
@@ -111,6 +111,8 @@ from distance_similarity_functions.multi_agent import (
 )
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
+
+from .banded_dtw import band_cells, banded_dtw
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
 DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
@@ -346,6 +348,52 @@ class InteractionAwareDistance:
                 f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
             )
         return _dtw(self.frame_costs(ra, rb), self.window)
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+
+        rq = self.representation(query)
+        if not candidates:
+            return np.empty(0)
+        reps = []
+        for candidate in candidates:
+            rc = self.representation(candidate)
+            if len(rc.shape) != len(rq.shape):
+                raise ValueError(
+                    f"situations must have equal length, got {len(rq.shape)} and {len(rc.shape)}"
+                )
+            reps.append(rc)
+        n = len(rq.shape)
+        rows, cols = band_cells(n, self.window)
+
+        def band(q: NDArray[np.float64], c: NDArray[np.float64]) -> NDArray[np.float64]:
+            """(cells, B, k) query-minus-candidate differences inside the band."""
+            diff: NDArray[np.float64] = q[rows][:, None] - c[:, cols].transpose(1, 0, 2)
+            return diff
+
+        shape = np.stack([r.shape for r in reps])
+        inter = np.stack([r.interaction for r in reps])
+        assigned = np.stack([r.assigned for r in reps])
+        total = np.zeros((len(rows), len(reps)))  # same order and arithmetic as frame_costs
+        weight = np.zeros_like(total)
+        for group, gcols in SHAPE_GROUPS.items():
+            w = getattr(self.shape_weights, group)
+            total += w * np.sqrt((band(rq.shape[:, gcols], shape[..., gcols]) ** 2).mean(axis=-1))
+            weight += w
+        for group, gcols in INTERACTION_GROUPS.items():
+            w = getattr(self.interaction_weights, group)
+            if w == 0:
+                continue
+            cost = np.sqrt((band(rq.interaction[:, gcols], inter[..., gcols]) ** 2).mean(axis=-1))
+            defined = ~np.isnan(cost)
+            total += np.where(defined, w * cost, 0.0)
+            weight += w * defined
+        w = self.interaction_weights.carrier_status
+        total += w * (rq.assigned[rows][:, None] != assigned[:, cols].T)
+        weight += w
+        return banded_dtw(total / weight, n, self.window)
 
 
 ORIGINAL_WEIGHTS = InteractionWeights(carrier_status=1.0)

@@ -29,3 +29,8 @@ Ranking is the expensive step (every situation against every other-match situati
 per distance). `cross_match_rankings(..., workers=n)` spreads queries over `n`
 processes with identical results, and the script turns on the distances' feature
 cache, so each situation's features are computed once rather than per comparison.
+
+The prepared corpus (situations, labels, teams) is cached in `outputs/evaluation_cache/`
+as `.npz` + `.json`, keyed on the datasets, every raw file's size and modification
+time, and the project's source code; `--no-corpus-cache` rebuilds it. On this machine
+(M4 Max, 14 workers) the three-dataset run ranks in roughly a quarter of an hour.

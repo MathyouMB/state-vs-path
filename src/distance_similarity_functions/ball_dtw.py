@@ -19,12 +19,15 @@ Constraints:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
+
+from .banded_dtw import band_cells, banded_dtw
 
 DEFAULT_WINDOW_FRAMES = 10  # 0.4 s at 25 Hz
 
@@ -81,3 +84,24 @@ class BallDTWDistance:
 
     def __call__(self, a: Situation, b: Situation) -> float:
         return dtw_distance(a.tracking.ball, b.tracking.ball, self.window)
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+
+        xq = _validate(query.tracking.ball, "a")
+        if not candidates:
+            return np.empty(0)
+        stacked = []
+        for candidate in candidates:
+            xc = _validate(candidate.tracking.ball, "b")
+            if len(xc) != len(xq):
+                raise ValueError(
+                    f"trajectories must have equal length, got {len(xq)} and {len(xc)}"
+                )
+            stacked.append(xc)
+        xs = np.stack(stacked)  # (B, n, 2)
+        rows, cols = band_cells(len(xq), self.window)
+        diff = xq[rows][:, None, :] - xs[:, cols, :].transpose(1, 0, 2)  # (cells, B, 2)
+        return banded_dtw(np.linalg.norm(diff, axis=-1), len(xq), self.window)

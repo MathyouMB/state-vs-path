@@ -291,3 +291,14 @@ def test_cache_computes_each_situations_features_once_and_changes_no_distance() 
 def test_cache_still_requires_a_possessing_team() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
         distance(cache=True).features(situation("unknown", tracking()))
+
+
+# --- batched distances ---------------------------------------------------------------------
+
+
+def test_distances_to_equals_per_pair_exactly() -> None:
+    query = situation("a", tracking(seed=1))
+    candidates = [situation(sid, tracking(seed=s)) for sid, s in (("b", 2), ("c", 3), ("o", 4))]
+    for fn in (distance(), distance(window=0), distance(weights=FeatureWeights(extent=0.0))):
+        expected = [fn(query, c) for c in candidates]
+        np.testing.assert_array_equal(fn.distances_to(query, candidates), expected)
