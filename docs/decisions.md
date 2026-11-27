@@ -38,7 +38,7 @@ decisions at the end of the log, and move an open question into the log once it 
   |---|---|---|
   | Metrica Games 1–2 (legacy CSV) | kloppy, tested in full | **not supported**: own parser |
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
-  | IDSSE (Sportec XML) | kloppy, smoke-tested only | kloppy, smoke-tested only |
+  | IDSSE (Sportec XML) | kloppy, tested in full (equals raw XML) | kloppy, tested (orientation and alignment) |
   | PFF World Cup 2022 | kloppy, smoke-tested only | **not supported**: own parser |
   | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser | **not supported**: own parser |
 
@@ -48,6 +48,11 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Known issue:** kloppy's Metrica CSV reader stores `1 - y`, which mirrors the pitch relative
   to Metrica's documentation. Our adapter undoes this. Check y-axis orientation for every other
   provider too.
+- **Known issue (IDSSE):** the raw events are loosely annotated. At its frame, a pass or shot
+  starts a median of 5-6 m from the tracked ball (90th percentile about 20 m), against 0.35 m
+  for Metrica, and no constant time shift fixes it. Orientation is correct. Event times are good
+  enough for possession segmentation; event positions should not be treated as exact. The paper
+  should mention this.
 - **Type checking:** kloppy has inline annotations but ships no `py.typed` marker, so mypy rejects
   the import. A `[[tool.mypy.overrides]]` entry for `kloppy.*` sets
   `follow_untyped_imports = true`, so mypy reads kloppy's annotations and still checks our calls
