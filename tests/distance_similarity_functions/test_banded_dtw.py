@@ -6,7 +6,12 @@ from distance_similarity_functions.ball_dtw import (
     MissingBallObservationError,
     dtw_distance,
 )
-from distance_similarity_functions.banded_dtw import band_cells, banded_dtw
+from distance_similarity_functions.banded_dtw import (
+    CANDIDATE_CHUNK,
+    band_cells,
+    banded_dtw,
+    in_chunks,
+)
 from distance_similarity_functions.multi_agent import _dtw
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
@@ -100,3 +105,31 @@ def test_ball_distances_to_rejects_what_the_pair_distance_rejects() -> None:
 def test_ball_distances_to_no_candidates() -> None:
     query = ball_situation("q", np.zeros((10, 2)))
     assert BallDTWDistance().distances_to(query, []).shape == (0,)
+
+
+# --- chunking ---------------------------------------------------------------------------------
+
+
+def test_in_chunks_concatenates_in_order() -> None:
+    seen: list[int] = []
+
+    def score(chunk: list[int] | tuple[int, ...]) -> np.ndarray:
+        seen.append(len(chunk))
+        return np.asarray(chunk, dtype=np.float64) * 2
+
+    out = in_chunks(score, list(range(10)), size=4)
+    np.testing.assert_array_equal(out, np.arange(10) * 2.0)
+    assert seen == [4, 4, 2]
+    with pytest.raises(ValueError, match="chunk size"):
+        in_chunks(score, [1], size=0)
+
+
+def test_ball_distances_to_across_chunk_boundaries_equals_per_pair() -> None:
+    rng = np.random.default_rng(1)
+    query = ball_situation("q", rng.normal(scale=10, size=(20, 2)))
+    candidates = [
+        ball_situation(f"c{i}", rng.normal(scale=10, size=(20, 2)))
+        for i in range(CANDIDATE_CHUNK + 37)
+    ]
+    expected = [dtw_distance(query.tracking.ball, c.tracking.ball) for c in candidates]
+    np.testing.assert_array_equal(BallDTWDistance().distances_to(query, candidates), expected)

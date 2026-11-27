@@ -27,7 +27,7 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
 
-from .banded_dtw import band_cells, banded_dtw
+from .banded_dtw import band_cells, banded_dtw, in_chunks
 
 DEFAULT_WINDOW_FRAMES = 10  # 0.4 s at 25 Hz
 
@@ -86,6 +86,13 @@ class BallDTWDistance:
         return dtw_distance(a.tracking.ball, b.tracking.ball, self.window)
 
     def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
+
+        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+
+    def _distances_chunk(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""

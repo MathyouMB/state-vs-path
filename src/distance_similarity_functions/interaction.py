@@ -112,7 +112,7 @@ from distance_similarity_functions.multi_agent import (
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-from .banded_dtw import band_cells, banded_dtw
+from .banded_dtw import band_cells, banded_dtw, in_chunks
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
 DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
@@ -350,6 +350,13 @@ class InteractionAwareDistance:
         return _dtw(self.frame_costs(ra, rb), self.window)
 
     def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
+
+        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+
+    def _distances_chunk(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""

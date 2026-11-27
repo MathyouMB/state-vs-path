@@ -16,10 +16,15 @@ equals the per-pair DTW exactly, not just approximately; the tests check equalit
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from functools import cache
 
 import numpy as np
 from numpy.typing import NDArray
+
+# Candidates scored per batch. Each candidate's score is independent, so chunking changes
+# no value; it caps memory per call (band cells x chunk x features) at about 100 MB.
+CANDIDATE_CHUNK = 256
 
 
 @cache
@@ -56,3 +61,19 @@ def banded_dtw(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.flo
         acc[i, j] = cost[c] + best
     result: NDArray[np.float64] = acc[n, n] / n
     return result
+
+
+def in_chunks[T](
+    score: Callable[[Sequence[T]], NDArray[np.float64]],
+    candidates: Sequence[T],
+    size: int = CANDIDATE_CHUNK,
+) -> NDArray[np.float64]:
+    """``score(candidates)`` computed ``size`` candidates at a time and concatenated."""
+
+    if size < 1:
+        raise ValueError(f"chunk size must be >= 1, got {size}")
+    if len(candidates) <= size:
+        return score(candidates)
+    return np.concatenate(
+        [score(candidates[i : i + size]) for i in range(0, len(candidates), size)]
+    )

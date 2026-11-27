@@ -80,7 +80,7 @@ from distance_similarity_functions.ball_dtw import (
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-from .banded_dtw import band_cells, banded_dtw
+from .banded_dtw import band_cells, banded_dtw, in_chunks
 
 HOME, AWAY = "Home", "Away"
 MIN_PLAYERS_PER_TEAM = 7
@@ -289,6 +289,13 @@ class MultiAgentDistance:
         return _dtw(_frame_costs(fa, fb, self.weights), self.window)
 
     def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
+
+        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+
+    def _distances_chunk(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
