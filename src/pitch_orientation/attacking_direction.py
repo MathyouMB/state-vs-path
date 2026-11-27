@@ -16,9 +16,14 @@ arrays are always returned.
 Direction inference
 -------------------
 Per period, each team's goalkeeper is taken to be the player whose mean x is
-furthest from the centre line; the team attacks away from that goal. The two
-teams must come out opposite, with both goalkeepers clearly in their own half,
-otherwise AmbiguousAttackingDirectionError is raised rather than guessing.
+furthest from the centre line, among players on the pitch for at least
+MIN_PRESENCE of the period's frames; the team attacks away from that goal. The
+presence rule stops a late substitute who spends a few minutes in the opponents'
+box from being mistaken for the keeper. A keeper always qualifies, even after a
+goalkeeper substitution, because the two keepers' time adds up to the whole
+period. The two teams must come out opposite, with both goalkeepers clearly in
+their own half, otherwise AmbiguousAttackingDirectionError is raised rather than
+guessing.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ from soccer_situation_domain.tracking import TrackingSequence
 
 HOME, AWAY = "Home", "Away"
 MIN_GOALKEEPER_DEPTH_M = 25.0  # goalkeeper mean |x| must exceed this to count as evidence
+MIN_PRESENCE = 0.5  # fraction of a period's frames a goalkeeper candidate must be on the pitch
 
 AttackingDirections = dict[tuple[int, str], int]  # (period, team) -> +1 | -1
 
@@ -47,8 +53,12 @@ def _goalkeeper_mean_x(players: NDArray[np.float64]) -> float:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN columns (unused squad slots)
         mean_x = np.nanmean(players[..., 0], axis=0)
+    presence = (~np.isnan(players[..., 0])).mean(axis=0)
+    mean_x[presence < MIN_PRESENCE] = np.nan
     if np.isnan(mean_x).all():
-        raise AmbiguousAttackingDirectionError("no player observations")
+        raise AmbiguousAttackingDirectionError(
+            f"no player on the pitch for at least {MIN_PRESENCE:.0%} of the period"
+        )
     return float(mean_x[np.nanargmax(np.abs(mean_x))])
 
 
