@@ -18,8 +18,8 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** it is the only 10 Hz source, a different broadcast tracking product (with off-camera
   players extrapolated). The other datasets are 25–30 Hz.
 - **Consequences:**
-  - The corpus is Metrica + IDSSE + PFF World Cup 2022. SoccerTrack's status is an open question,
-    below.
+  - SkillCorner is the only dataset excluded so far. The corpus is Metrica + IDSSE + PFF World
+    Cup 2022 + SoccerTrack v2 (see D3).
   - The paper must state that SkillCorner was excluded, and why.
 
 ### D2. Use kloppy where it supports a format; parse the rest ourselves
@@ -40,6 +40,7 @@ decisions at the end of the log, and move an open question into the log once it 
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | IDSSE (Sportec XML) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | PFF World Cup 2022 | kloppy, smoke-tested only | **not supported**: own parser |
+  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser | **not supported**: own parser |
 
   "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
   does not mean the output has been checked for correctness. Each loader needs its own checks
@@ -52,18 +53,32 @@ decisions at the end of the log, and move an open question into the log once it 
   `follow_untyped_imports = true`, so mypy reads kloppy's annotations and still checks our calls
   into it. Matthew added this override himself; agents may not edit `[tool.mypy]`.
 
+### D3. SoccerTrack v2 is in the corpus
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** SoccerTrack v2 (`data/raw/soccertrack-v2/`) is part of the retrieval corpus. Its
+  10 full matches at 25 Hz provide all 22 players in pitch metres (the `gsr/` annotations),
+  frame-aligned events (`bas/`, about 2,000 per match) and a ball track (`ball/`).
+- **Not used:** SoccerTrack v1 (`data/raw/soccertrack/`) is only a sample, with no full match, so
+  there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
+  image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
+  retrieval input.
+- **Loader:** kloppy cannot read v2, so `dataset_loaders/` needs its own parser. The GSR files are
+  multi-gigabyte SoccerNet-COCO JSON and must be streamed rather than loaded whole.
+- **Open:** how to handle the v2 ball track. See the open questions below.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
 - **Common sampling rate.** Proposal: 25 Hz, which is native for Metrica and IDSSE, with PFF
   (29.97 Hz) resampled to it.
-- **SoccerTrack.** v1 is only a sample locally. v2 has 10 full matches at 25 Hz: all 22 players
-  in pitch metres (GSR), frame-aligned events (BAS, about 2,000 per match) and a ball track.
-  kloppy cannot read it, so it needs its own parser. Caveat: the v2 ball track is reconstructed by
-  linear interpolation between event anchors, not observed. Within a 5 s situation that can pull
-  in the position of the next event, which is future information. Decide whether to include
-  v2, and if so, how to handle its ball track.
+- **SoccerTrack v2 ball track.** It is reconstructed by linear interpolation between event
+  anchors, not observed. Inside a 5 s situation, positions after the last event in the window are
+  interpolated toward the next event, which can leak future information into the query. Options
+  include cutting each situation at its last event anchor, or reporting results with and without
+  SoccerTrack.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally. Can the rest be
   recovered, or do we use 33?
 - **Broadcast estimated positions.** Whether to accept PFF's estimated off-camera player
