@@ -29,7 +29,7 @@ above this package imports a provider format or kloppy (see `docs/decisions.md`,
   `list_matches(pff_dir)` gives the IDs.
   - Players: PFF's Kalman-smoothed positions, read by kloppy. Ball: PFF's raw
     track, read here, because the smoothed ball is built from the event data
-    (`docs/decisions.md`, D6). Estimated (off-camera) positions are used as-is (D4).
+    (`docs/decisions.md`, D7). Estimated (off-camera) positions are used as-is (D4).
   - Resampled from 29.97 Hz to 25 Hz by linear interpolation on PFF's video
     clock (D5). Extra time (periods 3-4) is kept; a shoot-out is dropped.
   - Events are parsed here (kloppy has no PFF event reader), translated into

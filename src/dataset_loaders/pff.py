@@ -16,7 +16,7 @@ Until the loaders share common domain types, this returns Metrica's ``MetricaMat
 and ``MetricaEvent``, so segmentation and everything after it run unchanged. Events
 are translated into Metrica's event vocabulary (see ``_translate``).
 
-Positions (docs/decisions.md, D4 and D6)
+Positions (docs/decisions.md, D4 and D7)
 ----------------------------------------
 - Players: PFF's smoothed positions (a Kalman filter over the tracked trajectories),
   read by kloppy (``kloppy.pff``).
