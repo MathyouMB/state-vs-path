@@ -111,6 +111,11 @@ module = ["demo_retrieval", "compare_retrieval", "diagnose_interaction", "inspec
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 
+[[tool.mypy.overrides]]
+# kloppy has inline annotations but no py.typed marker; analyse it anyway so calls stay checked.
+module = ["kloppy", "kloppy.*"]
+follow_untyped_imports = true
+
 [tool.importlinter]
 include_external_packages = true
 root_packages = [
