@@ -22,6 +22,7 @@ skipped for that target.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 
 import numpy as np
@@ -68,25 +69,82 @@ class Forecasts:
     y: NDArray[np.int64]  # (n,)
 
 
+def _rank_one(
+    query: Situation,
+    situations: Sequence[Situation],
+    distance: DistanceFunction,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> tuple[Key, ...]:
+    corpus = [s for s in situations if s.match_id != query.match_id]
+    if not corpus:
+        raise ValueError(f"no other-match situations for {key_of(query)}: need >= 2 matches")
+    found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
+    return tuple(key_of(r.situation) for r in found)
+
+
+# Per-process state for parallel ranking: sent once to each worker, not with every query.
+_WorkerState = tuple[Sequence[Situation], DistanceFunction, Retriever, int]
+_worker: dict[str, _WorkerState] = {}
+
+
+def _init_worker(
+    situations: Sequence[Situation],
+    distance: DistanceFunction,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> None:
+    _worker["state"] = (situations, distance, retriever, max_neighbours)
+
+
+def _rank_indices(indices: Sequence[int]) -> list[tuple[int, tuple[Key, ...]]]:
+    if "state" not in _worker:
+        raise RuntimeError("worker was not initialised")
+    situations, distance, retriever, max_neighbours = _worker["state"]
+    return [
+        (i, _rank_one(situations[i], situations, distance, retriever, max_neighbours))
+        for i in indices
+    ]
+
+
 def cross_match_rankings(
     situations: Sequence[Situation],
     distance: DistanceFunction,
     retriever: Retriever,
     max_neighbours: int,
     progress: Callable[[int, int], None] | None = None,
+    workers: int = 1,
 ) -> Rankings:
-    """Each situation's ``max_neighbours`` nearest situations from other matches."""
+    """Each situation's ``max_neighbours`` nearest situations from other matches.
 
-    rankings: Rankings = {}
-    for done, query in enumerate(situations):
-        corpus = [s for s in situations if s.match_id != query.match_id]
-        if not corpus:
-            raise ValueError(f"no other-match situations for {key_of(query)}: need >= 2 matches")
-        found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
-        rankings[key_of(query)] = tuple(key_of(r.situation) for r in found)
-        if progress is not None:
-            progress(done + 1, len(situations))
-    return rankings
+    ``workers > 1`` ranks queries in that many processes. Each query's ranking is
+    independent and the retriever is deterministic, so the result is identical to
+    ``workers=1``; the distance and retriever must be picklable.
+    """
+
+    if workers < 1:
+        raise ValueError(f"workers must be >= 1, got {workers}")
+    ranked: dict[int, tuple[Key, ...]] = {}
+    if workers == 1:
+        for i, query in enumerate(situations):
+            ranked[i] = _rank_one(query, situations, distance, retriever, max_neighbours)
+            if progress is not None:
+                progress(len(ranked), len(situations))
+    else:
+        chunk = max(1, len(situations) // (workers * 8))
+        batches = [
+            range(s, min(s + chunk, len(situations))) for s in range(0, len(situations), chunk)
+        ]
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_worker,
+            initargs=(tuple(situations), distance, retriever, max_neighbours),
+        ) as pool:
+            for done in as_completed([pool.submit(_rank_indices, list(b)) for b in batches]):
+                ranked.update(done.result())
+                if progress is not None:
+                    progress(len(ranked), len(situations))
+    return {key_of(situations[i]): ranked[i] for i in range(len(situations))}
 
 
 def _training_labels(target: Target, held_out_match: str) -> NDArray[np.int64]:

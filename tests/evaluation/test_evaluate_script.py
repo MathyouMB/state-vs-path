@@ -7,6 +7,7 @@ not run here; the rankings below use a one-number distance so every downstream s
 
 import csv
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -27,6 +28,8 @@ def load_script() -> ModuleType:
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    # Register before executing: @dataclass looks the module up in sys.modules.
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -82,3 +85,38 @@ def test_downstream_steps_run_on_real_labels(tmp_path: Path) -> None:
     fig = script.calibration_figure(results["final_third"][20], final_third, 20)
     fig.savefig(tmp_path / "calibration.png")
     assert (tmp_path / "calibration.png").read_bytes()[:4] == b"\x89PNG"
+
+
+@needs_data
+def test_corpus_cache_round_trips_exactly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import numpy as np
+
+    script = load_script()
+    fresh = script.load_evaluated(["metrica"], REAL_GAMES, tmp_path)
+    assert "Cached the corpus" in capsys.readouterr().out
+    cached = script.load_evaluated(["metrica"], REAL_GAMES, tmp_path)
+    assert "Corpus from cache" in capsys.readouterr().out
+
+    assert [key_of(s) for s in cached.situations] == [key_of(s) for s in fresh.situations]
+    for a, b in zip(cached.situations, fresh.situations, strict=True):
+        assert a.period == b.period
+        for name in ("timestamps", "ball", "home_players", "away_players"):
+            np.testing.assert_array_equal(getattr(a.tracking, name), getattr(b.tracking, name))
+    assert cached.outcomes == fresh.outcomes
+    assert cached.teams == fresh.teams
+    assert cached.excluded == fresh.excluded
+
+
+def test_corpus_cache_key_depends_on_the_datasets(tmp_path: Path) -> None:
+    script = load_script()
+    games = tmp_path / "games"
+    games.mkdir()
+    (games / "f.csv").write_text("x")
+    assert script.corpus_cache_key(["metrica"], games) == script.corpus_cache_key(
+        ["metrica"], games
+    )
+    before = script.corpus_cache_key(["metrica"], games)
+    (games / "f.csv").write_text("changed contents")
+    assert script.corpus_cache_key(["metrica"], games) != before
