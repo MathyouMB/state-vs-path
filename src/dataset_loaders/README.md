@@ -24,7 +24,19 @@ above this package imports a provider format or kloppy (see `docs/decisions.md`,
   - IDSSE's raw events are loosely annotated: a pass starts a median of 5-6 m
     from the tracked ball, against 0.35 m for Metrica. Times are good enough for
     segmentation; positions are not exact.
+- `pff.py`: PFF FC World Cup 2022 (31 matches with tracking and events) → the
+  same `MetricaMatch` and `MetricaEvent` types. `load_match(pff_dir, "10517")`;
+  `list_matches(pff_dir)` gives the IDs.
+  - Players: PFF's Kalman-smoothed positions, read by kloppy. Ball: PFF's raw
+    track, read here, because the smoothed ball is built from the event data
+    (`docs/decisions.md`, D7). Estimated (off-camera) positions are used as-is (D4).
+  - Resampled from 29.97 Hz to 25 Hz by linear interpolation on PFF's video
+    clock (D5). Extra time (periods 3-4) is kept; a shoot-out is dropped.
+  - Events are parsed here (kloppy has no PFF event reader), translated into
+    Metrica's vocabulary, and placed at `round(startTime * 25)`.
+  - About 35-60 s per match.
 - `_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-End-to-end IDSSE demo: `uv run python -B scripts/demo_retrievals/compare_idsse.py`.
+End-to-end demos: `uv run python -B scripts/demo_retrievals/compare_idsse.py` and
+`scripts/demo_retrievals/compare_pff.py`.
