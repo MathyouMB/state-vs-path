@@ -187,6 +187,26 @@ decisions at the end of the log, and move an open question into the log once it 
   - The evaluation must be able to run on the corpus with and without SoccerTrack.
   - The paper must explain the event-anchored ball and its possible leak, and show both results.
 
+### D9. The corpus is closed; every loader returns the shared domain types
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** no further datasets will be added. The corpus is Metrica, IDSSE, PFF World Cup
+  2022 and SoccerTrack v2. All four loaders return `soccer_situation_domain.match.Match`, whose
+  events are `MatchEvent`s typed by the shared `EventType` enum. The Metrica-named types
+  (`MetricaMatch`, `MetricaEvent`) are gone.
+- **The vocabulary:** `EventType` has the nine classes of Metrica's event feed (SET PIECE,
+  RECOVERY, PASS, BALL LOST, BALL OUT, SHOT, FAULT RECEIVED, CHALLENGE, CARD). Every loader
+  already translated into exactly these, and Metrica Sample Games 1–2 use exactly these nine.
+  Because the corpus is closed, the vocabulary is fixed: an event type a loader cannot map is a
+  load error, not a string the pipeline silently ignores.
+- **Also moved into the domain:** the corpus frame rate (`FRAME_RATE_HZ`, `FRAME_SECONDS`, per
+  D5) and the `HOME`/`AWAY` team labels, which were defined separately in several packages.
+- **Checked:** pipeline output for one match per dataset (tracking arrays, events, possessions,
+  situations, rejection counts, outcome labels) hashed identically before and after the change.
+- **Why:** the shared types are what a prepared-corpus file format and a single evaluation entry
+  point will be built on, so they should not be named after one provider.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

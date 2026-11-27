@@ -28,14 +28,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/, for th
 
 import compare_retrieval as compare
 import demo_retrieval as demo
-from dataset_loaders.metrica import MetricaMatch
 from segmentation.possessions import SituationWindow
+from soccer_situation_domain.match import Match
 from visualization.pitch import PanelSpec, comparison_figure
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = ROOT / "outputs" / "demo_retrievals"
 
-Loader = Callable[[Path, str], MetricaMatch]
+Loader = Callable[[Path, str], Match]
 
 
 @dataclass(frozen=True)

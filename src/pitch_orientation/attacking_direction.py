@@ -43,9 +43,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from segmentation.possessions import SituationWindow
+from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.tracking import TrackingSequence
 
-HOME, AWAY = "Home", "Away"
 MIN_GOALKEEPER_DEPTH_M = 25.0  # goalkeeper mean |x| must exceed this to count as evidence
 MIN_PRESENCE = 0.5  # fraction of a period's frames a goalkeeper candidate must be on the pitch
 CLEAR_GOALKEEPER_DEPTH_M = 40.0  # a keeper this deep (inside his own box on average) is decisive

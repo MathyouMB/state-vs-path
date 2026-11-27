@@ -1,4 +1,4 @@
-"""Outcome labels for Metrica situations: what happened after each 5 s window.
+"""Outcome labels for situations: what happened after each 5 s window.
 
 Definitions (docs/decisions.md, D6)
 -----------------------------------
@@ -42,23 +42,24 @@ from soccer_situation_domain.events import (
     PossessionEnd,
     SituationOutcome,
 )
+from soccer_situation_domain.match import EventType
 
-from .possessions import CLOSING_TYPES, SituationWindow
+from .possessions import CLOSING_REASONS, SituationWindow
 
-NEXT_ACTIONS: dict[str, NextAction] = {
-    "PASS": NextAction.PASS,
-    "SHOT": NextAction.SHOT,
-    "BALL LOST": NextAction.LOSS,
-    "BALL OUT": NextAction.LOSS,
-    "FAULT RECEIVED": NextAction.STOPPAGE,
+NEXT_ACTIONS: dict[EventType, NextAction] = {
+    EventType.PASS: NextAction.PASS,
+    EventType.SHOT: NextAction.SHOT,
+    EventType.BALL_LOST: NextAction.LOSS,
+    EventType.BALL_OUT: NextAction.LOSS,
+    EventType.FAULT_RECEIVED: NextAction.STOPPAGE,
 }
 
-POSSESSION_ENDS: dict[str, PossessionEnd] = {
-    "SHOT": PossessionEnd.SHOT,
-    "BALL LOST": PossessionEnd.TURNOVER,
+POSSESSION_ENDS: dict[str, PossessionEnd] = {  # keyed by PossessionSegment.end_reason
+    EventType.SHOT.value: PossessionEnd.SHOT,
+    EventType.BALL_LOST.value: PossessionEnd.TURNOVER,
     "unmarked_turnover": PossessionEnd.TURNOVER,
-    "BALL OUT": PossessionEnd.OUT_OF_PLAY,
-    "FAULT RECEIVED": PossessionEnd.FOUL_WON,
+    EventType.BALL_OUT.value: PossessionEnd.OUT_OF_PLAY,
+    EventType.FAULT_RECEIVED.value: PossessionEnd.FOUL_WON,
 }
 
 
@@ -66,7 +67,7 @@ def ended_inside_window(window: SituationWindow) -> bool:
     """True if the possession's closing event starts within the situation window."""
 
     segment = window.segment
-    if segment.end_reason not in CLOSING_TYPES:
+    if segment.end_reason not in CLOSING_REASONS:
         return False
     closing = segment.events[-1]
     return closing.start_frame <= window.prefix_end_frame

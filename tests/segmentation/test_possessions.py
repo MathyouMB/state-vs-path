@@ -4,9 +4,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.metrica import FRAME_SECONDS, MetricaEvent, MetricaMatch, load_match
+from dataset_loaders.metrica import load_match
 from segmentation.possessions import ball_rejection, extract_situations, segment_possessions
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import EventType, Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 NAN = float("nan")
 PREFIX = 125  # 5 s at 25 Hz
@@ -17,9 +18,9 @@ REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
 
 def ev(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1, subtype=None):
-    return MetricaEvent(
+    return MatchEvent(
         team=team,
-        type=type_,
+        type=EventType(type_),
         subtype=subtype,
         period=period,
         start_frame=start,
@@ -50,7 +51,7 @@ def make_match(events, period_lengths=(1000,), ball_nan_frames=()):
         )
         frames[period] = f
         first += length
-    return MetricaMatch("M", ("H1", "H2"), ("A1", "A2"), tracking, frames, tuple(events))
+    return Match("M", ("H1", "H2"), ("A1", "A2"), tracking, frames, tuple(events))
 
 
 def spans(segments):
@@ -89,7 +90,7 @@ def test_challenges_and_cards_do_not_change_possession() -> None:
     ]
     segments = segment_possessions(make_match(events))
     assert spans(segments) == [("Home", 1, 100, "BALL OUT")]
-    assert all(e.type not in {"CHALLENGE", "CARD"} for e in segments[0].events)
+    assert all(e.type.value not in {"CHALLENGE", "CARD"} for e in segments[0].events)
 
 
 def test_unmarked_team_change_splits_and_is_labelled() -> None:

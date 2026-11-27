@@ -144,7 +144,7 @@ def test_ball_is_placed_by_frame_with_y_negated(tmp_path: Path) -> None:
 
 
 def _types(label: str, team: str = "Home", on_ball: str | None = "Home") -> list[tuple[str, str]]:
-    return [(r.type, r.team) for r in _translate(label, team, on_ball)]
+    return [(r.type.value, r.team) for r in _translate(label, team, on_ball)]
 
 
 @pytest.mark.parametrize("label", ["PASS", "HIGH PASS", "CROSS"])
@@ -159,7 +159,9 @@ def test_restarts_open_with_a_set_piece(label: str) -> None:
 
 def test_shots_and_goals_are_shots() -> None:
     assert _types("SHOT") == [("SHOT", "Home")]
-    assert [(r.type, r.subtype) for r in _translate("GOAL", "Home", "Home")] == [("SHOT", "GOAL")]
+    assert [(r.type.value, r.subtype) for r in _translate("GOAL", "Home", "Home")] == [
+        ("SHOT", "GOAL")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -266,7 +268,7 @@ def test_y_axis_points_away_from_the_camera_after_loading() -> None:
 @real_data
 def test_events_use_the_metrica_vocabulary() -> None:
     match = load_match(ST_DIR, MATCH)
-    counts = Counter(e.type for e in match.events)
+    counts = Counter(e.type.value for e in match.events)
     assert set(counts) <= {"SET PIECE", "PASS", "SHOT", "RECOVERY", "BALL OUT"}
     assert counts["PASS"] > 500 and counts["SHOT"] > 10
     assert all(e.team in ("Home", "Away") for e in match.events)

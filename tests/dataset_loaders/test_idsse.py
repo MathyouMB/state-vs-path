@@ -157,7 +157,7 @@ def test_event_positions_line_up_with_the_ball() -> None:
     match = load_match(IDSSE_DIR, MATCH)
     gaps, mirrored = [], []
     for e in match.events:
-        if e.type in ("PASS", "SHOT") and not np.isnan(e.start_x):
+        if e.type.value in ("PASS", "SHOT") and not np.isnan(e.start_x):
             seq, frames = match.tracking[e.period], match.frames[e.period]
             ball = seq.ball[e.start_frame - frames[0]]
             gaps.append(np.hypot(ball[0] - e.start_x, ball[1] - e.start_y))
@@ -172,10 +172,14 @@ def test_events_use_the_metrica_vocabulary() -> None:
     match = load_match(IDSSE_DIR, MATCH)
     events = match.events
     kickoff, first_pass = events[0], events[1]
-    assert (kickoff.type, kickoff.subtype, kickoff.end_frame) == ("SET PIECE", "KICK OFF", None)
-    assert first_pass.type == "PASS" and first_pass.start_frame == kickoff.start_frame
+    assert (kickoff.type.value, kickoff.subtype, kickoff.end_frame) == (
+        "SET PIECE",
+        "KICK OFF",
+        None,
+    )
+    assert first_pass.type.value == "PASS" and first_pass.start_frame == kickoff.start_frame
     assert first_pass.team == kickoff.team
-    counts = Counter(e.type for e in events)
+    counts = Counter(e.type.value for e in events)
     assert set(counts) <= {
         "SET PIECE",
         "PASS",
