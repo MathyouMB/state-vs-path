@@ -262,6 +262,10 @@ class InteractionAwareDistance:
 
     ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to "Home" or
     "Away", as for MultiAgentDistance. Situations must be orientation-normalised.
+
+    ``cache=True`` remembers each situation's representation by that same key, so
+    repeated comparisons (an evaluation scores every situation against thousands of
+    others) compute it once. Only use it when the key identifies one fixed situation.
     """
 
     possessing_teams: Mapping[tuple[str, str], str] = field(repr=False)
@@ -271,6 +275,10 @@ class InteractionAwareDistance:
     scales: InteractionScales = InteractionScales()
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
+    cache: bool = False
+    _memo: dict[tuple[str, str], _Representation] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
@@ -293,6 +301,14 @@ class InteractionAwareDistance:
         )
 
     def representation(self, situation: Situation) -> _Representation:
+        if not self.cache:
+            return self._representation(situation)
+        key = (situation.match_id, situation.id)
+        if key not in self._memo:
+            self._memo[key] = self._representation(situation)
+        return self._memo[key]
+
+    def _representation(self, situation: Situation) -> _Representation:
         team = self._team(situation)
         inter = self.features(situation)
         return _Representation(

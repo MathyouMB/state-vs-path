@@ -385,3 +385,19 @@ def test_original_configuration_reproduces_first_version() -> None:
     fn = original_configuration({("M", "a"): "Home"})
     assert fn.scales == ORIGINAL_SCALES
     assert fn.interaction_weights == InteractionWeights(1.0, 1.0, 1.0, 1.0)
+
+
+# --- representation cache -----------------------------------------------------------------
+
+
+def test_cache_computes_each_representation_once_and_changes_no_distance() -> None:
+    a, b = situation("a", scene()), situation("b", scene(home=HOME + np.array([1.0, 0.0])))
+    cached, uncached = distance(cache=True), distance()
+    assert cached.representation(a) is cached.representation(a)
+    assert uncached.representation(a) is not uncached.representation(a)
+    assert cached(a, b) == uncached(a, b)
+    assert cached(b, a) == uncached(b, a)
+
+
+def test_cache_is_off_by_default() -> None:
+    assert distance().cache is False

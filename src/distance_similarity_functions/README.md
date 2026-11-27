@@ -22,3 +22,8 @@ swapped and compared.
 - `interaction_diagnostics.py`: read-only breakdown of an interaction-aware score
   into per-group contributions along its actual DTW path. Used by
   `scripts/diagnose_interaction.py`.
+
+Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
+each situation's features once, keyed by `(match_id, situation id)`. It is off by
+default; use it only when that key identifies one fixed situation (as in an
+evaluation run).

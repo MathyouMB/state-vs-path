@@ -253,19 +253,32 @@ class MultiAgentDistance:
     possessing_teams: Mapping[tuple[str, str], str] = field(repr=False)
     window: int = DEFAULT_WINDOW_FRAMES
     weights: FeatureWeights = FeatureWeights()
+    cache: bool = False
+    _memo: dict[tuple[str, str], NDArray[np.float64]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
             raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
 
     def features(self, situation: Situation) -> NDArray[np.float64]:
-        """Normalised (T, F) representation used for the distance."""
+        """Normalised (T, F) representation used for the distance.
+
+        With ``cache=True`` it is computed once per ``(match_id, situation id)`` key; only
+        use that when the key identifies one fixed situation (as in an evaluation run).
+        """
 
         key = (situation.match_id, situation.id)
         if key not in self.possessing_teams:
             raise KeyError(f"no possessing team for situation {key}")
+        if self.cache and key in self._memo:
+            return self._memo[key]
         raw = team_shape_features(situation.tracking, self.possessing_teams[key])
-        return normalize_features(raw)
+        normalized = normalize_features(raw)
+        if self.cache:
+            self._memo[key] = normalized
+        return normalized
 
     def __call__(self, a: Situation, b: Situation) -> float:
         fa, fb = self.features(a), self.features(b)

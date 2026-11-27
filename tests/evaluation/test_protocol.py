@@ -3,6 +3,7 @@ from collections.abc import Mapping
 import numpy as np
 import pytest
 
+from distance_similarity_functions.ball_dtw import BallDTWDistance
 from evaluation.prediction import base_rate
 from evaluation.protocol import (
     Key,
@@ -139,3 +140,35 @@ def test_own_match_labels_never_change_its_forecasts() -> None:
 def test_target_rejects_out_of_range_labels() -> None:
     with pytest.raises(ValueError, match="out of range"):
         Target(name="t", classes=("no", "yes"), labels={("A", "a1"): 2})
+
+
+# --- parallel ranking ---------------------------------------------------------------------
+
+
+def test_parallel_rankings_equal_serial_rankings() -> None:
+    # A distance from src/ (picklable by reference); on one-frame situations ball DTW is the
+    # Euclidean ball distance, so the expected order is the same as ball_x_distance's.
+    serial = cross_match_rankings(SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3)
+    parallel = cross_match_rankings(
+        SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3, workers=2
+    )
+    assert parallel == serial
+    assert list(parallel) == list(serial)  # same query order too
+
+
+def test_parallel_rankings_report_progress_to_the_end() -> None:
+    calls: list[tuple[int, int]] = []
+    cross_match_rankings(
+        SITUATIONS,
+        BallDTWDistance(),
+        BruteForceRetriever(),
+        3,
+        progress=lambda d, n: calls.append((d, n)),
+        workers=2,
+    )
+    assert calls[-1] == (6, 6)
+
+
+def test_workers_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="workers"):
+        cross_match_rankings(SITUATIONS, ball_x_distance, BruteForceRetriever(), 3, workers=0)

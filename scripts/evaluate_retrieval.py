@@ -15,9 +15,14 @@ Outputs (in --output-dir, default outputs/evaluation/):
 k: the primary k is fixed in advance (PRIMARY_K); the other values in K_GRID are a
 sensitivity check, not a search, so no k is chosen by looking at test scores.
 
+Data: --datasets picks the corpus (default: Metrica only). For example,
+``--datasets metrica idsse pff`` evaluates every loadable match of the three datasets.
+Ranking is the slow step; --workers spreads it over processes (identical results).
+
 Usage:
     uv run python -B scripts/evaluate_retrieval.py
     uv run python -B scripts/evaluate_retrieval.py --methods ball multi_agent
+    uv run python -B scripts/evaluate_retrieval.py --datasets metrica idsse pff --workers 14
 """
 
 from __future__ import annotations
@@ -26,14 +31,15 @@ import argparse
 import csv
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
 
-from dataset_loaders.metrica import load_match
+from dataset_loaders import idsse, pff
+from dataset_loaders.metrica import MetricaMatch, load_match
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import (
@@ -68,6 +74,9 @@ from soccer_situation_domain.events import NextAction, PossessionEnd, SituationO
 ROOT = Path(__file__).resolve().parents[1]
 GAMES_DIR = ROOT / "data" / "raw" / "metrica" / "data"
 GAMES = ("Sample_Game_1", "Sample_Game_2")
+IDSSE_DIR = ROOT / "data" / "raw" / "idsse"
+PFF_DIR = ROOT / "data" / "raw" / "pff-world-cup-2022"
+DATASETS = ("metrica", "idsse", "pff")
 DEFAULT_OUTPUT_DIR = ROOT / "outputs" / "evaluation"
 
 PRIMARY_K = 20
@@ -98,13 +107,35 @@ class Corpus:
     excluded: Counter[str]
 
 
+def load_matches(datasets: Sequence[str], games_dir: Path = GAMES_DIR) -> Iterator[MetricaMatch]:
+    """Every loadable match of the chosen datasets, one at a time."""
+
+    for dataset in datasets:
+        if dataset == "metrica":
+            yield from (load_match(games_dir / game) for game in GAMES)
+        elif dataset == "idsse":
+            yield from (idsse.load_match(IDSSE_DIR, m) for m in idsse.list_matches(IDSSE_DIR))
+        elif dataset == "pff":
+            yield from (pff.load_match(PFF_DIR, m) for m in pff.list_matches(PFF_DIR))
+        else:
+            raise ValueError(f"unknown dataset {dataset!r}; choose from {DATASETS}")
+
+
 def build_corpus(games_dir: Path, games: Sequence[str]) -> Corpus:
+    """The Metrica corpus: oriented, labelled situations with complete tracking."""
+
+    return corpus_from(load_match(games_dir / game) for game in games)
+
+
+def corpus_from(matches: Iterable[MetricaMatch], progress: bool = False) -> Corpus:
     """Oriented, labelled situations with complete tracking, plus why others were left out."""
 
     windows: list[SituationWindow] = []
     excluded: Counter[str] = Counter()
-    for game in games:
-        match = load_match(games_dir / game)
+    start = time.perf_counter()
+    for match in matches:
+        if progress:
+            print(f"  loaded {match.match_id:<16} ({time.perf_counter() - start:.0f}s)")
         directions = infer_attacking_directions(match.tracking)
         extraction = extract_situations(segment_possessions(match))
         excluded.update(f"rejected by extraction: {r}" for r in extraction.rejections.elements())
@@ -155,18 +186,20 @@ def targets(outcomes: dict[Key, SituationOutcome]) -> list[Target]:
 
 
 def distances(teams: dict[Key, str]) -> dict[str, DistanceFunction]:
+    """The evaluated distances. Feature caching is on: every situation key is unique here."""
+
     return {
         "ball": BallDTWDistance(),
-        "multi_agent": MultiAgentDistance(teams),
-        "interaction": InteractionAwareDistance(teams),
+        "multi_agent": MultiAgentDistance(teams, cache=True),
+        "interaction": InteractionAwareDistance(teams, cache=True),
         "interaction_no_pressure": InteractionAwareDistance(
-            teams, interaction_weights=InteractionWeights(pressure=0.0)
+            teams, interaction_weights=InteractionWeights(pressure=0.0), cache=True
         ),
         "interaction_no_support": InteractionAwareDistance(
-            teams, interaction_weights=InteractionWeights(support=0.0)
+            teams, interaction_weights=InteractionWeights(support=0.0), cache=True
         ),
         "interaction_no_closing_speed": InteractionAwareDistance(
-            teams, interaction_weights=InteractionWeights(closing_speed=0.0)
+            teams, interaction_weights=InteractionWeights(closing_speed=0.0), cache=True
         ),
     }
 
@@ -331,7 +364,11 @@ def progress_printer(method: str) -> Callable[[int, int], None]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--games-dir", type=Path, default=GAMES_DIR)
+    parser.add_argument("--games-dir", type=Path, default=GAMES_DIR, help="Metrica data dir")
+    parser.add_argument(
+        "--datasets", nargs="+", choices=DATASETS, default=["metrica"], help="corpus to evaluate"
+    )
+    parser.add_argument("--workers", type=int, default=1, help="processes for ranking")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--k", type=int, default=PRIMARY_K, help="primary k (fixed in advance)")
@@ -339,9 +376,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     k_grid = tuple(sorted({*K_GRID, args.k}))
 
-    corpus = build_corpus(args.games_dir, GAMES)
+    print(f"Loading {', '.join(args.datasets)}:")
+    corpus = corpus_from(load_matches(args.datasets, args.games_dir), progress=True)
     situations = [w.situation for w in corpus.windows]
-    print(f"Situations evaluated: {len(situations)} from {len(GAMES)} matches")
+    n_matches = len({s.match_id for s in situations})
+    print(f"Situations evaluated: {len(situations)} from {n_matches} matches")
     for reason, count in corpus.excluded.most_common():
         print(f"  excluded  {count:>4}  {reason}")
 
@@ -355,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
             BruteForceRetriever(),
             RANKED_NEIGHBOURS,
             progress=progress_printer(method),
+            workers=args.workers,
         )
 
     keys = [key_of(s) for s in situations]
