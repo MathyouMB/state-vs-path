@@ -105,7 +105,7 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
         possession={"possessionEventType": "PA", "passOutcomeType": "C", "receiverPlayerId": 2},
     )
     records = _translate(event, None, SIDES)
-    assert [(r.type, r.subtype, r.team) for r in records] == [
+    assert [(r.type.value, r.subtype, r.team) for r in records] == [
         ("SET PIECE", "THROW IN", "Home"),
         ("PASS", "PA C", "Home"),
     ]
@@ -115,28 +115,32 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
 @pytest.mark.parametrize("outcome", ["D", "B"])
 def test_defended_or_blocked_pass_is_ball_lost(outcome: str) -> None:
     event = _event(possession={"possessionEventType": "PA", "passOutcomeType": outcome})
-    assert [r.type for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
+    assert [r.type.value for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
 
 
 def test_cross_outcome_is_read_from_its_own_field() -> None:
     event = _event(possession={"possessionEventType": "CR", "crossOutcomeType": "D"})
-    assert [r.type for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
+    assert [r.type.value for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
 
 
 def test_shot() -> None:
     event = _event(possession={"possessionEventType": "SH", "shotOutcomeType": "G"})
-    assert [(r.type, r.subtype) for r in _translate(event, "Home", SIDES)] == [("SHOT", "G")]
+    assert [(r.type.value, r.subtype) for r in _translate(event, "Home", SIDES)] == [("SHOT", "G")]
 
 
 def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
     out = _event(kind="OUT", home=None, player=None, set_piece=None, out_type="T")
-    assert [(r.type, r.team) for r in _translate(out, "Away", SIDES)] == [("BALL OUT", "Away")]
+    assert [(r.type.value, r.team) for r in _translate(out, "Away", SIDES)] == [
+        ("BALL OUT", "Away")
+    ]
     assert _translate(out, None, SIDES) == []
 
 
 def test_touch_by_the_other_team_is_a_recovery() -> None:
     touch = _event(home=False, player=9, possession={"possessionEventType": "IT"})
-    assert [(r.type, r.team) for r in _translate(touch, "Home", SIDES)] == [("RECOVERY", "Away")]
+    assert [(r.type.value, r.team) for r in _translate(touch, "Home", SIDES)] == [
+        ("RECOVERY", "Away")
+    ]
     assert _translate(touch, "Away", SIDES) == []  # same team keeps the ball
 
 
@@ -148,7 +152,9 @@ def test_foul_is_credited_to_the_fouled_players_team() -> None:
         fouls={"foulType": "I", "victimPlayerId": 1, "finalCulpritPlayerId": 9},
     )
     records = _translate(fouled, "Home", SIDES)
-    assert [(r.type, r.team, r.from_player) for r in records] == [("FAULT RECEIVED", "Home", "1")]
+    assert [(r.type.value, r.team, r.from_player) for r in records] == [
+        ("FAULT RECEIVED", "Home", "1")
+    ]
 
 
 def test_substitutions_and_period_ends_are_dropped() -> None:
@@ -237,7 +243,7 @@ def test_event_positions_line_up_with_the_ball() -> None:
     match = load_match(PFF_DIR, MATCH)
     gaps, mirrored = [], []
     for e in match.events:
-        if e.type in ("PASS", "SHOT") and not np.isnan(e.start_x):
+        if e.type.value in ("PASS", "SHOT") and not np.isnan(e.start_x):
             ball = match.tracking[e.period].ball[e.start_frame - match.frames[e.period][0]]
             if not np.isnan(ball[0]):
                 gaps.append(np.hypot(ball[0] - e.start_x, ball[1] - e.start_y))
@@ -250,7 +256,7 @@ def test_event_positions_line_up_with_the_ball() -> None:
 @real_data
 def test_events_use_the_metrica_vocabulary() -> None:
     match = load_match(PFF_DIR, MATCH)
-    counts = Counter(e.type for e in match.events)
+    counts = Counter(e.type.value for e in match.events)
     assert set(counts) <= {
         "SET PIECE",
         "PASS",

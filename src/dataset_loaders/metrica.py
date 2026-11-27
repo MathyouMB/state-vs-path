@@ -1,4 +1,4 @@
-"""Load Metrica Sports sample games (legacy CSV format) into domain tracking types.
+"""Load Metrica Sports sample games (legacy CSV format) into the shared domain types.
 
 Supports Sample_Game_1 and Sample_Game_2. Sample_Game_3 uses the FIFA EPTS
 format and is not supported here.
@@ -35,6 +35,13 @@ Attacking direction is left as recorded (teams swap ends at half-time).
 
 Timestamps are on the match clock (they do not reset at half-time):
 frame * 0.04 s, which equals the files' Time [s] column.
+
+Events
+------
+Metrica's nine event types are the shared ``EventType`` vocabulary, so each row maps
+onto one directly; an unknown type is an error. Subtypes and player names are kept as
+written, and an End Frame of 0 (an instantaneous event, such as a kick-off) becomes
+None.
 """
 
 from __future__ import annotations
@@ -43,70 +50,22 @@ import csv
 import itertools
 import math
 from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from kloppy import metrica as kloppy_metrica
 from numpy.typing import NDArray
 
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 from ._cache import MatchCache
 
 PITCH_LENGTH_M = 105.0
 PITCH_WIDTH_M = 68.0
-FRAME_RATE_HZ = 25
-FRAME_SECONDS = 0.04  # 25 Hz
 
 _HEADER_ROWS = 3
 _LEADING_COLUMNS = 3  # Period, Frame, Time [s]
-
-
-@dataclass(frozen=True)
-class MetricaEvent:
-    """One row of the Metrica event feed, kept close to the raw strings.
-
-    Coordinates are in centre-origin metres (NaN when absent). end_frame is
-    None when Metrica records 0 (instantaneous events such as a kick-off).
-    """
-
-    team: str
-    type: str
-    subtype: str | None
-    period: int
-    start_frame: int
-    start_time: float
-    end_frame: int | None
-    end_time: float | None
-    from_player: str | None
-    to_player: str | None
-    start_x: float
-    start_y: float
-    end_x: float
-    end_y: float
-
-
-@dataclass(frozen=True)
-class MetricaMatch:
-    """A Metrica game: per-period tracking plus the raw event feed.
-
-    For each period, ``tracking[p]`` has arrays shaped:
-        timestamps    (T,)             seconds on the match clock (does not reset at half-time)
-        ball          (T, 2)           x, y metres; NaN when not tracked
-        home_players  (T, n_home, 2)   x, y metres; NaN when the player is not on the pitch
-        away_players  (T, n_away, 2)
-    ``frames[p]`` gives the Metrica frame number of each row, for joining events.
-    Player axis order follows ``home_player_ids`` / ``away_player_ids``, which use
-    the same names as the event feed's From/To columns (e.g. "Player11").
-    """
-
-    match_id: str
-    home_player_ids: tuple[str, ...]
-    away_player_ids: tuple[str, ...]
-    tracking: dict[int, TrackingSequence]
-    frames: dict[int, NDArray[np.int64]]
-    events: tuple[MetricaEvent, ...]
 
 
 # --- coordinates ---------------------------------------------------------------
@@ -237,11 +196,18 @@ def _optional(value: str) -> str | None:
     return value or None
 
 
-def _parse_event(row: dict[str, str]) -> MetricaEvent:
+def _event_type(value: str) -> EventType:
+    try:
+        return EventType(value)
+    except ValueError:
+        raise ValueError(f"unknown Metrica event type {value!r}") from None
+
+
+def _parse_event(row: dict[str, str]) -> MatchEvent:
     end_frame = int(row["End Frame"])
-    return MetricaEvent(
+    return MatchEvent(
         team=row["Team"],
-        type=row["Type"],
+        type=_event_type(row["Type"]),
         subtype=_optional(row["Subtype"]),
         period=int(row["Period"]),
         start_frame=int(row["Start Frame"]),
@@ -257,7 +223,7 @@ def _parse_event(row: dict[str, str]) -> MetricaEvent:
     )
 
 
-def load_events(path: Path) -> tuple[MetricaEvent, ...]:
+def load_events(path: Path) -> tuple[MatchEvent, ...]:
     with path.open(newline="") as handle:
         return tuple(_parse_event(row) for row in csv.DictReader(handle))
 
@@ -265,7 +231,7 @@ def load_events(path: Path) -> tuple[MetricaEvent, ...]:
 # --- public entry point --------------------------------------------------------
 
 
-_cache: MatchCache[MetricaMatch] = MatchCache()
+_cache: MatchCache[Match] = MatchCache()
 
 
 def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
@@ -284,11 +250,11 @@ def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
     return paths
 
 
-def load_match(game_dir: Path) -> MetricaMatch:
+def load_match(game_dir: Path) -> Match:
     """Load one legacy-CSV Metrica game directory, e.g. data/raw/metrica/data/Sample_Game_1.
 
     Parsing a game takes several seconds, so results are cached in memory for the life of
-    the process. Loading the same directory again returns the same MetricaMatch object, as
+    the process. Loading the same directory again returns the same Match object, as
     long as none of its three files has changed (size and modification time). Because
     callers share it, all of its arrays are read-only; copy an array before modifying it.
     """
@@ -298,12 +264,10 @@ def load_match(game_dir: Path) -> MetricaMatch:
     return _cache.get(paths, lambda: _parse_match(game_dir, *paths))
 
 
-def _parse_match(
-    game_dir: Path, home_path: Path, away_path: Path, events_path: Path
-) -> MetricaMatch:
+def _parse_match(game_dir: Path, home_path: Path, away_path: Path, events_path: Path) -> Match:
     name = game_dir.name
-    home_ids = _read_header(home_path, "Home")
-    away_ids = _read_header(away_path, "Away")
+    home_ids = _read_header(home_path, HOME)
+    away_ids = _read_header(away_path, AWAY)
     _check_rows(home_path, away_path)
     tracking, frames = _load_tracking(home_path, away_path, len(home_ids), len(away_ids))
 
@@ -313,7 +277,7 @@ def _parse_match(
     if unknown:
         raise ValueError(f"events reference players not in tracking: {sorted(unknown)}")
 
-    return MetricaMatch(
+    return Match(
         match_id=name,
         home_player_ids=home_ids,
         away_player_ids=away_ids,

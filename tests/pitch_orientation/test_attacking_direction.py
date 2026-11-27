@@ -266,7 +266,7 @@ def test_real_directions_match_goalkeepers_and_shots(
         shots = [
             e.start_x
             for e in match.events
-            if e.type == "SHOT" and e.period == period and e.team == team_id
+            if e.type.value == "SHOT" and e.period == period and e.team == team_id
         ]
         assert shots, f"no shots for {team_id} in period {period}"
         assert all(np.sign(x) == direction for x in shots if not np.isnan(x))

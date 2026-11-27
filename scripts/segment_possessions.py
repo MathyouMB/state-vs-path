@@ -6,8 +6,9 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from dataset_loaders.metrica import FRAME_SECONDS, load_match
+from dataset_loaders.metrica import load_match
 from segmentation.possessions import PREFIX_SECONDS, extract_situations, segment_possessions
+from soccer_situation_domain.tracking import FRAME_SECONDS
 
 GAMES_DIR = Path(__file__).resolve().parents[1] / "data" / "raw" / "metrica" / "data"
 GAMES = ("Sample_Game_1", "Sample_Game_2")

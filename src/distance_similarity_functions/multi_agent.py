@@ -77,10 +77,10 @@ from distance_similarity_functions.ball_dtw import (
     DEFAULT_WINDOW_FRAMES,
     MissingBallObservationError,
 )
+from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-HOME, AWAY = "Home", "Away"
 MIN_PLAYERS_PER_TEAM = 7
 
 PITCH_LENGTH_M = 105.0

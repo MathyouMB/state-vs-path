@@ -1,4 +1,4 @@
-"""Load SoccerTrack v2 matches into the same types as the Metrica loader.
+"""Load SoccerTrack v2 matches into the shared domain types.
 
 SoccerTrack v2 has 10 full matches (two halves each) at 25 Hz. Per match ``<id>``:
 
@@ -11,9 +11,8 @@ kloppy cannot read this format (docs/decisions.md, D2), so everything is parsed 
 
 Output types
 ------------
-Until the loaders share common domain types, this returns Metrica's ``MetricaMatch``
-and ``MetricaEvent``, so segmentation and everything after it run unchanged. Events
-are translated into Metrica's event vocabulary (see ``_translate``).
+``soccer_situation_domain.match.Match``, the type every loader returns. Events are
+translated into the shared ``EventType`` vocabulary (see ``_translate``).
 
 Tracking
 --------
@@ -57,13 +56,11 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 from ._cache import MatchCache
-from .metrica import MetricaEvent, MetricaMatch
 
-FRAME_RATE_HZ = 25
-HOME, AWAY = "Home", "Away"
 HALVES = {1: "1st", 2: "2nd"}
 PERIOD_NAMES = {1: "FIRST_HALF", 2: "SECOND_HALF"}
 NOMINAL_HALF_S = 45 * 60
@@ -86,7 +83,7 @@ RESTARTS = {"THROW IN", "FREE KICK"}
 SHOTS = {"SHOT", "GOAL"}
 CONTESTS = {"DRIVE", "PLAYER SUCCESSFUL TACKLE", "BALL PLAYER BLOCK", "HEADER"}
 
-_cache: MatchCache[MetricaMatch] = MatchCache()
+_cache: MatchCache[Match] = MatchCache()
 
 
 # --- files ---------------------------------------------------------------------------
@@ -239,7 +236,7 @@ def _read_ball(path: Path, n: int) -> NDArray[np.float64]:
 
 @dataclass(frozen=True)
 class _Record:
-    type: str
+    type: EventType
     subtype: str | None
     team: str
 
@@ -259,15 +256,15 @@ def _translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
     """
 
     if label == "OUT":
-        return [_Record("BALL OUT", None, on_ball)] if on_ball else []
+        return [_Record(EventType.BALL_OUT, None, on_ball)] if on_ball else []
     if label in RESTARTS:
-        return [_Record("SET PIECE", label, team), _Record("PASS", label, team)]
+        return [_Record(EventType.SET_PIECE, label, team), _Record(EventType.PASS, label, team)]
     if label in PASSES:
-        return [_Record("PASS", label, team)]
+        return [_Record(EventType.PASS, label, team)]
     if label in SHOTS:
-        return [_Record("SHOT", label, team)]
+        return [_Record(EventType.SHOT, label, team)]
     if label in CONTESTS and on_ball is not None and team != on_ball:
-        return [_Record("RECOVERY", label, team)]
+        return [_Record(EventType.RECOVERY, label, team)]
     return []
 
 
@@ -276,8 +273,8 @@ def _convert_events(
     frames: Mapping[int, NDArray[np.int64]],
     sides: Mapping[int, Mapping[str, str]],
     side_of_player: Mapping[str, str],
-) -> tuple[MetricaEvent, ...]:
-    converted: list[MetricaEvent] = []
+) -> tuple[MatchEvent, ...]:
+    converted: list[MatchEvent] = []
     on_ball: str | None = None
     keyed = sorted(actions, key=lambda a: (int(str(a["gameTime"]).split("-")[0]), int(a["frame"])))
     for action in keyed:
@@ -295,10 +292,10 @@ def _convert_events(
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(int(action["frame"]), first), last)
         for record in _translate(str(action["label"]), team, on_ball):
-            if record.type != "BALL OUT":
+            if record.type != EventType.BALL_OUT:
                 on_ball = record.team
             converted.append(
-                MetricaEvent(
+                MatchEvent(
                     team=record.team,
                     type=record.type,
                     subtype=record.subtype,
@@ -307,7 +304,7 @@ def _convert_events(
                     start_time=(frame - 1) / FRAME_RATE_HZ,
                     end_frame=None,
                     end_time=None,
-                    from_player=player if record.type != "BALL OUT" else None,
+                    from_player=player if record.type != EventType.BALL_OUT else None,
                     to_player=None,
                     start_x=_NAN,
                     start_y=_NAN,
@@ -321,7 +318,7 @@ def _convert_events(
 # --- public entry point --------------------------------------------------------------
 
 
-def load_match(root: Path, match_id: str) -> MetricaMatch:
+def load_match(root: Path, match_id: str) -> Match:
     """Load one SoccerTrack v2 match, e.g. ``load_match(Path("data/raw/soccertrack-v2"), "117092")``.
 
     Cached in memory per process like the other loaders: loading the same match again
@@ -337,7 +334,7 @@ def load_match(root: Path, match_id: str) -> MetricaMatch:
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
 
 
-def _parse_match(match_id: str, files: _Files) -> MetricaMatch:
+def _parse_match(match_id: str, files: _Files) -> Match:
     roster = _read_roster(files.metadata)
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
@@ -362,7 +359,7 @@ def _parse_match(match_id: str, files: _Files) -> MetricaMatch:
     if unknown:
         raise ValueError(f"events reference players not in the match metadata: {sorted(unknown)}")
 
-    return MetricaMatch(
+    return Match(
         match_id=match_id,
         home_player_ids=roster.home_ids,
         away_player_ids=roster.away_ids,

@@ -1,4 +1,4 @@
-"""Load IDSSE matches (DFL/Sportec XML) into the same types as the Metrica loader.
+"""Load IDSSE matches (DFL/Sportec XML) into the shared domain types.
 
 IDSSE (Bassek et al., 2025) has 7 Bundesliga / 2. Bundesliga matches. Each match is
 three files in one directory, named by its DFL match ID (e.g. ``DFL-MAT-J03WMX``):
@@ -9,9 +9,8 @@ three files in one directory, named by its DFL match ID (e.g. ``DFL-MAT-J03WMX``
 
 Output types
 ------------
-Until the loaders share common domain types, this returns Metrica's ``MetricaMatch``
-and ``MetricaEvent``, so segmentation and everything after it run unchanged. Events
-are translated into Metrica's event vocabulary (see ``_translate``).
+``soccer_situation_domain.match.Match``, the type every loader returns. Events are
+translated into the shared ``EventType`` vocabulary (see ``_translate``).
 
 Parsing
 -------
@@ -69,20 +68,18 @@ from kloppy.domain import (
 )
 from numpy.typing import NDArray
 
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 from ._cache import MatchCache
-from .metrica import MetricaEvent, MetricaMatch
 
-FRAME_RATE_HZ = 25
-HOME, AWAY = "Home", "Away"
 _SECTIONS = {"firstHalf": 1, "secondHalf": 2}
 _FRAMESET_HEAD = re.compile(
     rb'<FrameSet [^>]*?GameSection="(\w+)"[^>]*>\s*<Frame N="(\d+)" T="([^"]+)"'
 )
 _NAN = float("nan")
 
-_cache: MatchCache[MetricaMatch] = MatchCache()
+_cache: MatchCache[Match] = MatchCache()
 
 
 @dataclass(frozen=True)
@@ -102,7 +99,7 @@ class _PeriodClock:
 class _Record:
     """One Metrica-vocabulary event produced from a kloppy event."""
 
-    type: str
+    type: EventType
     subtype: str | None
     team: str
 
@@ -253,29 +250,29 @@ def _translate(event: Event) -> list[_Record]:
     if isinstance(event, (PassEvent, ShotEvent)):
         set_piece = event.get_qualifier_value(SetPieceQualifier)
         if set_piece is not None:
-            out.append(_Record("SET PIECE", set_piece.name.replace("_", " "), team))
+            out.append(_Record(EventType.SET_PIECE, set_piece.name.replace("_", " "), team))
     if isinstance(event, PassEvent):
         if event.result in (PassResult.INCOMPLETE, PassResult.OFFSIDE):
-            out.append(_Record("BALL LOST", f"PASS {event.result.name}", team))
+            out.append(_Record(EventType.BALL_LOST, f"PASS {event.result.name}", team))
         else:
-            out.append(_Record("PASS", _name(event.result), team))
+            out.append(_Record(EventType.PASS, _name(event.result), team))
     elif isinstance(event, ShotEvent):
-        out.append(_Record("SHOT", _name(event.result), team))
+        out.append(_Record(EventType.SHOT, _name(event.result), team))
     elif isinstance(event, RecoveryEvent):
-        out.append(_Record("RECOVERY", None, team))
+        out.append(_Record(EventType.RECOVERY, None, team))
     elif isinstance(event, BallOutEvent):
-        out.append(_Record("BALL OUT", None, team))
+        out.append(_Record(EventType.BALL_OUT, None, team))
     elif isinstance(event, FoulCommittedEvent):
-        out.append(_Record("FAULT RECEIVED", "FOUL", AWAY if team == HOME else HOME))
+        out.append(_Record(EventType.FAULT_RECEIVED, "FOUL", AWAY if team == HOME else HOME))
     elif isinstance(event, CardEvent):
-        out.append(_Record("CARD", None, team))
+        out.append(_Record(EventType.CARD, None, team))
     return out
 
 
 def _convert_events(
     events: Iterable[Event], clocks: dict[int, _PeriodClock]
-) -> tuple[MetricaEvent, ...]:
-    converted: list[MetricaEvent] = []
+) -> tuple[MatchEvent, ...]:
+    converted: list[MatchEvent] = []
     for event in events:
         records = _translate(event)
         if not records:
@@ -296,9 +293,9 @@ def _convert_events(
         start_xy = _xy(event.coordinates)
         from_player = _player_id(event.player)
         for record in records:
-            restart = record.type == "SET PIECE"  # instantaneous, like Metrica's
+            restart = record.type == EventType.SET_PIECE  # instantaneous, like Metrica's
             converted.append(
-                MetricaEvent(
+                MatchEvent(
                     team=record.team,
                     type=record.type,
                     subtype=record.subtype,
@@ -323,7 +320,7 @@ def _convert_events(
 # --- public entry point --------------------------------------------------------------
 
 
-def load_match(idsse_dir: Path, match_id: str) -> MetricaMatch:
+def load_match(idsse_dir: Path, match_id: str) -> Match:
     """Load one IDSSE match, e.g. ``load_match(Path("data/raw/idsse"), "DFL-MAT-J03WMX")``.
 
     Cached in memory per process like the Metrica loader: loading the same match again
@@ -336,9 +333,7 @@ def load_match(idsse_dir: Path, match_id: str) -> MetricaMatch:
     return _cache.get(paths, lambda: _parse_match(match_id, *paths))
 
 
-def _parse_match(
-    match_id: str, meta_path: Path, events_path: Path, positions_path: Path
-) -> MetricaMatch:
+def _parse_match(match_id: str, meta_path: Path, events_path: Path, positions_path: Path) -> Match:
     loaded = _load_tracking(meta_path, positions_path)
 
     starts = _period_starts(positions_path)
@@ -363,7 +358,7 @@ def _parse_match(
     if unknown:
         raise ValueError(f"events reference players not in the match sheet: {sorted(unknown)}")
 
-    return MetricaMatch(
+    return Match(
         match_id=match_id,
         home_player_ids=loaded.home_ids,
         away_player_ids=loaded.away_ids,

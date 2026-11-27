@@ -3,7 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.metrica import FRAME_SECONDS, load_match, to_metres
+from dataset_loaders.metrica import load_match, to_metres
+from soccer_situation_domain.tracking import FRAME_SECONDS
 
 NAN = float("nan")
 REAL_GAME = Path(__file__).resolve().parents[2] / "data/raw/metrica/data/Sample_Game_1"
@@ -201,7 +202,7 @@ def test_unsupported_format_gives_clear_error(tmp_path: Path) -> None:
 def test_events_keep_raw_labels_and_convert_coordinates(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     (event,) = match.events
-    assert (event.team, event.type, event.subtype, event.period) == ("Home", "PASS", None, 1)
+    assert (event.team, event.type.value, event.subtype, event.period) == ("Home", "PASS", None, 1)
     assert (event.start_frame, event.end_frame) == (1, 2)
     assert (event.from_player, event.to_player) == ("Player1", "Player2")
     assert (event.start_x, event.start_y) == pytest.approx((0.0, 0.0))
@@ -226,6 +227,14 @@ def test_rejects_events_for_unknown_players(tmp_path: Path) -> None:
 # --- in-memory cache ------------------------------------------------------------------
 
 
+def test_rejects_unknown_event_type(tmp_path: Path) -> None:
+    game = make_game(tmp_path)
+    events = game / "Sample_Game_9_RawEventsData.csv"
+    events.write_text(events.read_text().replace("PASS", "DRIBBLE"))
+    with pytest.raises(ValueError, match="unknown Metrica event type 'DRIBBLE'"):
+        load_match(game)
+
+
 def test_repeated_load_returns_the_cached_match(tmp_path: Path) -> None:
     game = make_game(tmp_path)
     assert load_match(game) is load_match(game)
@@ -247,7 +256,7 @@ def test_changed_file_is_reloaded(tmp_path: Path) -> None:
     events.write_text(events.read_text().replace("PASS", "SHOT"))
     second = load_match(game)
     assert second is not first
-    assert second.events[0].type == "SHOT"
+    assert second.events[0].type.value == "SHOT"
 
 
 # --- real data ----------------------------------------------------------------------
@@ -280,4 +289,4 @@ def test_loads_real_sample_game_1() -> None:
         assert np.nanmax(np.abs(seq.home_players[..., 0])) < 60  # within ~105 m pitch + margin
         assert np.nanmax(np.abs(seq.home_players[..., 1])) < 40  # within ~68 m pitch + margin
         assert np.isnan(seq.ball).any()  # ball gaps are kept, not zero-filled
-    assert match.events[0].type == "SET PIECE"
+    assert match.events[0].type.value == "SET PIECE"
