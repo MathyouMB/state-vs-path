@@ -22,6 +22,7 @@ packages = [
     "src/segmentation",
     "src/visualization",
     "src/pitch_orientation",
+    "src/evaluation",
 ]
 
 [tool.ruff]
@@ -128,6 +129,7 @@ root_packages = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "data_inspection",
+    "evaluation",
 ]
 
 [[tool.importlinter.contracts]]
@@ -142,12 +144,14 @@ forbidden_modules = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "data_inspection",
+    "evaluation",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Pipeline layers only depend downward"
 type = "layers"
 layers = [
+    "evaluation",
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",
     "dataset_loaders",
@@ -166,6 +170,7 @@ forbidden_modules = [
     "visualization",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
+    "evaluation",
     "numpy",
     "matplotlib",
 ]

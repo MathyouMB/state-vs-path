@@ -1,0 +1,141 @@
+from collections.abc import Mapping
+
+import numpy as np
+import pytest
+
+from evaluation.prediction import base_rate
+from evaluation.protocol import (
+    Key,
+    Target,
+    base_rate_forecasts,
+    cross_match_rankings,
+    key_of,
+    precedent_forecasts,
+)
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+
+def situation(match: str, sid: str, x: float) -> Situation:
+    """A one-frame situation whose only feature is the ball's x position."""
+    seq = TrackingSequence(
+        timestamps=np.zeros(1),
+        ball=np.array([[x, 0.0]]),
+        home_players=np.zeros((1, 1, 2)),
+        away_players=np.zeros((1, 1, 2)),
+    )
+    return Situation(id=sid, possession_id=sid, match_id=match, period=1, tracking=seq)
+
+
+def ball_x_distance(a: Situation, b: Situation) -> float:
+    return abs(float(a.tracking.ball[0, 0]) - float(b.tracking.ball[0, 0]))
+
+
+SITUATIONS = [
+    situation("A", "a1", 0.0),
+    situation("A", "a2", 1.0),
+    situation("B", "b1", 0.5),
+    situation("B", "b2", 10.0),
+    situation("C", "c1", 2.0),
+    situation("C", "c2", 0.1),
+]
+
+
+def rankings(max_neighbours: int = 10) -> dict[Key, tuple[Key, ...]]:
+    return cross_match_rankings(SITUATIONS, ball_x_distance, BruteForceRetriever(), max_neighbours)
+
+
+# --- rankings -----------------------------------------------------------------------------
+
+
+def test_rankings_exclude_the_query_match_and_are_nearest_first() -> None:
+    ranked = rankings()
+    assert ranked[("A", "a1")] == (("C", "c2"), ("B", "b1"), ("C", "c1"), ("B", "b2"))
+    for (match, _), neighbours in ranked.items():
+        assert all(n_match != match for n_match, _ in neighbours)
+
+
+def test_rankings_are_truncated_to_max_neighbours() -> None:
+    assert all(len(v) == 2 for v in rankings(max_neighbours=2).values())
+
+
+def test_rankings_report_progress() -> None:
+    calls: list[tuple[int, int]] = []
+    cross_match_rankings(
+        SITUATIONS,
+        ball_x_distance,
+        BruteForceRetriever(),
+        3,
+        progress=lambda d, n: calls.append((d, n)),
+    )
+    assert calls[-1] == (6, 6) and len(calls) == 6
+
+
+def test_a_single_match_cannot_be_evaluated() -> None:
+    with pytest.raises(ValueError, match=">= 2 matches"):
+        cross_match_rankings(SITUATIONS[:2], ball_x_distance, BruteForceRetriever(), 3)
+
+
+# --- forecasts ----------------------------------------------------------------------------
+
+
+def target(labels: Mapping[str, int | None]) -> Target:
+    by_key = {key_of(s): labels[s.id] for s in SITUATIONS}
+    return Target(name="t", classes=("no", "yes"), labels=by_key)
+
+
+def test_base_rate_uses_only_other_matches() -> None:
+    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": 1})
+    forecasts = base_rate_forecasts(t, [key_of(s) for s in SITUATIONS])
+    row = forecasts.keys.index(("A", "a1"))
+    # other matches: B (0, 0) and C (0, 1) -> counts (3, 1), add-one -> (4, 2) / 6
+    np.testing.assert_allclose(forecasts.probs[row], [4 / 6, 2 / 6])
+
+
+def test_precedent_forecast_counts_the_k_nearest_neighbours() -> None:
+    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 1, "c1": 1, "c2": 1})
+    forecasts = precedent_forecasts(t, rankings(), k=2, prior_strength=0)
+    row = forecasts.keys.index(("A", "a1"))
+    np.testing.assert_allclose(forecasts.probs[row], [0.5, 0.5])  # c2 = yes, b1 = no
+    assert forecasts.y[row] == 1
+
+
+def test_prior_comes_from_other_matches() -> None:
+    t = target({"a1": 0, "a2": 0, "b1": 1, "b2": 1, "c1": 1, "c2": 1})
+    forecasts = precedent_forecasts(t, rankings(), k=1, prior_strength=1)
+    row = forecasts.keys.index(("A", "a1"))
+    prior = base_rate(np.array([1, 1, 1, 1]), 2)
+    np.testing.assert_allclose(forecasts.probs[row], (np.array([0, 1]) + prior) / 2)
+
+
+def test_unlabelled_queries_and_neighbours_are_skipped() -> None:
+    t = target({"a1": 1, "a2": None, "b1": None, "b2": 0, "c1": 1, "c2": 0})
+    forecasts = precedent_forecasts(t, rankings(), k=2, prior_strength=0)
+    assert ("A", "a2") not in forecasts.keys and ("B", "b1") not in forecasts.keys
+    row = forecasts.keys.index(("A", "a1"))
+    np.testing.assert_allclose(forecasts.probs[row], [0.5, 0.5])  # c2 = no, (b1 skipped), c1 = yes
+    assert set(base_rate_forecasts(t, list(rankings())).keys) == set(forecasts.keys)
+
+
+def test_too_few_labelled_precedents_raises() -> None:
+    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": 1})
+    with pytest.raises(ValueError, match="rank more neighbours"):
+        precedent_forecasts(t, rankings(max_neighbours=2), k=3)
+
+
+def test_own_match_labels_never_change_its_forecasts() -> None:
+    base = {"a1": 1, "a2": 0, "b1": 0, "b2": 1, "c1": 1, "c2": 0}
+    flipped = {**base, "a2": 1}  # change only another situation in match A
+    for make in (
+        lambda t: precedent_forecasts(t, rankings(), k=3),
+        lambda t: base_rate_forecasts(t, list(rankings())),
+    ):
+        before, after = make(target(base)), make(target(flipped))
+        row_b, row_a = before.keys.index(("A", "a1")), after.keys.index(("A", "a1"))
+        np.testing.assert_array_equal(before.probs[row_b], after.probs[row_a])
+
+
+def test_target_rejects_out_of_range_labels() -> None:
+    with pytest.raises(ValueError, match="out of range"):
+        Target(name="t", classes=("no", "yes"), labels={("A", "a1"): 2})
