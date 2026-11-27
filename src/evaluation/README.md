@@ -9,6 +9,8 @@ recorded in `docs/decisions.md` (D6).
   situation's nearest situations from *other* matches under one distance;
   `precedent_forecasts` and `base_rate_forecasts` turn those rankings and the labels
   into one forecast per query. A query's own match never informs its forecast.
+  `per_fold_rankings` does the same for a distance learned from data (the play2vec
+  baseline): it refits the distance once per held-out match, on the other matches only.
 - `prediction.py`: the forecasts. The base rate is add-one-smoothed class frequencies
   of the training matches. A precedent forecast is the k neighbours' outcome
   frequencies, shrunk toward that base rate by `prior_strength` pseudo-observations.

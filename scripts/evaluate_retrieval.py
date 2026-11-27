@@ -5,7 +5,9 @@ For every 5 s situation, retrieve its k nearest situations from the *other* matc
 with each distance function, turn their outcomes into a forecast, and score it with
 Brier score and log-loss against what actually happened (docs/decisions.md, D6).
 Methods are compared against the global base rate and against ball-only retrieval;
-the interaction-aware distance is also ablated one interaction group at a time.
+the interaction-aware distance is also ablated one interaction group at a time. The
+learned-embedding baseline (play2vec) is refitted for each held-out match on the other
+matches only, so the held-out match never informs it.
 
 Outputs (in --output-dir, default outputs/evaluation/):
     scores.csv        mean Brier / log-loss per target, method and k
@@ -41,6 +43,7 @@ from distance_similarity_functions.interaction import (
     InteractionWeights,
 )
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions.play2vec import Play2VecConfig, fit_play2vec_distance
 from evaluation.prediction import DEFAULT_PRIOR_STRENGTH
 from evaluation.protocol import (
     Forecasts,
@@ -50,6 +53,7 @@ from evaluation.protocol import (
     base_rate_forecasts,
     cross_match_rankings,
     key_of,
+    per_fold_rankings,
     precedent_forecasts,
 )
 from evaluation.scoring import (
@@ -81,7 +85,9 @@ METHODS = (
     "interaction_no_pressure",
     "interaction_no_support",
     "interaction_no_closing_speed",
+    "play2vec",
 )
+LEARNED = ("play2vec",)  # fitted per held-out match, on the other matches only
 ABLATIONS = {m: "interaction" for m in METHODS if m.startswith("interaction_no_")}
 
 INK, MUTED, GRID, CURVE = "#262624", "#6b6a65", "#e4e2dc", "#2a78d6"
@@ -349,6 +355,15 @@ def main(argv: list[str] | None = None) -> int:
     rankings: dict[str, Rankings] = {}
     print("\nRanking precedents (other matches only):")
     for method in args.methods:
+        if method in LEARNED:
+            rankings[method] = per_fold_rankings(
+                situations,
+                lambda training: fit_play2vec_distance(training, corpus.teams, Play2VecConfig()),
+                BruteForceRetriever(),
+                RANKED_NEIGHBOURS,
+                progress=progress_printer(method),
+            )
+            continue
         rankings[method] = cross_match_rankings(
             situations,
             all_distances[method],

@@ -1,8 +1,9 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import pytest
 
+from distance_similarity_functions.base import DistanceFunction
 from evaluation.prediction import base_rate
 from evaluation.protocol import (
     Key,
@@ -10,6 +11,7 @@ from evaluation.protocol import (
     base_rate_forecasts,
     cross_match_rankings,
     key_of,
+    per_fold_rankings,
     precedent_forecasts,
 )
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
@@ -139,3 +141,33 @@ def test_own_match_labels_never_change_its_forecasts() -> None:
 def test_target_rejects_out_of_range_labels() -> None:
     with pytest.raises(ValueError, match="out of range"):
         Target(name="t", classes=("no", "yes"), labels={("A", "a1"): 2})
+
+
+# --- per-fold rankings (learned distances) --------------------------------------------------
+
+
+def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankings() -> None:
+    fitted_on: list[set[str]] = []
+
+    def fit(training: Sequence[Situation]) -> DistanceFunction:
+        fitted_on.append({s.match_id for s in training})
+        return ball_x_distance
+
+    ranked = per_fold_rankings(SITUATIONS, fit, BruteForceRetriever(), 10)
+    assert fitted_on == [{"B", "C"}, {"A", "C"}, {"A", "B"}]  # once per held-out match
+    assert ranked == rankings()
+    assert list(ranked) == [key_of(s) for s in SITUATIONS]
+
+
+def test_per_fold_rankings_report_progress_and_need_two_matches() -> None:
+    calls: list[tuple[int, int]] = []
+    per_fold_rankings(
+        SITUATIONS,
+        lambda _: ball_x_distance,
+        BruteForceRetriever(),
+        3,
+        progress=lambda d, n: calls.append((d, n)),
+    )
+    assert calls[-1] == (6, 6) and len(calls) == 6
+    with pytest.raises(ValueError, match=">= 2 matches"):
+        per_fold_rankings(SITUATIONS[:2], lambda _: ball_x_distance, BruteForceRetriever(), 3)

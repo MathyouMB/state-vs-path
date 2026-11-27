@@ -10,6 +10,8 @@ Steps
 -----
 1. ``cross_match_rankings``: for each situation, its nearest situations from other
    matches under one distance function (the expensive step; run once per distance).
+   A distance learned from data (the play2vec baseline) uses ``per_fold_rankings``
+   instead, which refits it for each held-out match on the other matches only.
 2. ``precedent_forecasts`` / ``base_rate_forecasts``: for one target and one k, the
    forecast for every query whose label is defined.
 3. ``evaluation.scoring``: score the forecasts.
@@ -87,6 +89,39 @@ def cross_match_rankings(
         if progress is not None:
             progress(done + 1, len(situations))
     return rankings
+
+
+def per_fold_rankings(
+    situations: Sequence[Situation],
+    fit: Callable[[Sequence[Situation]], DistanceFunction],
+    retriever: Retriever,
+    max_neighbours: int,
+    progress: Callable[[int, int], None] | None = None,
+) -> Rankings:
+    """Like ``cross_match_rankings``, for a distance that is learned from data.
+
+    For each match in turn, ``fit`` is called on the situations of every *other* match,
+    and the resulting distance ranks that match's situations against those same other
+    matches. So the held-out match never informs the distance used for its queries.
+    """
+
+    matches = sorted({s.match_id for s in situations})
+    if len(matches) < 2:
+        raise ValueError("per-fold rankings need >= 2 matches")
+    rankings: Rankings = {}
+    done = 0
+    for held_out in matches:
+        training = [s for s in situations if s.match_id != held_out]
+        distance = fit(training)
+        for query in (s for s in situations if s.match_id == held_out):
+            found = retriever.search(
+                query, training, distance, k=min(max_neighbours, len(training))
+            )
+            rankings[key_of(query)] = tuple(key_of(r.situation) for r in found)
+            done += 1
+            if progress is not None:
+                progress(done, len(situations))
+    return {key_of(s): rankings[key_of(s)] for s in situations}  # input order
 
 
 def _training_labels(target: Target, held_out_match: str) -> NDArray[np.int64]:
