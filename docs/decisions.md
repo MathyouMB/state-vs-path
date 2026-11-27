@@ -228,6 +228,23 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Consequence:** a prepared-corpus file only needs these fields. Adding one back (for example
   event positions) means re-adding it to every loader.
 
+### D11. The project is StratAlign 2.0; the original StratAlign is "StratAlign 1.0"
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** the project is called StratAlign 2.0, the name the research program gives
+  Project 4 (`sources/cards_soccer_analytics_research_program.pdf`, section 6). The name covers
+  all of Project 4 (P4-a now, P4-b later), so nothing user-facing is named after P4-a. The
+  original, ball-only StratAlign is called **StratAlign 1.0**, as the program does, wherever it
+  could be confused with this project; in the code the method stays `ball`.
+- **Why:** the project is being broadened to P4-b, and the lab and our proposal already use this
+  name.
+- **Consequences:**
+  - The command-line entry points use a `stratalign` prefix (for example `stratalign prepare`
+    and `stratalign evaluate`), not `p4a`.
+  - The paper calls the ball-only baseline "ball-only (StratAlign 1.0)".
+  - The repository, the `p4a` project name in `pyproject.toml`, and the logo are not renamed yet.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

@@ -1,8 +1,45 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="P4A logo" width="128">
+  <img src="assets/logo.svg" alt="StratAlign 2.0 logo" width="128">
 </p>
 
-<h1 align="center">P4A</h1>
+<h1 align="center">StratAlign 2.0</h1>
+
+<p align="center"><b>Multi-agent precedent retrieval over soccer tracking data</b></p>
+
+Coaches reason by precedent: *we have been in a situation like this before, so what
+happened next?* StratAlign 2.0 finds the past situations most similar to a given one,
+using the tracking of all 22 players and the ball, and turns what happened after them
+into a forecast of what happens next.
+
+## The name
+
+StratAlign 2.0 is Project 4 of the CARDS lab's research program,
+*From Pixels to Decisions* (`sources/cards_soccer_analytics_research_program.pdf`),
+which gives the project this name. It builds on the lab's original
+[StratAlign](sources/stratalign_paper.pdf), which retrieves similar possessions by
+the ball's trajectory alone.
+
+To keep the two apart:
+
+- **StratAlign 2.0** is this project: the system as a whole.
+- **StratAlign 1.0** is the original, ball-only method. Here it is a baseline the
+  other methods are compared against, called `ball` in the code.
+
+The repository and the project name in `pyproject.toml` are still `p4a`, after the
+first part of the project. The name covers more than that first part:
+
+| Part | What it covers | Status |
+|---|---|---|
+| **P4-a** | A unified corpus, the multi-agent distance, and the predictive-validity pilot: do retrieved precedents forecast what happens next better than base rates and ball-only retrieval? | In progress |
+| **P4-b** | Indexing, lower bounds and scale: fast nearest-neighbour search over many more situations | Planned |
+| **P4-c** | Live retrieval as a match is being played | Not started |
+
+For P4-a, our proposal (`sources/project_proposal.pdf`) asks whether player
+interactions improve retrieval. It compares four methods: ball-only (StratAlign 1.0),
+multi-agent (team shape), interaction-aware (defensive pressure, teammate support and
+closing speed) and a play2vec-style learned embedding. The corpus is Metrica, IDSSE,
+PFF World Cup 2022 and SoccerTrack v2. Project decisions are recorded in
+[`docs/decisions.md`](docs/decisions.md).
 
 ## Development
 
