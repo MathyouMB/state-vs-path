@@ -22,22 +22,35 @@ decisions at the end of the log, and move an open question into the log once it 
     below.
   - The paper must state that SkillCorner was excluded, and why.
 
-### D2. Dataset loaders use kloppy
+### D2. Use kloppy where it supports a format; parse the rest ourselves
 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
-- **Decision:** tracking data is loaded through kloppy (PySport, BSD-3), wrapped by thin adapters in
-  `dataset_loaders/` that return our own domain types. Nothing above `dataset_loaders` imports
-  kloppy. Metrica is migrated first; IDSSE and PFF follow once Metrica is shown unchanged.
+- **Decision:** add kloppy (PySport, BSD-3) as a dependency, and use it to read a dataset's files
+  wherever it supports that format. Where it does not, `dataset_loaders/` keeps its own parser.
+  Either way the loaders return our own domain types, and nothing above `dataset_loaders` imports
+  kloppy. Metrica is migrated first; IDSSE and PFF follow once Metrica is shown to be unchanged.
 - **Why:** the research program names kloppy as the canonical loader (Section 2.2, and the S0.1
-  data platform), and it already reads Metrica, Sportec (IDSSE) and PFF tracking. That saves
-  writing those parsers by hand.
+  data platform), and it saves writing several parsers by hand.
+- **What kloppy covers** (kloppy 3.19.1, checked against our local files on 2026-11-27):
+
+  | Dataset | Tracking | Events |
+  |---|---|---|
+  | Metrica Games 1–2 (legacy CSV) | kloppy, tested in full | **not supported**: own parser |
+  | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
+  | IDSSE (Sportec XML) | kloppy, smoke-tested only | kloppy, smoke-tested only |
+  | PFF World Cup 2022 | kloppy, smoke-tested only | **not supported**: own parser |
+
+  "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
+  does not mean the output has been checked for correctness. Each loader needs its own checks
+  when it is built.
+- **Known issue:** kloppy's Metrica CSV reader stores `1 - y`, which mirrors the pitch relative
+  to Metrica's documentation. Our adapter undoes this. Check y-axis orientation for every other
+  provider too.
 - **Type checking:** kloppy has inline annotations but ships no `py.typed` marker, so mypy rejects
   the import. A `[[tool.mypy.overrides]]` entry for `kloppy.*` sets
   `follow_untyped_imports = true`, so mypy reads kloppy's annotations and still checks our calls
   into it. Matthew added this override himself; agents may not edit `[tool.mypy]`.
-- **Known gaps:** kloppy cannot read Metrica's legacy CSV event files (only Game 3's JSON events),
-  and its PFF event support is marked partial. Our adapters parse what kloppy does not cover.
 
 ## Open questions
 
