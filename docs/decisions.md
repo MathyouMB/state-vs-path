@@ -58,8 +58,12 @@ Not decided yet. Do not act on these without asking the user.
 
 - **Common sampling rate.** Proposal: 25 Hz, which is native for Metrica and IDSSE, with PFF
   (29.97 Hz) resampled to it.
-- **SoccerTrack.** Only a sample of v1 is available locally, and v2 has no confirmed event data.
-  Proposal: exclude it from the corpus and say so in the paper.
+- **SoccerTrack.** v1 is only a sample locally. v2 has 10 full matches at 25 Hz: all 22 players
+  in pitch metres (GSR), frame-aligned events (BAS, about 2,000 per match) and a ball track.
+  kloppy cannot read it, so it needs its own parser. Caveat: the v2 ball track is reconstructed by
+  linear interpolation between event anchors, not observed. Within a 5 s situation that can pull
+  in the position of the next event, which is future information. Decide whether to include
+  v2, and if so, how to handle its ball track.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally. Can the rest be
   recovered, or do we use 33?
 - **Broadcast estimated positions.** Whether to accept PFF's estimated off-camera player
