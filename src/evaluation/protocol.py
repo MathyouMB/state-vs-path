@@ -10,6 +10,8 @@ Steps
 -----
 1. ``cross_match_rankings``: for each situation, its nearest situations from other
    matches under one distance function (the expensive step; run once per distance).
+   A distance learned from data (the play2vec baseline) uses ``per_fold_rankings``
+   instead, which refits it for each held-out match on the other matches only.
 2. ``precedent_forecasts`` / ``base_rate_forecasts``: for one target and one k, the
    forecast for every query whose label is defined.
 3. ``evaluation.scoring``: score the forecasts.
@@ -145,6 +147,85 @@ def cross_match_rankings(
                 if progress is not None:
                     progress(len(ranked), len(situations))
     return {key_of(situations[i]): ranked[i] for i in range(len(situations))}
+
+
+Fit = Callable[[Sequence[Situation]], DistanceFunction]
+
+
+def _rank_fold(
+    held_out: str,
+    situations: Sequence[Situation],
+    fit: Fit,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> list[tuple[Key, tuple[Key, ...]]]:
+    training = [s for s in situations if s.match_id != held_out]
+    distance = fit(training)
+    out = []
+    for query in (s for s in situations if s.match_id == held_out):
+        found = retriever.search(query, training, distance, k=min(max_neighbours, len(training)))
+        out.append((key_of(query), tuple(key_of(r.situation) for r in found)))
+    return out
+
+
+_FoldState = tuple[Sequence[Situation], Fit, Retriever, int]
+_fold_worker: dict[str, _FoldState] = {}
+
+
+def _init_fold_worker(
+    situations: Sequence[Situation], fit: Fit, retriever: Retriever, max_neighbours: int
+) -> None:
+    _fold_worker["state"] = (situations, fit, retriever, max_neighbours)
+
+
+def _rank_fold_in_worker(held_out: str) -> list[tuple[Key, tuple[Key, ...]]]:
+    if "state" not in _fold_worker:
+        raise RuntimeError("worker was not initialised")
+    return _rank_fold(held_out, *_fold_worker["state"])
+
+
+def per_fold_rankings(
+    situations: Sequence[Situation],
+    fit: Fit,
+    retriever: Retriever,
+    max_neighbours: int,
+    progress: Callable[[int, int], None] | None = None,
+    workers: int = 1,
+) -> Rankings:
+    """Like ``cross_match_rankings``, for a distance that is learned from data.
+
+    For each match in turn, ``fit`` is called on the situations of every *other* match,
+    and the resulting distance ranks that match's situations against those same other
+    matches. So the held-out match never informs the distance used for its queries.
+
+    ``workers > 1`` runs folds in that many processes, with identical results as long
+    as ``fit`` is deterministic; ``fit`` and the retriever must then be picklable.
+    """
+
+    if workers < 1:
+        raise ValueError(f"workers must be >= 1, got {workers}")
+    matches = sorted({s.match_id for s in situations})
+    if len(matches) < 2:
+        raise ValueError("per-fold rankings need >= 2 matches")
+    rankings: Rankings = {}
+
+    def record(fold: list[tuple[Key, tuple[Key, ...]]]) -> None:
+        rankings.update(fold)
+        if progress is not None:
+            progress(len(rankings), len(situations))
+
+    if workers == 1:
+        for held_out in matches:
+            record(_rank_fold(held_out, situations, fit, retriever, max_neighbours))
+    else:
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_fold_worker,
+            initargs=(tuple(situations), fit, retriever, max_neighbours),
+        ) as pool:
+            for done in as_completed([pool.submit(_rank_fold_in_worker, m) for m in matches]):
+                record(done.result())
+    return {key_of(s): rankings[key_of(s)] for s in situations}  # input order
 
 
 def _training_labels(target: Target, held_out_match: str) -> NDArray[np.int64]:

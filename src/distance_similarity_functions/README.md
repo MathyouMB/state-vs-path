@@ -19,6 +19,19 @@ swapped and compared.
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. `original_configuration()`
   rebuilds the first version. See the module docstring.
+- `play2vec.py`: `Play2VecDistance`, the learned-embedding baseline in the style
+  of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
+  each segment becomes a token (k-means over player-order-free features:
+  `play2vec_tokens.py`), tokens get skip-gram embeddings
+  (`play2vec_skipgram.py`), and a denoising GRU encoder–decoder turns the token
+  sequence into one play vector (`play2vec_sequence.py`, numpy with hand-written
+  backpropagation). Distance = Euclidean distance between play vectors. Same team
+  lookup and orientation requirement as `MultiAgentDistance`. It is *fitted*, so
+  evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
+  features computed once by `precompute_features`). It has `distances_to`, so
+  retrieval scores all candidates in one vectorised step. Defaults in
+  `Play2VecConfig` are untuned. Differences from the paper are listed in the
+  module docstring.
 - `interaction_diagnostics.py`: read-only breakdown of an interaction-aware score
   into per-group contributions along its actual DTW path. Used by
   `scripts/diagnose_interaction.py`.
