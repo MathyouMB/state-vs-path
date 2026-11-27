@@ -83,7 +83,9 @@ def make_game(
         ((1.0, 0.5), (52.5, 0.0)),  # centre of right goal line
     ],
 )
-def test_to_metres_maps_normalised_pitch_to_centre_origin(normalised, metres) -> None:
+def test_to_metres_maps_normalised_pitch_to_centre_origin(
+    normalised: tuple[float, float], metres: tuple[float, float]
+) -> None:
     np.testing.assert_allclose(to_metres(np.array(normalised)), metres)
 
 
@@ -221,7 +223,49 @@ def test_rejects_events_for_unknown_players(tmp_path: Path) -> None:
         load_match(make_game(tmp_path, events=events))
 
 
+# --- in-memory cache ------------------------------------------------------------------
+
+
+def test_repeated_load_returns_the_cached_match(tmp_path: Path) -> None:
+    game = make_game(tmp_path)
+    assert load_match(game) is load_match(game)
+    assert load_match(game) is load_match(tmp_path / "." / game.name)  # same directory
+
+
+def test_cached_arrays_are_read_only(tmp_path: Path) -> None:
+    match = load_match(make_game(tmp_path))
+    seq = match.tracking[1]
+    for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players, match.frames[1]):
+        with pytest.raises(ValueError, match="read-only"):
+            array[0] = 0
+
+
+def test_changed_file_is_reloaded(tmp_path: Path) -> None:
+    game = make_game(tmp_path)
+    first = load_match(game)
+    events = game / "Sample_Game_9_RawEventsData.csv"
+    events.write_text(events.read_text().replace("PASS", "SHOT"))
+    second = load_match(game)
+    assert second is not first
+    assert second.events[0].type == "SHOT"
+
+
 # --- real data ----------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
+def test_real_first_frame_keeps_metricas_documented_orientation() -> None:
+    """Raw frame 1 has the ball at (0.45472, 0.38709): above halfway (y < 0.5, y points down).
+
+    kloppy's CSV reader stores 1 - y; the loader must undo that, or every y is mirrored.
+    """
+    match = load_match(REAL_GAME)
+    np.testing.assert_allclose(
+        match.tracking[1].ball[0], [(0.45472 - 0.5) * 105, (0.5 - 0.38709) * 68], atol=1e-9
+    )
+    np.testing.assert_allclose(
+        match.tracking[1].home_players[0, 0], [(0.00082 - 0.5) * 105, (0.5 - 0.48238) * 68]
+    )
 
 
 @pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
