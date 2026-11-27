@@ -269,32 +269,45 @@ def calibration_figure(scored: dict[str, Scored], target: Target, k: int) -> Fig
 
     cls = len(target.classes) - 1
     methods = list(scored)
-    fig = Figure(figsize=(3.0 * len(methods), 3.4), layout="constrained")
-    axes = fig.subplots(1, len(methods), sharey=True)
-    for ax, method in zip(np.atleast_1d(axes), methods, strict=True):
+    n_cols = min(4, len(methods))
+    n_rows = -(-len(methods) // n_cols)
+    fig = Figure(figsize=(3.0 * n_cols, 3.1 * n_rows), layout="constrained")
+    grid = np.atleast_2d(fig.subplots(n_rows, n_cols, sharex=True, sharey=True, squeeze=False))
+    for index, ax in enumerate(grid.flat):
+        if index >= len(methods):
+            ax.set_visible(False)
+            continue
+        method = methods[index]
         f = scored[method].forecasts
         bins = calibration_bins(f.probs, f.y, cls, n_bins=10)
         filled = bins.count > 0
+        x, y = bins.mean_predicted[filled], bins.observed_rate[filled]
         ax.plot([0, 1], [0, 1], color=GRID, linewidth=1.5, zorder=1)
-        ax.plot(
-            bins.mean_predicted[filled],
-            bins.observed_rate[filled],
+        ax.plot(x, y, color=CURVE, linewidth=2, zorder=2)
+        # Dot area is proportional to the number of forecasts in the bin, so bins holding
+        # one or two forecasts (and their noisy observed rates) read as small.
+        ax.scatter(
+            x,
+            y,
+            s=6 + 300 * bins.count[filled] / len(f.y),
             color=CURVE,
-            linewidth=2,
-            marker="o",
-            markersize=5,
-            zorder=2,
+            edgecolors="white",
+            linewidths=1.5,
+            zorder=3,
         )
         ax.set_title(method.replace("_", " "), color=INK, fontsize=9, loc="left")
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
-        ax.set_xlabel("forecast P(yes)", color=MUTED, fontsize=8)
         ax.tick_params(colors=MUTED, labelsize=7)
         for spine in ax.spines.values():
             spine.set_color(GRID)
-    np.atleast_1d(axes)[0].set_ylabel("observed frequency", color=MUTED, fontsize=8)
+    for ax in grid[-1]:
+        ax.set_xlabel("forecast P(yes)", color=MUTED, fontsize=8)
+    for ax in grid[:, 0]:
+        ax.set_ylabel("observed frequency", color=MUTED, fontsize=8)
     fig.suptitle(
-        f"Calibration, {target.name.replace('_', ' ')} (k = {k}); diagonal = perfectly calibrated",
+        f"Calibration, {target.name.replace('_', ' ')} (k = {k}). Diagonal = perfectly "
+        "calibrated; dot size = number of forecasts in the bin",
         color=INK,
         fontsize=10,
         x=0.01,
