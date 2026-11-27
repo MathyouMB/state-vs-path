@@ -71,7 +71,7 @@ decisions at the end of the log, and move an open question into the log once it 
   retrieval input.
 - **Loader:** kloppy cannot read v2, so `dataset_loaders/` needs its own parser. The GSR files are
   multi-gigabyte SoccerNet-COCO JSON and must be streamed rather than loaded whole.
-- **Open:** how to handle the v2 ball track. See the open questions below.
+- **Ball track:** used as-is, with results reported with and without SoccerTrack (D8).
 
 ### D4. PFF's estimated positions are used like any other position
 
@@ -160,14 +160,29 @@ decisions at the end of the log, and move an open question into the log once it 
   - The raw ball is missing in about 30–40% of frames. Situations with any missing ball frame are
     rejected by the existing extraction rule, which removes some PFF situations.
 
+### D8. SoccerTrack v2's ball is used as-is; results are reported with and without SoccerTrack
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** the SoccerTrack v2 loader uses its ball track as delivered, interpolated between
+  event anchors. Every result that includes SoccerTrack is also reported with SoccerTrack
+  excluded.
+- **Why:**
+  - SoccerTrack v2 has no observed ball to use instead, unlike PFF (D7).
+  - The ball-only baseline, StratAlign (`sources/stratalign_paper.pdf`), itself represents the
+    ball by event locations: StatsBomb event data only, no tracking data and no SoccerTrack. So an
+    event-anchored ball is in line with the method we compare against.
+  - The cost: inside a 5 s situation, the ball after the last event in the window is interpolated
+    toward the *next* event, which can leak future information into the query. StratAlign's
+    representation has no such step. Reporting with and without SoccerTrack measures whether this
+    matters.
+- **Consequences:**
+  - The evaluation must be able to run on the corpus with and without SoccerTrack.
+  - The paper must explain the event-anchored ball and its possible leak, and show both results.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
-- **SoccerTrack v2 ball track.** It is reconstructed by linear interpolation between event
-  anchors, not observed. Inside a 5 s situation, positions after the last event in the window are
-  interpolated toward the next event, which can leak future information into the query. Options
-  include cutting each situation at its last event anchor, or reporting results with and without
-  SoccerTrack.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
   10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
