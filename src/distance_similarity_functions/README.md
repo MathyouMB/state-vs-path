@@ -17,8 +17,7 @@ swapped and compared.
   ball-carrier interactions (pressure, teammate support, closing speed) in one
   DTW. Same team lookup and orientation requirement; frames with no confident
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
-  10 m/s); `carrier_status` weight 0 by default. `original_configuration()`
-  rebuilds the first version. See the module docstring.
+  10 m/s); `carrier_status` weight 0 by default. See the module docstring.
 - `play2vec.py`: `Play2VecDistance`, the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -32,9 +31,6 @@ swapped and compared.
   retrieval scores all candidates in one vectorised step. Defaults in
   `Play2VecConfig` are untuned. Differences from the paper are listed in the
   module docstring.
-- `interaction_diagnostics.py`: read-only breakdown of an interaction-aware score
-  into per-group contributions along its actual DTW path. Used by
-  `scripts/diagnose_interaction.py`.
 
 Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
 each situation's features once, keyed by `(match_id, situation id)`. It is off by

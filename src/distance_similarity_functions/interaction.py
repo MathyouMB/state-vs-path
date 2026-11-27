@@ -46,7 +46,7 @@ ball carrier's local situation, not by the size of the pitch:
                                 group's RMS meaningful in metres.
     closing_speed     ÷ 10 m/s  about one player's top sprint speed.
 
-The original scales (``ORIGINAL_SCALES``: 125 m pitch diagonal and 20 m/s)
+A first version used pitch-wide scales (125 m pitch diagonal and 20 m/s), which
 measured these local quantities on a whole-pitch scale. A typical frame-pair
 difference then came to about 0.03 for pressure and support, roughly 10x
 smaller than ball (0.31) or centroids (0.18). With the local scales they
@@ -86,8 +86,7 @@ groups simply never contribute. (In the Metrica sample games every valid
 situation has assigned frames at 2 m.)
 
 Default weights: every group 1.0 except carrier_status 0.0. These are
-provisional and untuned. ``original_configuration`` rebuilds the first
-version (pitch scales, carrier_status 1.0) for comparison.
+provisional and untuned.
 """
 
 from __future__ import annotations
@@ -118,8 +117,6 @@ DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
 DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
 SUPPORT_TEAMMATES = 3
 
-PITCH_DIAGONAL_M = float(np.hypot(105.0, 68.0))
-MAX_RELATIVE_SPEED_MS = 20.0
 
 # name -> group
 INTERACTION_FEATURES: dict[str, str] = {
@@ -148,9 +145,6 @@ class InteractionScales:
     def as_array(self) -> NDArray[np.float64]:
         """Divisors in INTERACTION_FEATURE_NAMES order."""
         return np.array([self.pressure_m, self.support_m, self.support_m, self.closing_speed_ms])
-
-
-ORIGINAL_SCALES = InteractionScales(PITCH_DIAGONAL_M, PITCH_DIAGONAL_M, MAX_RELATIVE_SPEED_MS)
 
 
 @dataclass(frozen=True)
@@ -401,16 +395,3 @@ class InteractionAwareDistance:
         total += w * (rq.assigned[rows][:, None] != assigned[:, cols].T)
         weight += w
         return banded_dtw(total / weight, n, self.window)
-
-
-ORIGINAL_WEIGHTS = InteractionWeights(carrier_status=1.0)
-
-
-def original_configuration(
-    possessing_teams: Mapping[tuple[str, str], str],
-) -> InteractionAwareDistance:
-    """The first version: pitch-scale normalisation and carrier_status weight 1.0."""
-
-    return InteractionAwareDistance(
-        possessing_teams, interaction_weights=ORIGINAL_WEIGHTS, scales=ORIGINAL_SCALES
-    )
