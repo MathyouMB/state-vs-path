@@ -237,18 +237,17 @@ def _read_ball(path: Path, n: int) -> NDArray[np.float64]:
 @dataclass(frozen=True)
 class _Record:
     type: EventType
-    subtype: str | None
     team: str
 
 
 def _translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
-    """Metrica-vocabulary records for one SoccerTrack (BAS) action.
+    """Shared-vocabulary records for one SoccerTrack (BAS) action.
 
     BAS has no pass outcomes, no fouls and no kick-off/corner/goal-kick classes, so
     possession changes are mostly seen as the other team's next action. Mapping:
         PASS, HIGH PASS, CROSS        PASS
         THROW IN, FREE KICK           SET PIECE, then PASS
-        SHOT, GOAL                    SHOT (GOAL as subtype)
+        SHOT, GOAL                    SHOT
         DRIVE, TACKLE, BLOCK, HEADER  RECOVERY if the other team is on the ball;
                                       dropped otherwise (a carry is not a pass)
         OUT                           BALL OUT, credited to the team last on the ball
@@ -256,15 +255,15 @@ def _translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
     """
 
     if label == "OUT":
-        return [_Record(EventType.BALL_OUT, None, on_ball)] if on_ball else []
+        return [_Record(EventType.BALL_OUT, on_ball)] if on_ball else []
     if label in RESTARTS:
-        return [_Record(EventType.SET_PIECE, label, team), _Record(EventType.PASS, label, team)]
+        return [_Record(EventType.SET_PIECE, team), _Record(EventType.PASS, team)]
     if label in PASSES:
-        return [_Record(EventType.PASS, label, team)]
+        return [_Record(EventType.PASS, team)]
     if label in SHOTS:
-        return [_Record(EventType.SHOT, label, team)]
+        return [_Record(EventType.SHOT, team)]
     if label in CONTESTS and on_ball is not None and team != on_ball:
-        return [_Record(EventType.RECOVERY, label, team)]
+        return [_Record(EventType.RECOVERY, team)]
     return []
 
 
@@ -298,18 +297,9 @@ def _convert_events(
                 MatchEvent(
                     team=record.team,
                     type=record.type,
-                    subtype=record.subtype,
                     period=period,
                     start_frame=frame,
-                    start_time=(frame - 1) / FRAME_RATE_HZ,
                     end_frame=None,
-                    end_time=None,
-                    from_player=player if record.type != EventType.BALL_OUT else None,
-                    to_player=None,
-                    start_x=_NAN,
-                    start_y=_NAN,
-                    end_x=_NAN,
-                    end_y=_NAN,
                 )
             )
     return tuple(converted)
@@ -352,18 +342,9 @@ def _parse_match(match_id: str, files: _Files) -> Match:
         sides[period] = half.side_of_label
 
     actions = json.loads(files.events.read_text(encoding="utf-8"))["actions"]
-    events = _convert_events(actions, frames, sides, roster.side_of_player)
-
-    known = set(roster.home_ids) | set(roster.away_ids)
-    unknown = {e.from_player for e in events if e.from_player and e.from_player not in known}
-    if unknown:
-        raise ValueError(f"events reference players not in the match metadata: {sorted(unknown)}")
-
     return Match(
         match_id=match_id,
-        home_player_ids=roster.home_ids,
-        away_player_ids=roster.away_ids,
         tracking=tracking,
         frames=frames,
-        events=events,
+        events=_convert_events(actions, frames, sides, roster.side_of_player),
     )

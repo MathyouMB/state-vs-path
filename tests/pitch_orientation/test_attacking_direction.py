@@ -39,7 +39,7 @@ def window(
     segment = PossessionSegment(
         possession, 1, len(tracking.timestamps), (), "SET PIECE", "BALL OUT"
     )
-    return SituationWindow(Situation("s", "pos", "M", period, tracking), future, segment, 1, 1)
+    return SituationWindow(Situation("s", "M", period, tracking), future, segment, 1, 1)
 
 
 # --- direction inference ----------------------------------------------------------------
@@ -253,20 +253,9 @@ def test_missing_direction_is_an_error() -> None:
         ("Sample_Game_2", {(1, "Home"): -1, (1, "Away"): 1, (2, "Home"): 1, (2, "Away"): -1}),
     ],
 )
-def test_real_directions_match_goalkeepers_and_shots(
-    game: str, expected: dict[tuple[int, str], int]
-) -> None:
+def test_real_directions_match_goalkeepers(game: str, expected: dict[tuple[int, str], int]) -> None:
     from dataset_loaders.metrica import load_match
 
     match = load_match(REAL_GAMES / game)
     directions = infer_attacking_directions(match.tracking)
     assert directions == expected
-    # Independent check from events: every team's shots are taken toward the goal it attacks.
-    for (period, team_id), direction in directions.items():
-        shots = [
-            e.start_x
-            for e in match.events
-            if e.type.value == "SHOT" and e.period == period and e.team == team_id
-        ]
-        assert shots, f"no shots for {team_id} in period {period}"
-        assert all(np.sign(x) == direction for x in shots if not np.isnan(x))

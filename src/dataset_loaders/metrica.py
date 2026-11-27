@@ -39,9 +39,8 @@ frame * 0.04 s, which equals the files' Time [s] column.
 Events
 ------
 Metrica's nine event types are the shared ``EventType`` vocabulary, so each row maps
-onto one directly; an unknown type is an error. Subtypes and player names are kept as
-written, and an End Frame of 0 (an instantaneous event, such as a kick-off) becomes
-None.
+onto one directly; an unknown type is an error. An End Frame of 0 (an instantaneous
+event, such as a kick-off) becomes None.
 """
 
 from __future__ import annotations
@@ -192,10 +191,6 @@ def _load_tracking(
 # --- events --------------------------------------------------------------------
 
 
-def _optional(value: str) -> str | None:
-    return value or None
-
-
 def _event_type(value: str) -> EventType:
     try:
         return EventType(value)
@@ -208,18 +203,9 @@ def _parse_event(row: dict[str, str]) -> MatchEvent:
     return MatchEvent(
         team=row["Team"],
         type=_event_type(row["Type"]),
-        subtype=_optional(row["Subtype"]),
         period=int(row["Period"]),
         start_frame=int(row["Start Frame"]),
-        start_time=float(row["Start Time [s]"]),
         end_frame=end_frame or None,
-        end_time=float(row["End Time [s]"]) if end_frame else None,
-        from_player=_optional(row["From"]),
-        to_player=_optional(row["To"]),
-        start_x=float(to_metres_x(float(row["Start X"]))),
-        start_y=float(to_metres_y(float(row["Start Y"]))),
-        end_x=float(to_metres_x(float(row["End X"]))),
-        end_y=float(to_metres_y(float(row["End Y"]))),
     )
 
 
@@ -271,17 +257,9 @@ def _parse_match(game_dir: Path, home_path: Path, away_path: Path, events_path: 
     _check_rows(home_path, away_path)
     tracking, frames = _load_tracking(home_path, away_path, len(home_ids), len(away_ids))
 
-    events = load_events(events_path)
-    known = set(home_ids) | set(away_ids)
-    unknown = {p for e in events for p in (e.from_player, e.to_player) if p and p not in known}
-    if unknown:
-        raise ValueError(f"events reference players not in tracking: {sorted(unknown)}")
-
     return Match(
         match_id=name,
-        home_player_ids=home_ids,
-        away_player_ids=away_ids,
         tracking=tracking,
         frames=frames,
-        events=events,
+        events=load_events(events_path),
     )

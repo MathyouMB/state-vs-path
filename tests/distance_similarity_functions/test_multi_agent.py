@@ -46,7 +46,7 @@ def tracking(seed: int = 0, home=None, away=None, ball=None) -> TrackingSequence
 
 
 def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
-    return Situation(sid, f"{sid}-pos", "M", period, seq)
+    return Situation(sid, "M", period, seq)
 
 
 def distance(**kwargs) -> MultiAgentDistance:
@@ -197,7 +197,7 @@ def test_orientation_normalized_equivalents_have_equal_representations() -> None
     def window(seq, period):
         possession = Possession("p", "M", period, "Home", seq)
         segment = PossessionSegment(possession, 1, N, (), "SET PIECE", "BALL OUT")
-        sit = Situation(f"s{period}", "p", "M", period, seq)
+        sit = Situation(f"s{period}", "M", period, seq)
         return normalize_window(SituationWindow(sit, seq, segment, 1, N), directions)
 
     a, b = window(first_half, 1).situation, window(second_half, 2).situation
