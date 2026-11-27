@@ -86,6 +86,21 @@ def test_goalkeeper_substitution_still_finds_a_keeper() -> None:
     assert infer_period_directions(tracking) == {"Home": 1, "Away": -1}
 
 
+def test_one_sided_game_striker_deeper_than_a_high_keeper() -> None:
+    # Home keeper plays high at +29 m (home attacks -x) while its striker camps at -30 m,
+    # further from the centre line. The away keeper at -46.7 m is unmistakable.
+    home = np.repeat(np.array([[[29.0, 0.0], [-30.0, 5.0], [-10.0, -5.0]]]), 5, axis=0)
+    tracking = seq(np.zeros((5, 2)), home, team(-46.7, outfield_x=-30.0))
+    assert infer_period_directions(tracking) == {"Home": -1, "Away": 1}
+
+
+def test_contradiction_without_a_clear_keeper_is_still_ambiguous() -> None:
+    home = np.repeat(np.array([[[29.0, 0.0], [-30.0, 5.0]]]), 5, axis=0)
+    away = np.repeat(np.array([[[-31.0, 0.0], [5.0, 5.0]]]), 5, axis=0)  # neither keeper is clear
+    with pytest.raises(AmbiguousAttackingDirectionError, match="both teams"):
+        infer_period_directions(seq(np.zeros((5, 2)), home, away))
+
+
 def test_both_keepers_same_end_is_ambiguous() -> None:
     with pytest.raises(AmbiguousAttackingDirectionError, match="both teams"):
         infer_period_directions(seq(np.zeros((5, 2)), team(-45.0), team(-40.0)))

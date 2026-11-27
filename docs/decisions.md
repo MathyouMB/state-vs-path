@@ -40,7 +40,7 @@ decisions at the end of the log, and move an open question into the log once it 
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | IDSSE (Sportec XML) | kloppy, tested in full (equals raw XML) | kloppy, tested (orientation and alignment) |
   | PFF World Cup 2022 | players: kloppy (smoothed); ball: own parser (raw, see D7); tested | **not supported**: own parser, tested |
-  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser | **not supported**: own parser |
+  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser, tested | **not supported**: own parser, tested |
 
   "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
   does not mean the output has been checked for correctness. Each loader needs its own checks
@@ -69,9 +69,16 @@ decisions at the end of the log, and move an open question into the log once it 
   there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
   image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
   retrieval input.
-- **Loader:** kloppy cannot read v2, so `dataset_loaders/` needs its own parser. The GSR files are
-  multi-gigabyte SoccerNet-COCO JSON and must be streamed rather than loaded whole.
+- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read v2). The
+  multi-gigabyte GSR files are read with a byte-level scan, not a full JSON parse. SoccerTrack's
+  y axis points toward the main camera, the mirror image of the other datasets, so the loader
+  negates y for players and ball (checked against image positions in the raw files).
 - **Ball track:** used as-is, with results reported with and without SoccerTrack (D8).
+- **Known issue: coarse positions.** SoccerTrack v2 positions are snapped to a 100 x 100 grid
+  over the pitch (1.05 m along x, 0.68 m along y): 100% of player coordinates and about 85% of
+  ball coordinates lie on it, and a player stays in the same cell in about 88% of frames. Speeds
+  computed over short lags jump (one cell in 0.2 s reads as about 5 m/s), which mostly affects the
+  interaction features (closing speed, pressure, support). See the open question below.
 
 ### D4. PFF's estimated positions are used like any other position
 
@@ -184,5 +191,8 @@ decisions at the end of the log, and move an open question into the log once it 
 
 Not decided yet. Do not act on these without asking the user.
 
+- **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
+  short moving average) so that speeds and distances stop jumping, or use them as-is and let the
+  with/without-SoccerTrack comparison (D8) show the effect.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
   10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?

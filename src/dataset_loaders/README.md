@@ -35,8 +35,22 @@ above this package imports a provider format or kloppy (see `docs/decisions.md`,
   - Events are parsed here (kloppy has no PFF event reader), translated into
     Metrica's vocabulary, and placed at `round(startTime * 25)`.
   - About 35-60 s per match.
+- `soccertrack.py`: SoccerTrack v2's 10 matches → the same `MetricaMatch` and
+  `MetricaEvent` types. `load_match(root, "117092")`; `list_matches(root)`.
+  - Our own parser (kloppy cannot read it). Players come from the ~2.7 GB-per-half
+    GSR JSON via a byte-level scan (about 25-30 s per match); the parse is
+    checked to account for every object annotation.
+  - The ball file is used as delivered although it is interpolated between
+    event anchors (`docs/decisions.md`, D8).
+  - y is negated: SoccerTrack's y points toward the main camera, the mirror
+    image of the other datasets.
+  - Events (12 ball-action classes, no pass outcomes or fouls) are translated
+    into Metrica's vocabulary; a carry, tackle or block by the other team is a
+    RECOVERY, and turnovers are otherwise seen as the other team's next action.
 - `_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-End-to-end demos: `uv run python -B scripts/demo_retrievals/compare_idsse.py` and
-`scripts/demo_retrievals/compare_pff.py`.
+End-to-end demos, one per dataset, sharing `scripts/demo_retrievals/_compare.py`:
+`uv run python -B scripts/demo_retrievals/compare_idsse.py` (also `compare_pff.py`,
+`compare_soccertrack.py`). Each takes `--data-dir`, `--query-match`, `--corpus-match`,
+`--query-id` and `--list`.
