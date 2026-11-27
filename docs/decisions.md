@@ -102,6 +102,42 @@ decisions at the end of the log, and move an open question into the log once it 
   lags and segmentation thresholds mean the same thing in every dataset.
 - **Consequences:** loaders resample; nothing downstream needs to know a dataset's native rate.
 
+### D6. Outcome labels and the evaluation protocol
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew chose the outcome labels. The protocol follows the program (P4-a, step
+  4), the proposal (Section 4.3) and Section 9; parameter values marked *default* are not tuned
+  and can be revisited.
+- **Outcome labels** (code: `segmentation/outcomes.py`, `soccer_situation_domain/events.py`):
+  - **Next action:** the possessing team's first event after the 5 s window. The classes are
+    pass, shot, loss (ball lost, ball out, unmarked turnover) and stoppage (foul won).
+  - **Possession end:** how the possession ends. The classes are shot, turnover, out_of_play
+    and foul_won.
+  - **Final third:** whether the ball is in the attacking third (x > 17.5 m, canonical
+    orientation) at any observed frame after the window, before the possession ends.
+  - **Excluded:** situations whose possession ended *inside* the 5 s window. Their outcome is
+    visible in the query, so they get no labels and are left out entirely. A label that is
+    otherwise undefined (for example, a possession cut by the period end) is skipped for that
+    target only.
+- **Protocol** (code: `evaluation/`):
+  - **Leave one match out.** Each situation is a query; its precedents and its base rate come only
+    from other matches.
+  - **Same situations for every method.** Situations whose tracking is too incomplete for the
+    multi-agent distances are excluded for all methods, base rate included.
+  - **Forecasts.** The base rate is add-one-smoothed class frequencies of the other matches. A
+    precedent forecast is the k neighbours' outcome frequencies, shrunk toward that base rate by
+    1 pseudo-observation (*default*).
+  - **k.** k = 20 is the primary value, fixed in advance (*default*). k in {5, 10, 20, 40} is
+    reported as a sensitivity check, never used to pick a winner. Any future tuning (k, prior
+    strength, distance weights) must use matches held out from the test set.
+  - **Scores.** Multi-class Brier score (sum over classes, range 0 to 2) and log-loss; lower is
+    better.
+  - **Comparisons.** Each method against the base rate, each method against ball-only, and each
+    interaction ablation against the full interaction distance. Each comparison reports a
+    paired bootstrap 95% interval on the mean score difference, resampling situations.
+  - **Ablation.** The interaction-aware distance is re-run with one interaction group's weight
+    set to 0 (pressure, support, closing speed).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
