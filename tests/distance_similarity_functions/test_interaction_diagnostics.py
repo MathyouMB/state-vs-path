@@ -34,7 +34,7 @@ def situation(sid: str, seed: int = 0, ball=None) -> Situation:
     if ball is None:
         ball = home[:, 1] + rng.normal(scale=0.2, size=(N, 2))  # near the carrier
     seq = TrackingSequence(np.arange(N) * 0.04, np.asarray(ball, float), home, away)
-    return Situation(sid, f"{sid}-pos", "M", 1, seq)
+    return Situation(sid, "M", 1, seq)
 
 
 def fn(**kwargs) -> InteractionAwareDistance:
@@ -136,7 +136,6 @@ def test_support_split_follows_squared_differences() -> None:
     home[:, 2] = home[:, 1] + [1.2, 0.0]  # nearest teammate moves in; mean-3 barely changes
     b = Situation(
         "b",
-        "b-pos",
         "M",
         1,
         type(a.tracking)(a.tracking.timestamps, a.tracking.ball, home, a.tracking.away_players),

@@ -3,7 +3,7 @@
 
 Pipeline stages (each a function below, run in order by `run`):
 
-    1. load       Metrica CSVs -> MetricaMatch                  (dataset_loaders)
+    1. load       Metrica CSVs -> Match                         (dataset_loaders)
     2. segment    events + tracking -> possessions              (segmentation)
     3. extract    possessions -> 5 s situations + continuation  (segmentation)
     4. orient     rotate so the possessing team attacks +x      (pitch_orientation)
@@ -32,7 +32,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from dataset_loaders.metrica import FRAME_SECONDS, MetricaMatch, load_match
+from dataset_loaders.metrica import load_match
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from nearest_neighbor_retrieval_algorithms.base import SearchResult
@@ -44,6 +44,8 @@ from segmentation.possessions import (
     extract_situations,
     segment_possessions,
 )
+from soccer_situation_domain.match import Match
+from soccer_situation_domain.tracking import FRAME_SECONDS
 from visualization.pitch import PanelSpec, retrieval_figure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,11 +75,11 @@ def stage(number: int, name: str) -> Iterator[list[str]]:
 # --- stages ---------------------------------------------------------------------------
 
 
-def load(games_dir: Path) -> dict[str, MetricaMatch]:
+def load(games_dir: Path) -> dict[str, Match]:
     return {game: load_match(games_dir / game) for game in GAMES}
 
 
-def segment(matches: dict[str, MetricaMatch]) -> dict[str, list[PossessionSegment]]:
+def segment(matches: dict[str, Match]) -> dict[str, list[PossessionSegment]]:
     return {game: segment_possessions(match) for game, match in matches.items()}
 
 
@@ -86,7 +88,7 @@ def extract(segments: dict[str, list[PossessionSegment]]) -> dict[str, list[Situ
 
 
 def orient(
-    matches: dict[str, MetricaMatch], windows: dict[str, list[SituationWindow]]
+    matches: dict[str, Match], windows: dict[str, list[SituationWindow]]
 ) -> dict[str, list[SituationWindow]]:
     oriented = {}
     for game, game_windows in windows.items():

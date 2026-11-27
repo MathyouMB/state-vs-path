@@ -98,7 +98,7 @@ def test_corpus_cache_round_trips_exactly(
 
     assert [key_of(s) for s in cached.situations] == [key_of(s) for s in fresh.situations]
     for a, b in zip(cached.situations, fresh.situations, strict=True):
-        assert (a.possession_id, a.period) == (b.possession_id, b.period)
+        assert a.period == b.period
         for name in ("timestamps", "ball", "home_players", "away_players"):
             np.testing.assert_array_equal(getattr(a.tracking, name), getattr(b.tracking, name))
     assert cached.outcomes == fresh.outcomes

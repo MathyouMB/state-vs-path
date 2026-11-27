@@ -1,4 +1,4 @@
-"""Load PFF FC World Cup 2022 matches into the same types as the Metrica loader.
+"""Load PFF FC World Cup 2022 matches into the shared domain types.
 
 Each match is four files under the PFF directory, named by PFF's game ID (e.g. 10517):
 
@@ -12,9 +12,8 @@ and cannot be loaded (``list_matches`` only returns complete matches).
 
 Output types
 ------------
-Until the loaders share common domain types, this returns Metrica's ``MetricaMatch``
-and ``MetricaEvent``, so segmentation and everything after it run unchanged. Events
-are translated into Metrica's event vocabulary (see ``_translate``).
+``soccer_situation_domain.match.Match``, the type every loader returns. Events are
+translated into the shared ``EventType`` vocabulary (see ``_translate``).
 
 Positions (docs/decisions.md, D4 and D7)
 ----------------------------------------
@@ -60,30 +59,26 @@ from kloppy import pff
 from kloppy.domain import Frame, Ground
 from numpy.typing import NDArray
 
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 from ._cache import MatchCache
-from .metrica import MetricaEvent, MetricaMatch
 
-FRAME_RATE_HZ = 25
 MAX_PERIOD = 4  # 1-2 halves, 3-4 extra time; a shoot-out (5) is dropped
-HOME, AWAY = "Home", "Away"
 _NAN = float("nan")
 
-SET_PIECES = {
-    "K": "KICK OFF",
-    "T": "THROW IN",
-    "F": "FREE KICK",
-    "G": "GOAL KICK",
-    "C": "CORNER KICK",
-    "P": "PENALTY",
-    "D": "DROP BALL",
-}
+# setpieceType codes that open a SET PIECE: kick-off, throw-in, free kick, goal kick,
+# corner, penalty, drop ball.
+SET_PIECES = frozenset({"K", "T", "F", "G", "C", "P", "D"})
 PASSES = {"PA": "passOutcomeType", "CR": "crossOutcomeType"}
 PASS_LOST = {"D", "B"}  # defended (intercepted), blocked
 TOUCHES = {"IT", "RE", "TC", "BC", "CL"}  # initial touch, rebound, touch, ball carry, clearance
+# Event types after which the acting team is on the ball (``on_ball`` in ``_translate``).
+_ON_BALL = frozenset(
+    {EventType.PASS, EventType.BALL_LOST, EventType.SHOT, EventType.RECOVERY, EventType.SET_PIECE}
+)
 
-_cache: MatchCache[MetricaMatch] = MatchCache()
+_cache: MatchCache[Match] = MatchCache()
 
 
 # --- files ---------------------------------------------------------------------------
@@ -159,8 +154,6 @@ def resample(
 
 @dataclass(frozen=True)
 class _Tracking:
-    home_ids: tuple[str, ...]
-    away_ids: tuple[str, ...]
     tracking: dict[int, TrackingSequence]
     frames: dict[int, NDArray[np.int64]]
     side_of_player: dict[str, str]
@@ -235,7 +228,7 @@ def _load_tracking(files: _Files) -> _Tracking:
         )
         frames[period] = k
     side_of_player = {pid: side for pid, (side, _) in slot.items()}
-    return _Tracking(ids[HOME], ids[AWAY], tracking, frames, side_of_player)
+    return _Tracking(tracking, frames, side_of_player)
 
 
 # --- events --------------------------------------------------------------------------
@@ -243,11 +236,8 @@ def _load_tracking(files: _Files) -> _Tracking:
 
 @dataclass(frozen=True)
 class _Record:
-    type: str
-    subtype: str | None
+    type: EventType
     team: str
-    from_player: str | None = None
-    to_player: str | None = None
 
 
 def _id(value: object) -> str | None:
@@ -261,7 +251,7 @@ def _other(side: str) -> str:
 def _translate(
     event: Mapping[str, Any], on_ball: str | None, side_of_player: Mapping[str, str]
 ) -> list[_Record]:
-    """Metrica-vocabulary records for one PFF event record.
+    """Shared-vocabulary records for one PFF event record.
 
     ``on_ball`` is the team of the previous on-ball action (used for BALL OUT, which
     PFF records without a team, and to spot changes of possession).
@@ -284,33 +274,26 @@ def _translate(
     possession = event.get("possessionEvents") or {}
     kind = game.get("gameEventType")
     if kind == "OUT":
-        return [_Record("BALL OUT", game.get("outType"), on_ball)] if on_ball else []
+        return [_Record(EventType.BALL_OUT, on_ball)] if on_ball else []
     home_team = game.get("homeTeam")
     if home_team is None:
         return []
     team = HOME if home_team else AWAY
-    player = _id(game.get("playerId"))
     out: list[_Record] = []
 
-    set_piece = SET_PIECES.get(game.get("setpieceType") or "")
-    if set_piece:
-        out.append(_Record("SET PIECE", set_piece, team, player))
+    if game.get("setpieceType") in SET_PIECES:
+        out.append(_Record(EventType.SET_PIECE, team))
 
     action = possession.get("possessionEventType")
     if action in PASSES:
-        outcome = possession.get(PASSES[action])
-        receiver = _id(possession.get("receiverPlayerId") or possession.get("targetPlayerId"))
-        label = f"{action} {outcome}" if outcome else action
-        if outcome in PASS_LOST:
-            out.append(_Record("BALL LOST", label, team, player, receiver))
-        else:
-            out.append(_Record("PASS", label, team, player, receiver))
+        lost = possession.get(PASSES[action]) in PASS_LOST
+        out.append(_Record(EventType.BALL_LOST if lost else EventType.PASS, team))
     elif action == "SH":
-        out.append(_Record("SHOT", possession.get("shotOutcomeType"), team, player))
+        out.append(_Record(EventType.SHOT, team))
     elif action in TOUCHES and on_ball is not None and team != on_ball:
-        out.append(_Record("RECOVERY", action, team, player))
+        out.append(_Record(EventType.RECOVERY, team))
     elif action == "CH":
-        out.append(_Record("CHALLENGE", None, team, player))
+        out.append(_Record(EventType.CHALLENGE, team))
 
     fouls = event.get("fouls") or {}
     if fouls.get("foulType"):
@@ -322,7 +305,7 @@ def _translate(
             fouled = _other(side_of_player[culprit])
         else:
             fouled = team
-        out.append(_Record("FAULT RECEIVED", fouls.get("foulType"), fouled, victim))
+        out.append(_Record(EventType.FAULT_RECEIVED, fouled))
     return out
 
 
@@ -330,8 +313,8 @@ def _convert_events(
     events: Sequence[Mapping[str, Any]],
     frames: Mapping[int, NDArray[np.int64]],
     side_of_player: Mapping[str, str],
-) -> tuple[MetricaEvent, ...]:
-    converted: list[MetricaEvent] = []
+) -> tuple[MatchEvent, ...]:
+    converted: list[MatchEvent] = []
     on_ball: str | None = None
     for event in sorted(events, key=lambda e: (e["gameEvents"]["period"], e["startTime"])):
         period = int(event["gameEvents"]["period"])
@@ -339,31 +322,16 @@ def _convert_events(
             continue
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(round(float(event["startTime"]) * FRAME_RATE_HZ), first), last)
-        balls = event.get("ball") or []
-        x, y = (
-            (float(balls[0]["x"]), float(balls[0]["y"]))
-            if balls and balls[0].get("x") is not None
-            else (_NAN, _NAN)
-        )
         for record in _translate(event, on_ball, side_of_player):
-            if record.type in ("PASS", "BALL LOST", "SHOT", "RECOVERY", "SET PIECE"):
+            if record.type in _ON_BALL:
                 on_ball = record.team
             converted.append(
-                MetricaEvent(
+                MatchEvent(
                     team=record.team,
                     type=record.type,
-                    subtype=record.subtype,
                     period=period,
                     start_frame=frame,
-                    start_time=frame / FRAME_RATE_HZ,
                     end_frame=None,
-                    end_time=None,
-                    from_player=record.from_player,
-                    to_player=record.to_player,
-                    start_x=x,
-                    start_y=y,
-                    end_x=_NAN,
-                    end_y=_NAN,
                 )
             )
     return tuple(converted)
@@ -372,7 +340,7 @@ def _convert_events(
 # --- public entry point --------------------------------------------------------------
 
 
-def load_match(pff_dir: Path, match_id: str) -> MetricaMatch:
+def load_match(pff_dir: Path, match_id: str) -> Match:
     """Load one PFF match, e.g. ``load_match(Path("data/raw/pff-world-cup-2022"), "10517")``.
 
     Cached in memory per process like the other loaders: loading the same match again
@@ -386,21 +354,12 @@ def load_match(pff_dir: Path, match_id: str) -> MetricaMatch:
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
 
 
-def _parse_match(match_id: str, files: _Files) -> MetricaMatch:
+def _parse_match(match_id: str, files: _Files) -> Match:
     loaded = _load_tracking(files)
     raw_events = json.loads(files.events.read_text())
-    events = _convert_events(raw_events, loaded.frames, loaded.side_of_player)
-
-    known = set(loaded.home_ids) | set(loaded.away_ids)
-    unknown = {p for e in events for p in (e.from_player, e.to_player) if p and p not in known}
-    if unknown:
-        raise ValueError(f"events reference players not in the roster: {sorted(unknown)}")
-
-    return MetricaMatch(
+    return Match(
         match_id=match_id,
-        home_player_ids=loaded.home_ids,
-        away_player_ids=loaded.away_ids,
         tracking=loaded.tracking,
         frames=loaded.frames,
-        events=events,
+        events=_convert_events(raw_events, loaded.frames, loaded.side_of_player),
     )

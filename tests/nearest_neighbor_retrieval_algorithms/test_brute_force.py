@@ -22,7 +22,7 @@ def sit(sid: str, x: float = 0.0, match: str = "m1") -> Situation:
         home_players=np.zeros((1, 1, 2)),
         away_players=np.zeros((1, 1, 2)),
     )
-    return Situation(id=sid, possession_id="p", match_id=match, period=1, tracking=tracking)
+    return Situation(id=sid, match_id=match, period=1, tracking=tracking)
 
 
 def ball_x_gap(a: Situation, b: Situation) -> float:

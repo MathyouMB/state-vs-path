@@ -15,8 +15,6 @@ class Possession:
 @dataclass(frozen=True)
 class Situation:
     id: str
-    possession_id: str
     match_id: str
     period: int
-
     tracking: TrackingSequence

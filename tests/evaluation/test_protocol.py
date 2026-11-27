@@ -26,7 +26,7 @@ def situation(match: str, sid: str, x: float) -> Situation:
         home_players=np.zeros((1, 1, 2)),
         away_players=np.zeros((1, 1, 2)),
     )
-    return Situation(id=sid, possession_id=sid, match_id=match, period=1, tracking=seq)
+    return Situation(id=sid, match_id=match, period=1, tracking=seq)
 
 
 def ball_x_distance(a: Situation, b: Situation) -> float:

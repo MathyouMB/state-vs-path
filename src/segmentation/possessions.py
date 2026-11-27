@@ -1,4 +1,4 @@
-"""Rule-based possession segmentation and 5 s situation extraction for Metrica games.
+"""Rule-based possession segmentation and 5 s situation extraction for a loaded Match.
 
 Possession rules
 ----------------
@@ -49,14 +49,18 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from dataset_loaders.metrica import FRAME_SECONDS, MetricaEvent, MetricaMatch
+from soccer_situation_domain.match import EventType, Match, MatchEvent
 from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
-OPENING_TYPES = frozenset({"SET PIECE", "RECOVERY"})
-CONTINUING_TYPES = frozenset({"PASS"})
-CLOSING_TYPES = frozenset({"BALL LOST", "BALL OUT", "SHOT", "FAULT RECEIVED"})
-IGNORED_TYPES = frozenset({"CHALLENGE", "CARD"})
+OPENING_TYPES = frozenset({EventType.SET_PIECE, EventType.RECOVERY})
+CONTINUING_TYPES = frozenset({EventType.PASS})
+CLOSING_TYPES = frozenset(
+    {EventType.BALL_LOST, EventType.BALL_OUT, EventType.SHOT, EventType.FAULT_RECEIVED}
+)
+IGNORED_TYPES = frozenset({EventType.CHALLENGE, EventType.CARD})
+# A possession's end_reason is its closing event's type, written as EventType.value.
+CLOSING_REASONS = frozenset(t.value for t in CLOSING_TYPES)
 
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
 
@@ -69,12 +73,12 @@ MAX_BALL_GAP_SECONDS = 0.0
 
 @dataclass(frozen=True)
 class PossessionSegment:
-    """A Possession plus how it was derived. Frames are inclusive Metrica frame numbers."""
+    """A Possession plus how it was derived. Frames are inclusive, as in Match.frames."""
 
     possession: Possession
     start_frame: int
     end_frame: int
-    events: tuple[MetricaEvent, ...]
+    events: tuple[MatchEvent, ...]
     start_reason: str  # "SET PIECE" | "RECOVERY" | "inferred"
     end_reason: str  # closing event type | "unmarked_turnover" | "next_restart" | "period_end"
 
@@ -117,15 +121,15 @@ def slice_tracking(seq: TrackingSequence, start: int, stop: int) -> TrackingSequ
 class _Open:
     team: str
     start_reason: str
-    events: list[MetricaEvent]
+    events: list[MatchEvent]
 
 
-def _event_end(event: MetricaEvent) -> int:
+def _event_end(event: MatchEvent) -> int:
     return event.end_frame if event.end_frame is not None else event.start_frame
 
 
 def _is_late_turnover_record(
-    event: MetricaEvent, current: _Open | None, closed: list[tuple[_Open, str]]
+    event: MatchEvent, current: _Open | None, closed: list[tuple[_Open, str]]
 ) -> bool:
     """BALL LOST recorded just after the opponent's RECOVERY for the same turnover.
 
@@ -134,10 +138,10 @@ def _is_late_turnover_record(
     """
 
     return (
-        event.type == "BALL LOST"
+        event.type == EventType.BALL_LOST
         and current is not None
         and current.team != event.team
-        and current.start_reason == "RECOVERY"
+        and current.start_reason == EventType.RECOVERY.value
         and len(current.events) == 1
         and event.start_frame - current.events[0].start_frame <= LATE_TURNOVER_FRAMES
         and bool(closed)
@@ -145,7 +149,7 @@ def _is_late_turnover_record(
     )
 
 
-def _segment_period(events: list[MetricaEvent]) -> list[tuple[_Open, str]]:
+def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
     """Group one period's events into (open possession, end_reason) pairs."""
 
     closed: list[tuple[_Open, str]] = []
@@ -161,15 +165,15 @@ def _segment_period(events: list[MetricaEvent]) -> list[tuple[_Open, str]]:
         if event.type in IGNORED_TYPES:
             continue
         if event.type in OPENING_TYPES:
-            close("next_restart" if event.type == "SET PIECE" else "unmarked_turnover")
-            current = _Open(event.team, event.type, [event])
+            close("next_restart" if event.type == EventType.SET_PIECE else "unmarked_turnover")
+            current = _Open(event.team, event.type.value, [event])
             continue
         if event.type not in CONTINUING_TYPES | CLOSING_TYPES:
             continue  # unknown type: never let it decide possession
         if _is_late_turnover_record(event, current, closed):
             previous, _ = closed[-1]
             previous.events.append(event)
-            closed[-1] = (previous, event.type)
+            closed[-1] = (previous, event.type.value)
             continue
         if current is not None and current.team != event.team:
             close("unmarked_turnover")
@@ -177,12 +181,12 @@ def _segment_period(events: list[MetricaEvent]) -> list[tuple[_Open, str]]:
             current = _Open(event.team, "inferred", [])
         current.events.append(event)
         if event.type in CLOSING_TYPES:
-            close(event.type)
+            close(event.type.value)
     close("period_end")
     return closed
 
 
-def segment_possessions(match: MetricaMatch) -> list[PossessionSegment]:
+def segment_possessions(match: Match) -> list[PossessionSegment]:
     """Split a match into possessions, period by period."""
 
     segments: list[PossessionSegment] = []
@@ -279,7 +283,6 @@ def extract_situations(
             SituationWindow(
                 situation=Situation(
                     id=f"{possession.id}-prefix{prefix_seconds:g}s",
-                    possession_id=possession.id,
                     match_id=possession.match_id,
                     period=possession.period,
                     tracking=prefix,

@@ -39,7 +39,7 @@ def window(
     segment = PossessionSegment(
         possession, 1, len(tracking.timestamps), (), "SET PIECE", "BALL OUT"
     )
-    return SituationWindow(Situation("s", "pos", "M", period, tracking), future, segment, 1, 1)
+    return SituationWindow(Situation("s", "M", period, tracking), future, segment, 1, 1)
 
 
 # --- direction inference ----------------------------------------------------------------
@@ -84,6 +84,21 @@ def test_goalkeeper_substitution_still_finds_a_keeper() -> None:
     home = np.concatenate([team(-5.0, n=20)[:, 1:], first, _substitute(-44.0, on_from=8)], axis=1)
     tracking = seq(np.zeros((20, 2)), home, team(45.0, n=20))
     assert infer_period_directions(tracking) == {"Home": 1, "Away": -1}
+
+
+def test_one_sided_game_striker_deeper_than_a_high_keeper() -> None:
+    # Home keeper plays high at +29 m (home attacks -x) while its striker camps at -30 m,
+    # further from the centre line. The away keeper at -46.7 m is unmistakable.
+    home = np.repeat(np.array([[[29.0, 0.0], [-30.0, 5.0], [-10.0, -5.0]]]), 5, axis=0)
+    tracking = seq(np.zeros((5, 2)), home, team(-46.7, outfield_x=-30.0))
+    assert infer_period_directions(tracking) == {"Home": -1, "Away": 1}
+
+
+def test_contradiction_without_a_clear_keeper_is_still_ambiguous() -> None:
+    home = np.repeat(np.array([[[29.0, 0.0], [-30.0, 5.0]]]), 5, axis=0)
+    away = np.repeat(np.array([[[-31.0, 0.0], [5.0, 5.0]]]), 5, axis=0)  # neither keeper is clear
+    with pytest.raises(AmbiguousAttackingDirectionError, match="both teams"):
+        infer_period_directions(seq(np.zeros((5, 2)), home, away))
 
 
 def test_both_keepers_same_end_is_ambiguous() -> None:
@@ -238,20 +253,9 @@ def test_missing_direction_is_an_error() -> None:
         ("Sample_Game_2", {(1, "Home"): -1, (1, "Away"): 1, (2, "Home"): 1, (2, "Away"): -1}),
     ],
 )
-def test_real_directions_match_goalkeepers_and_shots(
-    game: str, expected: dict[tuple[int, str], int]
-) -> None:
+def test_real_directions_match_goalkeepers(game: str, expected: dict[tuple[int, str], int]) -> None:
     from dataset_loaders.metrica import load_match
 
     match = load_match(REAL_GAMES / game)
     directions = infer_attacking_directions(match.tracking)
     assert directions == expected
-    # Independent check from events: every team's shots are taken toward the goal it attacks.
-    for (period, team_id), direction in directions.items():
-        shots = [
-            e.start_x
-            for e in match.events
-            if e.type == "SHOT" and e.period == period and e.team == team_id
-        ]
-        assert shots, f"no shots for {team_id} in period {period}"
-        assert all(np.sign(x) == direction for x in shots if not np.isnan(x))

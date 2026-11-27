@@ -16,7 +16,8 @@ k: the primary k is fixed in advance (PRIMARY_K); the other values in K_GRID are
 sensitivity check, not a search, so no k is chosen by looking at test scores.
 
 Data: --datasets picks the corpus (default: Metrica only). For example,
-``--datasets metrica idsse pff`` evaluates every loadable match of the three datasets.
+``--datasets metrica idsse pff soccertrack`` evaluates every loadable match of the four
+datasets. Per D8, results that include SoccerTrack are also reported without it.
 Ranking is the slow step; --workers spreads it over processes (identical results).
 
 Usage:
@@ -41,8 +42,8 @@ import numpy as np
 from matplotlib.figure import Figure
 from numpy.typing import NDArray
 
-from dataset_loaders import idsse, pff
-from dataset_loaders.metrica import MetricaMatch, load_match
+from dataset_loaders import idsse, pff, soccertrack
+from dataset_loaders.metrica import load_match
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import (
@@ -73,6 +74,7 @@ from pitch_orientation.attacking_direction import infer_attacking_directions, no
 from segmentation.outcomes import label_window
 from segmentation.possessions import SituationWindow, extract_situations, segment_possessions
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
+from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -81,7 +83,8 @@ GAMES_DIR = ROOT / "data" / "raw" / "metrica" / "data"
 GAMES = ("Sample_Game_1", "Sample_Game_2")
 IDSSE_DIR = ROOT / "data" / "raw" / "idsse"
 PFF_DIR = ROOT / "data" / "raw" / "pff-world-cup-2022"
-DATASETS = ("metrica", "idsse", "pff")
+SOCCERTRACK_DIR = ROOT / "data" / "raw" / "soccertrack-v2"
+DATASETS = ("metrica", "idsse", "pff", "soccertrack")
 DEFAULT_OUTPUT_DIR = ROOT / "outputs" / "evaluation"
 CORPUS_CACHE_DIR = ROOT / "outputs" / "evaluation_cache"
 
@@ -113,7 +116,7 @@ class Corpus:
     excluded: Counter[str]
 
 
-def load_matches(datasets: Sequence[str], games_dir: Path = GAMES_DIR) -> Iterator[MetricaMatch]:
+def load_matches(datasets: Sequence[str], games_dir: Path = GAMES_DIR) -> Iterator[Match]:
     """Every loadable match of the chosen datasets, one at a time."""
 
     for dataset in datasets:
@@ -123,6 +126,11 @@ def load_matches(datasets: Sequence[str], games_dir: Path = GAMES_DIR) -> Iterat
             yield from (idsse.load_match(IDSSE_DIR, m) for m in idsse.list_matches(IDSSE_DIR))
         elif dataset == "pff":
             yield from (pff.load_match(PFF_DIR, m) for m in pff.list_matches(PFF_DIR))
+        elif dataset == "soccertrack":
+            yield from (
+                soccertrack.load_match(SOCCERTRACK_DIR, m)
+                for m in soccertrack.list_matches(SOCCERTRACK_DIR)
+            )
         else:
             raise ValueError(f"unknown dataset {dataset!r}; choose from {DATASETS}")
 
@@ -133,7 +141,7 @@ def build_corpus(games_dir: Path, games: Sequence[str]) -> Corpus:
     return corpus_from(load_match(games_dir / game) for game in games)
 
 
-def corpus_from(matches: Iterable[MetricaMatch], progress: bool = False) -> Corpus:
+def corpus_from(matches: Iterable[Match], progress: bool = False) -> Corpus:
     """Oriented, labelled situations with complete tracking, plus why others were left out."""
 
     windows: list[SituationWindow] = []
@@ -187,7 +195,12 @@ def evaluated(corpus: Corpus) -> Evaluated:
 
 
 def _source_files(datasets: Sequence[str], games_dir: Path) -> list[Path]:
-    roots = {"metrica": games_dir, "idsse": IDSSE_DIR, "pff": PFF_DIR}
+    roots = {
+        "metrica": games_dir,
+        "idsse": IDSSE_DIR,
+        "pff": PFF_DIR,
+        "soccertrack": SOCCERTRACK_DIR,
+    }
     return sorted(p for d in datasets for p in roots[d].rglob("*") if p.is_file())
 
 
@@ -212,7 +225,7 @@ def _save_evaluated(result: Evaluated, path: Path) -> None:
         for name in ("timestamps", "ball", "home_players", "away_players"):
             arrays[f"{i}_{name}"] = getattr(seq, name)
     meta = {
-        "situations": [[s.id, s.possession_id, s.match_id, s.period] for s in result.situations],
+        "situations": [[s.id, s.match_id, s.period] for s in result.situations],
         "outcomes": [
             [
                 list(key),
@@ -235,7 +248,6 @@ def _read_evaluated(path: Path) -> Evaluated:
         situations = tuple(
             Situation(
                 id=sid,
-                possession_id=pid,
                 match_id=match,
                 period=period,
                 tracking=TrackingSequence(
@@ -245,7 +257,7 @@ def _read_evaluated(path: Path) -> Evaluated:
                     away_players=arrays[f"{i}_away_players"],
                 ),
             )
-            for i, (sid, pid, match, period) in enumerate(meta["situations"])
+            for i, (sid, match, period) in enumerate(meta["situations"])
         )
     outcomes = {
         (key[0], key[1]): SituationOutcome(

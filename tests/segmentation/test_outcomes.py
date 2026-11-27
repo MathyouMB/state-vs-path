@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.metrica import FRAME_SECONDS, MetricaEvent, load_match
+from dataset_loaders.metrica import load_match
 from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
 from segmentation.outcomes import (
     ended_inside_window,
@@ -19,30 +19,22 @@ from segmentation.possessions import (
     segment_possessions,
 )
 from soccer_situation_domain.events import NextAction, PossessionEnd
+from soccer_situation_domain.match import EventType, MatchEvent
 from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 NAN = float("nan")
 PREFIX_END = 125  # the window covers frames 1..125
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
 
-def ev(type_: str, start: int, team: str = "Home") -> MetricaEvent:
-    return MetricaEvent(
+def ev(type_: str, start: int, team: str = "Home") -> MatchEvent:
+    return MatchEvent(
         team=team,
-        type=type_,
-        subtype=None,
+        type=EventType(type_),
         period=1,
         start_frame=start,
-        start_time=start * FRAME_SECONDS,
         end_frame=start + 1,
-        end_time=(start + 1) * FRAME_SECONDS,
-        from_player=None,
-        to_player=None,
-        start_x=NAN,
-        start_y=NAN,
-        end_x=NAN,
-        end_y=NAN,
     )
 
 
@@ -58,7 +50,7 @@ def tracking(ball_x: list[float]) -> TrackingSequence:
 
 
 def window(
-    events: list[MetricaEvent], end_reason: str, continuation_ball_x: list[float] | None = None
+    events: list[MatchEvent], end_reason: str, continuation_ball_x: list[float] | None = None
 ) -> SituationWindow:
     seq = tracking([0.0] * PREFIX_END)
     possession = Possession(id="P", match_id="M", period=1, team_id="Home", tracking=seq)
@@ -70,7 +62,7 @@ def window(
         start_reason="RECOVERY",
         end_reason=end_reason,
     )
-    situation = Situation(id="S", possession_id="P", match_id="M", period=1, tracking=seq)
+    situation = Situation(id="S", match_id="M", period=1, tracking=seq)
     return SituationWindow(
         situation=situation,
         continuation=tracking(continuation_ball_x if continuation_ball_x is not None else [0.0]),

@@ -1,5 +1,8 @@
+from collections.abc import Sequence
+
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import (
     BallDTWDistance,
@@ -27,7 +30,7 @@ def ball_situation(sid: str, ball: np.ndarray) -> Situation:
         home_players=np.zeros((n, 1, 2)),
         away_players=np.zeros((n, 1, 2)),
     )
-    return Situation(sid, f"{sid}-pos", "M", 1, tracking)
+    return Situation(sid, "M", 1, tracking)
 
 
 # --- band cells ------------------------------------------------------------------------------
@@ -113,7 +116,7 @@ def test_ball_distances_to_no_candidates() -> None:
 def test_in_chunks_concatenates_in_order() -> None:
     seen: list[int] = []
 
-    def score(chunk: list[int] | tuple[int, ...]) -> np.ndarray:
+    def score(chunk: Sequence[int]) -> NDArray[np.float64]:
         seen.append(len(chunk))
         return np.asarray(chunk, dtype=np.float64) * 2
 

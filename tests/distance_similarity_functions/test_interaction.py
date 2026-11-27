@@ -57,7 +57,7 @@ def scene(n=10, ball=(0.0, 0.0), home=HOME, away=AWAY, dt=0.04) -> TrackingSeque
 
 
 def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
-    return Situation(sid, f"{sid}-pos", "M", period, seq)
+    return Situation(sid, "M", period, seq)
 
 
 def distance(**kwargs) -> InteractionAwareDistance:
@@ -296,7 +296,7 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
     def oriented(seq, period):
         possession = Possession("p", "M", period, "Home", seq)
         segment = PossessionSegment(possession, 1, 10, (), "SET PIECE", "BALL OUT")
-        sit = Situation(f"s{period}", "p", "M", period, seq)
+        sit = Situation(f"s{period}", "M", period, seq)
         return normalize_window(SituationWindow(sit, seq, segment, 1, 10), directions).situation
 
     fn = InteractionAwareDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})

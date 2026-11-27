@@ -40,7 +40,7 @@ decisions at the end of the log, and move an open question into the log once it 
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | IDSSE (Sportec XML) | kloppy, tested in full (equals raw XML) | kloppy, tested (orientation and alignment) |
   | PFF World Cup 2022 | players: kloppy (smoothed); ball: own parser (raw, see D7); tested | **not supported**: own parser, tested |
-  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser | **not supported**: own parser |
+  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser, tested | **not supported**: own parser, tested |
 
   "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
   does not mean the output has been checked for correctness. Each loader needs its own checks
@@ -69,9 +69,16 @@ decisions at the end of the log, and move an open question into the log once it 
   there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
   image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
   retrieval input.
-- **Loader:** kloppy cannot read v2, so `dataset_loaders/` needs its own parser. The GSR files are
-  multi-gigabyte SoccerNet-COCO JSON and must be streamed rather than loaded whole.
-- **Open:** how to handle the v2 ball track. See the open questions below.
+- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read v2). The
+  multi-gigabyte GSR files are read with a byte-level scan, not a full JSON parse. SoccerTrack's
+  y axis points toward the main camera, the mirror image of the other datasets, so the loader
+  negates y for players and ball (checked against image positions in the raw files).
+- **Ball track:** used as-is, with results reported with and without SoccerTrack (D8).
+- **Known issue: coarse positions.** SoccerTrack v2 positions are snapped to a 100 x 100 grid
+  over the pitch (1.05 m along x, 0.68 m along y): 100% of player coordinates and about 85% of
+  ball coordinates lie on it, and a player stays in the same cell in about 88% of frames. Speeds
+  computed over short lags jump (one cell in 0.2 s reads as about 5 m/s), which mostly affects the
+  interaction features (closing speed, pressure, support). See the open question below.
 
 ### D4. PFF's estimated positions are used like any other position
 
@@ -160,14 +167,73 @@ decisions at the end of the log, and move an open question into the log once it 
   - The raw ball is missing in about 30–40% of frames. Situations with any missing ball frame are
     rejected by the existing extraction rule, which removes some PFF situations.
 
+### D8. SoccerTrack v2's ball is used as-is; results are reported with and without SoccerTrack
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** the SoccerTrack v2 loader uses its ball track as delivered, interpolated between
+  event anchors. Every result that includes SoccerTrack is also reported with SoccerTrack
+  excluded.
+- **Why:**
+  - SoccerTrack v2 has no observed ball to use instead, unlike PFF (D7).
+  - The ball-only baseline, StratAlign (`sources/stratalign_paper.pdf`), itself represents the
+    ball by event locations: StatsBomb event data only, no tracking data and no SoccerTrack. So an
+    event-anchored ball is in line with the method we compare against.
+  - The cost: inside a 5 s situation, the ball after the last event in the window is interpolated
+    toward the *next* event, which can leak future information into the query. StratAlign's
+    representation has no such step. Reporting with and without SoccerTrack measures whether this
+    matters.
+- **Consequences:**
+  - The evaluation must be able to run on the corpus with and without SoccerTrack.
+  - The paper must explain the event-anchored ball and its possible leak, and show both results.
+
+### D9. The corpus is closed; every loader returns the shared domain types
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** no further datasets will be added. The corpus is Metrica, IDSSE, PFF World Cup
+  2022 and SoccerTrack v2. All four loaders return `soccer_situation_domain.match.Match`, whose
+  events are `MatchEvent`s typed by the shared `EventType` enum. The Metrica-named types
+  (`MetricaMatch`, `MetricaEvent`) are gone.
+- **The vocabulary:** `EventType` has the nine classes of Metrica's event feed (SET PIECE,
+  RECOVERY, PASS, BALL LOST, BALL OUT, SHOT, FAULT RECEIVED, CHALLENGE, CARD). Every loader
+  already translated into exactly these, and Metrica Sample Games 1–2 use exactly these nine.
+  Because the corpus is closed, the vocabulary is fixed: an event type a loader cannot map is a
+  load error, not a string the pipeline silently ignores.
+- **Also moved into the domain:** the corpus frame rate (`FRAME_RATE_HZ`, `FRAME_SECONDS`, per
+  D5) and the `HOME`/`AWAY` team labels, which were defined separately in several packages.
+- **Checked:** pipeline output for one match per dataset (tracking arrays, events, possessions,
+  situations, rejection counts, outcome labels) hashed identically before and after the change.
+- **Why:** the shared types are what a prepared-corpus file format and a single evaluation entry
+  point will be built on, so they should not be named after one provider.
+
+### D10. The domain types keep only what the pipeline reads
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** a field stays in `soccer_situation_domain` only if code after the loaders
+  (segmentation, orientation, distances, retrieval, evaluation, visualization, scripts) reads it.
+  Each dataset has been validated, so fields that only the loaders' own checks or the tests read
+  are removed.
+- **Removed:** `MatchEvent.subtype`, `start_time`, `end_time`, `from_player`, `to_player`,
+  `start_x/y`, `end_x/y`; `Match.home_player_ids`/`away_player_ids`; `Situation.possession_id`.
+  A `MatchEvent` is now team, type, period, start frame and end frame.
+- **Checks removed with them:** each loader's check that every event's players are on the team
+  sheet, and the real-data tests that IDSSE and PFF event positions line up with the tracked ball
+  and that Metrica shots point toward the goal the team attacks. The measurements those tests
+  made are kept in D2. The tests that tracking positions equal the raw files are kept; they now
+  match each raw position against the players at its frame instead of looking it up by player id.
+- **Checked:** pipeline output for one match per dataset (tracking, events, possessions,
+  situations, rejection counts, outcome labels) hashed identically before and after.
+- **Consequence:** a prepared-corpus file only needs these fields. Adding one back (for example
+  event positions) means re-adding it to every loader.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
-- **SoccerTrack v2 ball track.** It is reconstructed by linear interpolation between event
-  anchors, not observed. Inside a 5 s situation, positions after the last event in the window are
-  interpolated toward the next event, which can leak future information into the query. Options
-  include cutting each situation at its last event anchor, or reporting results with and without
-  SoccerTrack.
+- **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
+  short moving average) so that speeds and distances stop jumping, or use them as-is and let the
+  with/without-SoccerTrack comparison (D8) show the effect.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
   10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
