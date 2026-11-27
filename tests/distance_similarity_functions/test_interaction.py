@@ -6,13 +6,10 @@ import pytest
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import (
     INTERACTION_FEATURE_NAMES,
-    ORIGINAL_SCALES,
-    ORIGINAL_WEIGHTS,
     InteractionAwareDistance,
     InteractionScales,
     InteractionWeights,
     interaction_features,
-    original_configuration,
 )
 from distance_similarity_functions.multi_agent import (
     MissingPlayerObservationError,
@@ -156,11 +153,11 @@ def test_unassigned_frames_compare_consistently() -> None:
     ball[3:6] = [10.0, 10.0]
     uncertain = situation("a", scene(ball=ball))
     certain = situation("b", scene())
-    for fn in (distance(), distance(interaction_weights=ORIGINAL_WEIGHTS)):
+    with_status = distance(interaction_weights=InteractionWeights(carrier_status=1.0))
+    for fn in (distance(), with_status):
         assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
         assert np.isfinite(fn(uncertain, certain)) and fn(uncertain, certain) > 0
     # Opt-in carrier_status adds a cost for carrier present vs absent.
-    with_status = distance(interaction_weights=ORIGINAL_WEIGHTS)
     assert with_status(uncertain, certain) > distance()(uncertain, certain)
 
 
@@ -354,19 +351,20 @@ def test_real_situations_have_finite_distances() -> None:
 # --- normalisation scales --------------------------------------------------------------------
 
 
-def test_default_scales_are_local_and_original_scales_are_pitch_wide() -> None:
+def test_default_scales_are_local() -> None:
     scales = InteractionScales()
     assert (scales.pressure_m, scales.support_m, scales.closing_speed_ms) == (10.0, 20.0, 10.0)
     np.testing.assert_array_equal(scales.as_array(), [10.0, 20.0, 20.0, 10.0])
-    np.testing.assert_allclose(
-        ORIGINAL_SCALES.as_array(), [125.10, 125.10, 125.10, 20.0], atol=0.01
-    )
 
 
 def test_representation_divides_raw_features_by_scales() -> None:
     seq = scene(away=approaching_defender(10, 0.1))
     raw = interaction_features(seq, "Home").values
-    for scales in (InteractionScales(), ORIGINAL_SCALES, InteractionScales(1.0, 2.0, 4.0)):
+    for scales in (
+        InteractionScales(),
+        InteractionScales(125.0, 125.0, 20.0),
+        InteractionScales(1.0, 2.0, 4.0),
+    ):
         rep = distance(scales=scales).representation(situation("a", seq))
         np.testing.assert_allclose(rep.interaction, raw / scales.as_array())
     # Hand check, default scales: pressure 10 m / 10 m, support 3 m and 4 m / 20 m.
@@ -379,12 +377,6 @@ def test_representation_divides_raw_features_by_scales() -> None:
 def test_invalid_scales_rejected(bad) -> None:
     with pytest.raises(ValueError, match="scale"):
         InteractionScales(**bad)
-
-
-def test_original_configuration_reproduces_first_version() -> None:
-    fn = original_configuration({("M", "a"): "Home"})
-    assert fn.scales == ORIGINAL_SCALES
-    assert fn.interaction_weights == InteractionWeights(1.0, 1.0, 1.0, 1.0)
 
 
 # --- representation cache -----------------------------------------------------------------
