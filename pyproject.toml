@@ -134,6 +134,7 @@ root_packages = [
     "nearest_neighbor_retrieval_algorithms",
     "data_inspection",
     "evaluation",
+    "cli",
 ]
 
 [[tool.importlinter.contracts]]
@@ -155,6 +156,7 @@ forbidden_modules = [
 name = "Pipeline layers only depend downward"
 type = "layers"
 layers = [
+    "cli",
     "evaluation",
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",

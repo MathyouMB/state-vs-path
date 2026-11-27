@@ -269,9 +269,8 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Checked:** every match prepared so far reads back equal to its raw loader's output
   (events, and every array including NaNs). A prepared match loads in about 0.01 s, against
   7-19 s from raw (Metrica, IDSSE), and takes 65-100 MB on disk.
-- **Needs Matthew:** `cli` should be added to `[tool.importlinter]` (to `root_packages`, and as
-  the top layer above `evaluation`), which agents may not edit. Until then nothing stops a
-  lower package from importing `cli`.
+- **Import contract:** Matthew added `cli` to `[tool.importlinter]`, as a root package and as
+  the top layer above `evaluation`, so no other package may import it.
 
 ## Open questions
 
