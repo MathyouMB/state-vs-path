@@ -21,9 +21,16 @@ MIN_PRESENCE of the period's frames; the team attacks away from that goal. The
 presence rule stops a late substitute who spends a few minutes in the opponents'
 box from being mistaken for the keeper. A keeper always qualifies, even after a
 goalkeeper substitution, because the two keepers' time adds up to the whole
-period. The two teams must come out opposite, with both goalkeepers clearly in
-their own half, otherwise AmbiguousAttackingDirectionError is raised rather than
-guessing.
+period. Both goalkeepers must be clearly in their own half (MIN_GOALKEEPER_DEPTH_M).
+
+The two teams must come out opposite. In a one-sided game the dominant team's
+striker can spend a half deeper in the opponents' half than its own keeper (who
+plays high), so the striker is taken for the keeper and both teams appear to attack
+the same way. Then, if exactly one team's keeper is unmistakable (mean |x| at least
+CLEAR_GOALKEEPER_DEPTH_M, inside his own box on average), that team decides and the
+other attacks the opposite way. Otherwise AmbiguousAttackingDirectionError is raised
+rather than guessing. This only applies where the two teams contradict each other,
+so it never changes a period the simple rule already settles.
 """
 
 from __future__ import annotations
@@ -41,6 +48,7 @@ from soccer_situation_domain.tracking import TrackingSequence
 HOME, AWAY = "Home", "Away"
 MIN_GOALKEEPER_DEPTH_M = 25.0  # goalkeeper mean |x| must exceed this to count as evidence
 MIN_PRESENCE = 0.5  # fraction of a period's frames a goalkeeper candidate must be on the pitch
+CLEAR_GOALKEEPER_DEPTH_M = 40.0  # a keeper this deep (inside his own box on average) is decisive
 
 AttackingDirections = dict[tuple[int, str], int]  # (period, team) -> +1 | -1
 
@@ -76,9 +84,15 @@ def infer_period_directions(seq: TrackingSequence) -> dict[str, int]:
             )
     directions = {team: -int(np.sign(x)) for team, x in keepers.items()}
     if directions[HOME] == directions[AWAY]:
-        raise AmbiguousAttackingDirectionError(
-            f"both teams appear to attack {directions[HOME]:+d}x"
-        )
+        clear = [team for team, x in keepers.items() if abs(x) >= CLEAR_GOALKEEPER_DEPTH_M]
+        if len(clear) != 1:
+            raise AmbiguousAttackingDirectionError(
+                f"both teams appear to attack {directions[HOME]:+d}x"
+            )
+        # One team's keeper is unmistakable; the other "keeper" was an outfield player
+        # camped in the opponents' half. The teams attack opposite ways.
+        other = AWAY if clear[0] == HOME else HOME
+        directions[other] = -directions[clear[0]]
     return directions
 
 
