@@ -27,9 +27,23 @@ swapped and compared.
   sequence into one play vector (`play2vec_sequence.py`, numpy with hand-written
   backpropagation). Distance = Euclidean distance between play vectors. Same team
   lookup and orientation requirement as `MultiAgentDistance`. It is *fitted*, so
-  evaluation refits it per held-out match (`fit_play2vec_distance`); defaults in
+  evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
+  features computed once by `precompute_features`). It has `distances_to`, so
+  retrieval scores all candidates in one vectorised step. Defaults in
   `Play2VecConfig` are untuned. Differences from the paper are listed in the
   module docstring.
 - `interaction_diagnostics.py`: read-only breakdown of an interaction-aware score
   into per-group contributions along its actual DTW path. Used by
   `scripts/diagnose_interaction.py`.
+
+Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
+each situation's features once, keyed by `(match_id, situation id)`. It is off by
+default; use it only when that key identifies one fixed situation (as in an
+evaluation run).
+
+`banded_dtw.py`: scores one query against many candidates at once. Each distance
+has `distances_to(query, candidates)`, equal to `[d(query, c) for c in candidates]`
+exactly (same float64 arithmetic, tested for equality), but 10-50x faster: frame
+costs are computed only inside the DTW band, and the recursion runs once per band
+cell for all candidates together. `base.BatchDistanceFunction` describes the method;
+`BruteForceRetriever` uses it when a distance has it.

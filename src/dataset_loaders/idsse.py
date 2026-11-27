@@ -19,8 +19,7 @@ were checked against the raw XML and match exactly.
 
 Coordinates: centre origin, metres, x along the pitch, y pointing up, the same as the
 Metrica loader. The tracking files already use this (kloppy's "sportec" tracking
-system). Event files use a corner origin, so events are requested in kloppy's
-"secondspectrum" system, which matches tracking.
+system). Events keep no positions.
 
 Time and frames: tracking frames carry DFL frame numbers (``N``, 25 Hz; period 1
 starts at 10000, period 2 at 100000), so ``timestamps = N / 25``. Events are aligned
@@ -29,11 +28,9 @@ absolute time ``T`` in the raw XML, and kloppy gives each event's absolute time.
 event's frame is the period's first frame plus the elapsed seconds times 25, clipped
 to the period.
 
-Known limitation: IDSSE's raw events are annotated far less precisely than Metrica's.
-At its frame, a pass or shot starts a median of about 5-6 m from the tracked ball (90th
-percentile about 20 m), against 0.35 m for Metrica, and no constant time shift fixes
-it. Event times are good to roughly a second, which is enough for possession
-segmentation, but event positions should not be treated as exact.
+Known limitation: IDSSE's raw events are annotated far less precisely than Metrica's
+(docs/decisions.md, D2). Event times are good to roughly a second, which is enough for
+possession segmentation.
 
 Players: every player in the match sheet has a slot; positions are NaN while a player
 is not on the pitch. The ball is present in every frame, including dead-ball frames
@@ -46,7 +43,6 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from enum import Enum
 from pathlib import Path
 
 import numpy as np
@@ -59,8 +55,6 @@ from kloppy.domain import (
     Ground,
     PassEvent,
     PassResult,
-    Player,
-    Point,
     RecoveryEvent,
     SetPieceQualifier,
     ShotEvent,
@@ -77,7 +71,6 @@ _SECTIONS = {"firstHalf": 1, "secondHalf": 2}
 _FRAMESET_HEAD = re.compile(
     rb'<FrameSet [^>]*?GameSection="(\w+)"[^>]*>\s*<Frame N="(\d+)" T="([^"]+)"'
 )
-_NAN = float("nan")
 
 _cache: MatchCache[Match] = MatchCache()
 
@@ -97,10 +90,9 @@ class _PeriodClock:
 
 @dataclass(frozen=True)
 class _Record:
-    """One Metrica-vocabulary event produced from a kloppy event."""
+    """One shared-vocabulary event produced from a kloppy event."""
 
     type: EventType
-    subtype: str | None
     team: str
 
 
@@ -156,8 +148,6 @@ def _side(team: Team | None) -> str | None:
 
 @dataclass(frozen=True)
 class _Tracking:
-    home_ids: tuple[str, ...]
-    away_ids: tuple[str, ...]
     tracking: dict[int, TrackingSequence]
     frames: dict[int, NDArray[np.int64]]
 
@@ -206,27 +196,14 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
             away_players=players[AWAY][rows],
         )
         frames[int(period)] = period_frames
-    return _Tracking(ids[HOME], ids[AWAY], tracking, frames)
+    return _Tracking(tracking, frames)
 
 
 # --- events --------------------------------------------------------------------------
 
 
-def _xy(point: Point | None) -> tuple[float, float]:
-    return (_NAN, _NAN) if point is None else (float(point.x), float(point.y))
-
-
-# kloppy annotates these as never None, but IDSSE leaves them empty on some events.
-def _player_id(player: Player | None) -> str | None:
-    return None if player is None else str(player.player_id)
-
-
-def _name(result: Enum | None) -> str | None:
-    return None if result is None else result.name
-
-
 def _translate(event: Event) -> list[_Record]:
-    """Metrica-vocabulary records for one kloppy event; [] if the event is not used.
+    """Shared-vocabulary records for one kloppy event; [] if the event is not used.
 
     Mapping to the vocabulary used by ``segmentation.possessions``:
         set-piece pass or shot   SET PIECE (restart type), then the pass or shot below
@@ -250,22 +227,22 @@ def _translate(event: Event) -> list[_Record]:
     if isinstance(event, (PassEvent, ShotEvent)):
         set_piece = event.get_qualifier_value(SetPieceQualifier)
         if set_piece is not None:
-            out.append(_Record(EventType.SET_PIECE, set_piece.name.replace("_", " "), team))
+            out.append(_Record(EventType.SET_PIECE, team))
     if isinstance(event, PassEvent):
         if event.result in (PassResult.INCOMPLETE, PassResult.OFFSIDE):
-            out.append(_Record(EventType.BALL_LOST, f"PASS {event.result.name}", team))
+            out.append(_Record(EventType.BALL_LOST, team))
         else:
-            out.append(_Record(EventType.PASS, _name(event.result), team))
+            out.append(_Record(EventType.PASS, team))
     elif isinstance(event, ShotEvent):
-        out.append(_Record(EventType.SHOT, _name(event.result), team))
+        out.append(_Record(EventType.SHOT, team))
     elif isinstance(event, RecoveryEvent):
-        out.append(_Record(EventType.RECOVERY, None, team))
+        out.append(_Record(EventType.RECOVERY, team))
     elif isinstance(event, BallOutEvent):
-        out.append(_Record(EventType.BALL_OUT, None, team))
+        out.append(_Record(EventType.BALL_OUT, team))
     elif isinstance(event, FoulCommittedEvent):
-        out.append(_Record(EventType.FAULT_RECEIVED, "FOUL", AWAY if team == HOME else HOME))
+        out.append(_Record(EventType.FAULT_RECEIVED, AWAY if team == HOME else HOME))
     elif isinstance(event, CardEvent):
-        out.append(_Record(EventType.CARD, None, team))
+        out.append(_Record(EventType.CARD, team))
     return out
 
 
@@ -283,35 +260,17 @@ def _convert_events(
             raise TypeError(f"expected an absolute period start time, got {kickoff!r}")
         start_frame = clocks[period].frame_at(kickoff + event.timestamp)
         # IDSSE passes have no receive time, so no event has an end frame (Metrica uses
-        # None for instantaneous events too). The receiver and end position are kept.
-        end_frame: int | None = None
-        to_player: str | None = None
-        end_xy = (_NAN, _NAN)
-        if isinstance(event, PassEvent):
-            to_player = _player_id(event.receiver_player)
-            end_xy = _xy(event.receiver_coordinates)
-        start_xy = _xy(event.coordinates)
-        from_player = _player_id(event.player)
-        for record in records:
-            restart = record.type == EventType.SET_PIECE  # instantaneous, like Metrica's
-            converted.append(
-                MatchEvent(
-                    team=record.team,
-                    type=record.type,
-                    subtype=record.subtype,
-                    period=period,
-                    start_frame=start_frame,
-                    start_time=start_frame / FRAME_RATE_HZ,
-                    end_frame=None if restart else end_frame,
-                    end_time=None if restart or end_frame is None else end_frame / FRAME_RATE_HZ,
-                    from_player=from_player,
-                    to_player=None if restart else to_player,
-                    start_x=start_xy[0],
-                    start_y=start_xy[1],
-                    end_x=_NAN if restart else end_xy[0],
-                    end_y=_NAN if restart else end_xy[1],
-                )
+        # None for instantaneous events too).
+        converted.extend(
+            MatchEvent(
+                team=record.team,
+                type=record.type,
+                period=period,
+                start_frame=start_frame,
+                end_frame=None,
             )
+            for record in records
+        )
     # Stable sort keeps SET PIECE before its pass or shot at the same frame.
     converted.sort(key=lambda e: (e.period, e.start_frame))
     return tuple(converted)
@@ -348,21 +307,10 @@ def _parse_match(match_id: str, meta_path: Path, events_path: Path, positions_pa
             raise ValueError(f"period {period}: raw first frame {first} != kloppy's {frames[0]}")
         clocks[period] = _PeriodClock(first, int(frames[-1]), moment)
 
-    dataset = sportec.load_event(
-        event_data=events_path, meta_data=meta_path, coordinates="secondspectrum"
-    )
-    events = _convert_events(dataset.records, clocks)
-
-    known = set(loaded.home_ids) | set(loaded.away_ids)
-    unknown = {p for e in events for p in (e.from_player, e.to_player) if p and p not in known}
-    if unknown:
-        raise ValueError(f"events reference players not in the match sheet: {sorted(unknown)}")
-
+    dataset = sportec.load_event(event_data=events_path, meta_data=meta_path)
     return Match(
         match_id=match_id,
-        home_player_ids=loaded.home_ids,
-        away_player_ids=loaded.away_ids,
         tracking=loaded.tracking,
         frames=loaded.frames,
-        events=events,
+        events=_convert_events(dataset.records, clocks),
     )

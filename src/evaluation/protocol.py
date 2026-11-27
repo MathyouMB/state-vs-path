@@ -24,6 +24,7 @@ skipped for that target.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 
 import numpy as np
@@ -70,57 +71,160 @@ class Forecasts:
     y: NDArray[np.int64]  # (n,)
 
 
+def _rank_one(
+    query: Situation,
+    situations: Sequence[Situation],
+    distance: DistanceFunction,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> tuple[Key, ...]:
+    corpus = [s for s in situations if s.match_id != query.match_id]
+    if not corpus:
+        raise ValueError(f"no other-match situations for {key_of(query)}: need >= 2 matches")
+    found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
+    return tuple(key_of(r.situation) for r in found)
+
+
+# Per-process state for parallel ranking: sent once to each worker, not with every query.
+_WorkerState = tuple[Sequence[Situation], DistanceFunction, Retriever, int]
+_worker: dict[str, _WorkerState] = {}
+
+
+def _init_worker(
+    situations: Sequence[Situation],
+    distance: DistanceFunction,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> None:
+    _worker["state"] = (situations, distance, retriever, max_neighbours)
+
+
+def _rank_indices(indices: Sequence[int]) -> list[tuple[int, tuple[Key, ...]]]:
+    if "state" not in _worker:
+        raise RuntimeError("worker was not initialised")
+    situations, distance, retriever, max_neighbours = _worker["state"]
+    return [
+        (i, _rank_one(situations[i], situations, distance, retriever, max_neighbours))
+        for i in indices
+    ]
+
+
 def cross_match_rankings(
     situations: Sequence[Situation],
     distance: DistanceFunction,
     retriever: Retriever,
     max_neighbours: int,
     progress: Callable[[int, int], None] | None = None,
+    workers: int = 1,
 ) -> Rankings:
-    """Each situation's ``max_neighbours`` nearest situations from other matches."""
+    """Each situation's ``max_neighbours`` nearest situations from other matches.
 
-    rankings: Rankings = {}
-    for done, query in enumerate(situations):
-        corpus = [s for s in situations if s.match_id != query.match_id]
-        if not corpus:
-            raise ValueError(f"no other-match situations for {key_of(query)}: need >= 2 matches")
-        found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
-        rankings[key_of(query)] = tuple(key_of(r.situation) for r in found)
-        if progress is not None:
-            progress(done + 1, len(situations))
-    return rankings
+    ``workers > 1`` ranks queries in that many processes. Each query's ranking is
+    independent and the retriever is deterministic, so the result is identical to
+    ``workers=1``; the distance and retriever must be picklable.
+    """
+
+    if workers < 1:
+        raise ValueError(f"workers must be >= 1, got {workers}")
+    ranked: dict[int, tuple[Key, ...]] = {}
+    if workers == 1:
+        for i, query in enumerate(situations):
+            ranked[i] = _rank_one(query, situations, distance, retriever, max_neighbours)
+            if progress is not None:
+                progress(len(ranked), len(situations))
+    else:
+        chunk = max(1, len(situations) // (workers * 8))
+        batches = [
+            range(s, min(s + chunk, len(situations))) for s in range(0, len(situations), chunk)
+        ]
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_worker,
+            initargs=(tuple(situations), distance, retriever, max_neighbours),
+        ) as pool:
+            for done in as_completed([pool.submit(_rank_indices, list(b)) for b in batches]):
+                ranked.update(done.result())
+                if progress is not None:
+                    progress(len(ranked), len(situations))
+    return {key_of(situations[i]): ranked[i] for i in range(len(situations))}
+
+
+Fit = Callable[[Sequence[Situation]], DistanceFunction]
+
+
+def _rank_fold(
+    held_out: str,
+    situations: Sequence[Situation],
+    fit: Fit,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> list[tuple[Key, tuple[Key, ...]]]:
+    training = [s for s in situations if s.match_id != held_out]
+    distance = fit(training)
+    out = []
+    for query in (s for s in situations if s.match_id == held_out):
+        found = retriever.search(query, training, distance, k=min(max_neighbours, len(training)))
+        out.append((key_of(query), tuple(key_of(r.situation) for r in found)))
+    return out
+
+
+_FoldState = tuple[Sequence[Situation], Fit, Retriever, int]
+_fold_worker: dict[str, _FoldState] = {}
+
+
+def _init_fold_worker(
+    situations: Sequence[Situation], fit: Fit, retriever: Retriever, max_neighbours: int
+) -> None:
+    _fold_worker["state"] = (situations, fit, retriever, max_neighbours)
+
+
+def _rank_fold_in_worker(held_out: str) -> list[tuple[Key, tuple[Key, ...]]]:
+    if "state" not in _fold_worker:
+        raise RuntimeError("worker was not initialised")
+    return _rank_fold(held_out, *_fold_worker["state"])
 
 
 def per_fold_rankings(
     situations: Sequence[Situation],
-    fit: Callable[[Sequence[Situation]], DistanceFunction],
+    fit: Fit,
     retriever: Retriever,
     max_neighbours: int,
     progress: Callable[[int, int], None] | None = None,
+    workers: int = 1,
 ) -> Rankings:
     """Like ``cross_match_rankings``, for a distance that is learned from data.
 
     For each match in turn, ``fit`` is called on the situations of every *other* match,
     and the resulting distance ranks that match's situations against those same other
     matches. So the held-out match never informs the distance used for its queries.
+
+    ``workers > 1`` runs folds in that many processes, with identical results as long
+    as ``fit`` is deterministic; ``fit`` and the retriever must then be picklable.
     """
 
+    if workers < 1:
+        raise ValueError(f"workers must be >= 1, got {workers}")
     matches = sorted({s.match_id for s in situations})
     if len(matches) < 2:
         raise ValueError("per-fold rankings need >= 2 matches")
     rankings: Rankings = {}
-    done = 0
-    for held_out in matches:
-        training = [s for s in situations if s.match_id != held_out]
-        distance = fit(training)
-        for query in (s for s in situations if s.match_id == held_out):
-            found = retriever.search(
-                query, training, distance, k=min(max_neighbours, len(training))
-            )
-            rankings[key_of(query)] = tuple(key_of(r.situation) for r in found)
-            done += 1
-            if progress is not None:
-                progress(done, len(situations))
+
+    def record(fold: list[tuple[Key, tuple[Key, ...]]]) -> None:
+        rankings.update(fold)
+        if progress is not None:
+            progress(len(rankings), len(situations))
+
+    if workers == 1:
+        for held_out in matches:
+            record(_rank_fold(held_out, situations, fit, retriever, max_neighbours))
+    else:
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_fold_worker,
+            initargs=(tuple(situations), fit, retriever, max_neighbours),
+        ) as pool:
+            for done in as_completed([pool.submit(_rank_fold_in_worker, m) for m in matches]):
+                record(done.result())
     return {key_of(s): rankings[key_of(s)] for s in situations}  # input order
 
 

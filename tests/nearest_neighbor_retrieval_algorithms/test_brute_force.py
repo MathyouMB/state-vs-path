@@ -22,7 +22,7 @@ def sit(sid: str, x: float = 0.0, match: str = "m1") -> Situation:
         home_players=np.zeros((1, 1, 2)),
         away_players=np.zeros((1, 1, 2)),
     )
-    return Situation(id=sid, possession_id="p", match_id=match, period=1, tracking=tracking)
+    return Situation(id=sid, match_id=match, period=1, tracking=tracking)
 
 
 def ball_x_gap(a: Situation, b: Situation) -> float:
@@ -186,3 +186,41 @@ def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     # Agrees with an independent exhaustive ranking.
     expected = sorted(corpus, key=lambda s: (distance(query, s), s.match_id, s.id))[:3]
     assert ids(results) == [s.id for s in expected]
+
+
+# --- batched distances ------------------------------------------------------------------------
+
+
+class BatchedGap:
+    """A distance offering distances_to; records which path the retriever used."""
+
+    def __init__(self) -> None:
+        self.batched_calls = 0
+
+    def __call__(self, a: Situation, b: Situation) -> float:
+        raise AssertionError("the retriever should use distances_to")
+
+    def distances_to(self, query: Situation, candidates: list[Situation]) -> np.ndarray:
+        self.batched_calls += 1
+        return np.array([ball_x_gap(query, c) for c in candidates])
+
+
+def test_batched_distance_gives_the_same_results_in_one_call() -> None:
+    corpus = [sit(f"s{i}", x) for i, x in enumerate([3.0, -1.0, 2.0, 2.0, 7.0])]
+    query = sit("q", 1.5)
+    batched = BatchedGap()
+    with_batch = BruteForceRetriever().search(query, [query, *corpus], batched, k=3)
+    per_pair = BruteForceRetriever().search(query, [query, *corpus], ball_x_gap, k=3)
+    assert batched.batched_calls == 1
+    assert [(r.situation.id, r.distance) for r in with_batch] == [
+        (r.situation.id, r.distance) for r in per_pair
+    ]
+
+
+def test_batched_distances_are_still_validated() -> None:
+    class Negative(BatchedGap):
+        def distances_to(self, query: Situation, candidates: list[Situation]) -> np.ndarray:
+            return np.full(len(candidates), -1.0)
+
+    with pytest.raises(ValueError, match="expected finite"):
+        BruteForceRetriever().search(sit("q"), [sit("a", 1.0)], Negative(), k=1)

@@ -5,8 +5,10 @@ from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.play2vec import (
     Play2VecConfig,
     Play2VecDistance,
+    Play2VecFitter,
     Play2VecModel,
     fit_play2vec_distance,
+    precompute_features,
 )
 from distance_similarity_functions.play2vec_sequence import (
     GRUParams,
@@ -21,6 +23,8 @@ from distance_similarity_functions.play2vec_tokens import (
     kmeans,
     segment_features,
 )
+from evaluation.protocol import per_fold_rankings
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -59,7 +63,7 @@ def corpus(n_per_kind: int = 12) -> tuple[list[Situation], dict[tuple[str, str],
         forward = i % 2 == 0
         match = "A" if i < n_per_kind else "B"
         sid = f"{'fwd' if forward else 'back'}{i}"
-        situations.append(Situation(sid, sid, match, 1, tracking(rng, forward)))
+        situations.append(Situation(sid, match, 1, tracking(rng, forward)))
     return situations, {(s.match_id, s.id): "Home" for s in situations}
 
 
@@ -75,7 +79,6 @@ def test_segment_features_shape_and_player_order_invariance() -> None:
     seq = s.tracking
     shuffled = Situation(
         s.id,
-        s.possession_id,
         s.match_id,
         s.period,
         TrackingSequence(seq.timestamps, seq.ball, seq.home_players[:, perm], seq.away_players),
@@ -95,9 +98,7 @@ def test_occupancy_is_a_distribution_over_cells_and_ignores_missing_players() ->
     seq = situations[0].tracking
     home = seq.home_players.copy()
     home[:, 3] = np.nan  # a player off the pitch throughout
-    s = Situation(
-        "x", "x", "A", 1, TrackingSequence(seq.timestamps, seq.ball, home, seq.away_players)
-    )
+    s = Situation("x", "A", 1, TrackingSequence(seq.timestamps, seq.ball, home, seq.away_players))
     f = segment_features(s, "Home", 5)
     cells = f.shape[1] - 8
     att, dfn = f[:, 4 : 4 + cells // 2], f[:, 4 + cells // 2 : 4 + cells]
@@ -111,7 +112,7 @@ def test_missing_ball_in_a_segment_is_an_error() -> None:
     ball = seq.ball.copy()
     ball[7] = np.nan
     s = Situation(
-        "x", "x", "A", 1, TrackingSequence(seq.timestamps, ball, seq.home_players, seq.away_players)
+        "x", "A", 1, TrackingSequence(seq.timestamps, ball, seq.home_players, seq.away_players)
     )
     with pytest.raises(MissingSegmentObservationError, match="segment 1"):
         segment_features(s, "Home", 5)
@@ -238,7 +239,7 @@ def test_fitting_is_deterministic_for_a_seed() -> None:
 def test_identical_situations_in_other_matches_are_at_distance_zero() -> None:
     situations, teams = corpus()
     s = situations[0]
-    copy = Situation("copy", "copy", "Z", 2, s.tracking)
+    copy = Situation("copy", "Z", 2, s.tracking)
     distance = fit_play2vec_distance(situations, {**teams, ("Z", "copy"): "Home"}, SMALL)
     assert distance(s, copy) == 0.0
 
@@ -265,8 +266,37 @@ def test_vectors_are_cached_per_situation() -> None:
 def test_unknown_possessing_team_is_a_key_error_and_empty_fit_is_rejected() -> None:
     situations, teams = corpus()
     distance = fit_play2vec_distance(situations, teams, SMALL)
-    stranger = Situation("new", "new", "Q", 1, situations[0].tracking)
+    stranger = Situation("new", "Q", 1, situations[0].tracking)
     with pytest.raises(KeyError):
         distance(situations[0], stranger)
     with pytest.raises(ValueError, match="no situations"):
         Play2VecModel.fit([], teams, SMALL)
+
+
+def test_batched_distances_equal_pairwise_distances_exactly() -> None:
+    situations, teams = corpus()
+    distance = fit_play2vec_distance(situations, teams, SMALL)
+    q, rest = situations[0], situations[1:]
+    assert list(distance.distances_to(q, rest)) == [distance(q, c) for c in rest]
+    assert len(distance.distances_to(q, [])) == 0
+
+
+def test_precomputed_features_give_the_same_model() -> None:
+    situations, teams = corpus()
+    features = precompute_features(situations, teams, SMALL)
+    plain = Play2VecFitter(teams, SMALL)(situations)
+    shared = Play2VecFitter(teams, SMALL, features)(situations)
+    for s in situations[:4]:
+        np.testing.assert_array_equal(plain.vector(s), shared.vector(s))
+
+
+def test_parallel_folds_equal_serial_folds() -> None:
+    situations, teams = corpus()
+    third = [Situation(f"c{i}", "C", 1, s.tracking) for i, s in enumerate(situations[:6])]
+    situations += third
+    teams.update({(s.match_id, s.id): "Home" for s in third})
+    fitter = Play2VecFitter(teams, SMALL, precompute_features(situations, teams, SMALL))
+    serial = per_fold_rankings(situations, fitter, BruteForceRetriever(), 5)
+    parallel = per_fold_rankings(situations, fitter, BruteForceRetriever(), 5, workers=2)
+    assert parallel == serial
+    assert all(m != q_m for (q_m, _), ns in serial.items() for m, _ in ns)

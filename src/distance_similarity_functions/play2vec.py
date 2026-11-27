@@ -45,7 +45,7 @@ from soccer_situation_domain.situation import Situation
 
 from .play2vec_sequence import SequenceAutoencoder, train_autoencoder
 from .play2vec_skipgram import train_skipgram
-from .play2vec_tokens import Key, SegmentTokenizer, segment_features, situation_segment_features
+from .play2vec_tokens import Key, SegmentTokenizer, segment_features
 
 
 @dataclass(frozen=True)
@@ -83,16 +83,22 @@ class Play2VecModel:
         situations: Sequence[Situation],
         possessing_teams: Mapping[Key, str],
         config: Play2VecConfig | None = None,
+        features: Mapping[Key, NDArray[np.float64]] | None = None,
     ) -> Play2VecModel:
+        """Fit on ``situations``. ``features`` optionally supplies precomputed
+        ``segment_features`` (at ``config.segment_frames``) so folds need not recompute them."""
+
         config = config or Play2VecConfig()
         if not situations:
             raise ValueError("cannot fit play2vec on no situations")
         rng = np.random.default_rng(config.seed)
-        features = situation_segment_features(situations, possessing_teams, config.segment_frames)
+        per_situation = [
+            _features(s, possessing_teams, config.segment_frames, features) for s in situations
+        ]
         tokenizer = SegmentTokenizer.fit(
-            np.concatenate(features), config.vocabulary_size, rng, config.kmeans_iterations
+            np.concatenate(per_situation), config.vocabulary_size, rng, config.kmeans_iterations
         )
-        sentences = [tokenizer.tokens(f) for f in features]
+        sentences = [tokenizer.tokens(f) for f in per_situation]
         embeddings = train_skipgram(
             sentences,
             tokenizer.vocabulary_size,
@@ -114,38 +120,114 @@ class Play2VecModel:
         )
         return cls(config, tokenizer, embeddings, autoencoder, tuple(history))
 
-    def tokens(self, situation: Situation, possessing_team: str) -> NDArray[np.int64]:
-        return self.tokenizer.tokens(
-            segment_features(situation, possessing_team, self.config.segment_frames)
-        )
+    def embed_features(self, features: NDArray[np.float64]) -> NDArray[np.float64]:
+        """(hidden,) the play vector (no noise) of one situation's segment features.
+
+        Always encoded on its own (batch of one), so a situation's vector never depends
+        on which other situations happen to be encoded alongside it.
+        """
+
+        embedded = self.embeddings[self.tokenizer.tokens(features)]
+        vector: NDArray[np.float64] = self.autoencoder.encode(embedded[None])[0]
+        return vector
 
     def embed(self, situation: Situation, possessing_team: str) -> NDArray[np.float64]:
         """(hidden,) the situation's play vector (no noise)."""
 
-        embedded = self.embeddings[self.tokens(situation, possessing_team)]
-        vector: NDArray[np.float64] = self.autoencoder.encode(embedded[None])[0]
-        return vector
+        return self.embed_features(
+            segment_features(situation, possessing_team, self.config.segment_frames)
+        )
+
+
+def _features(
+    situation: Situation,
+    possessing_teams: Mapping[Key, str],
+    segment_frames: int,
+    precomputed: Mapping[Key, NDArray[np.float64]] | None,
+) -> NDArray[np.float64]:
+    key = (situation.match_id, situation.id)
+    if precomputed is not None and key in precomputed:
+        return precomputed[key]
+    return segment_features(situation, possessing_teams[key], segment_frames)
+
+
+def _euclidean(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Distance along the last axis; one formula for the single and the batched path."""
+
+    out: NDArray[np.float64] = np.sqrt(((a - b) ** 2).sum(axis=-1))
+    return out
 
 
 @dataclass
 class Play2VecDistance:
-    """DistanceFunction: Euclidean distance between play vectors of a fitted model.
+    """DistanceFunction (and BatchDistanceFunction): Euclidean distance between the
+    play vectors of a fitted model.
 
-    Vectors are cached by (match_id, situation_id), so each situation is encoded once.
+    Vectors are cached by (match_id, situation_id), so each situation is encoded once;
+    ``features`` optionally supplies precomputed segment features.
     """
 
     model: Play2VecModel
     possessing_teams: Mapping[Key, str]
+    features: Mapping[Key, NDArray[np.float64]] | None = None
     _cache: dict[Key, NDArray[np.float64]] = field(default_factory=dict, init=False, repr=False)
 
     def vector(self, situation: Situation) -> NDArray[np.float64]:
         key = (situation.match_id, situation.id)
         if key not in self._cache:
-            self._cache[key] = self.model.embed(situation, self.possessing_teams[key])
+            self._cache[key] = self.model.embed_features(
+                _features(
+                    situation,
+                    self.possessing_teams,
+                    self.model.config.segment_frames,
+                    self.features,
+                )
+            )
         return self._cache[key]
 
     def __call__(self, a: Situation, b: Situation) -> float:
-        return float(np.linalg.norm(self.vector(a) - self.vector(b)))
+        return float(_euclidean(self.vector(a), self.vector(b)))
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """Equal to ``[self(query, c) for c in candidates]``, in one vectorised step."""
+
+        if not candidates:
+            return np.zeros(0)
+        stacked = np.array([self.vector(c) for c in candidates])
+        return _euclidean(stacked, self.vector(query)[None])
+
+
+@dataclass(frozen=True)
+class Play2VecFitter:
+    """A picklable ``fit`` for ``evaluation.protocol.per_fold_rankings``.
+
+    ``features`` (optional) holds every situation's precomputed segment features, so
+    they are computed once for the whole evaluation rather than once per fold.
+    """
+
+    possessing_teams: Mapping[Key, str]
+    config: Play2VecConfig = field(default_factory=Play2VecConfig)
+    features: Mapping[Key, NDArray[np.float64]] | None = None
+
+    def __call__(self, training: Sequence[Situation]) -> Play2VecDistance:
+        model = Play2VecModel.fit(training, self.possessing_teams, self.config, self.features)
+        return Play2VecDistance(model, self.possessing_teams, self.features)
+
+
+def precompute_features(
+    situations: Sequence[Situation],
+    possessing_teams: Mapping[Key, str],
+    config: Play2VecConfig | None = None,
+) -> dict[Key, NDArray[np.float64]]:
+    """Every situation's segment features, for ``Play2VecFitter(features=...)``."""
+
+    frames = (config or Play2VecConfig()).segment_frames
+    return {
+        (s.match_id, s.id): segment_features(s, possessing_teams[(s.match_id, s.id)], frames)
+        for s in situations
+    }
 
 
 def fit_play2vec_distance(
@@ -153,8 +235,6 @@ def fit_play2vec_distance(
     possessing_teams: Mapping[Key, str],
     config: Play2VecConfig | None = None,
 ) -> Play2VecDistance:
-    """Fit a model on ``situations`` and return its distance (for per-fold evaluation)."""
+    """Fit a model on ``situations`` and return its distance."""
 
-    return Play2VecDistance(
-        Play2VecModel.fit(situations, possessing_teams, config), possessing_teams
-    )
+    return Play2VecFitter(possessing_teams, config or Play2VecConfig())(situations)

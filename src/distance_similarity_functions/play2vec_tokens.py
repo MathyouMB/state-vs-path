@@ -23,7 +23,6 @@ skip-gram step learns embeddings for.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -120,17 +119,6 @@ def segment_features(
             )
         )
     return np.array(rows, dtype=np.float64)
-
-
-def situation_segment_features(
-    situations: Sequence[Situation],
-    possessing_teams: Mapping[Key, str],
-    segment_frames: int,
-) -> list[NDArray[np.float64]]:
-    return [
-        segment_features(s, possessing_teams[(s.match_id, s.id)], segment_frames)
-        for s in situations
-    ]
 
 
 def _squared_distances(x: NDArray[np.float64], centres: NDArray[np.float64]) -> NDArray[np.float64]:

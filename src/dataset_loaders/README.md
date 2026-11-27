@@ -5,9 +5,10 @@ Adapters that load raw provider data from `data/raw/` into the
 above this package imports a provider format or kloppy (see `docs/decisions.md`, D2).
 
 Every loader returns a `soccer_situation_domain.match.Match`: per-period
-`TrackingSequence` at 25 Hz in centre-origin metres, player ids, frame numbers,
-and `MatchEvent`s whose `type` is one of the nine shared `EventType` classes.
-Each loader translates its provider's events into that vocabulary.
+`TrackingSequence` at 25 Hz in centre-origin metres, frame numbers, and
+`MatchEvent`s whose `type` is one of the nine shared `EventType` classes. Each
+loader translates its provider's events into that vocabulary. Events keep only
+what the pipeline uses: team, type, period and start/end frame.
 
 - `metrica.py`: Metrica sample games 1 and 2 (CSV) → `Match`.
   - Metrica's nine event types are the shared `EventType` vocabulary, so events
@@ -25,9 +26,8 @@ Each loader translates its provider's events into that vocabulary.
     the raw XML exactly; about 20 s per match.
   - Events are translated into the shared `EventType` vocabulary (SET PIECE, PASS,
     BALL LOST, ...) and aligned to tracking frames by absolute time.
-  - IDSSE's raw events are loosely annotated: a pass starts a median of 5-6 m
-    from the tracked ball, against 0.35 m for Metrica. Times are good enough for
-    segmentation; positions are not exact.
+  - IDSSE's raw events are loosely annotated (`docs/decisions.md`, D2); their
+    times are good enough for segmentation.
 - `pff.py`: PFF FC World Cup 2022 (31 matches with tracking and events) →
   `Match`. `load_match(pff_dir, "10517")`; `list_matches(pff_dir)` gives the IDs.
   - Players: PFF's Kalman-smoothed positions, read by kloppy. Ball: PFF's raw

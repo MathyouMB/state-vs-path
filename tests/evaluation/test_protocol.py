@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pytest
 
+from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from evaluation.prediction import base_rate
 from evaluation.protocol import (
@@ -27,7 +28,7 @@ def situation(match: str, sid: str, x: float) -> Situation:
         home_players=np.zeros((1, 1, 2)),
         away_players=np.zeros((1, 1, 2)),
     )
-    return Situation(id=sid, possession_id=sid, match_id=match, period=1, tracking=seq)
+    return Situation(id=sid, match_id=match, period=1, tracking=seq)
 
 
 def ball_x_distance(a: Situation, b: Situation) -> float:
@@ -168,6 +169,42 @@ def test_per_fold_rankings_report_progress_and_need_two_matches() -> None:
         3,
         progress=lambda d, n: calls.append((d, n)),
     )
-    assert calls[-1] == (6, 6) and len(calls) == 6
+    assert calls == [(2, 6), (4, 6), (6, 6)]  # once per fold
     with pytest.raises(ValueError, match=">= 2 matches"):
         per_fold_rankings(SITUATIONS[:2], lambda _: ball_x_distance, BruteForceRetriever(), 3)
+    with pytest.raises(ValueError, match="workers"):
+        per_fold_rankings(
+            SITUATIONS, lambda _: ball_x_distance, BruteForceRetriever(), 3, workers=0
+        )
+
+
+# --- parallel ranking ---------------------------------------------------------------------
+
+
+def test_parallel_rankings_equal_serial_rankings() -> None:
+    # A distance from src/ (picklable by reference); on one-frame situations ball DTW is the
+    # Euclidean ball distance, so the expected order is the same as ball_x_distance's.
+    serial = cross_match_rankings(SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3)
+    parallel = cross_match_rankings(
+        SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3, workers=2
+    )
+    assert parallel == serial
+    assert list(parallel) == list(serial)  # same query order too
+
+
+def test_parallel_rankings_report_progress_to_the_end() -> None:
+    calls: list[tuple[int, int]] = []
+    cross_match_rankings(
+        SITUATIONS,
+        BallDTWDistance(),
+        BruteForceRetriever(),
+        3,
+        progress=lambda d, n: calls.append((d, n)),
+        workers=2,
+    )
+    assert calls[-1] == (6, 6)
+
+
+def test_workers_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="workers"):
+        cross_match_rankings(SITUATIONS, ball_x_distance, BruteForceRetriever(), 3, workers=0)

@@ -47,27 +47,16 @@ class EventType(Enum):
 class MatchEvent:
     """One event, in the shared vocabulary.
 
-    team is ``HOME`` or ``AWAY``. Frames are on the 25 Hz grid of ``Match.frames`` and
-    times are seconds on the match clock. end_frame and end_time are None for
-    instantaneous events (a restart) or when the provider records no end. Coordinates
-    are in pitch metres, NaN when absent. subtype is the provider's own detail (e.g.
-    "KICK OFF", a shot outcome) and is not used by the pipeline.
+    team is ``HOME`` or ``AWAY``. Frames are on the 25 Hz grid of ``Match.frames``.
+    end_frame is None for instantaneous events (a restart) or when the provider records
+    no end.
     """
 
     team: str
     type: EventType
-    subtype: str | None
     period: int
     start_frame: int
-    start_time: float
     end_frame: int | None
-    end_time: float | None
-    from_player: str | None
-    to_player: str | None
-    start_x: float
-    start_y: float
-    end_x: float
-    end_y: float
 
 
 @dataclass(frozen=True)
@@ -80,13 +69,10 @@ class Match:
         home_players  (T, n_home, 2)   x, y metres; NaN when the player is not on the pitch
         away_players  (T, n_away, 2)
     ``frames[p]`` gives the frame number of each row, which events' start_frame and
-    end_frame refer to. Player axis order follows ``home_player_ids`` /
-    ``away_player_ids``, the ids used by the events' from_player/to_player.
+    end_frame refer to.
     """
 
     match_id: str
-    home_player_ids: tuple[str, ...]
-    away_player_ids: tuple[str, ...]
     tracking: dict[int, TrackingSequence]
     frames: dict[int, NDArray[np.int64]]
     events: tuple[MatchEvent, ...]

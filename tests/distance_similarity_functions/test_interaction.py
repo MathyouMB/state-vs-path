@@ -57,7 +57,7 @@ def scene(n=10, ball=(0.0, 0.0), home=HOME, away=AWAY, dt=0.04) -> TrackingSeque
 
 
 def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
-    return Situation(sid, f"{sid}-pos", "M", period, seq)
+    return Situation(sid, "M", period, seq)
 
 
 def distance(**kwargs) -> InteractionAwareDistance:
@@ -296,7 +296,7 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
     def oriented(seq, period):
         possession = Possession("p", "M", period, "Home", seq)
         segment = PossessionSegment(possession, 1, 10, (), "SET PIECE", "BALL OUT")
-        sit = Situation(f"s{period}", "p", "M", period, seq)
+        sit = Situation(f"s{period}", "M", period, seq)
         return normalize_window(SituationWindow(sit, seq, segment, 1, 10), directions).situation
 
     fn = InteractionAwareDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
@@ -385,3 +385,40 @@ def test_original_configuration_reproduces_first_version() -> None:
     fn = original_configuration({("M", "a"): "Home"})
     assert fn.scales == ORIGINAL_SCALES
     assert fn.interaction_weights == InteractionWeights(1.0, 1.0, 1.0, 1.0)
+
+
+# --- representation cache -----------------------------------------------------------------
+
+
+def test_cache_computes_each_representation_once_and_changes_no_distance() -> None:
+    a, b = situation("a", scene()), situation("b", scene(home=HOME + np.array([1.0, 0.0])))
+    cached, uncached = distance(cache=True), distance()
+    assert cached.representation(a) is cached.representation(a)
+    assert uncached.representation(a) is not uncached.representation(a)
+    assert cached(a, b) == uncached(a, b)
+    assert cached(b, a) == uncached(b, a)
+
+
+def test_cache_is_off_by_default() -> None:
+    assert distance().cache is False
+
+
+# --- batched distances ---------------------------------------------------------------------
+
+
+def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> None:
+    n = 12
+    query = situation("a", scene(n=n, away=approaching_defender(n, 0.3)))
+    loose = scene(n=n, ball=(30.0, 30.0))  # nobody near the ball: interactions undefined
+    candidates = [
+        situation("b", scene(n=n, away=approaching_defender(n, -0.2))),
+        situation("c", loose),
+    ]
+    for fn in (
+        distance(),
+        distance(window=2),
+        distance(interaction_weights=InteractionWeights(pressure=0.0)),
+        distance(interaction_weights=InteractionWeights(carrier_status=1.0)),
+    ):
+        expected = [fn(query, c) for c in candidates]
+        np.testing.assert_array_equal(fn.distances_to(query, candidates), expected)
