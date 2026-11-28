@@ -5,6 +5,11 @@ similar). Each one implements `DistanceFunction` from `base.py`, so they can be
 swapped and compared.
 
 - `base.py`: the `DistanceFunction` interface
+- `mirror.py`: left-right mirror invariance (D29). Every distance compares the
+  query and its mirror image (y -> -y) with each candidate and keeps the smaller value,
+  so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
+  reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
+  without it. See `docs/methods/mirror_invariance.md`.
 - `ball_dtw.py`: `BallDTWDistance`, DTW over ball x/y with a Sakoe–Chiba
   window (default 10 frames). Score = cumulative cost / length, i.e. mean
   metres per frame. Rejects missing ball positions.
@@ -77,9 +82,10 @@ largest possible weight), computed by the fast kernel; an index uses it first.
 `dtw/threads.py`: `max_threads` and `check_threads`, the thread limit every compiled
 kernel shares (used by the retrievers and the CLI as well).
 
-`base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball`,
-`multi_agent` and `interaction`) describes a distance as `grouped_cost_dtw` over
-per-frame features, so an index (`nearest_neighbor_retrieval_algorithms.feature_index`)
-can compute every situation's features once. `base.FlaggedGroupedCostDistance` adds a
+`base.GroupedCostDistance` (`frame_features`, `cost_terms` and `mirror_columns`,
+implemented by `ball`, `multi_agent` and `interaction`) describes a distance as
+`grouped_cost_dtw` over per-frame features, taken for the query and its mirror image, so
+an index (`nearest_neighbor_retrieval_algorithms.feature_index`) can compute every
+situation's features once. `base.FlaggedGroupedCostDistance` adds a
 per-frame flag compared by the cost (`frame_features_and_flags` and `flag_weight`):
 `interaction`'s ball-carrier status.

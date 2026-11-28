@@ -542,6 +542,43 @@ decisions at the end of the log, and move an open question into the log once it 
   imported the corpus browser for it, a dependency between tools that nothing checks.
   Only the events panel differed.
 
+### D29. Every distance is mirror-invariant (left-right)
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew, following the research program: the distance must be
+  "role-permutation- and left–right-flip-invariant", with "mirrored/permuted copies [...]
+  distance-zero" verified by construction (Project 4, problem statement and P4-a step 2).
+- **Decision:** every retrieval distance (`ball`, `multi_agent`, `interaction` and its
+  ablations, `play2vec`) treats a situation and its reflection across the pitch's long axis
+  (y -> -y) as the same situation: d(a, b) = min(d0(a, b), d0(mirror(a), b)), where d0 is
+  the distance without invariance. It is the default, not an option on the command line;
+  `mirror_invariant=False` in the library gives d0. play2vec, which is learned and not
+  mirror-symmetric, takes the smallest of the four distances between a, b and their mirror
+  images. Details: `docs/methods/mirror_invariance.md`.
+- **How:** each DTW distance names the feature columns a reflection negates (the ball's and
+  the two team centroids' y), scores the query and its negated copy with the same kernels,
+  and keeps the smaller value. The lower bounds take the smaller of the two bounds, which is
+  still a lower bound, so the cascade and the feature index stay exact (tested against brute
+  force). A query costs about twice as much; memory is unchanged. Measured with
+  `stratalign benchmark --method multi_agent` (one thread, Metrica + IDSSE seeds, Apple M4
+  Max): median query 14.2 -> 24.4 ms at 10^4 situations and 96.9 -> 193.5 ms at 10^5, every
+  exhaustive check identical.
+- **Checked:**
+  - A mirrored copy is at distance exactly 0 under every distance, and mirroring either side
+    or both gives the same distance (`tests/distance_similarity_functions/test_mirror.py`,
+    play2vec's tests, and the feature index's).
+  - With `mirror_invariant=False` on every distance, `stratalign evaluate` on Metrica
+    writes `scores.csv`, `comparisons.csv` and `calibration.png` byte-identical to master
+    (175cfba), so the only change is the mirror.
+- **Consequences:**
+  - P4-a's results change, an explicit exception to D14. The final evaluation is run on the
+    mirror-invariant distances. On Metrica alone (275 situations) the changes are small
+    and in both directions, which is too few situations to read anything from.
+  - The gradient-boosting baseline (D26) is not a distance and is unchanged.
+  - The speed benchmark's mirrored variants (D15) are now as close to their sources as
+    unmirrored ones, which makes an augmented corpus denser still. Report it with any
+    benchmark. Benchmark timings from before D29 are not comparable with later ones.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
