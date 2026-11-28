@@ -12,7 +12,7 @@ swapped and compared.
   (centroids, compactness, width/depth, defensive line) for attackers and
   defenders. Needs a `(match_id, situation_id) -> team` lookup for the team in
   possession, and situations oriented first (`pitch_orientation`) so that team
-  attacks +x. Unitless score; see the module docstring.
+  attacks +x. Unitless score; see `docs/methods/multi_agent.md`.
 - `interaction.py`: `InteractionAwareDistance`, the multi-agent features plus
   ball-carrier interactions (pressure, teammate support, closing speed) in one
   DTW. Same team lookup and orientation requirement; frames with no confident
