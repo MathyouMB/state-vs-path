@@ -48,17 +48,25 @@ Everything runs through one command, `stratalign`, from the repository root:
 
 ```bash
 uv run stratalign prepare                            # raw data -> outputs/corpus/
-uv run stratalign prepare --datasets metrica idsse   # only some datasets
+uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
+uv run stratalign evaluate                           # the full evaluation
 uv run stratalign --help                             # every command and option
 ```
 
-`prepare` loads each match through its dataset's loader, already normalised (metres
-from the centre spot, 25 Hz), and saves it as `outputs/corpus/<dataset>/<match>/`
-with a `match.json` and a `tracking.npz`. Matches already prepared are skipped.
-Later steps read the prepared corpus instead of the raw files.
+1. **`prepare`** loads each match through its dataset's loader, already normalised
+   (metres from the centre spot, 25 Hz), and saves it as
+   `outputs/corpus/<dataset>/<match>/` with a `match.json` and a `tracking.npz`.
+   Matches already prepared are skipped. Run it once.
+2. **`evaluate`** reads the prepared corpus. Every situation's k nearest situations
+   from *other* matches forecast what happens next, with each retrieval method, and
+   the forecasts are scored against what happened (Brier score and log-loss, against
+   the base rate and ball-only retrieval). Results go to `outputs/evaluation/`. With
+   SoccerTrack included, the run is repeated without it, into
+   `outputs/evaluation/without_soccertrack/` (D8).
 
-`stratalign evaluate` comes next. Until then the evaluation is
-`scripts/evaluate_retrieval.py`.
+`--datasets`, `--methods`, `--targets`, `--k` and the other options choose what to
+run. `--config run.toml` reads them from a file. See `uv run stratalign evaluate --help`
+and [`src/cli/README.md`](src/cli/README.md).
 
 ## Tools
 

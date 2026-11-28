@@ -1,0 +1,122 @@
+"""The retrieval methods the evaluation compares, by name.
+
+    ball                           ball-only DTW: StratAlign 1.0, the baseline
+    multi_agent                    ball + team shape
+    interaction                    multi-agent + pressure, support, closing speed
+    interaction_no_pressure        the interaction distance with one group's weight 0
+    interaction_no_support           (the ablations; each is compared against
+    interaction_no_closing_speed      `interaction`)
+    play2vec                       learned-embedding baseline, refitted per held-out match
+
+A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
+learned from data and refitted for each held-out match on the other matches only
+(``per_fold_rankings``). ``Method.rank`` hides the difference.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+
+from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
+from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions.play2vec import (
+    Play2VecConfig,
+    Play2VecFitter,
+    precompute_features,
+)
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+
+from .corpus import EvaluationCorpus
+from .protocol import Fit, Key, Rankings, cross_match_rankings, per_fold_rankings
+
+BALL = "ball"
+INTERACTION = "interaction"
+
+Progress = Callable[[int, int], None]
+
+
+@dataclass(frozen=True)
+class Method:
+    """One method: how to build its distance (or its per-fold fit) for a corpus."""
+
+    name: str
+    distance: Callable[[Mapping[Key, str]], DistanceFunction] | None = None
+    fit: Callable[[EvaluationCorpus], Fit] | None = None
+
+    def __post_init__(self) -> None:
+        if (self.distance is None) == (self.fit is None):
+            raise ValueError(f"{self.name}: give exactly one of distance or fit")
+
+    @property
+    def learned(self) -> bool:
+        return self.fit is not None
+
+    def rank(
+        self,
+        corpus: EvaluationCorpus,
+        max_neighbours: int,
+        workers: int = 1,
+        progress: Progress | None = None,
+    ) -> Rankings:
+        """Each situation's nearest situations from other matches under this method."""
+
+        situations = list(corpus.situations)
+        if self.fit is not None:
+            return per_fold_rankings(
+                situations,
+                self.fit(corpus),
+                BruteForceRetriever(),
+                max_neighbours,
+                progress=progress,
+                workers=workers,
+            )
+        assert self.distance is not None  # checked in __post_init__
+        return cross_match_rankings(
+            situations,
+            self.distance(corpus.teams),
+            BruteForceRetriever(),
+            max_neighbours,
+            progress=progress,
+            workers=workers,
+        )
+
+
+# Feature caching is on: every situation key in an evaluation corpus is unique.
+def _multi_agent(teams: Mapping[Key, str]) -> DistanceFunction:
+    return MultiAgentDistance(teams, cache=True)
+
+
+def _interaction(weights: InteractionWeights) -> Callable[[Mapping[Key, str]], DistanceFunction]:
+    def build(teams: Mapping[Key, str]) -> DistanceFunction:
+        return InteractionAwareDistance(teams, interaction_weights=weights, cache=True)
+
+    return build
+
+
+def _play2vec(corpus: EvaluationCorpus) -> Fit:
+    config = Play2VecConfig()
+    features = precompute_features(list(corpus.situations), corpus.teams, config)
+    return Play2VecFitter(corpus.teams, config, features)
+
+
+METHODS: dict[str, Method] = {
+    m.name: m
+    for m in (
+        Method(BALL, distance=lambda _: BallDTWDistance()),
+        Method("multi_agent", distance=_multi_agent),
+        Method(INTERACTION, distance=_interaction(InteractionWeights())),
+        Method("interaction_no_pressure", distance=_interaction(InteractionWeights(pressure=0.0))),
+        Method("interaction_no_support", distance=_interaction(InteractionWeights(support=0.0))),
+        Method(
+            "interaction_no_closing_speed",
+            distance=_interaction(InteractionWeights(closing_speed=0.0)),
+        ),
+        Method("play2vec", fit=_play2vec),
+    )
+}
+
+# Each ablation is compared against the full interaction distance (D6).
+ABLATIONS = {name: INTERACTION for name in METHODS if name.startswith("interaction_no_")}

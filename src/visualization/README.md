@@ -4,6 +4,9 @@ Matplotlib plots on a 105 x 68 m centre-origin pitch.
 
 - `pitch.py`: `draw_pitch`, and `retrieval_figure` for a query plus up to three
   retrieved situations (observed 5 s solid, continuation dashed)
+- `calibration.py`: `calibration_figure`, one reliability diagram per method from
+  already-binned `ReliabilityCurve`s. `stratalign evaluate` uses it for
+  `calibration.png`.
 
 ## Retrieval demo
 

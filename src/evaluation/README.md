@@ -18,22 +18,42 @@ recorded in `docs/decisions.md` (D6).
 - `scoring.py`: multi-class Brier score and log-loss (proper scoring rules),
   reliability-diagram bins, and a paired bootstrap for differences between methods.
 
-Outcome labels come from `segmentation.outcomes`. To run the pilot on Metrica, or on
-every loadable match of the three datasets:
+A whole run is built from these, one module per step:
+
+- `corpus.py`: `EvaluationCorpus`, every evaluable situation with its labels and
+  possessing team, plus a count of the situations left out and why. `build_corpus`
+  builds it from matches. `load_corpus` builds it from the prepared corpus
+  (`stratalign prepare`). `without_dataset` drops one dataset's matches.
+- `targets.py`: the three D6 targets (`next_action`, `possession_end`,
+  `final_third`) as `Target`s.
+- `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
+  corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
+  for play2vec. `ABLATIONS` maps each interaction ablation to `interaction`.
+- `report.py`: scores, the planned comparisons (against the base rate, against
+  ball-only, and each ablation against the full interaction distance), the CSV files
+  and the text tables.
+- `run.py`: `EvaluationConfig`, every setting with D6's values as defaults.
+  `evaluate` runs ranking, forecasting, scoring and comparing, and `write_result`
+  writes the files. `runs_required` applies D8: with SoccerTrack in the corpus, the
+  run is repeated without it.
+
+Outcome labels come from `segmentation.outcomes`. Run it with `stratalign evaluate`
+(see `src/cli/README.md`):
 
 ```bash
-uv run python -B scripts/evaluate_retrieval.py
-uv run python -B scripts/evaluate_retrieval.py --datasets metrica idsse pff --workers 14
+uv run stratalign evaluate --datasets metrica        # about 30 s
+uv run stratalign evaluate                           # every dataset and method
 ```
 
-This writes `outputs/evaluation/scores.csv`, `comparisons.csv` and `calibration.png`.
+This writes `outputs/evaluation/scores.csv`, `comparisons.csv`, `calibration.png` and
+`run.json` (the settings, the corpus, and the ranking time per method).
 
 Ranking is the expensive step (every situation against every other-match situation,
-per distance). `cross_match_rankings(..., workers=n)` spreads queries over `n`
-processes with identical results, and the script turns on the distances' feature
-cache, so each situation's features are computed once rather than per comparison.
+per method). `workers=n` spreads it over `n` processes with identical results, and
+the distances' feature cache is on, so each situation's features are computed once
+rather than per comparison. On this machine (M4 Max, 14 workers) the run on Metrica,
+IDSSE and PFF ranked in roughly a quarter of an hour.
 
-The prepared corpus (situations, labels, teams) is cached in `outputs/evaluation_cache/`
-as `.npz` + `.json`, keyed on the datasets, every raw file's size and modification
-time, and the project's source code; `--no-corpus-cache` rebuilds it. On this machine
-(M4 Max, 14 workers) the three-dataset run ranks in roughly a quarter of an hour.
+`scripts/evaluate_retrieval.py` is the older version of the same run. On Metrica,
+`stratalign evaluate` writes byte-identical `scores.csv`, `comparisons.csv` and
+`calibration.png`, so the script is due to be deleted (D12).
