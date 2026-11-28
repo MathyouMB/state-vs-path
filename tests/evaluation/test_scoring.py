@@ -29,12 +29,18 @@ def idx(values: list[int]) -> NDArray[np.int64]:
 
 def test_brier_perfect_worst_and_uniform() -> None:
     probs = arr([[1, 0, 0], [1, 0, 0], [0.5, 0.5, 0]])
-    np.testing.assert_allclose(brier_scores(probs, idx([0, 1, 0])), [0.0, 2.0, 0.5])
+
+    scores = brier_scores(probs, idx([0, 1, 0]))
+
+    np.testing.assert_allclose(scores, [0.0, 2.0, 0.5])
 
 
 def test_brier_of_two_classes_is_twice_binary_brier() -> None:
     p = 0.7
-    assert brier_scores(arr([[1 - p, p]]), idx([1]))[0] == pytest.approx(2 * (p - 1) ** 2)
+
+    (score,) = brier_scores(arr([[1 - p, p]]), idx([1]))
+
+    assert score == pytest.approx(2 * (p - 1) ** 2)
 
 
 def test_brier_is_proper() -> None:
@@ -53,11 +59,15 @@ def test_brier_is_proper() -> None:
 
 def test_log_loss_values() -> None:
     probs = arr([[1, 0, 0, 0], [0.25, 0.25, 0.25, 0.25]])
-    np.testing.assert_allclose(log_losses(probs, idx([0, 3])), [0.0, math.log(4)])
+
+    losses = log_losses(probs, idx([0, 3]))
+
+    np.testing.assert_allclose(losses, [0.0, math.log(4)])
 
 
 def test_log_loss_of_impossible_outcome_is_large_but_finite() -> None:
     (loss,) = log_losses(arr([[1, 0]]), idx([1]))
+
     assert loss == pytest.approx(-math.log(LOG_LOSS_FLOOR))
 
 
@@ -97,7 +107,9 @@ def test_invalid_forecasts_are_rejected(
 def test_calibration_bins() -> None:
     p_pos = [0.05, 0.08, 0.55, 0.95, 1.0]
     probs = arr([[1 - p, p] for p in p_pos])
+
     bins = calibration_bins(probs, idx([0, 1, 1, 1, 0]), cls=1, n_bins=10)
+
     np.testing.assert_array_equal(bins.count, [2, 0, 0, 0, 0, 1, 0, 0, 0, 2])  # p = 1 -> last bin
     assert bins.mean_predicted[0] == pytest.approx(0.065)
     assert bins.observed_rate[0] == pytest.approx(0.5)
@@ -111,14 +123,18 @@ def test_calibration_bins() -> None:
 
 def test_bootstrap_of_identical_scores_is_zero() -> None:
     a = arr([0.1, 0.5, 0.9, 0.3])
+
     ci = paired_bootstrap(a, a.copy())
+
     assert (ci.mean, ci.low, ci.high) == (0.0, 0.0, 0.0)
     assert not ci.excludes_zero()
 
 
 def test_bootstrap_of_constant_difference_is_that_difference() -> None:
     a = arr([0.2, 0.4, 0.6])
+
     ci = paired_bootstrap(a - 0.1, a)
+
     assert ci.mean == pytest.approx(-0.1)
     assert ci.low == pytest.approx(-0.1) and ci.high == pytest.approx(-0.1)
     assert ci.excludes_zero()
@@ -127,7 +143,9 @@ def test_bootstrap_of_constant_difference_is_that_difference() -> None:
 def test_bootstrap_is_seeded_and_brackets_the_mean() -> None:
     rng = np.random.default_rng(1)
     a, b = rng.random(200), rng.random(200)
+
     first, second = paired_bootstrap(a, b, seed=3), paired_bootstrap(a, b, seed=3)
+
     assert first == second
     assert first.low < first.mean < first.high
 
