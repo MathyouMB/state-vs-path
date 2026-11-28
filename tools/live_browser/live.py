@@ -24,17 +24,9 @@ from typing import Any
 
 from corpus_browser.corpus import Corpus
 
-from evaluation.precedent_search import (
-    DEFAULT_K,
-    PREFIX_FRAMES,
-    SEARCH_METHODS,
-    LiveMatch,
-    LiveQuery,
-    PrecedentSearch,
-    outcome_dict,
-    query_dict,
-    result_dict,
-)
+from evaluation.precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
+from evaluation.precedent_search.search import DEFAULT_K, SEARCH_METHODS, PrecedentSearch
+from evaluation.precedent_search.serialise import outcome_dict, query_dict, result_dict
 from segmentation.possessions import situation_id
 
 MAX_K = 100

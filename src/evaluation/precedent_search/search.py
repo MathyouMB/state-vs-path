@@ -1,12 +1,9 @@
 """Precedent search for one moment of a match: the interface ``stratalign search`` and the
 live browser share (P4-c, D19).
 
-``LiveMatch.query_at(period, row)`` is the possession in progress, from its first frame to
-``row`` (at most 5 s). ``PrecedentSearch.search(query)`` returns, under each distance, the
-nearest situations from other matches by their first as many frames, and the forecasts
-their outcomes give. ``query_dict``, ``result_dict`` and ``outcome_dict`` turn them into
-plain data for JSON (the live browser's API and ``stratalign search --json``). Why it works
-this way: ``docs/methods/precedent_search.md``.
+``PrecedentSearch.search(query)`` returns, under each distance, the nearest situations
+from other matches by the first as many frames as the query has (``live_match``), and the
+forecasts their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
 
     search = PrecedentSearch.load(Path("outputs/corpus"))
     query = LiveMatch(match).query_at(period=1, row=12_345)
@@ -22,7 +19,6 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -33,33 +29,16 @@ from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import max_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from evaluation.corpus import EvaluationCorpus, load_corpus
+from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from evaluation.protocol import Key, Target, held_out_base_rate, key_of
+from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
-from pitch_orientation.attacking_direction import (
-    infer_attacking_directions,
-    normalize_window,
-    orient_tracking,
-)
-from segmentation.possessions import (
-    PREFIX_SECONDS,
-    PossessionSegment,
-    SituationWindow,
-    ball_rejection,
-    segment_possessions,
-    situation_id,
-    slice_tracking,
-)
 from soccer_situation_domain.events import SituationOutcome
-from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS
 
-from .corpus import EvaluationCorpus, load_corpus
-from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
-from .protocol import Key, Target, held_out_base_rate, key_of
-from .targets import targets
+from .live_match import LiveQuery
 
-PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
-MIN_PREFIX_FRAMES = round(1.0 / FRAME_SECONDS)  # search once 1 s of a possession is seen
 DEFAULT_K = 20  # the evaluation's k (D6)
 
 # The distances that can be searched live, with the evaluation's settings (``methods``),
@@ -71,142 +50,6 @@ SEARCH_METHODS: dict[str, Callable[[Mapping[Key, str]], GroupedCostDistance]] = 
 }
 
 Progress = Callable[[str], None]
-
-
-@dataclass(frozen=True)
-class LiveQuery:
-    """The current possession's first ``frames`` frames, ready to search with."""
-
-    situation: Situation  # oriented: the possessing team attacks +x
-    team: str  # "Home" | "Away", in possession
-    possession_id: str
-    period: int
-    start_row: int  # the possession's first and last rows in the period
-    end_row: int
-    frames: int  # how much of it is in the query (up to PREFIX_FRAMES)
-    corpus_key: Key  # the key this possession's 5 s situation has in a corpus
-
-    @property
-    def complete(self) -> bool:
-        """True once the query is the whole 5 s situation, so the forecast is final."""
-
-        return self.frames == PREFIX_FRAMES
-
-
-@dataclass(frozen=True)
-class NoQuery:
-    """Why there is nothing to search with at this moment."""
-
-    reason: str
-    possession_id: str | None = None
-    start_row: int | None = None
-    frames: int = 0
-
-
-class LiveMatch:
-    """A match being watched: its possessions and attacking directions, worked out once."""
-
-    def __init__(self, match: Match) -> None:
-        self.match = match
-        self.directions = infer_attacking_directions(match.tracking)
-        self.segments = segment_possessions(match)
-        self._by_period: dict[int, list[tuple[int, int, PossessionSegment]]] = {}
-        for segment in self.segments:
-            period = segment.possession.period
-            first = int(match.frames[period][0])
-            start, end = segment.start_frame - first, segment.end_frame - first
-            self._by_period.setdefault(period, []).append((start, end, segment))
-
-    def possessions(self, period: int | None = None) -> list[tuple[int, int, PossessionSegment]]:
-        """``(start_row, end_row, segment)`` for each possession (of ``period``), in order."""
-
-        if period is not None:
-            return list(self._by_period.get(period, []))
-        return [p for rows in self._by_period.values() for p in rows]
-
-    def query_at(
-        self, period: int, row: int, min_frames: int = MIN_PREFIX_FRAMES
-    ) -> LiveQuery | NoQuery:
-        """The query when the playhead is at ``row`` of ``period``: the possession in
-        progress, from its first frame up to and including ``row`` (at most 5 s)."""
-
-        if period not in self.match.tracking:
-            raise KeyError(f"{self.match.match_id} has no period {period}")
-        current = None
-        for start, end, segment in self._by_period.get(period, []):
-            if start <= row <= end:
-                current = (start, end, segment)
-            elif start > row:
-                break
-        if current is None:
-            return NoQuery("no possession: the ball is dead or between teams")
-        start, end, segment = current
-        possession = segment.possession
-        frames = min(row - start + 1, PREFIX_FRAMES)
-        if frames < min_frames:
-            seen, wanted = frames * FRAME_SECONDS, min_frames * FRAME_SECONDS
-            return NoQuery(
-                f"waiting for {wanted:g} s of the possession ({seen:.1f} s so far)",
-                possession.id,
-                start,
-                frames,
-            )
-        prefix = slice_tracking(possession.tracking, 0, frames)
-        rejected = ball_rejection(prefix.ball)
-        if rejected:
-            return NoQuery(
-                f"cannot search: {rejected.replace('_', ' ')}", possession.id, start, frames
-            )
-        direction = self.directions.get((period, possession.team_id))
-        if direction is None:
-            return NoQuery("cannot search: no attacking direction for this team", possession.id)
-        situation = Situation(
-            id=f"{possession.id}-live{frames}",
-            match_id=possession.match_id,
-            period=period,
-            tracking=orient_tracking(prefix, direction),
-        )
-        return LiveQuery(
-            situation=situation,
-            team=possession.team_id,
-            possession_id=possession.id,
-            period=period,
-            start_row=start,
-            end_row=end,
-            frames=frames,
-            corpus_key=(possession.match_id, situation_id(possession.id)),
-        )
-
-    def window(self, period: int, start_row: int, frames: int) -> SituationWindow:
-        """The possession that starts at ``start_row`` of ``period``, oriented so its team
-        attacks +x: its first ``frames`` frames, then the rest of it as the continuation."""
-
-        segment = next(
-            (
-                segment
-                for start, _, segment in self._by_period.get(period, [])
-                if start == start_row
-            ),
-            None,
-        )
-        if segment is None:
-            raise KeyError(f"no possession starts at row {start_row} of period {period}")
-        possession = segment.possession
-        length = len(possession.tracking.timestamps)
-        observed = min(frames, length)
-        cut = SituationWindow(
-            situation=Situation(
-                id=situation_id(possession.id),
-                match_id=possession.match_id,
-                period=period,
-                tracking=slice_tracking(possession.tracking, 0, observed),
-            ),
-            continuation=slice_tracking(possession.tracking, observed, length),
-            segment=segment,
-            prefix_start_frame=segment.start_frame,
-            prefix_end_frame=segment.start_frame + observed - 1,
-        )
-        return normalize_window(cut, self.directions)
 
 
 @dataclass(frozen=True)
@@ -420,79 +263,3 @@ class PrecedentSearch:
                 for target in self._targets
             ]
         return self._base_rates[exclude]
-
-
-def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | None] | None:
-    """A situation's labels by target name, or None for no labels."""
-
-    if outcome is None:
-        return None
-    return {
-        "next_action": None if outcome.next_action is None else outcome.next_action.value,
-        "possession_end": None if outcome.possession_end is None else outcome.possession_end.value,
-        "final_third": (
-            None
-            if outcome.reaches_final_third is None
-            else ("yes" if outcome.reaches_final_third else "no")
-        ),
-    }
-
-
-def query_dict(query: LiveQuery | NoQuery) -> dict[str, Any]:
-    """What a query is, without its tracking."""
-
-    if isinstance(query, NoQuery):
-        return {
-            "searchable": False,
-            "reason": query.reason,
-            "possession_id": query.possession_id,
-            "start_row": query.start_row,
-            "frames": query.frames,
-        }
-    return {
-        "searchable": True,
-        "possession_id": query.possession_id,
-        "team": query.team,
-        "period": query.period,
-        "start_row": query.start_row,
-        "end_row": query.end_row,
-        "frames": query.frames,
-        "prefix_frames": PREFIX_FRAMES,
-        "complete": query.complete,
-        "corpus_key": list(query.corpus_key),
-    }
-
-
-def result_dict(result: MethodSearch) -> dict[str, Any]:
-    """One distance's answer: its precedents, forecasts and how much work it took."""
-
-    return {
-        "method": result.method,
-        "frames": result.frames,
-        "error": result.error,
-        "candidates": result.candidates,
-        "scored": result.scored,
-        "ms": round(1000 * result.seconds, 2),
-        "forecasts": [
-            {
-                "target": f.target,
-                "classes": list(f.classes),
-                "probabilities": list(f.probabilities),
-                "base_rate": list(f.base_rate),
-                "labelled": f.labelled,
-            }
-            for f in result.forecasts
-        ],
-        "precedents": [
-            {
-                "match_id": p.key[0],
-                "id": p.key[1],
-                "dataset": p.dataset,
-                "period": p.period,
-                "start_row": p.start_row,
-                "distance": p.distance,
-                "outcome": outcome_dict(p.outcome),
-            }
-            for p in result.precedents
-        ],
-    }
