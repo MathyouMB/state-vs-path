@@ -41,11 +41,11 @@ from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import check_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from nearest_neighbor_retrieval_algorithms.brute_force import Key, situation_key
+from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
 from soccer_situation_domain.situation import Situation
 
 from .augmentation import augmented_corpus
-from .brute_force import Key, situation_key
-from .feature_index import FeatureIndex
 
 METHOD_NAMES = ("ball", "multi_agent", "interaction")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)

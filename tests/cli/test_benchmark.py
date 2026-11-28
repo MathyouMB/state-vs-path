@@ -7,9 +7,9 @@ import pytest
 
 from cli import benchmark as cli_benchmark
 from cli.main import build_parser, main
+from evaluation.benchmark.speed import BenchmarkConfig
 from evaluation.corpus import EvaluationCorpus
 from evaluation.protocol import key_of
-from nearest_neighbor_retrieval_algorithms.benchmark import BenchmarkConfig
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 

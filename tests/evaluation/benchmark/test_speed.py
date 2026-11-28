@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.benchmark import (
+from evaluation.benchmark.speed import (
     BenchmarkConfig,
     benchmark_distance,
     format_results,

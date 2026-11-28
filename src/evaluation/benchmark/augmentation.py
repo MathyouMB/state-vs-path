@@ -34,10 +34,9 @@ from dataclasses import dataclass, replace
 import numpy as np
 from numpy.typing import NDArray
 
+from nearest_neighbor_retrieval_algorithms.brute_force import Key, situation_key
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
-
-from .brute_force import Key, situation_key
 
 AUGMENTED_MARKER = "+aug"
 

@@ -319,7 +319,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew asked for the P4-b index, augmentation and benchmark; the rule
   itself is the research program's (P4-b: "synthetics for performance benchmarking only,
   never for quality claims").
-- **Decision:** situations made by `nearest_neighbor_retrieval_algorithms.augmentation`
+- **Decision:** situations made by `evaluation.benchmark.augmentation`
   (mirror, time warp, player permutation, jitter), and any later synthetic data such as
   Google Research Football, are used only to measure speed and pruning at 10^5-10^6
   segments. They never enter an evaluation corpus, and no quality result (Brier score,
