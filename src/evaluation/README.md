@@ -78,6 +78,21 @@ in `without_soccertrack/`, and an `evaluation.json` describing the whole evaluat
   the datasets, every setting, and a summary of each run. The full field list is in the
   module docstring.
 
+`benchmark/` is the speed benchmark (P4-b, D15, D17), kept apart from the accuracy
+evaluation above:
+
+`augmentation.py`: synthetic variants of real situations (mirror, time warp, player
+permutation, jitter) and `augmented_corpus`, which yields the real situations then
+seeded random variants up to a given size. **For speed benchmarks only, never for
+quality claims (D15).** Variants keep their source's match and get ids containing `+aug`.
+
+`speed.py`: `run_benchmark` builds a `FeatureIndex` at each corpus size (real
+situations, then augmented ones) and times the same real queries, each excluding its own
+match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
+exhaustive-search check of a few queries per size. Latency is one query at a time, with
+bounding on `config.threads` threads (default 1; the results are the same for any), and
+`hardware_info` records the machine. Run it with `stratalign benchmark`.
+
 Ranking is the expensive step (every situation against every other-match situation,
 per method). `workers=n` spreads it over `n` processes with identical results, and
 the distances' feature cache is on, so each situation's features are computed once

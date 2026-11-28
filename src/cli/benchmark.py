@@ -7,7 +7,7 @@
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
 only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches at each
-size. The work is done by ``nearest_neighbor_retrieval_algorithms.benchmark``.
+size. The work is done by ``evaluation.benchmark.speed``.
 
 Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17)::
 
@@ -28,6 +28,15 @@ from typing import Any
 
 from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.dtw.threads import max_threads
+from evaluation.benchmark.speed import (
+    DEFAULT_SIZES,
+    METHOD_NAMES,
+    BenchmarkConfig,
+    BenchmarkResult,
+    format_results,
+    run_benchmark,
+    write_benchmark,
+)
 from evaluation.corpus import load_corpus
 from evaluation.folders import (
     BENCHMARK_FILE,
@@ -38,15 +47,6 @@ from evaluation.folders import (
     git_state,
     start_record,
     write_record,
-)
-from nearest_neighbor_retrieval_algorithms.benchmark import (
-    DEFAULT_SIZES,
-    METHOD_NAMES,
-    BenchmarkConfig,
-    BenchmarkResult,
-    format_results,
-    run_benchmark,
-    write_benchmark,
 )
 
 from .prepare import DEFAULT_CORPUS_DIR

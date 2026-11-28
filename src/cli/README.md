@@ -40,7 +40,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   the settings actually used are saved in `run.json` with the results.
 
 - `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
-  `nearest_neighbor_retrieval_algorithms.benchmark.run_benchmark` and `write_benchmark`.
+  `evaluation.benchmark.speed.run_benchmark` and `write_benchmark`.
   Options: `--method` (`multi_agent`, `ball` or `interaction`), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
   exhaustive search), `--seed`, `--corpus`, `--datasets`. Like `evaluate` (D16, D17),

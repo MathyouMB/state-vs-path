@@ -4,7 +4,7 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.augmentation import (
+from evaluation.benchmark.augmentation import (
     AugmentationSettings,
     augment,
     augmented_corpus,
