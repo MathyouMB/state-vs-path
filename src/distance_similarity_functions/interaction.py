@@ -27,7 +27,7 @@ from distance_similarity_functions.multi_agent import (
     team_shape_features,
 )
 from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 from .weighted_mean_bounds import (
@@ -37,7 +37,7 @@ from .weighted_mean_bounds import (
 )
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
-DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
+DEFAULT_VELOCITY_LAG_FRAMES = round(0.2 / FRAME_SECONDS)
 SUPPORT_TEAMMATES = 3
 
 
@@ -49,6 +49,10 @@ INTERACTION_FEATURES: dict[str, str] = {
     "closing_speed": "closing_speed",
 }
 INTERACTION_FEATURE_NAMES = tuple(INTERACTION_FEATURES)
+PRESSURE = INTERACTION_FEATURE_NAMES.index("pressure")
+SUPPORT_NEAREST = INTERACTION_FEATURE_NAMES.index("support_nearest")
+SUPPORT_MEAN3 = INTERACTION_FEATURE_NAMES.index("support_mean3")
+CLOSING_SPEED = INTERACTION_FEATURE_NAMES.index("closing_speed")
 
 
 @dataclass(frozen=True)
@@ -122,31 +126,37 @@ def interaction_features(
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
-    n = len(ball)
+    n_frames = len(ball)
 
-    to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
-    nearest = to_ball.argmin(axis=1)
-    carrier_distance = to_ball[np.arange(n), nearest]
-    carrier = np.where(carrier_distance <= max_carrier_distance, nearest, -1)
+    attacker_to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
+    nearest_attacker = attacker_to_ball.argmin(axis=1)
+    carrier_distance = attacker_to_ball[np.arange(n_frames), nearest_attacker]
+    carrier = np.where(carrier_distance <= max_carrier_distance, nearest_attacker, -1)
 
-    values = np.full((n, len(INTERACTION_FEATURE_NAMES)), np.nan)
-    for t in np.flatnonzero(carrier >= 0):
-        c = carrier[t]
-        here = attackers[t, c]
-        opp = np.linalg.norm(defenders[t] - here, axis=-1)
-        mates = np.sort(np.linalg.norm(np.delete(attackers[t], c, axis=0) - here, axis=-1))
-        nearest_opp = int(opp.argmin())
-        values[t, 0] = opp[nearest_opp]
-        values[t, 1] = mates[0]
-        values[t, 2] = mates[:SUPPORT_TEAMMATES].mean()
+    values = np.full((n_frames, len(INTERACTION_FEATURE_NAMES)), np.nan)
+    for frame in np.flatnonzero(carrier >= 0):
+        carrier_index = carrier[frame]
+        carrier_position = attackers[frame, carrier_index]
+        opponent_distances = np.linalg.norm(defenders[frame] - carrier_position, axis=-1)
+        teammates = np.delete(attackers[frame], carrier_index, axis=0)
+        teammate_distances = np.sort(np.linalg.norm(teammates - carrier_position, axis=-1))
+        nearest_opponent = int(opponent_distances.argmin())
+        values[frame, PRESSURE] = opponent_distances[nearest_opponent]
+        values[frame, SUPPORT_NEAREST] = teammate_distances[0]
+        values[frame, SUPPORT_MEAN3] = teammate_distances[:SUPPORT_TEAMMATES].mean()
 
-        s = t - velocity_lag_frames
-        if s >= 0:
-            dt = times[t] - times[s]
-            if not dt > 0:
-                raise ValueError(f"timestamps must increase, got {times[s]} then {times[t]}")
-            before = np.linalg.norm(defenders[s, nearest_opp] - attackers[s, c])
-            values[t, 3] = -(opp[nearest_opp] - before) / dt
+        lagged_frame = frame - velocity_lag_frames
+        if lagged_frame >= 0:
+            elapsed = times[frame] - times[lagged_frame]
+            if not elapsed > 0:
+                raise ValueError(
+                    f"timestamps must increase, got {times[lagged_frame]} then {times[frame]}"
+                )
+            distance_before = np.linalg.norm(
+                defenders[lagged_frame, nearest_opponent] - attackers[lagged_frame, carrier_index]
+            )
+            distance_now = opponent_distances[nearest_opponent]
+            values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
 
 
