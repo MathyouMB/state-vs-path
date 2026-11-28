@@ -57,6 +57,9 @@ If a change seems to need an upward import, move the shared piece down a layer i
 The code is a research artifact: a reader should be able to follow it without comments
 (see `docs/decisions.md`, D18).
 
+For a cleanup or refactor pass, follow [`docs/code-simplification.md`](docs/code-simplification.md):
+behaviour stays byte-identical, one theme per commit, refactors are kept apart from features.
+
 - Name things after the method's own terms: `carrier`, `opponent_distances`, `lagged_frame`, not
   `c`, `opp`, `s`. Short names are fine only for loop indices over a few lines and maths symbols
   the docs define.
