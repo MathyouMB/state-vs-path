@@ -21,7 +21,8 @@ from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
-MIN_PREFIX_FRAMES = round(1.0 / FRAME_SECONDS)  # search once 1 s of a possession is seen
+MIN_PREFIX_SECONDS = 1.0
+MIN_PREFIX_FRAMES = round(MIN_PREFIX_SECONDS / FRAME_SECONDS)
 
 
 @dataclass(frozen=True)
