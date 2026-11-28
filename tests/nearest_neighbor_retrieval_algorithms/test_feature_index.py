@@ -1,0 +1,142 @@
+from collections.abc import Iterator
+
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+
+from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.multi_agent import MultiAgentDistance
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+Distance = BallDTWDistance | MultiAgentDistance
+
+
+def ball_situation(sid: str, ball: NDArray[np.float64], match: str) -> Situation:
+    n = len(ball)
+    tracking = TrackingSequence(
+        timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+        ball=ball,
+        home_players=np.zeros((n, 1, 2)),
+        away_players=np.zeros((n, 1, 2)),
+    )
+    return Situation(id=sid, match_id=match, period=1, tracking=tracking)
+
+
+def ball_corpus(size: int, seed: int = 0, n: int = 20) -> list[Situation]:
+    """Random-walk balls over 5 matches; every fifth duplicates another (tied distances)."""
+    rng = np.random.default_rng(seed)
+    balls = [np.cumsum(rng.normal(0, 1.0, (n, 2)), axis=0) for _ in range(size)]
+    for i in range(0, size, 5):
+        balls[i] = balls[(i * 7 + 3) % size].copy()
+    return [ball_situation(f"s{i:03d}", b, f"m{i % 5}") for i, b in enumerate(balls)]
+
+
+def players(rng: np.random.Generator, keeper_x: float, n: int) -> NDArray[np.float64]:
+    outfield = rng.uniform(-25, 25, (10, 2)) + np.cumsum(rng.normal(0, 0.3, (n, 10, 2)), axis=0)
+    return np.concatenate([np.tile([keeper_x, 0.0], (n, 1, 1)), outfield], axis=1)
+
+
+def team_corpus(size: int, n: int = 20) -> list[Situation]:
+    out = []
+    for i in range(size):
+        rng = np.random.default_rng(i)
+        tracking = TrackingSequence(
+            timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+            ball=np.cumsum(rng.normal(0, 1.0, (n, 2)), axis=0),
+            home_players=players(rng, -48.0, n),
+            away_players=players(rng, 48.0, n),
+        )
+        out.append(Situation(id=f"t{i:03d}", match_id=f"m{i % 4}", period=1, tracking=tracking))
+    return out
+
+
+def brute(
+    query: Situation, corpus: list[Situation], distance: Distance, k: int, match: str | None
+) -> list[IndexHit]:
+    others = [s for s in corpus if s.match_id != match]
+    found = BruteForceRetriever().search(query, others, distance, k)
+    return [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+
+
+@pytest.mark.parametrize("batch", [1, 7, 256])
+@pytest.mark.parametrize("k", [1, 5, 40, 500])
+def test_ball_index_equals_brute_force_exactly(batch: int, k: int) -> None:
+    corpus = ball_corpus(300)
+    distance = BallDTWDistance(window=3)
+    index = FeatureIndex.build(distance, corpus, batch=batch)
+    for query in corpus[:10]:
+        for match in (query.match_id, None):
+            assert index.search(query, k, exclude_match=match) == brute(
+                query, corpus, distance, k, match
+            )
+
+
+def test_multi_agent_index_equals_brute_force_exactly() -> None:
+    corpus = team_corpus(80)
+    distance = MultiAgentDistance({(s.match_id, s.id): "Home" for s in corpus}, window=2)
+    index = FeatureIndex.build(distance, corpus)
+    for query in corpus[:8]:
+        assert index.search(query, 10, query.match_id) == brute(
+            query, corpus, distance, 10, query.match_id
+        )
+
+
+def test_a_query_outside_the_index_is_searched_against_everything() -> None:
+    corpus = ball_corpus(50)
+    outsider = ball_situation("new", np.cumsum(np.ones((20, 2)), axis=0), "m9")
+    index = FeatureIndex.build(BallDTWDistance(), corpus)
+    hits, stats = index.search_with_stats(outsider, 3)
+    assert stats.candidates == 50
+    assert hits == brute(outsider, corpus, BallDTWDistance(), 3, None)
+
+
+def test_the_index_prunes_and_reports_it() -> None:
+    corpus = ball_corpus(400)
+    index = FeatureIndex.build(BallDTWDistance(), corpus, batch=8)
+    _, stats = index.search_with_stats(corpus[1], 5, exclude_match=corpus[1].match_id)
+    assert stats.candidates == 320  # 400 minus the 80 of the query's match
+    assert 5 <= stats.scored < stats.candidates
+    assert stats.bound_seconds >= 0 and stats.refine_seconds >= 0
+
+
+def test_building_from_a_generator_with_a_size_equals_building_from_a_list() -> None:
+    corpus = ball_corpus(5000)  # more than one build block
+
+    def stream() -> Iterator[Situation]:
+        yield from corpus
+
+    a = FeatureIndex.build(BallDTWDistance(), corpus)
+    b = FeatureIndex.build(BallDTWDistance(), stream(), size=len(corpus))
+    np.testing.assert_array_equal(a.features, b.features)
+    assert a.keys == b.keys
+    assert a.search(corpus[3], 4, "m3") == b.search(corpus[3], 4, "m3")
+
+
+def test_build_rejects_bad_input() -> None:
+    corpus = ball_corpus(10)
+    with pytest.raises(ValueError, match="at least one"):
+        FeatureIndex.build(BallDTWDistance(), [])
+    with pytest.raises(ValueError, match="expected 11"):
+        FeatureIndex.build(BallDTWDistance(), iter(corpus), size=11)
+    with pytest.raises(ValueError, match="more than size"):
+        FeatureIndex.build(BallDTWDistance(), iter(corpus), size=9)
+    with pytest.raises(ValueError, match="duplicate"):
+        FeatureIndex.build(BallDTWDistance(), [corpus[0], corpus[0]])
+    short = ball_situation("short", np.zeros((5, 2)), "m1")
+    with pytest.raises(ValueError, match="same length"):
+        FeatureIndex.build(BallDTWDistance(), [corpus[0], short])
+    index = FeatureIndex.build(BallDTWDistance(), corpus)
+    with pytest.raises(ValueError, match="query features"):
+        index.search(short, 1)
+    with pytest.raises(ValueError, match="k must be"):
+        index.search(corpus[0], 0)
+
+
+def test_excluding_everything_returns_nothing() -> None:
+    corpus = [s for s in ball_corpus(10) if s.match_id == "m1"]
+    index = FeatureIndex.build(BallDTWDistance(), corpus)
+    assert index.search(corpus[0], 3, exclude_match="m1") == []
+    assert len(index) == len(corpus)

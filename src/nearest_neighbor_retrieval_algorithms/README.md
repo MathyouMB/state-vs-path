@@ -13,6 +13,14 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   a bound it is brute force. `search_with_stats` also reports how many candidates were
   scored exactly. On the full corpus (5,831 situations, k = 60) it scores about 4% of
   candidates for `ball` and `multi_agent`.
+- `feature_index.py`: `FeatureIndex`, built once over a corpus. It stores every
+  situation's features (for a `GroupedCostDistance`: `ball` or `multi_agent`) in one
+  array, so a query only computes its own features. `search(query, k, exclude_match)`
+  is exact, like the cascade: it returns the same neighbours, distances and order as
+  brute force over the corpus without the query and the excluded match. It can be built
+  from a generator (`size=`) without keeping the situations, for corpora of 10^5-10^6
+  segments (about 13 KB per `multi_agent` segment). On the full corpus a query takes
+  about 3 ms for `ball` and 18 ms for `multi_agent`.
 
 If the distance has `distances_to` (`distance_similarity_functions.base.BatchDistanceFunction`),
 `BruteForceRetriever` scores all candidates in one batched call; the results are the same.

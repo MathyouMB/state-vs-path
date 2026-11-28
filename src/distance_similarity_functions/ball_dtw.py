@@ -112,6 +112,16 @@ class BallDTWDistance:
 
         return in_chunks(chunk, candidates) if candidates else self._empty(query)
 
+    def frame_features(self, situation: Situation) -> NDArray[np.float64]:
+        """(n, 2+) validated ball positions: the per-frame features of ``cost_terms``."""
+
+        return _validate(situation.tracking.ball, "a")
+
+    def cost_terms(self, features: int) -> list[CostTerm]:
+        """The frame cost over ``frame_features`` with ``features`` columns."""
+
+        return [CostTerm(tuple(range(features)), 1.0, "norm")]
+
     @staticmethod
     def _cost_terms(xq: NDArray[np.float64]) -> list[CostTerm]:
         """The frame cost: the Euclidean distance between the two ball positions."""

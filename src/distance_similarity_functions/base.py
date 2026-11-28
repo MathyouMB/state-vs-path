@@ -6,6 +6,8 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
 
+from .banded_dtw import CostTerm
+
 
 class DistanceFunction(Protocol):
     def __call__(
@@ -48,3 +50,21 @@ class LowerBoundedDistance(Protocol):
     def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]: ...
+
+
+@runtime_checkable
+class GroupedCostDistance(Protocol):
+    """A distance that is ``banded_dtw.grouped_cost_dtw`` over per-frame features.
+
+    ``d(a, b) == grouped_cost_dtw(fa, fb[..., None], cost_terms(F), window)[0]`` with
+    ``fa = frame_features(a)``, ``fb = frame_features(b)`` and F their column count. An
+    index can therefore compute every situation's features once and score queries
+    against them with the same kernels, and the same values, as ``distances_to``.
+    """
+
+    @property
+    def window(self) -> int: ...
+
+    def frame_features(self, situation: Situation) -> NDArray[np.float64]: ...
+
+    def cost_terms(self, features: int) -> list[CostTerm]: ...

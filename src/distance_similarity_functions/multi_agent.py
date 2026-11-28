@@ -315,6 +315,18 @@ class MultiAgentDistance:
 
         return in_chunks(chunk, candidates) if candidates else self._empty(query)
 
+    def frame_features(self, situation: Situation) -> NDArray[np.float64]:
+        """The normalised (T, F) features ``cost_terms`` reads (same as ``features``)."""
+
+        return self.features(situation)
+
+    def cost_terms(self, features: int) -> list[CostTerm]:
+        """The frame cost over ``frame_features``, which always has len(FEATURES) columns."""
+
+        if features != len(FEATURES):
+            raise ValueError(f"expected {len(FEATURES)} feature columns, got {features}")
+        return self._cost_terms()
+
     def _cost_terms(self) -> list[CostTerm]:
         """The frame cost's groups, in the order and with the arithmetic of _frame_costs."""
 
