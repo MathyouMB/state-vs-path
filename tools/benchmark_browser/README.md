@@ -72,7 +72,7 @@ their sources, so pruning there is probably easier than on real data of the same
   benchmark that `Benchmarks.benchmarks` found, and only files directly in `static/`.
 - `__main__.py`: the command line.
 - `static/`: the page (`index.html`, `style.css`, `app.js`). The styling is the evaluation
-  browser's (which follows the corpus browser's), so the three tools look alike; the
+  browser's (which follows the live browser's), so the tools look alike; the
   benchmark-only parts are at the end of `style.css`.
 
 Tests are in `tests/benchmark_browser/`.

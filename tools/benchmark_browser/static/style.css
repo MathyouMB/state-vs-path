@@ -1,6 +1,6 @@
 /* The benchmark browser. Tokens, sidebar, header, cards and controls are the evaluation
-   browser's (tools/evaluation_browser/static/style.css), which follow the corpus browser's,
-   so the three tools look like one product. Benchmark-only parts are at the end. */
+   browser's (tools/evaluation_browser/static/style.css), which follow the live browser's,
+   so the tools look like one product. Benchmark-only parts are at the end. */
 
 :root {
   --bg: #f4f5f8;

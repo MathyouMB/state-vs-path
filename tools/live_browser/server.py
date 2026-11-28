@@ -5,9 +5,9 @@
     GET /logo.svg                                        the project logo (assets/logo.svg)
     GET /api/status                                      is the search ready (live.status)
     GET /api/matches                                     [{"dataset", "match_id"}, ...]
-    GET /api/matches/<dataset>/<match_id>                match overview (corpus browser's)
+    GET /api/matches/<dataset>/<match_id>                match overview (playback)
     GET /api/matches/<dataset>/<match_id>/tracking?period=P&start=S&count=N
-                                                         float32 chunk (corpus browser's)
+                                                         float32 chunk (playback)
     GET /api/matches/<dataset>/<match_id>/situations     possessions, in the corpus or not
     GET /api/matches/<dataset>/<match_id>/live?period=P&row=R[&k=K][&own=1]
                                                          the query there, and every distance's
@@ -27,11 +27,10 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from corpus_browser.corpus import UnknownMatchError
-
 from precedent_search.search import DEFAULT_K
 
 from .live import LiveBrowser, NotReadyError, UnknownSituationError
+from .playback import UnknownMatchError
 
 STATIC_DIR = Path(__file__).parent / "static"
 # The project logo, served from the repository rather than copied, so there is one logo.

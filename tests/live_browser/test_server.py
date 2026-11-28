@@ -5,9 +5,11 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
+import numpy as np
 import pytest
 from live_browser.__main__ import build_parser, main
 from live_browser.live import LiveBrowser
+from live_browser.playback import CHUNK_DTYPE
 from live_browser.server import make_server
 
 
@@ -68,24 +70,28 @@ def test_unknown_or_outside_paths_are_not_found(base_url: str, path: str) -> Non
     assert status == 404
 
 
-def test_lists_the_matches_as_the_corpus_browser_does(base_url: str) -> None:
+def test_lists_the_matches(base_url: str) -> None:
     status, _, body = get(base_url + "/api/matches")
 
     assert status == 200 and len(json.loads(body)) == 3
 
 
-def test_serves_a_match_overview_as_the_corpus_browser_does(base_url: str) -> None:
+def test_serves_a_match_overview(base_url: str) -> None:
     status, _, body = get(base_url + "/api/matches/metrica/Sample_Game_1")
 
     assert status == 200 and json.loads(body)["possessions"]
 
 
-def test_serves_tracking_as_the_corpus_browser_does(base_url: str) -> None:
+def test_serves_tracking_as_float32(base_url: str, ready_browser: LiveBrowser) -> None:
     url = base_url + "/api/matches/metrica/Sample_Game_1/tracking?period=1&start=0&count=10"
+    tracking = ready_browser.corpus.load("metrica", "Sample_Game_1").tracking[1]
+    slots = 1 + tracking.home_players.shape[1] + tracking.away_players.shape[1]
 
-    status, content_type, _ = get(url)
+    status, content_type, body = get(url)
+    data = np.frombuffer(body, dtype=CHUNK_DTYPE).reshape(10, slots, 2)
 
     assert (status, content_type) == (200, "application/octet-stream")
+    assert np.array_equal(data[:, 0], tracking.ball[:10, :2].astype(np.float32))
 
 
 def test_reports_that_it_is_ready(base_url: str) -> None:
@@ -127,6 +133,10 @@ def test_serves_a_precedent_situation(base_url: str) -> None:
         ("/api/matches/metrica/Sample_Game_1/live?period=7&row=5", 404),
         ("/api/matches/pff/Sample_Game_1/live?period=1&row=5", 404),
         ("/api/situations/Sample_Game_1/nope", 404),
+        ("/api/matches/metrica/Sample_Game_1/tracking?period=1&start=0", 400),
+        ("/api/matches/metrica/Sample_Game_1/tracking?period=x&start=0&count=1", 400),
+        ("/api/matches/metrica/Sample_Game_1/tracking?period=9&start=0&count=1", 404),
+        ("/api/matches/pff/Sample_Game_1", 404),
     ],
 )
 def test_bad_requests_are_errors(base_url: str, path: str, status: int) -> None:

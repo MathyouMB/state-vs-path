@@ -1,4 +1,4 @@
-"""What the browser serves: the match list, one match's overview, and slices of its tracking.
+"""Playback: the match list, one match's overview, and slices of its tracking.
 
 Matches are read from a prepared corpus (``dataset_loaders.prepared``). Everything here is
 plain data (dicts and bytes), so the HTTP layer in ``server.py`` only routes and encodes.

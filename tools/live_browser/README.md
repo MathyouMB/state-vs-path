@@ -1,7 +1,10 @@
 # live_browser
 
-The P4-c demo: watch a prepared match as if it were live, while the possession in
-progress is searched for precedents under every distance as it unfolds (D19).
+The tool for looking through the prepared corpus (`outputs/corpus/`, written by
+`stratalign prepare`), and the P4-c demo: play a match back on a pitch with its
+possessions and events, while the possession in progress is searched for precedents under
+every distance as it unfolds (D19). It replaced the corpus browser, whose playback and
+events it took over (D28).
 
 ```bash
 uv run python -m live_browser                    # http://127.0.0.1:8768/
@@ -21,14 +24,24 @@ forecasts.
 
 ## The page
 
-It looks and works like the corpus browser, with a precedents panel on the right.
-
-- **Matches** on the left, and under them the period's **possessions**: start, team,
-  how it ended and its length. Faded ones are not in the corpus (shorter than 5 s or too
-  incompletely tracked). Click one to pause at the end of its 5 s situation.
-- **The pitch** and **transport** are the corpus browser's. The dashed line is the
-  **query**: the ball's path since the possession started, up to 5 s. On the timeline
-  the same window is outlined, and possessions in the corpus are drawn stronger.
+- **Matches** on the left, grouped by dataset, with a filter box. Under them, two tabs
+  (key `E` switches; remembered in this browser):
+  - **Possessions** of the period: start, team, how it ended and its length. Faded ones
+    are not in the corpus (shorter than 5 s or too incompletely tracked). Click one to
+    pause at the end of its 5 s situation.
+  - **Events** of the period, filtered by type (shots, set pieces, turnovers, passes).
+    The one at the playhead is highlighted; click one to jump to 1 s before it.
+- **The pitch**: home in blue, away in orange, the ball in white with a 2 s trail
+  (*Ball trail*). Positions are as prepared (metres from the centre spot, y up, attacking
+  direction as recorded, so teams swap ends at half-time); playback interpolates between
+  the 25 Hz frames. Players are slots, not named players (D10). Each event is labelled on
+  the pitch for a moment (*Event labels*). The dashed line is the **query**: the ball's
+  path since the possession started, up to 5 s (*Query path*).
+- **Transport**: play/pause, speed (0.25× to 16×), period tabs, a clock (time since the
+  start of the period) and the possession at the playhead.
+- **Timeline**: the possessions as bands (home above, away below; those in the corpus
+  stronger), shots as tall ticks and set pieces as short ones, and the query window
+  outlined. Click or drag to seek.
 - **Live precedents** (right), refreshed as the playhead moves (at most every 0.14 s
   while playing):
   - the **query**: the team in possession and how much of the possession is searched.
@@ -47,24 +60,33 @@ It looks and works like the corpus browser, with a precedents panel on the right
   - `k` (5 to 40) is the number of precedents per distance.
 - Precedents never come from the match being watched, as in the evaluation.
 - **Keys**: Space play/pause, ←/→ 5 s (Shift 30 s), `,`/`.` one frame, `N`/`P`
-  next/previous possession, `[`/`]` speed, `1` `2` `3` distance, `O` outcome, `M`/`F`
-  hide or show the side panels, Esc close the preview. The address bar keeps the match,
-  period and frame, as in the corpus browser.
+  next/previous possession or event (whichever tab is showing), `E` possessions or events,
+  `[`/`]` speed, `1` `2` `3` distance, `O` outcome, `M`/`F` hide or show the side panels,
+  Esc close the preview. The address bar keeps the match, period and frame
+  (`#/pff/10505?p=2&t=1234`), so a moment can be bookmarked or shared with someone who has
+  the same corpus.
 
 ## Code
 
-- `live.py`: what is served. `LiveBrowser` reuses `corpus_browser.corpus.Corpus` for
-  playback and builds an `precedent_search.search.PrecedentSearch` in a background
+- `playback.py`: `Corpus` lists and loads prepared matches (keeping the two most recent in
+  memory, since a PFF match is about 120 MB of arrays). `match_overview` gives the
+  periods, events and possessions with frames converted to **row indices** within the
+  period. `tracking_chunk` encodes a slice of rows as float32: little-endian, shaped
+  `(rows, 1 + n_home + n_away, 2)`, the ball then the home slots then the away slots, each
+  `(x, y)`; NaN where not tracked.
+- `live.py`: what is served. `LiveBrowser` uses `playback.Corpus` for playback and builds an `precedent_search.search.PrecedentSearch` in a background
   thread (`start_indexing`); `live` answers a moment with `LiveMatch.query_at` and
   `PrecedentSearch.search` (the interface `stratalign search` uses too), `situations`
   marks which possessions are in the corpus, and `situation` gives a precedent's
   oriented tracking for the preview.
-- `server.py`: the HTTP routes (listed at the top of the file). The playback routes are
-  the corpus browser's. `/live` answers 503 until the index is ready.
+- `server.py`: the HTTP routes (listed at the top of the file). A request can only reach
+  a match that `list_prepared` found, and only files directly in `static/`. `/live`
+  answers 503 until the index is ready.
 - `__main__.py`: the command line (`--corpus`, `--datasets`, `--methods`, `--threads`,
   `--host`, `--port`, `--open`).
-- `static/`: the page (`index.html`, `style.css`, `app.js`). The stylesheet starts from
-  the corpus browser's so the tools look alike.
+- `static/`: the page (`index.html`, `style.css`, `app.js`). It fetches tracking 30 s at
+  a time and two chunks ahead of the playhead. The other tools' stylesheets follow this
+  one, so they look alike.
 
 Tests are in `tests/live_browser/`.
 
@@ -72,4 +94,4 @@ Tests are in `tests/live_browser/`.
 
 `tools/` is linted and formatted by ruff, and its tests run with the suite. It is not
 covered by mypy or the import contracts (D13). It passes
-`MYPYPATH=tools:src uv run mypy tools/live_browser tools/corpus_browser` when run by hand.
+`MYPYPATH=tools:src uv run mypy tools/live_browser` when run by hand.

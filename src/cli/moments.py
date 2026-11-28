@@ -1,6 +1,6 @@
 """The options that pick a moment of a match, shared by ``stratalign search`` and ``figure``.
 
-Times are the clock of the period (from its first frame), as in the corpus browser.
+Times are the clock of the period (from its first frame), as in the live browser.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from .prepare import DEFAULT_CORPUS_DIR
 def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
     """The options that pick a moment of a match and the corpus searched for it."""
 
-    parser.add_argument("--match", required=True, help="the match ID (as in the corpus browser)")
+    parser.add_argument("--match", required=True, help="the match ID (as in the live browser)")
     parser.add_argument(
         "--dataset", choices=list(DATASETS), help="its dataset, if the ID is ambiguous"
     )
