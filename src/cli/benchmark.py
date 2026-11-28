@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_loaders.registry import DATASETS
+from distance_similarity_functions.lower_bounds import max_threads
 from evaluation.corpus import load_corpus
 from evaluation.folders import (
     BENCHMARK_FILE,
@@ -113,6 +114,15 @@ def add_parser(commands: Any) -> None:
         ),
     )
     parser.add_argument(
+        "--threads",
+        type=int,
+        default=BenchmarkConfig.threads,
+        help=(
+            "threads for bounding each query; results are identical for any value "
+            f"(default: {BenchmarkConfig.threads}, at most {max_threads()})"
+        ),
+    )
+    parser.add_argument(
         "--seed", type=int, default=BenchmarkConfig.seed, help="augmentation and query seed"
     )
     parser.add_argument(
@@ -143,6 +153,7 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
         k=args.k,
         verify=args.verify,
         seed=args.seed,
+        threads=args.threads,
     )
 
 
@@ -206,7 +217,8 @@ def run(args: argparse.Namespace) -> int:
     write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
 
     hw = result.hardware
-    print(f"\n{config.method}, k={config.k}, {config.queries} queries, one core ({hw['cpu']})")
+    threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
+    print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({hw['cpu']})")
     print(format_results(result))
     print(f"\nSaved {', '.join(p.name for p in written)} and {BENCHMARK_FILE} to {folder}")
     return 0

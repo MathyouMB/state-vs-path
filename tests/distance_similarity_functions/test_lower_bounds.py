@@ -8,6 +8,7 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.lower_bounds import (
     SAFETY_FACTOR,
     grouped_cost_lower_bounds,
+    max_threads,
     query_envelope,
 )
 from distance_similarity_functions.multi_agent import FeatureWeights, MultiAgentDistance
@@ -168,3 +169,28 @@ def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
         assert via_terms[0] == fn(a, b)
     with pytest.raises(ValueError, match="feature columns"):
         MultiAgentDistance(teams).cost_terms(3)
+
+
+@pytest.mark.parametrize("batch", [0, 1, 5, 63, 1000])
+@pytest.mark.parametrize("threads", [2, 3, 8])
+def test_threads_give_identical_bounds(batch: int, threads: int) -> None:
+    if threads > max_threads():
+        pytest.skip(f"this machine has only {max_threads()} threads")
+    rng = np.random.default_rng(batch)
+    query = rng.normal(size=(15, 6))
+    candidates = rng.normal(size=(15, 6, batch))
+    if batch > 3:
+        candidates[4, 2, 3] = np.nan
+    one = grouped_cost_lower_bounds(query, candidates, TERMS, 3, threads=1)
+    many = grouped_cost_lower_bounds(query, candidates, TERMS, 3, threads=threads)
+    np.testing.assert_array_equal(one, many)
+    if batch > 3:
+        assert many[3] == -np.inf
+
+
+def test_bad_thread_counts_are_rejected() -> None:
+    query, candidates = np.zeros((5, 2)), np.zeros((5, 2, 3))
+    terms = [CostTerm((0,), 1.0)]
+    for threads in [0, -1, True, max_threads() + 1]:
+        with pytest.raises(ValueError, match="threads"):
+            grouped_cost_lower_bounds(query, candidates, terms, 1, threads=threads)

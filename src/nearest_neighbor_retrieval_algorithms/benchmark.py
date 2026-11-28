@@ -12,9 +12,10 @@ the evaluation does), and the following are recorded:
 - for the first ``verify`` queries, whether the result equals an exhaustive search
   (every candidate scored), which is the "no false dismissals" check at scale.
 
-Latency is one query on one core: the compiled kernels are single-threaded, and
-queries run one after another. ``hardware_info`` records the machine, as the
-program's latency-honesty rule asks (Section 9).
+Latency is one query at a time. Bounding every candidate (most of a query's time on a
+large index) runs on ``config.threads`` threads; the rest of a query is single-threaded.
+``hardware_info`` records the machine and the thread count, as the program's
+latency-honesty rule asks (Section 9).
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ import numpy as np
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
+from distance_similarity_functions.lower_bounds import check_threads
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from soccer_situation_domain.situation import Situation
 
@@ -66,6 +68,7 @@ class BenchmarkConfig:
     k: int = 20  # the primary k (D6)
     verify: int = 3  # queries also checked against an exhaustive search, per size
     seed: int = 0
+    threads: int = 1  # threads for bounding each query (results are the same for any)
 
     def __post_init__(self) -> None:
         if self.method not in METHOD_NAMES:
@@ -76,6 +79,7 @@ class BenchmarkConfig:
             raise ValueError("queries and k must be >= 1")
         if not 0 <= self.verify <= self.queries:
             raise ValueError("verify must be between 0 and queries")
+        check_threads(self.threads)
 
 
 @dataclass(frozen=True)
@@ -104,7 +108,7 @@ class BenchmarkResult:
     sizes: list[SizeResult] = field(default_factory=list)
 
 
-def hardware_info() -> dict[str, Any]:
+def hardware_info(threads: int = 1) -> dict[str, Any]:
     cpu = platform.processor() or platform.machine()
     if sys.platform == "darwin":
         with contextlib.suppress(OSError, subprocess.SubprocessError):
@@ -127,7 +131,7 @@ def hardware_info() -> dict[str, Any]:
         "python": platform.python_version(),
         "numpy": np.__version__,
         "numba": numba.__version__,
-        "threads_per_query": 1,
+        "threads_per_query": threads,
     }
 
 
@@ -151,7 +155,7 @@ def run_benchmark(
     queries = [situations[int(i)] for i in picks]
     all_teams: dict[Key, str] = dict(teams)  # grows with the augmented situations
     distance = benchmark_distance(config.method, all_teams)
-    result = BenchmarkResult(config, hardware_info())
+    result = BenchmarkResult(config, hardware_info(config.threads))
 
     for size in config.sizes:
         say(f"size {size:,}: building the index")
@@ -162,7 +166,7 @@ def run_benchmark(
                 yield situation
 
         start = time.perf_counter()
-        index = FeatureIndex.build(distance, corpus(), size=size)
+        index = FeatureIndex.build(distance, corpus(), size=size, threads=config.threads)
         build_seconds = time.perf_counter() - start
         real = min(size, len(situations))
         say(f"size {size:,}: built in {build_seconds:.1f}s; searching {len(queries)} queries")
