@@ -58,7 +58,9 @@ def corpus(datasets: dict[str, str] | None = None, per_match: int = 8) -> Evalua
     )
 
 
-SMALL = EvaluationConfig(methods=(BALL,), k=3, k_grid=(1, 3), max_neighbours=6, workers=1)
+SMALL = EvaluationConfig(
+    methods=(BALL,), classifiers=(), k=3, k_grid=(1, 3), max_neighbours=6, workers=1
+)
 
 
 # --- config --------------------------------------------------------------------------------
@@ -237,7 +239,12 @@ def test_write_result_writes_every_file(tmp_path: Path) -> None:
 
 def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) -> None:
     config = EvaluationConfig(
-        methods=(BALL,), targets=("next_action",), k=3, k_grid=(3,), max_neighbours=6
+        methods=(BALL,),
+        classifiers=(),
+        targets=("next_action",),
+        k=3,
+        k_grid=(3,),
+        max_neighbours=6,
     )
     result = evaluate(corpus(), config)
 

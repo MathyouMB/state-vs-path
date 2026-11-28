@@ -7,7 +7,8 @@
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
 retrieves the k nearest situations from *other* matches with each method, forecasts
-from their outcomes, and scores the forecasts against what happened. When SoccerTrack
+from their outcomes, and scores the forecasts against what happened. The classifier
+baselines (``--classifiers``) forecast from the situation's features directly. When SoccerTrack
 is included, the run is repeated without it (D8), into a ``without_soccertrack`` subfolder.
 
 Each evaluation goes into a new timestamped folder, so nothing is overwritten::
@@ -41,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_loaders.sources.registry import DATASETS
+from evaluation.classifiers import CLASSIFIERS
 from evaluation.corpus import EvaluationCorpus, load_corpus
 from evaluation.folders import (
     COMPLETE,
@@ -127,6 +129,13 @@ def add_parser(commands: Any) -> None:
         choices=list(METHODS),
         default=list(METHODS),
         help="retrieval methods to compare (default: all)",
+    )
+    method.add_argument(
+        "--classifiers",
+        nargs="*",
+        choices=list(CLASSIFIERS),
+        default=list(CLASSIFIERS),
+        help="non-retrieval classifier baselines to compare; give none to skip (default: all)",
     )
     method.add_argument(
         "--targets",
@@ -220,6 +229,7 @@ def resolve(args: argparse.Namespace, argv: Sequence[str]) -> argparse.Namespace
 def to_config(args: argparse.Namespace) -> EvaluationConfig:
     return EvaluationConfig(
         methods=tuple(args.methods),
+        classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
         k=args.k,
         k_grid=tuple(args.k_grid),
