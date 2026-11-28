@@ -37,9 +37,14 @@ each situation's features once, keyed by `(match_id, situation id)`. It is off b
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
 
-`banded_dtw.py`: scores one query against many candidates at once. Each distance
-has `distances_to(query, candidates)`, equal to `[d(query, c) for c in candidates]`
-exactly (same float64 arithmetic, tested for equality), but 10-50x faster: frame
-costs are computed only inside the DTW band, and the recursion runs once per band
-cell for all candidates together. `base.BatchDistanceFunction` describes the method;
-`BruteForceRetriever` uses it when a distance has it.
+`banded_dtw.py`: scores one query against many candidates at once, compiled with
+Numba. Each distance has `distances_to(query, candidates)`, equal to
+`[d(query, c) for c in candidates]` exactly (same float64 operations in the same
+order, tested for equality), but much faster than calling the distance per pair.
+`grouped_cost_dtw` computes each frame cost from per-frame features (a list of
+`CostTerm`s: RMS or Euclidean differences over feature columns, weighted) only inside
+the DTW band, and runs the recursion in the same pass, for all of a batch's candidates
+together. `ball`, `multi_agent` and `interaction` describe their frame costs as cost
+terms and call it. `base.BatchDistanceFunction` describes the method;
+`BruteForceRetriever` uses it when a distance has it. The compiled code is cached on
+disk, so only the first run on a machine compiles it (a few seconds).

@@ -27,7 +27,7 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
 
-from .banded_dtw import band_cells, banded_dtw, in_chunks
+from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 
 DEFAULT_WINDOW_FRAMES = 10  # 0.4 s at 25 Hz
 
@@ -108,7 +108,7 @@ class BallDTWDistance:
                     f"trajectories must have equal length, got {len(xq)} and {len(xc)}"
                 )
             stacked.append(xc)
-        xs = np.stack(stacked)  # (B, n, 2)
-        rows, cols = band_cells(len(xq), self.window)
-        diff = xq[rows][:, None, :] - xs[:, cols, :].transpose(1, 0, 2)  # (cells, B, 2)
-        return banded_dtw(np.linalg.norm(diff, axis=-1), len(xq), self.window)
+        xs = np.stack(stacked, axis=-1)  # (n, 2+, B)
+        # The frame cost is the Euclidean distance between the two ball positions.
+        euclidean = CostTerm(tuple(range(xq.shape[1])), 1.0, "norm")
+        return grouped_cost_dtw(xq, xs, [euclidean], self.window)
