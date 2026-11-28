@@ -78,7 +78,3 @@ per method). `workers=n` spreads it over `n` processes with identical results, a
 the distances' feature cache is on, so each situation's features are computed once
 rather than per comparison. On this machine (M4 Max, 14 workers) the run on Metrica,
 IDSSE and PFF ranked in roughly a quarter of an hour.
-
-`scripts/evaluate_retrieval.py` is the older version of the same run. On Metrica,
-`stratalign evaluate` writes byte-identical `scores.csv`, `comparisons.csv` and
-`calibration.png`, so the script is due to be deleted (D12).

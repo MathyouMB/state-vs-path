@@ -263,7 +263,8 @@ decisions at the end of the log, and move an open question into the log once it 
   - **Targets.** `stratalign evaluate` starts with the three D6 targets only. Player-based
     targets need their own decision first.
   - **Old script.** `scripts/evaluate_retrieval.py` is deleted once `stratalign evaluate`
-    reproduces its `scores.csv` and `comparisons.csv` exactly on Metrica.
+    reproduces its `scores.csv` and `comparisons.csv` exactly on Metrica. Deleted on 2026-11-28,
+    once the parity below was confirmed.
   - **Project name.** The `pyproject.toml` project is renamed from `p4a` to `stratalign2`, the
     repository's name (D11).
 - **Checked:**
