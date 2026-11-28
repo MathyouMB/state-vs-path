@@ -66,7 +66,11 @@ that could be active (optional terms added in increasing order while below the m
 `interaction` exposes it as `lower_bounds_to`. On the full corpus it prunes about 91% of
 candidates (82% with the carrier term on), against 96% for `multi_agent`: undefined
 frames make it looser. Like `lower_bounds`, it takes `threads` (identical results for any
-count); it costs about 6 us per candidate on one thread, roughly 7x the plain bound.
+count); it costs about 6 us per candidate on one thread, roughly 7x the plain bound, and
+`rows=` bounds only some candidates. `always_active_lower_bounds` is a cheaper, looser
+bound on the same distance (the always-active terms' bound, scaled by their share of the
+largest possible weight), computed by the fast kernel; an index uses it first.
+`banded_dtw.grouped_cost_dtw` also takes `threads` (identical scores for any count).
 
 `base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball`,
 `multi_agent` and `interaction`) describes a distance as `grouped_cost_dtw` over

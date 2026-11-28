@@ -43,6 +43,8 @@ from numpy.typing import NDArray
 # Candidates scored per batch. Each candidate's score is independent, so chunking changes
 # no value; it caps the memory of the stacked candidate features per call.
 CANDIDATE_CHUNK = 256
+# numba's thread count before anything lowers it: the core count, or NUMBA_NUM_THREADS.
+_MAX_THREADS = numba.get_num_threads()
 
 TermKind = Literal["rms", "norm", "rms_if_defined"]
 _KIND_CODES: dict[TermKind, int] = {"rms": 0, "norm": 1, "rms_if_defined": 2}
@@ -112,6 +114,7 @@ def grouped_cost_dtw(
     query_flags: NDArray[np.bool_] | None = None,
     candidate_flags: NDArray[np.bool_] | None = None,
     flag_weight: float = 0.0,
+    threads: int = 1,
 ) -> NDArray[np.float64]:
     """Normalised banded DTW of ``query`` (n, F) against each of B candidates.
 
@@ -120,6 +123,9 @@ def grouped_cost_dtw(
     ``CostTerm``). If flags are given (``query_flags`` (n,), ``candidate_flags`` (n, B)), a
     last term adds ``flag_weight`` to the cost where the two frames' flags differ, and
     ``flag_weight`` to the weight everywhere. Returns (B,) scores ``C / n``.
+
+    ``threads > 1`` scores contiguous slices of the candidates on that many threads, each
+    by the same kernel, so every score is identical; only the time changes.
     """
 
     if query.ndim != 2 or candidates.ndim != 3 or candidates.shape[:2] != query.shape:
@@ -148,7 +154,9 @@ def grouped_cost_dtw(
         if qf.shape != (n,) or cf.shape != (n, batch):
             raise ValueError(f"expected flags ({n},) and ({n}, {batch})")
 
-    return _grouped_cost_dtw_kernel(
+    if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
+        raise ValueError(f"threads must be a positive integer, got {threads!r}")
+    arguments = (
         np.ascontiguousarray(query, dtype=np.float64),
         np.ascontiguousarray(candidates, dtype=np.float64),
         np.array(columns, dtype=np.int64),
@@ -161,6 +169,12 @@ def grouped_cost_dtw(
         has_flags,
         window,
     )
+    if threads == 1 or batch < 2:
+        return _grouped_cost_dtw_kernel(*arguments)
+    if threads > _MAX_THREADS:
+        raise ValueError(f"threads must be at most {_MAX_THREADS} on this machine, got {threads}")
+    numba.set_num_threads(threads)
+    return _parallel_grouped_cost_dtw_kernel(*arguments, min(batch, threads))
 
 
 @numba.njit(cache=True)
@@ -244,6 +258,47 @@ def _grouped_cost_dtw_kernel(
     for b in range(batch):
         if has_nan[b]:
             result[b] = np.nan
+    return result
+
+
+@numba.njit(cache=True, parallel=True)
+def _parallel_grouped_cost_dtw_kernel(
+    query: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    query_flags: NDArray[np.bool_],
+    candidate_flags: NDArray[np.bool_],
+    flag_weight: float,
+    has_flags: bool,
+    window: int,
+    chunks: int,
+) -> NDArray[np.float64]:
+    """``_grouped_cost_dtw_kernel`` on ``chunks`` contiguous slices of the candidates, in
+    parallel. Each candidate is scored by the same code, so the result is identical."""
+
+    batch = candidates.shape[2]
+    result = np.empty(batch)
+    size = (batch + chunks - 1) // chunks
+    for c in numba.prange(chunks):
+        begin = c * size
+        end = min(batch, begin + size)
+        if begin < end:
+            result[begin:end] = _grouped_cost_dtw_kernel(
+                query,
+                candidates[:, :, begin:end],
+                columns,
+                starts,
+                weights,
+                kinds,
+                query_flags,
+                candidate_flags[:, begin:end],
+                flag_weight,
+                has_flags,
+                window,
+            )
     return result
 
 

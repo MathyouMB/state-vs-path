@@ -11,6 +11,7 @@ from distance_similarity_functions.lower_bounds import (
     max_threads,
 )
 from distance_similarity_functions.weighted_mean_bounds import (
+    always_active_lower_bounds,
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
@@ -221,3 +222,46 @@ def test_interaction_frame_features_flags_and_terms_reproduce_the_distance() -> 
         assert via_terms[0] == fn(situations[0], situations[1])
     with pytest.raises(ValueError, match="feature columns"):
         InteractionAwareDistance(teams).cost_terms(13)
+
+
+@pytest.mark.parametrize("flag_weight", [0.0, 1.5])
+@pytest.mark.parametrize("undefined", [0.0, 0.4, 1.0])
+def test_the_cheap_always_active_bound_never_exceeds_the_distance(
+    flag_weight: float, undefined: float
+) -> None:
+    query, candidates, query_flags, candidate_flags = random_case(7, undefined=undefined)
+    has_flags = flag_weight > 0
+    flags = {"query_flags": query_flags, "candidate_flags": candidate_flags} if has_flags else {}
+    cheap = always_active_lower_bounds(
+        query, candidates, TERMS, 2, flag_weight=flag_weight, has_flags=has_flags
+    )
+    exact = grouped_cost_dtw(query, candidates, TERMS, 2, flag_weight=flag_weight, **flags)
+    assert (cheap <= exact).all()
+    assert (cheap > 0).any()
+    threaded = always_active_lower_bounds(
+        query, candidates, TERMS, 2, flag_weight=flag_weight, has_flags=has_flags, threads=2
+    )
+    np.testing.assert_array_equal(cheap, threaded)
+
+
+def test_the_cheap_bound_without_always_active_terms_is_zero() -> None:
+    query, candidates, _, _ = random_case(1)
+    optional = [t for t in TERMS if t.kind == "rms_if_defined"]
+    assert (always_active_lower_bounds(query, candidates, optional, 2) == 0).all()
+
+
+def test_bounding_some_rows_gives_their_full_run_values() -> None:
+    query, candidates, query_flags, candidate_flags = random_case(5)
+    kwargs = {"query_flags": query_flags, "candidate_flags": candidate_flags, "flag_weight": 1.5}
+    full = variable_weight_lower_bounds(query, candidates, TERMS, 2, **kwargs)
+    rows = np.array([7, 0, 119, 7, 42])
+    for threads in (1, 2):
+        some = variable_weight_lower_bounds(
+            query, candidates, TERMS, 2, rows=rows, threads=threads, **kwargs
+        )
+        np.testing.assert_array_equal(some, full[rows])
+    assert variable_weight_lower_bounds(
+        query, candidates, TERMS, 2, rows=np.array([], dtype=np.int64), **kwargs
+    ).shape == (0,)
+    with pytest.raises(ValueError, match="rows"):
+        variable_weight_lower_bounds(query, candidates, TERMS, 2, rows=np.array([120]), **kwargs)

@@ -49,7 +49,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .banded_dtw import CostTerm, band_cells
-from .lower_bounds import SAFETY_FACTOR, check_threads
+from .lower_bounds import SAFETY_FACTOR, check_threads, grouped_cost_lower_bounds
 
 _KINDS = {"rms": 0, "norm": 1, "rms_if_defined": 2}
 _CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
@@ -118,6 +118,7 @@ def variable_weight_lower_bounds(
     flag_weight: float = 0.0,
     envelope: VariableWeightEnvelope | None = None,
     threads: int = 1,
+    rows: NDArray[np.int64] | None = None,
 ) -> NDArray[np.float64]:
     """(B,) lower bounds on ``grouped_cost_dtw`` called with the same arguments.
 
@@ -127,6 +128,9 @@ def variable_weight_lower_bounds(
 
     ``threads > 1`` bounds contiguous ranges of candidates on that many threads, each by
     the same code, so the result is identical (as in ``lower_bounds``).
+
+    ``rows``, if given, are the candidates (indices into the last axis) to bound; the
+    result then has one bound per row, in that order, each equal to its full-run value.
     """
 
     check_threads(threads)
@@ -174,12 +178,47 @@ def variable_weight_lower_bounds(
         float(flag_weight),
         has_flags,
     )
+    which = np.arange(batch, dtype=np.int64) if rows is None else np.asarray(rows, np.int64)
+    if which.ndim != 1 or (len(which) and (which.min() < 0 or which.max() >= batch)):
+        raise ValueError(f"rows must be candidate indices in [0, {batch})")
     if threads == 1:
-        bounds = _kernel(*arguments)
+        bounds = _kernel(*arguments, which)
     else:
         numba.set_num_threads(threads)
-        bounds = _parallel_kernel(*arguments, threads * _CHUNKS_PER_THREAD)
+        bounds = _parallel_kernel(*arguments, which, threads * _CHUNKS_PER_THREAD)
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
+    return result
+
+
+def always_active_lower_bounds(
+    query: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    terms: Sequence[CostTerm],
+    window: int,
+    flag_weight: float = 0.0,
+    has_flags: bool = False,
+    threads: int = 1,
+) -> NDArray[np.float64]:
+    """(B,) cheap lower bounds on the same distance as ``variable_weight_lower_bounds``.
+
+    Whatever subset of the optional terms is active, a frame cost is at least the
+    always-active terms' weighted sum divided by the largest possible total weight (every
+    optional term active, and the flag term): the optional terms add non-negative values
+    and the flag term a non-negative one. So the plain ``grouped_cost_lower_bounds`` over
+    the always-active terms, scaled by ``W_always / W_total``, is a lower bound. It is
+    looser than ``variable_weight_lower_bounds`` but runs on the fast kernel, so a search
+    can use it first and pay for the exact variable-weight bound only on what it keeps.
+    """
+
+    always = [t for t in terms if t.kind != "rms_if_defined"]
+    if not always:
+        return np.zeros(candidates.shape[2])
+    w_always = sum(float(t.weight) for t in always)
+    w_total = sum(float(t.weight) for t in terms) + (float(flag_weight) if has_flags else 0.0)
+    if w_always <= 0.0:
+        return np.zeros(candidates.shape[2])
+    bounds = grouped_cost_lower_bounds(query, candidates, always, window, threads=threads)
+    result: NDArray[np.float64] = bounds * (w_always / w_total) * SAFETY_FACTOR
     return result
 
 
@@ -224,10 +263,11 @@ def _kernel(
     kinds: NDArray[np.int64],
     flag_weight: float,
     has_flags: bool,
+    rows: NDArray[np.int64],
 ) -> NDArray[np.float64]:
-    """sum_j frame_bound(j) / n per candidate (see the module docstring)."""
+    """sum_j frame_bound(j) / n per candidate in ``rows`` (see the module docstring)."""
 
-    result = np.empty(candidates.shape[2])
+    result = np.empty(len(rows))
     _bounds_range(
         lower,
         upper,
@@ -242,6 +282,7 @@ def _kernel(
         kinds,
         flag_weight,
         has_flags,
+        rows,
         0,
         len(result),
         result,
@@ -264,12 +305,13 @@ def _parallel_kernel(
     kinds: NDArray[np.int64],
     flag_weight: float,
     has_flags: bool,
+    rows: NDArray[np.int64],
     chunks: int,
 ) -> NDArray[np.float64]:
-    """``_kernel`` with the candidates split into ``chunks`` contiguous ranges, bounded in
+    """``_kernel`` with ``rows`` split into ``chunks`` contiguous ranges, bounded in
     parallel (each range by the same code, so the values are identical)."""
 
-    batch = candidates.shape[2]
+    batch = len(rows)
     result = np.empty(batch)
     size = (batch + chunks - 1) // chunks
     for c in numba.prange(chunks):
@@ -290,6 +332,7 @@ def _parallel_kernel(
                 kinds,
                 flag_weight,
                 has_flags,
+                rows,
                 begin,
                 end,
                 result,
@@ -312,17 +355,19 @@ def _bounds_range(
     kinds: NDArray[np.int64],
     flag_weight: float,
     has_flags: bool,
+    rows: NDArray[np.int64],
     begin: int,
     end: int,
     result: NDArray[np.float64],
 ) -> None:
-    """Write the bounds of candidates [begin, end) into ``result[begin:end]``."""
+    """Write the bounds of candidates ``rows[begin:end]`` into ``result[begin:end]``."""
 
     n = candidates.shape[0]
     groups = weights.shape[0]
     optional_bound = np.empty(groups)
     optional_weight = np.empty(groups)
-    for b in range(begin, end):
+    for p in range(begin, end):
+        b = rows[p]
         total = 0.0
         never_prune = False
         for j in range(n):
@@ -361,4 +406,4 @@ def _bounds_range(
                 den += optional_weight[k]
             if den > 0.0:
                 total += num / den
-        result[b] = -np.inf if never_prune else total / n
+        result[p] = -np.inf if never_prune else total / n

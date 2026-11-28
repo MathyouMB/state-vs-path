@@ -18,6 +18,7 @@ from distance_similarity_functions.banded_dtw import (
     grouped_cost_dtw,
     in_chunks,
 )
+from distance_similarity_functions.lower_bounds import max_threads
 from distance_similarity_functions.multi_agent import _dtw
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
@@ -265,3 +266,27 @@ def test_grouped_cost_dtw_rejects_bad_inputs() -> None:
             query_flags=np.zeros(5, bool),
             candidate_flags=np.zeros((3, 5), bool),
         )
+
+
+@pytest.mark.parametrize("threads", [2, 3, 8])
+@pytest.mark.parametrize("batch", [1, 2, 9, 300])
+def test_grouped_cost_dtw_threads_give_identical_scores(threads: int, batch: int) -> None:
+    if threads > max_threads():
+        pytest.skip(f"this machine has only {max_threads()} threads")
+    rng = np.random.default_rng(batch)
+    n, features = 12, 6
+    q = rng.normal(size=(n, features))
+    cands = rng.normal(size=(n, features, batch))
+    cands[::3, 5, :] = NAN  # undefined where the rms_if_defined term reads it
+    q_flags, c_flags = rng.random(n) < 0.5, rng.random((n, batch)) < 0.5
+    terms = [
+        CostTerm((0, 1), 1.0),
+        CostTerm((2, 3), 0.5, "norm"),
+        CostTerm((4, 5), 1.0, "rms_if_defined"),
+    ]
+    kwargs = {"query_flags": q_flags, "candidate_flags": c_flags, "flag_weight": 0.25}
+    one = grouped_cost_dtw(q, cands, terms, 3, **kwargs)
+    many = grouped_cost_dtw(q, cands, terms, 3, threads=threads, **kwargs)
+    np.testing.assert_array_equal(one, many)
+    with pytest.raises(ValueError, match="threads"):
+        grouped_cost_dtw(q, cands, terms, 3, threads=0)

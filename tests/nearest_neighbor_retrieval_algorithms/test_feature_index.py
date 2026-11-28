@@ -211,3 +211,14 @@ def test_flags_must_match_the_distance() -> None:
     assert index.flags is None and not index.variable_weights
     with pytest.raises(ValueError, match="flags"):
         FeatureIndex(BallDTWDistance(), index.features, index.keys, flags=np.zeros((20, 5), bool))
+
+
+def test_only_a_variable_weight_distance_has_a_second_bounding_stage() -> None:
+    corpus = carrier_corpus(80)
+    teams = {(s.match_id, s.id): "Home" for s in corpus}
+    interaction = FeatureIndex.build(InteractionAwareDistance(teams, window=2), corpus)
+    _, stats = interaction.search_with_stats(corpus[0], 5, corpus[0].match_id)
+    assert 0 < stats.second_stage <= stats.candidates
+    ball = FeatureIndex.build(BallDTWDistance(), ball_corpus(80))
+    _, stats = ball.search_with_stats(ball_corpus(80)[0], 5)
+    assert stats.second_stage == 0
