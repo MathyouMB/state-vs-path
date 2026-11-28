@@ -43,6 +43,7 @@ def ball_situation(sid: str, ball: np.ndarray) -> Situation:
 
 def test_band_cells_are_the_cells_dtw_visits_in_visiting_order() -> None:
     rows, cols = band_cells(4, 1)
+
     assert list(zip(rows.tolist(), cols.tolist(), strict=True)) == [
         (0, 0),
         (0, 1),
@@ -57,10 +58,16 @@ def test_band_cells_are_the_cells_dtw_visits_in_visiting_order() -> None:
     ]
 
 
-def test_band_of_zero_is_the_diagonal_and_wide_band_is_everything() -> None:
+def test_band_of_zero_is_the_diagonal() -> None:
     rows, cols = band_cells(5, 0)
+
     assert rows.tolist() == cols.tolist() == [0, 1, 2, 3, 4]
-    assert len(band_cells(5, 10)[0]) == 25
+
+
+def test_a_wide_band_is_everything() -> None:
+    rows, _ = band_cells(5, 10)
+
+    assert len(rows) == 25
 
 
 def test_band_cells_reject_bad_arguments() -> None:
@@ -77,8 +84,10 @@ def test_banded_dtw_equals_per_pair_dtw_exactly(window: int) -> None:
     n, batch = 12, 7
     costs = rng.uniform(0, 5, size=(batch, n, n))
     rows, cols = band_cells(n, window)
-    batched = banded_dtw(costs[:, rows, cols].T.copy(), n, window)
     expected = np.array([dtw_from_cost_matrix(c, window) for c in costs])
+
+    batched = banded_dtw(costs[:, rows, cols].T.copy(), n, window)
+
     np.testing.assert_array_equal(batched, expected)
 
 
@@ -94,25 +103,33 @@ def test_ball_distances_to_equals_per_pair_exactly() -> None:
     rng = np.random.default_rng(0)
     query = ball_situation("q", rng.normal(scale=10, size=(30, 2)))
     candidates = [ball_situation(f"c{i}", rng.normal(scale=10, size=(30, 2))) for i in range(9)]
+
     for window in (0, 4, 10):
-        fn = BallDTWDistance(window=window)
         expected = [dtw_distance(query.tracking.ball, c.tracking.ball, window) for c in candidates]
-        np.testing.assert_array_equal(fn.distances_to(query, candidates), expected)
+
+        distances = BallDTWDistance(window=window).distances_to(query, candidates)
+
+        np.testing.assert_array_equal(distances, expected)
 
 
 def test_ball_distances_to_rejects_what_the_pair_distance_rejects() -> None:
     query = ball_situation("q", np.zeros((10, 2)))
     gap = np.zeros((10, 2))
     gap[3] = NAN
+
     with pytest.raises(MissingBallObservationError):
         BallDTWDistance().distances_to(query, [ball_situation("c", gap)])
+
     with pytest.raises(ValueError, match="equal length"):
         BallDTWDistance().distances_to(query, [ball_situation("c", np.zeros((11, 2)))])
 
 
 def test_ball_distances_to_no_candidates() -> None:
     query = ball_situation("q", np.zeros((10, 2)))
-    assert BallDTWDistance().distances_to(query, []).shape == (0,)
+
+    distances = BallDTWDistance().distances_to(query, [])
+
+    assert distances.shape == (0,)
 
 
 # --- chunking ---------------------------------------------------------------------------------
@@ -126,8 +143,15 @@ def test_in_chunks_concatenates_in_order() -> None:
         return np.asarray(chunk, dtype=np.float64) * 2
 
     out = in_chunks(score, list(range(10)), size=4)
+
     np.testing.assert_array_equal(out, np.arange(10) * 2.0)
     assert seen == [4, 4, 2]
+
+
+def test_in_chunks_rejects_an_empty_chunk_size() -> None:
+    def score(chunk: Sequence[int]) -> NDArray[np.float64]:
+        return np.asarray(chunk, dtype=np.float64)
+
     with pytest.raises(ValueError, match="chunk size"):
         in_chunks(score, [1], size=0)
 
@@ -140,7 +164,10 @@ def test_ball_distances_to_across_chunk_boundaries_equals_per_pair() -> None:
         for i in range(CANDIDATE_CHUNK + 37)
     ]
     expected = [dtw_distance(query.tracking.ball, c.tracking.ball) for c in candidates]
-    np.testing.assert_array_equal(BallDTWDistance().distances_to(query, candidates), expected)
+
+    distances = BallDTWDistance().distances_to(query, candidates)
+
+    np.testing.assert_array_equal(distances, expected)
 
 
 def test_banded_dtw_scores_a_candidate_with_any_nan_cost_as_nan() -> None:
@@ -149,7 +176,9 @@ def test_banded_dtw_scores_a_candidate_with_any_nan_cost_as_nan() -> None:
     rows, _ = band_cells(n, window)
     cost = rng.uniform(0, 5, size=(len(rows), 3))
     cost[len(rows) // 2, 1] = NAN
+
     scores = banded_dtw(cost, n, window)
+
     assert np.isnan(scores[1])
     assert np.isfinite(scores[[0, 2]]).all()
 
@@ -199,6 +228,11 @@ def test_grouped_cost_dtw_equals_numpy_costs_and_per_pair_dtw_exactly(window: in
         CostTerm((3, 4), 2.0, "norm"),
         CostTerm((5, 6), 1.5, "rms_if_defined"),
     ]
+    expected = [
+        dtw_from_cost_matrix(reference_costs(q, c, terms, q_flags, f, 0.25), window)
+        for c, f in zip(cands, c_flags, strict=True)
+    ]
+
     got = grouped_cost_dtw(
         q,
         np.stack(list(cands), axis=-1),
@@ -208,10 +242,7 @@ def test_grouped_cost_dtw_equals_numpy_costs_and_per_pair_dtw_exactly(window: in
         candidate_flags=c_flags.T,
         flag_weight=0.25,
     )
-    expected = [
-        dtw_from_cost_matrix(reference_costs(q, c, terms, q_flags, f, 0.25), window)
-        for c, f in zip(cands, c_flags, strict=True)
-    ]
+
     np.testing.assert_array_equal(got, expected)
 
 
@@ -219,8 +250,10 @@ def test_grouped_cost_dtw_without_flags() -> None:
     rng = np.random.default_rng(3)
     q, cands = rng.normal(size=(8, 3)), rng.normal(size=(4, 8, 3))
     terms = [CostTerm((0, 2), 1.0), CostTerm((1,), 3.0, "norm")]
-    got = grouped_cost_dtw(q, np.stack(list(cands), axis=-1), terms, 3)
     expected = [dtw_from_cost_matrix(reference_costs(q, c, terms), 3) for c in cands]
+
+    got = grouped_cost_dtw(q, np.stack(list(cands), axis=-1), terms, 3)
+
     np.testing.assert_array_equal(got, expected)
 
 
@@ -228,35 +261,45 @@ def test_grouped_cost_dtw_scores_nan_where_a_counted_term_is_nan() -> None:
     q = np.zeros((6, 2))
     cands = np.zeros((6, 2, 2))
     cands[3, 0, 1] = NAN  # candidate 1, frame 3, column 0
+
     scores = grouped_cost_dtw(q, cands, [CostTerm((0, 1), 1.0)], 2)
+
     assert scores[0] == 0.0
     assert np.isnan(scores[1])
 
 
 def test_grouped_cost_dtw_no_candidates() -> None:
     scores = grouped_cost_dtw(np.zeros((5, 2)), np.zeros((5, 2, 0)), [CostTerm((0,), 1.0)], 1)
+
     assert scores.shape == (0,)
 
 
 def test_cost_term_rejects_empty_columns_and_unknown_kinds() -> None:
     with pytest.raises(ValueError, match="at least one column"):
         CostTerm((), 1.0)
+
     with pytest.raises(ValueError, match="unknown cost term kind"):
         CostTerm((0,), 1.0, UNKNOWN_KIND)
 
 
 def test_grouped_cost_dtw_rejects_bad_inputs() -> None:
     q, cands, terms = np.zeros((5, 2)), np.zeros((5, 2, 3)), [CostTerm((0,), 1.0)]
+
     with pytest.raises(ValueError, match="candidates"):
         grouped_cost_dtw(q, np.zeros((3, 5, 2)), terms, 1)
+
     with pytest.raises(ValueError, match="at least one cost term"):
         grouped_cost_dtw(q, cands, [], 1)
+
     with pytest.raises(ValueError, match="columns must lie"):
         grouped_cost_dtw(q, cands, [CostTerm((2,), 1.0)], 1)
+
     with pytest.raises(ValueError, match="window"):
         grouped_cost_dtw(q, cands, terms, -1)
+
     with pytest.raises(ValueError, match="or neither"):
         grouped_cost_dtw(q, cands, terms, 1, query_flags=np.zeros(5, bool))
+
     with pytest.raises(ValueError, match="expected flags"):
         grouped_cost_dtw(
             q,
@@ -285,8 +328,15 @@ def test_grouped_cost_dtw_threads_give_identical_scores(threads: int, batch: int
         CostTerm((4, 5), 1.0, "rms_if_defined"),
     ]
     kwargs = {"query_flags": q_flags, "candidate_flags": c_flags, "flag_weight": 0.25}
+
     one = grouped_cost_dtw(q, cands, terms, 3, **kwargs)
     many = grouped_cost_dtw(q, cands, terms, 3, threads=threads, **kwargs)
+
     np.testing.assert_array_equal(one, many)
+
+
+def test_grouped_cost_dtw_rejects_a_bad_thread_count() -> None:
+    q, cands, terms = np.zeros((5, 2)), np.zeros((5, 2, 3)), [CostTerm((0,), 1.0)]
+
     with pytest.raises(ValueError, match="threads"):
         grouped_cost_dtw(q, cands, terms, 3, threads=0)
