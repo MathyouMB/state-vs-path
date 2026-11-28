@@ -373,7 +373,21 @@ decisions at the end of the log, and move an open question into the log once it 
   they were. They have no record: they ran the code later committed as 57beda4 (merged in
   #30), on an Apple M4 Max.
 
-### D18. The live demo (P4-c) replays recorded matches instead of streaming tracking
+### D18. The code should read without comments
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** the code in `src/` is a research artifact, and it should be clear to a human
+  reader from its names and structure alone. The conventions are in `AGENTS.md`, under
+  "Readable code". Method rationale (why a scale, a threshold or a heuristic was chosen, earlier
+  versions, diagnostic numbers) goes in `docs/methods/`, not in docstrings.
+- **How it is done:** in small PRs that change no behaviour and no performance: renames, named
+  constants, type-only changes, and moving prose into `docs/methods/`. Nothing that needs a
+  change to the `[tool.*]` sections of `pyproject.toml`.
+- **Not decided yet:** shorter package names, and ruff rules that enforce naming or docstring
+  length. Both change the configuration, so they wait for the user.
+
+### D19. The live demo (P4-c) replays recorded matches instead of streaming tracking
 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew

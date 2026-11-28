@@ -12,12 +12,12 @@ swapped and compared.
   (centroids, compactness, width/depth, defensive line) for attackers and
   defenders. Needs a `(match_id, situation_id) -> team` lookup for the team in
   possession, and situations oriented first (`pitch_orientation`) so that team
-  attacks +x. Unitless score; see the module docstring.
+  attacks +x. Unitless score; see `docs/methods/multi_agent.md`.
 - `interaction.py`: `InteractionAwareDistance`, the multi-agent features plus
   ball-carrier interactions (pressure, teammate support, closing speed) in one
   DTW. Same team lookup and orientation requirement; frames with no confident
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
-  10 m/s); `carrier_status` weight 0 by default. See the module docstring.
+  10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
 - `play2vec.py`: `Play2VecDistance`, the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -29,8 +29,8 @@ swapped and compared.
   evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
   features computed once by `precompute_features`). It has `distances_to`, so
   retrieval scores all candidates in one vectorised step. Defaults in
-  `Play2VecConfig` are untuned. Differences from the paper are listed in the
-  module docstring.
+  `Play2VecConfig` are untuned. Differences from the paper are listed in
+  `docs/methods/play2vec.md`.
 
 Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
 each situation's features once, keyed by `(match_id, situation id)`. It is off by

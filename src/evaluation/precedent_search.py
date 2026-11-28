@@ -1,25 +1,13 @@
-"""Precedent search for a moment of a match: the one interface the live browser and
-``stratalign search`` both use (P4-c).
+"""Precedent search for one moment of a match: the interface ``stratalign search`` and the
+live browser share (P4-c, D19).
 
-Watching a match, the current possession is the query. ``LiveMatch.query_at(period,
-row)`` cuts it as far as the playhead: its first ``frames`` frames, oriented so the team
-in possession attacks +x, exactly as the corpus situations are (``evaluation.corpus``).
-While the possession is younger than 5 s the query is a growing **prefix**; from 5 s on
-it is the whole 5 s situation, and the forecast stops changing (the evaluation forecasts
-what happens *after* the first 5 s; D6).
+``LiveMatch.query_at(period, row)`` is the possession in progress, from its first frame to
+``row`` (at most 5 s). ``PrecedentSearch.search(query)`` returns, under each distance, the
+nearest situations from other matches by their first as many frames, and the forecasts
+their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
 
-``PrecedentSearch`` holds the evaluation corpus and one ``FeatureIndex`` per distance.
-``search(query)`` finds, under each distance, the k situations of *other* matches whose
-first ``frames`` frames are nearest the query (``FeatureIndex.prefix``, exact), and turns
-their outcomes into a forecast for each D6 target, as the evaluation does
-(``prediction.precedent_distribution``, shrunk toward the other matches' base rate).
-
-The faked part of the demo is the input, not the search: the "live" game is a recorded
-match replayed frame by frame, standing in for streaming tracking from video (P1-a).
-
-    search = PrecedentSearch.load(Path("outputs/corpus"), ["metrica", "idsse"])
-    live = LiveMatch(match)
-    query = live.query_at(period=1, row=12_345)
+    search = PrecedentSearch.load(Path("outputs/corpus"))
+    query = LiveMatch(match).query_at(period=1, row=12_345)
     if isinstance(query, LiveQuery):
         for result in search.search(query):
             print(result.method, result.precedents[0].distance)

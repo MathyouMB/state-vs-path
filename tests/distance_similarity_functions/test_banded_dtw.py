@@ -19,7 +19,7 @@ from distance_similarity_functions.banded_dtw import (
     in_chunks,
 )
 from distance_similarity_functions.lower_bounds import max_threads
-from distance_similarity_functions.multi_agent import _dtw
+from distance_similarity_functions.multi_agent import dtw_from_cost_matrix
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -78,7 +78,7 @@ def test_banded_dtw_equals_per_pair_dtw_exactly(window: int) -> None:
     costs = rng.uniform(0, 5, size=(batch, n, n))
     rows, cols = band_cells(n, window)
     batched = banded_dtw(costs[:, rows, cols].T.copy(), n, window)
-    expected = np.array([_dtw(c, window) for c in costs])
+    expected = np.array([dtw_from_cost_matrix(c, window) for c in costs])
     np.testing.assert_array_equal(batched, expected)
 
 
@@ -209,7 +209,7 @@ def test_grouped_cost_dtw_equals_numpy_costs_and_per_pair_dtw_exactly(window: in
         flag_weight=0.25,
     )
     expected = [
-        _dtw(reference_costs(q, c, terms, q_flags, f, 0.25), window)
+        dtw_from_cost_matrix(reference_costs(q, c, terms, q_flags, f, 0.25), window)
         for c, f in zip(cands, c_flags, strict=True)
     ]
     np.testing.assert_array_equal(got, expected)
@@ -220,7 +220,7 @@ def test_grouped_cost_dtw_without_flags() -> None:
     q, cands = rng.normal(size=(8, 3)), rng.normal(size=(4, 8, 3))
     terms = [CostTerm((0, 2), 1.0), CostTerm((1,), 3.0, "norm")]
     got = grouped_cost_dtw(q, np.stack(list(cands), axis=-1), terms, 3)
-    expected = [_dtw(reference_costs(q, c, terms), 3) for c in cands]
+    expected = [dtw_from_cost_matrix(reference_costs(q, c, terms), 3) for c in cands]
     np.testing.assert_array_equal(got, expected)
 
 

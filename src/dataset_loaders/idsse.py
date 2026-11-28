@@ -96,9 +96,6 @@ class _Record:
     team: str
 
 
-# --- files ---------------------------------------------------------------------------
-
-
 def _match_files(idsse_dir: Path, match_id: str) -> tuple[Path, Path, Path] | None:
     """(match information, events, positions) for a match, or None if any is missing."""
 
@@ -135,9 +132,6 @@ def _period_starts(positions_path: Path) -> dict[int, tuple[int, datetime]]:
     if not starts:
         raise ValueError(f"{positions_path.name}: no FrameSet/Frame elements found")
     return starts
-
-
-# --- tracking ------------------------------------------------------------------------
 
 
 def _side(team: Team | None) -> str | None:
@@ -197,9 +191,6 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
         )
         frames[int(period)] = period_frames
     return _Tracking(tracking, frames)
-
-
-# --- events --------------------------------------------------------------------------
 
 
 def _translate(event: Event) -> list[_Record]:
@@ -274,9 +265,6 @@ def _convert_events(
     # Stable sort keeps SET PIECE before its pass or shot at the same frame.
     converted.sort(key=lambda e: (e.period, e.start_frame))
     return tuple(converted)
-
-
-# --- public entry point --------------------------------------------------------------
 
 
 def load_match(idsse_dir: Path, match_id: str) -> Match:

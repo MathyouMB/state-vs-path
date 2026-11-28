@@ -1,0 +1,11 @@
+# Methods
+
+The reasoning behind each method: what it measures, why its scales and thresholds were
+chosen, earlier versions and diagnostic numbers. The code says *what* happens; these notes say
+*why* (D18).
+
+- [multi_agent.md](multi_agent.md): `MultiAgentDistance`
+- [interaction.md](interaction.md): `InteractionAwareDistance`
+- [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
+- [feature_index.md](feature_index.md): `FeatureIndex`, exact pruned search
+- [precedent_search.md](precedent_search.md): `PrecedentSearch`, the live (P4-c) search

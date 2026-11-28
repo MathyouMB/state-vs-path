@@ -1,55 +1,13 @@
 """A k-nearest-neighbour index: every situation's features computed once, searched exactly.
 
-``FeatureIndex.build(distance, situations)`` computes each situation's per-frame
-features with a ``GroupedCostDistance`` (``ball``, ``multi_agent`` or ``interaction``) and stores them all
-in one float64 array, laid out the way the compiled kernels read candidates
-((frames, features, situations)). The situations themselves are not kept, so the index
-can be built from a generator far larger than memory would hold as ``Situation``s.
+``FeatureIndex.build(distance, situations)`` stores each situation's per-frame features in one
+array laid out for the compiled kernels. ``search(query, k, exclude_match=...)`` returns exactly
+what ``BruteForceRetriever`` would, but uses the distance's lower bound to skip scoring most
+situations.
 
-``search(query, k, exclude_match=...)`` is exact: it returns the same neighbours, with the
-same distances and in the same order, as ``BruteForceRetriever`` on the corpus without
-the query and the excluded match. It uses the distance's lower bound
-(``distance_similarity_functions.lower_bounds``, or ``weighted_mean_bounds``; see Flags)
-to avoid scoring most of them:
+``prefix(frames)`` is the same index over each situation's first ``frames`` frames.
 
-1. Bound every stored situation from below (one pass over the stored features). For a
-   variable-weight distance (``interaction``) this first bound is the cheap
-   ``always_active_lower_bounds``, and after step 2 the exact variable-weight bound is
-   computed only for the situations it could not rule out.
-2. Score the ``2k`` situations with the smallest bounds exactly; the k-th smallest
-   distance so far is a threshold.
-3. Score, in increasing order of bound and in batches, only the situations whose bound
-   is at most the threshold, lowering the threshold as better neighbours are found.
-
-A situation never scored has a bound above the final threshold, so its distance is
-strictly larger than the k-th neighbour's: it can neither enter the result nor change
-the order of ties (ties are broken by (match_id, id), as in brute force). Distances are
-computed by the same kernel, on the same features, as the distance's ``distances_to``,
-so they are identical, not just close.
-
-Memory: n x F x 8 bytes per situation (for 125 frames, 2 KB for ``ball`` and 13 KB for
-``multi_agent``; 13 GB for a million ``multi_agent`` situations).
-
-Flags: for a ``FlaggedGroupedCostDistance`` (``interaction``), each situation's per-frame
-flags (is a ball carrier assigned) are stored too, (n, N) booleans, and passed to the
-distance and bound kernels. A distance whose cost terms switch on and off
-(``"rms_if_defined"``) or that has flags is bounded by
-``weighted_mean_bounds.variable_weight_lower_bounds``; the others by
-``lower_bounds.grouped_cost_lower_bounds``. NaN in an ``"rms_if_defined"`` column is a
-legitimate "undefined" value there, as in the distance itself.
-
-Prefixes: ``prefix(frames)`` is the same index over each stored situation's first
-``frames`` frames (a view of the stored features, not a copy), for searching with a query
-that is only that long so far: a possession still unfolding (P4-c). It is exact for the
-distances here because their per-frame features are causal (each frame's features depend
-only on that frame and earlier ones: fixed scales, a backward velocity lag), so the first
-``frames`` rows of a stored situation's features are the features of its first
-``frames`` frames.
-
-Threads: step 1, bounding every stored situation, is most of a query's time on a large
-index; ``threads`` > 1 runs it on that many threads (``lower_bounds``), with identical
-results. Steps 2-3 stay on one thread. The default, 1, suits callers that already run
-in parallel processes.
+Why the pruning is exact, memory use, flags and threads: ``docs/methods/feature_index.md``.
 """
 
 from __future__ import annotations
@@ -223,8 +181,8 @@ class FeatureIndex:
     def prefix(self, frames: int) -> FeatureIndex:
         """This index cut to each stored situation's first ``frames`` frames.
 
-        Searching it with a ``frames``-long query is exact (see Prefixes above). The
-        stored features are shared, not copied, and each length is made once.
+        Searching it with a ``frames``-long query is exact (``docs/methods/feature_index.md``).
+        The stored features are shared, not copied, and each length is made once.
         """
 
         if isinstance(frames, bool) or not isinstance(frames, int):

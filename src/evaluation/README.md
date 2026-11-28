@@ -25,7 +25,7 @@ A whole run is built from these, one module per step:
   builds it from matches. `load_corpus` builds it from the prepared corpus
   (`stratalign prepare`). `without_dataset` drops one dataset's matches.
 - `precedent_search.py`: precedent search for one moment of a match, the interface shared
-  by `stratalign search` and the live browser (`tools/live_browser`, P4-c, D18).
+  by `stratalign search` and the live browser (`tools/live_browser`, P4-c, D19).
   `LiveMatch(match).query_at(period, row)` cuts the possession in progress from its first
   frame to `row` (at most 5 s), oriented like the corpus situations, or says why there is
   nothing to search (no possession, under 1 s of it, ball not tracked).

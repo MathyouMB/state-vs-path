@@ -1,68 +1,10 @@
-"""Multi-agent DTW distance: ball trajectory + team shape under one temporal alignment.
+"""Multi-agent DTW distance: ball trajectory and team shape under one temporal alignment.
 
-Input requirements
-------------------
-Canonical attacking direction (required, not checked): every situation must
-already be normalised with ``pitch_orientation.normalize_window`` so that the
-team in possession attacks toward +x, in centre-origin metres. Goalkeepers,
-the defensive line and all positional features are defined relative to that
-direction; raw (unoriented) coordinates give wrong goalkeepers and misleading
-distances without raising an error, because ``Situation`` does not record
-whether it has been oriented.
+Situations must already be oriented so the team in possession attacks +x (not checked), and
+the possessing team is given per situation through ``possessing_teams``. Missing ball or player
+observations raise; nothing is interpolated.
 
-Possession: ``Situation`` does not record which team has the ball, so the
-possessing team ("Home" or "Away") is supplied per situation through
-``possessing_teams``, keyed by ``(match_id, situation_id)``. That team attacks;
-the other defends. Home/away labels are never used to decide roles.
-
-Per-frame features (all in metres, in the canonical frame)
-------------------------------------------------------------
-Goalkeepers: per team, the player with the most extreme mean x over the
-situation toward its own goal (attackers: lowest x; defenders: highest x).
-Every other observed player counts as outfield. Every feature is computed from
-a team's set of positions, so player order and slot identity don't matter.
-
-    ball_x, ball_y              ball position
-    att_centroid_x/y            mean position of attacking outfield players
-    def_centroid_x/y            mean position of defending outfield players
-    att/def_compactness         mean distance of outfield players from their centroid
-    att/def_width               outfield y-range (max y - min y)
-    att/def_depth               outfield x-range (max x - min x)
-    def_deepest_outfield_x      x of the defending outfield player nearest the
-                                defenders' goal (+x): a simple proxy for how
-                                high the back line sits (smaller x = higher).
-                                Not the offside line, which is set by the
-                                second-last defender counting the goalkeeper
-                                and is also bounded by the ball and halfway line.
-
-Normalisation
--------------
-Fixed min-max scales taken from pitch geometry, not fitted to data: x-like
-features ÷ 105 m (pitch length), y-like features ÷ 68 m (pitch width), and
-compactness ÷ 62.6 m (half the pitch diagonal, its geometric upper bound).
-Each feature then spans roughly [-0.5, 0.5] or [0, 1].
-
-Distance
---------
-The features fall into groups (ball, centroids, compactness, extent = width and
-depth, defensive line). For frames i of a and j of b, a group's cost is the RMS
-difference of its normalised features. The frame cost is the weighted mean of
-the group costs:
-
-    cost(i, j) = sum_g w_g * rms_g(i, j) / sum_g w_g
-
-DTW runs once over this combined cost (one shared alignment for every group),
-with the same Sakoe-Chiba band as BallDTWDistance (default 10 frames). The
-score is C / n, the mean normalised cost per frame (unitless, 0 = identical).
-
-Minimum tracking completeness (otherwise an error is raised; nothing is interpolated)
--------------------------------------------------------------------------------------
-- The ball is observed in every frame.
-- Each player slot is observed in every frame of the situation or in none of
-  them (a slot seen in only some frames is rejected, e.g. mid-window dropout).
-- Each team has at least MIN_PLAYERS_PER_TEAM fully observed players, i.e. a
-  goalkeeper plus at least MIN_PLAYERS_PER_TEAM - 1 outfield players (the Laws
-  of the Game minimum).
+Features, scales and completeness rules: ``docs/methods/multi_agent.md``.
 """
 
 from __future__ import annotations
@@ -130,10 +72,7 @@ class FeatureWeights:
             raise ValueError(f"weights must be finite, >= 0 and not all zero: {self}")
 
 
-# --- representation ---------------------------------------------------------------------
-
-
-def _observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
+def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
     """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
 
     xy = np.asarray(players, dtype=np.float64)[..., :2]
@@ -181,8 +120,8 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
             f"{int(np.isnan(ball).any(axis=1).sum())} frame(s) have missing ball positions"
         )
 
-    home = _observed_players(tracking.home_players, HOME)
-    away = _observed_players(tracking.away_players, AWAY)
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     att = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
     defs = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
@@ -212,9 +151,6 @@ def normalize_features(features: NDArray[np.float64]) -> NDArray[np.float64]:
     return normalized
 
 
-# --- distance -------------------------------------------------------------------------------
-
-
 def _frame_costs(
     a: NDArray[np.float64], b: NDArray[np.float64], weights: FeatureWeights
 ) -> NDArray[np.float64]:
@@ -234,7 +170,9 @@ def _frame_costs(
     return total / weight_sum
 
 
-def _dtw(cost: NDArray[np.float64], window: int) -> float:
+def dtw_from_cost_matrix(cost: NDArray[np.float64], window: int) -> float:
+    """Banded DTW over a precomputed (n, n) frame-cost matrix: total cost divided by n."""
+
     n = len(cost)
     acc = np.full((n + 1, n + 1), np.inf)
     acc[0, 0] = 0.0
@@ -246,7 +184,7 @@ def _dtw(cost: NDArray[np.float64], window: int) -> float:
 
 @dataclass(frozen=True)
 class MultiAgentDistance:
-    """DistanceFunction: DTW over ball + team-shape features (see module docstring).
+    """DistanceFunction: DTW over ball + team-shape features (docs/methods/multi_agent.md).
 
     Situations must be in canonical attacking-direction coordinates.
     ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to the team in
@@ -287,7 +225,7 @@ class MultiAgentDistance:
         fa, fb = self.features(a), self.features(b)
         if len(fa) != len(fb):
             raise ValueError(f"situations must have equal length, got {len(fa)} and {len(fb)}")
-        return _dtw(_frame_costs(fa, fb, self.weights), self.window)
+        return dtw_from_cost_matrix(_frame_costs(fa, fb, self.weights), self.window)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]

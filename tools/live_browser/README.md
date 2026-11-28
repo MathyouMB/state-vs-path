@@ -1,7 +1,7 @@
 # live_browser
 
 The P4-c demo: watch a prepared match as if it were live, while the possession in
-progress is searched for precedents under every distance as it unfolds (D18).
+progress is searched for precedents under every distance as it unfolds (D19).
 
 ```bash
 uv run python -m live_browser                    # http://127.0.0.1:8768/

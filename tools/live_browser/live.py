@@ -122,6 +122,12 @@ class LiveBrowser:
             "default_k": DEFAULT_K,
         }
 
+    @property
+    def search(self) -> PrecedentSearch | None:
+        """The search, once the corpus is indexed."""
+
+        return self._search
+
     def _ready(self) -> PrecedentSearch:
         if self._search is None:
             raise NotReadyError(self._error or f"still indexing the corpus ({self._message})")

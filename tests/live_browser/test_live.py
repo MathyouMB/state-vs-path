@@ -48,8 +48,8 @@ def test_live_answers_as_the_shared_search_does(ready_browser: LiveBrowser) -> N
     assert isinstance(query, LiveQuery)
     assert answer["query"]["searchable"] and answer["query"]["frames"] == 80
     assert len(answer["query_ball"]) == 80
-    assert ready_browser._search is not None
-    expected = [result_dict(r) for r in ready_browser._search.search(query, k=5)]
+    assert ready_browser.search is not None
+    expected = [result_dict(r) for r in ready_browser.search.search(query, k=5)]
     strip = [{k: v for k, v in r.items() if k != "ms"} for r in expected]
     assert [{k: v for k, v in r.items() if k != "ms"} for r in answer["results"]] == strip
     for result in answer["results"]:

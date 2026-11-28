@@ -100,9 +100,6 @@ class SituationExtraction:
     rejections: Counter[str] = field(default_factory=Counter)
 
 
-# --- tracking slices -------------------------------------------------------------
-
-
 def slice_tracking(seq: TrackingSequence, start: int, stop: int) -> TrackingSequence:
     """Rows [start, stop) of a tracking sequence (views, no copy)."""
 
@@ -112,9 +109,6 @@ def slice_tracking(seq: TrackingSequence, start: int, stop: int) -> TrackingSequ
         home_players=seq.home_players[start:stop],
         away_players=seq.away_players[start:stop],
     )
-
-
-# --- segmentation ----------------------------------------------------------------
 
 
 @dataclass
@@ -224,9 +218,6 @@ def segment_possessions(match: Match) -> list[PossessionSegment]:
                 )
             )
     return segments
-
-
-# --- situation extraction ----------------------------------------------------------
 
 
 def _longest_run(mask: np.ndarray) -> int:

@@ -1,92 +1,10 @@
-"""Interaction-aware DTW distance: MultiAgentDistance features + local ball-carrier interactions.
+"""Interaction-aware DTW distance: the multi-agent features plus local ball-carrier interactions.
 
-Inputs are the same as ``MultiAgentDistance``: situations already normalised to the
-canonical attacking direction (possessing team attacks +x) and an external
-``possessing_teams`` lookup ``(match_id, situation_id) -> "Home" | "Away"``. The
-same tracking-completeness rules apply (they are enforced by
-``team_shape_features``). Only frames inside the situation's own window are used.
+Per frame it measures pressure on the ball carrier, teammate support and the nearest opponent's
+closing speed, scales each by a local physical range, and runs one DTW over these and the
+``MultiAgentDistance`` features. Frames with no confident carrier are masked, never zero-filled.
 
-Ball carrier (provisional heuristic)
-------------------------------------
-In each frame the carrier is the possessing-team player (goalkeeper included)
-nearest the ball, *if* that player is within ``max_carrier_distance`` metres
-(default 2.0 m). Otherwise the frame is **unassigned**: no one is confidently
-on the ball (typically a pass or a loose ball). Unassigned frames get no
-interaction values (NaN); nothing is filled in.
-
-Interaction features per frame (raw units; NaN where undefined)
----------------------------------------------------------------
-    pressure          m    distance from carrier to nearest opponent (any
-                           opponent, goalkeeper included)
-    support_nearest   m    distance from carrier to nearest teammate
-    support_mean3     m    mean distance from carrier to its 3 nearest teammates
-    closing_speed     m/s  rate at which the nearest opponent (at frame t)
-                           closes on the carrier (at frame t):
-                               -(d_t - d_{t-k}) / (time_t - time_{t-k})
-                           where d is the distance between those *same two
-                           players* at each time and k = velocity_lag_frames
-                           (default 5 = 0.2 s at 25 Hz). Positive = approaching,
-                           negative = retreating. Backward difference only
-                           (causal); undefined for the first k frames.
-
-All four are distances between players, so they don't depend on player order
-or on pitch orientation.
-
-Normalisation: local, physically motivated scales (``InteractionScales``)
-------------------------------------------------------------------------
-Each feature is divided by the range over which it is meaningful for the
-ball carrier's local situation, not by the size of the pitch:
-
-    pressure          ÷ 10 m    an opponent more than ~10 m away is not
-                                pressing the carrier; ~2 s for a defender
-                                at ~5 m/s to close.
-    support_nearest,  ÷ 20 m    the range of a short, controlled pass;
-    support_mean3               teammates beyond that are not immediate
-                                support. One shared scale keeps the support
-                                group's RMS meaningful in metres.
-    closing_speed     ÷ 10 m/s  about one player's top sprint speed.
-
-A first version used pitch-wide scales (125 m pitch diagonal and 20 m/s), which
-measured these local quantities on a whole-pitch scale. A typical frame-pair
-difference then came to about 0.03 for pressure and support, roughly 10x
-smaller than ball (0.31) or centroids (0.18). With the local scales they
-land at a similar size: pressure about 0.39, support about 0.22, closing
-speed about 0.20 (medians over random frame pairs in the Metrica sample
-games). That is a check on magnitudes; the scales were not fitted to the
-data or chosen to produce particular neighbours.
-
-Distance
---------
-Frame cost is a weighted mean of per-group RMS differences, as in
-multi_agent, over these groups:
-
-    multi-agent:  ball, centroids, compactness, extent, defensive_line
-    interaction:  pressure, support, closing_speed, carrier_status
-
-Carrier availability acts as a **validity mask**. A group whose value is
-undefined in either frame (unassigned frame, or the first k frames for closing
-speed) is dropped from that frame pair's mean, and the remaining weights are
-renormalised; nothing is set to zero:
-
-    cost(i, j) = sum_g w_g m_g(i,j) rms_g(i,j) / sum_g w_g m_g(i,j)
-
-where m_g(i,j) = 1 if group g is defined in both frames. The multi-agent
-groups are always defined, so the denominator is never zero.
-
-``carrier_status`` (1 for assigned frames, 0 otherwise; cost 1 when exactly
-one of the two frames has a carrier) is an optional extra group with default
-weight 0. The diagnostics showed that at weight 1 it outweighed every graded
-interaction feature: it rewarded matching *when* a carrier exists rather than
-*what* the carrier faces. It is kept for ablation.
-One DTW alignment runs over this combined cost (Sakoe-Chiba band, default
-10 frames, same as BallDTWDistance). Score = C / n, unitless.
-
-A situation with no assigned frames is still comparable: its interaction
-groups simply never contribute. (In the Metrica sample games every valid
-situation has assigned frames at 2 m.)
-
-Default weights: every group 1.0 except carrier_status 0.0. These are
-provisional and untuned.
+Definitions, scales and the reasoning behind them: ``docs/methods/interaction.md``.
 """
 
 from __future__ import annotations
@@ -103,13 +21,13 @@ from distance_similarity_functions.multi_agent import (
     FEATURES,
     HOME,
     FeatureWeights,
-    _dtw,
-    _observed_players,
+    dtw_from_cost_matrix,
     normalize_features,
+    observed_players,
     team_shape_features,
 )
 from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 from .weighted_mean_bounds import (
@@ -119,7 +37,7 @@ from .weighted_mean_bounds import (
 )
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
-DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
+DEFAULT_VELOCITY_LAG_FRAMES = round(0.2 / FRAME_SECONDS)
 SUPPORT_TEAMMATES = 3
 
 
@@ -131,11 +49,15 @@ INTERACTION_FEATURES: dict[str, str] = {
     "closing_speed": "closing_speed",
 }
 INTERACTION_FEATURE_NAMES = tuple(INTERACTION_FEATURES)
+PRESSURE = INTERACTION_FEATURE_NAMES.index("pressure")
+SUPPORT_NEAREST = INTERACTION_FEATURE_NAMES.index("support_nearest")
+SUPPORT_MEAN3 = INTERACTION_FEATURE_NAMES.index("support_mean3")
+CLOSING_SPEED = INTERACTION_FEATURE_NAMES.index("closing_speed")
 
 
 @dataclass(frozen=True)
 class InteractionScales:
-    """Normalisation divisors (see module docstring for the reasoning)."""
+    """Normalisation divisors (reasoning in docs/methods/interaction.md)."""
 
     pressure_m: float = 10.0
     support_m: float = 20.0
@@ -159,7 +81,7 @@ class InteractionWeights:
     pressure: float = 1.0
     support: float = 1.0
     closing_speed: float = 1.0
-    carrier_status: float = 0.0  # optional; see module docstring
+    carrier_status: float = 0.0  # off by default, kept for ablation
 
     def __post_init__(self) -> None:
         values = [getattr(self, f.name) for f in fields(self)]
@@ -180,16 +102,13 @@ class InteractionFeatures:
         return self.carrier >= 0
 
 
-# --- feature extraction --------------------------------------------------------------------
-
-
 def interaction_features(
     tracking: TrackingSequence,
     possessing_team: str,
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M,
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES,
 ) -> InteractionFeatures:
-    """Per-frame interaction features (see module docstring). Raises like team_shape_features."""
+    """Per-frame interaction features (docs/methods/interaction.md). Raises like team_shape_features."""
 
     if not (np.isfinite(max_carrier_distance) and max_carrier_distance > 0):
         raise ValueError(f"max_carrier_distance must be > 0, got {max_carrier_distance!r}")
@@ -199,40 +118,43 @@ def interaction_features(
         raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
     team_shape_features(tracking, possessing_team)  # shared validation (ball, completeness)
 
-    home = _observed_players(tracking.home_players, HOME)
-    away = _observed_players(tracking.away_players, AWAY)
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
-    n = len(ball)
+    n_frames = len(ball)
 
-    to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
-    nearest = to_ball.argmin(axis=1)
-    carrier_distance = to_ball[np.arange(n), nearest]
-    carrier = np.where(carrier_distance <= max_carrier_distance, nearest, -1)
+    attacker_to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
+    nearest_attacker = attacker_to_ball.argmin(axis=1)
+    carrier_distance = attacker_to_ball[np.arange(n_frames), nearest_attacker]
+    carrier = np.where(carrier_distance <= max_carrier_distance, nearest_attacker, -1)
 
-    values = np.full((n, len(INTERACTION_FEATURE_NAMES)), np.nan)
-    for t in np.flatnonzero(carrier >= 0):
-        c = carrier[t]
-        here = attackers[t, c]
-        opp = np.linalg.norm(defenders[t] - here, axis=-1)
-        mates = np.sort(np.linalg.norm(np.delete(attackers[t], c, axis=0) - here, axis=-1))
-        nearest_opp = int(opp.argmin())
-        values[t, 0] = opp[nearest_opp]
-        values[t, 1] = mates[0]
-        values[t, 2] = mates[:SUPPORT_TEAMMATES].mean()
+    values = np.full((n_frames, len(INTERACTION_FEATURE_NAMES)), np.nan)
+    for frame in np.flatnonzero(carrier >= 0):
+        carrier_index = carrier[frame]
+        carrier_position = attackers[frame, carrier_index]
+        opponent_distances = np.linalg.norm(defenders[frame] - carrier_position, axis=-1)
+        teammates = np.delete(attackers[frame], carrier_index, axis=0)
+        teammate_distances = np.sort(np.linalg.norm(teammates - carrier_position, axis=-1))
+        nearest_opponent = int(opponent_distances.argmin())
+        values[frame, PRESSURE] = opponent_distances[nearest_opponent]
+        values[frame, SUPPORT_NEAREST] = teammate_distances[0]
+        values[frame, SUPPORT_MEAN3] = teammate_distances[:SUPPORT_TEAMMATES].mean()
 
-        s = t - velocity_lag_frames
-        if s >= 0:
-            dt = times[t] - times[s]
-            if not dt > 0:
-                raise ValueError(f"timestamps must increase, got {times[s]} then {times[t]}")
-            before = np.linalg.norm(defenders[s, nearest_opp] - attackers[s, c])
-            values[t, 3] = -(opp[nearest_opp] - before) / dt
+        lagged_frame = frame - velocity_lag_frames
+        if lagged_frame >= 0:
+            elapsed = times[frame] - times[lagged_frame]
+            if not elapsed > 0:
+                raise ValueError(
+                    f"timestamps must increase, got {times[lagged_frame]} then {times[frame]}"
+                )
+            distance_before = np.linalg.norm(
+                defenders[lagged_frame, nearest_opponent] - attackers[lagged_frame, carrier_index]
+            )
+            distance_now = opponent_distances[nearest_opponent]
+            values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
-
-
-# --- distance -------------------------------------------------------------------------------
 
 
 def _group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
@@ -319,7 +241,7 @@ class InteractionAwareDistance:
         )
 
     def frame_costs(self, a: _Representation, b: _Representation) -> NDArray[np.float64]:
-        """(n, n) combined per-frame-pair cost (see module docstring)."""
+        """(n, n) combined per-frame-pair cost (docs/methods/interaction.md)."""
 
         total = np.zeros((len(a.shape), len(b.shape)))
         weight = np.zeros_like(total)
@@ -346,7 +268,7 @@ class InteractionAwareDistance:
             raise ValueError(
                 f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
             )
-        return _dtw(self.frame_costs(ra, rb), self.window)
+        return dtw_from_cost_matrix(self.frame_costs(ra, rb), self.window)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
