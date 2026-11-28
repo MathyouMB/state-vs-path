@@ -49,8 +49,8 @@ import numpy as np
 from soccer_situation_domain.match import EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from ._cache import freeze
-from .registry import DATASETS
+from .sources.match_cache import freeze
+from .sources.registry import DATASETS
 
 SCHEMA_VERSION = 1
 MATCH_FILE = "match.json"

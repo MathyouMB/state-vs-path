@@ -395,7 +395,7 @@ def test_invalid_weights_rejected() -> None:
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_real_situations_have_finite_distances() -> None:
-    from dataset_loaders.metrica import load_match
+    from dataset_loaders.sources.metrica import load_match
     from pitch_orientation.attacking_direction import infer_attacking_directions
     from segmentation.possessions import extract_situations, segment_possessions
 

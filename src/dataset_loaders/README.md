@@ -10,6 +10,8 @@ Every loader returns a `soccer_situation_domain.match.Match`: per-period
 loader translates its provider's events into that vocabulary. Events keep only
 what the pipeline uses: team, type, period and start/end frame.
 
+`sources/` holds one parser per dataset, the registry of the four, and their cache:
+
 - `metrica.py`: Metrica sample games 1 and 2 (CSV) → `Match`.
   - Metrica's nine event types are the shared `EventType` vocabulary, so events
     map one to one; an unknown type is a load error.
@@ -54,13 +56,15 @@ what the pipeline uses: team, type, period and start/end frame.
 - `registry.py`: `DATASETS`, the four corpus datasets by name. Each knows its
   folder under `data/raw` and has `list_matches(raw_root)` and
   `load_match(raw_root, match_id)`, so every dataset is loaded the same way.
-- `prepared.py`: the prepared corpus. `write_match` and `read_match` save and load a
+- `match_cache.py`: the shared in-memory match cache, keyed on each source file's
+  path, size and modification time.
+
+`prepared.py`: the prepared corpus, which is what everything above this package reads.
+`write_match` and `read_match` save and load a
   `Match` as `<corpus>/<dataset>/<match_id>/match.json` (readable metadata and
   events) plus `tracking.npz` (the arrays, exactly as loaded). `prepare_corpus`
   writes every match of the chosen datasets, skipping ones already prepared, and
   `list_prepared` finds them again. `stratalign prepare` runs it.
-- `_cache.py`: the shared in-memory match cache, keyed on each source file's
-  path, size and modification time.
 
 To see a loader's matches end to end, prepare them and draw a moment with
 `stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).

@@ -3,11 +3,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.metrica import load_match, to_metres
+from dataset_loaders.sources.metrica import load_match, to_metres
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 NAN = float("nan")
-REAL_GAME = Path(__file__).resolve().parents[2] / "data/raw/metrica/data/Sample_Game_1"
+REAL_GAME = Path(__file__).resolve().parents[3] / "data/raw/metrica/data/Sample_Game_1"
 
 
 # --- synthetic game builder ------------------------------------------------------

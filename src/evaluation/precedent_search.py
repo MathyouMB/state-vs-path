@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 
 from dataset_loaders.prepared import list_prepared
-from dataset_loaders.registry import DATASETS
+from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import max_threads

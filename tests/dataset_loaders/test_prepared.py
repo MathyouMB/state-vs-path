@@ -15,7 +15,7 @@ from dataset_loaders.prepared import (
     read_match,
     write_match,
 )
-from dataset_loaders.registry import DATASETS, Dataset
+from dataset_loaders.sources.registry import DATASETS, Dataset
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import TrackingSequence
 

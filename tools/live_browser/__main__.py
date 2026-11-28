@@ -11,7 +11,7 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
-from dataset_loaders.registry import DATASETS
+from dataset_loaders.sources.registry import DATASETS
 from evaluation.precedent_search import SEARCH_METHODS
 
 from .live import LiveBrowser

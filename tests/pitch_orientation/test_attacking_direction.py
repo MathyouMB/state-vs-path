@@ -291,7 +291,7 @@ def test_missing_direction_is_an_error() -> None:
     ],
 )
 def test_real_directions_match_goalkeepers(game: str, expected: dict[tuple[int, str], int]) -> None:
-    from dataset_loaders.metrica import load_match
+    from dataset_loaders.sources.metrica import load_match
 
     match = load_match(REAL_GAMES / game)
 

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_loaders.prepared import PreparedMatch, list_prepared
-from dataset_loaders.registry import DATASETS
+from dataset_loaders.sources.registry import DATASETS
 from evaluation.precedent_search import (
     DEFAULT_K,
     SEARCH_METHODS,

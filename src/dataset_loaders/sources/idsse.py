@@ -65,7 +65,7 @@ from numpy.typing import NDArray
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from ._cache import MatchCache
+from .match_cache import MatchCache
 
 _SECTIONS = {"firstHalf": 1, "secondHalf": 2}
 _FRAMESET_HEAD = re.compile(

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from dataset_loaders.soccertrack import (
+from dataset_loaders.sources.soccertrack import (
     _OBJECT,
     FRAME_RATE_HZ,
     _read_ball,
@@ -22,7 +22,7 @@ from pitch_orientation.attacking_direction import infer_attacking_directions, no
 from segmentation.outcomes import label_window
 from segmentation.possessions import extract_situations, segment_possessions
 
-ST_DIR = Path(__file__).resolve().parents[2] / "data/raw/soccertrack-v2"
+ST_DIR = Path(__file__).resolve().parents[3] / "data/raw/soccertrack-v2"
 MATCH = "117092"
 real_data = pytest.mark.skipif(not ST_DIR.is_dir(), reason="SoccerTrack v2 raw data not downloaded")
 

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from dataset_loaders.prepared import write_match
-from dataset_loaders.registry import DATASETS, METRICA_GAMES
+from dataset_loaders.sources.registry import DATASETS, METRICA_GAMES
 from evaluation.corpus import ENDED_INSIDE_WINDOW, build_corpus, load_corpus
 from evaluation.protocol import key_of
 from evaluation.targets import targets

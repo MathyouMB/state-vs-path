@@ -62,7 +62,7 @@ from numpy.typing import NDArray
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from ._cache import MatchCache
+from .match_cache import MatchCache
 
 MAX_PERIOD = 4  # 1-2 halves, 3-4 extra time; a shoot-out (5) is dropped
 MAX_GAP_SOURCE_FRAMES = 1.5  # neighbours further apart than this are a tracking gap

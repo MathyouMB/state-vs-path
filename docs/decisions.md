@@ -69,7 +69,7 @@ decisions at the end of the log, and move an open question into the log once it 
   there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
   image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
   retrieval input.
-- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read v2). The
+- **Loader:** `dataset_loaders/sources/soccertrack.py`, our own parser (kloppy cannot read v2). The
   multi-gigabyte GSR files are read with a byte-level scan, not a full JSON parse. SoccerTrack's
   y axis points toward the main camera, the mirror image of the other datasets, so the loader
   negates y for players and ball (checked against image positions in the raw files).
@@ -107,7 +107,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Method (PFF):** linear interpolation onto a 25 Hz grid on PFF's video clock (output frame `k`
   is at `k / 25` s), after dropping PFF's intentionally duplicated frames. A position is missing
   if either neighbouring source frame lacks it, or if they are more than 1.5 source frames apart.
-  Details are in `src/dataset_loaders/pff.py`.
+  Details are in `src/dataset_loaders/sources/pff.py`.
 - **Why:** one frame rate means a 5 s situation is always 125 frames, and DTW windows, velocity
   lags and segmentation thresholds mean the same thing in every dataset.
 - **Consequences:** loaders resample; nothing downstream needs to know a dataset's native rate.
