@@ -183,7 +183,7 @@ sequenceDiagram
             Methods->>Protocol: cross_match_rankings, or per_fold_rankings for play2vec
             loop every query, other matches only
                 Protocol->>Retriever: search(query, corpus, distance, k)
-                Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels)
+                Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels; the query and its mirror image, D29)
                 Retriever-->>Protocol: k nearest
             end
             Protocol-->>Run: Rankings
@@ -233,7 +233,7 @@ sequenceDiagram
     end
     CLI->>Search: search(query, k)
     loop every method
-        Search->>Index: prefix(query.frames).search_with_stats(query, k, own match excluded)
+        Search->>Index: prefix(query.frames).search_with_stats(query, k, own match excluded), query and mirror image (D29)
         Index-->>Search: nearest situations
         Search->>Forecast: precedent_distribution(labels, base rate)
     end

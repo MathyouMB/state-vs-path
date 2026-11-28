@@ -1,7 +1,10 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.play2vec.model import (
     Play2VecConfig,
     Play2VecDistance,
@@ -305,6 +308,56 @@ def test_vectors_are_cached_per_situation() -> None:
     second = distance.vector(situations[0])
 
     assert second is first
+
+
+def with_mirror_copy(
+    situations: list[Situation], teams: dict[tuple[str, str], str]
+) -> tuple[Situation, Situation]:
+    original = situations[0]
+    copy = replace(mirrored_situation(original), id="mirror", match_id="B")
+    teams[(copy.match_id, copy.id)] = "Home"
+    return original, copy
+
+
+@pytest.mark.parametrize("invariant", [True, False])
+def test_a_mirrored_copy_is_at_distance_zero_only_when_mirror_invariant(invariant: bool) -> None:
+    situations, teams = corpus()
+    original, copy = with_mirror_copy(situations, teams)
+    model = fit_play2vec_distance(situations, teams, SMALL).model
+    distance = Play2VecDistance(model, teams, mirror_invariant=invariant)
+
+    value = distance(original, copy)
+
+    assert (value == 0.0) is invariant
+
+
+def test_the_mirror_invariant_distance_is_symmetric_and_the_smallest_of_four() -> None:
+    situations, teams = corpus()
+    model = fit_play2vec_distance(situations, teams, SMALL).model
+    distance = Play2VecDistance(model, teams)
+    a, b = situations[0], situations[1]
+    a_vectors, b_vectors = distance.vectors(a), distance.vectors(b)
+    smallest = min(float(np.linalg.norm(u - v)) for u in a_vectors for v in b_vectors)
+
+    forward, backward = distance(a, b), distance(b, a)
+
+    assert len(a_vectors) == 2
+    assert forward == pytest.approx(smallest, rel=1e-12)
+    assert backward == pytest.approx(forward, rel=1e-12)
+
+
+def test_precomputed_mirrored_features_give_the_same_distances() -> None:
+    situations, teams = corpus()
+    model = fit_play2vec_distance(situations, teams, SMALL).model
+    mirrored = precompute_features(situations, teams, SMALL, mirrored=True)
+    computed = Play2VecDistance(model, teams)
+    precomputed = Play2VecDistance(model, teams, mirrored_features=mirrored)
+    q, rest = situations[0], situations[1:]
+
+    expected = computed.distances_to(q, rest)
+    values = precomputed.distances_to(q, rest)
+
+    np.testing.assert_array_equal(values, expected)
 
 
 def test_unknown_possessing_team_is_a_key_error() -> None:

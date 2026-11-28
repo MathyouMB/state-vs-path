@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -6,6 +7,7 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
+from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
@@ -85,6 +87,24 @@ def test_multi_agent_index_equals_brute_force_exactly() -> None:
         hits = index.search(query, 10, query.match_id)
 
         assert hits == brute(query, corpus, distance, 10, query.match_id)
+
+
+@pytest.mark.parametrize("invariant", [True, False])
+def test_a_mirrored_copy_is_found_at_distance_zero_only_when_mirror_invariant(
+    invariant: bool,
+) -> None:
+    corpus = team_corpus(40)
+    query = corpus[0]
+    copy = replace(mirrored_situation(query), id="mirror", match_id="m1")
+    stored = [*corpus, copy]
+    teams = {(s.match_id, s.id): "Home" for s in stored}
+    distance = MultiAgentDistance(teams, window=2, mirror_invariant=invariant)
+    index = FeatureIndex.build(distance, stored)
+
+    hits = index.search(query, 5, exclude_match=query.match_id)
+
+    assert hits == brute(query, stored, distance, 5, query.match_id)
+    assert (hits[0] == IndexHit(("m1", "mirror"), 0.0)) is invariant
 
 
 def test_a_query_outside_the_index_is_searched_against_everything() -> None:

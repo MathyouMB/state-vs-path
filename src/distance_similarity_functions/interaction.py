@@ -3,6 +3,9 @@
 Per frame it measures pressure on the ball carrier, teammate support and the nearest opponent's
 closing speed, scales each by a local physical range, and runs one DTW over these and the
 ``MultiAgentDistance`` features. Frames with no confident carrier are masked, never zero-filled.
+The interaction features are distances and speeds, which a left-right reflection leaves
+unchanged, so the distance is mirror-invariant (``mirror``, D29) through the shape features'
+y columns alone.
 
 Definitions, scales and the reasoning behind them: ``docs/methods/interaction.md``.
 """
@@ -10,7 +13,7 @@ Definitions, scales and the reasoning behind them: ``docs/methods/interaction.md
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,8 +29,10 @@ from .dtw.weighted_mean_bounds import (
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
+from .mirror import mirrored_features, nearer, query_versions
 from .multi_agent import (
     FEATURES,
+    MIRROR_COLUMNS,
     SHAPE_GROUPS,
     FeatureWeights,
     dtw_from_cost_matrix,
@@ -192,6 +197,7 @@ class InteractionAwareDistance:
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
     cache: bool = False
+    mirror_invariant: bool = True
     _memo: dict[SituationKey, _Representation] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -255,59 +261,90 @@ class InteractionAwareDistance:
         weight += w
         return total / weight
 
+    @property
+    def mirror_columns(self) -> tuple[int, ...]:
+        """The shape features' y columns (they come first in ``frame_features``), or none if
+        the distance is not mirror-invariant."""
+
+        return MIRROR_COLUMNS if self.mirror_invariant else ()
+
     def __call__(self, a: Situation, b: Situation) -> float:
         ra, rb = self.representation(a), self.representation(b)
         if len(ra.shape) != len(rb.shape):
             raise ValueError(
                 f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
             )
-        return dtw_from_cost_matrix(self.frame_costs(ra, rb), self.window)
+        versions = [ra]
+        if self.mirror_invariant:
+            versions.append(replace(ra, shape=mirrored_features(ra.shape, MIRROR_COLUMNS)))
+        return min(
+            dtw_from_cost_matrix(self.frame_costs(version, rb), self.window) for version in versions
+        )
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
+        if not candidates:
+            return self._empty(query)
+        query_features, query_flags = self.frame_features_and_flags(query)
+        versions = query_versions(query_features, self.mirror_columns)
+        terms = self.cost_terms(query_features.shape[1])
+
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
             stacked = self._stacked(query, batch)
-            return grouped_cost_dtw(
-                stacked.query,
-                stacked.candidates,
-                self._cost_terms(stacked.n_shape),
-                self.window,
-                query_flags=stacked.query_flags,
-                candidate_flags=stacked.candidate_flags,
-                flag_weight=self.interaction_weights.carrier_status,
+            return nearer(
+                [
+                    grouped_cost_dtw(
+                        version,
+                        stacked.candidates,
+                        terms,
+                        self.window,
+                        query_flags=query_flags,
+                        candidate_flags=stacked.candidate_flags,
+                        flag_weight=self.interaction_weights.carrier_status,
+                    )
+                    for version in versions
+                ]
             )
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        return in_chunks(chunk, candidates)
 
     def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """Per candidate, a value never larger than its distance (``weighted_mean_bounds``)."""
 
-        envelope: list[VariableWeightEnvelope] = []
+        if not candidates:
+            return self._empty(query)
+        query_features, query_flags = self.frame_features_and_flags(query)
+        versions = query_versions(query_features, self.mirror_columns)
+        terms = self.cost_terms(query_features.shape[1])
+        envelopes: list[VariableWeightEnvelope] = [
+            variable_weight_envelope(version, terms, self.window, query_flags)
+            for version in versions
+        ]
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
             stacked = self._stacked(query, batch)
-            terms = self._cost_terms(stacked.n_shape)
-            if not envelope:  # depends only on the query: compute it once
-                envelope.append(
-                    variable_weight_envelope(stacked.query, terms, self.window, stacked.query_flags)
-                )
-            return variable_weight_lower_bounds(
-                stacked.query,
-                stacked.candidates,
-                terms,
-                self.window,
-                query_flags=stacked.query_flags,
-                candidate_flags=stacked.candidate_flags,
-                flag_weight=self.interaction_weights.carrier_status,
-                envelope=envelope[0],
+            return nearer(
+                [
+                    variable_weight_lower_bounds(
+                        version,
+                        stacked.candidates,
+                        terms,
+                        self.window,
+                        query_flags=query_flags,
+                        candidate_flags=stacked.candidate_flags,
+                        flag_weight=self.interaction_weights.carrier_status,
+                        envelope=envelope,
+                    )
+                    for version, envelope in zip(versions, envelopes, strict=True)
+                ]
             )
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        return in_chunks(chunk, candidates)
 
     def frame_features(self, situation: Situation) -> NDArray[np.float64]:
         """(T, S + 4) per-frame features: the normalised shape features, then the

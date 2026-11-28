@@ -2,7 +2,8 @@
 
 Situations must already be oriented so the team in possession attacks +x (not checked), and
 the possessing team is given per situation through ``possessing_teams``. Missing ball or player
-observations raise; nothing is interpolated.
+observations raise; nothing is interpolated. The distance is mirror-invariant by default
+(``mirror``, D29).
 
 Features, scales and completeness rules: ``docs/methods/multi_agent.md``.
 """
@@ -23,6 +24,7 @@ from soccer_situation_domain.tracking import TrackingSequence
 from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
+from .mirror import nearer, query_versions
 
 MIN_PLAYERS_PER_TEAM = 7
 
@@ -46,6 +48,8 @@ FEATURES: dict[str, tuple[float, str]] = {
 }
 FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array([scale for scale, _ in FEATURES.values()])
+# The features a left-right reflection negates: the y coordinates. The rest are unchanged.
+MIRROR_COLUMNS = tuple(i for i, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
 
 
 def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
@@ -201,6 +205,7 @@ class MultiAgentDistance:
     window: int = DEFAULT_WINDOW_FRAMES
     weights: FeatureWeights = FeatureWeights()
     cache: bool = False
+    mirror_invariant: bool = True
     _memo: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -227,37 +232,58 @@ class MultiAgentDistance:
             self._memo[key] = normalized
         return normalized
 
+    @property
+    def mirror_columns(self) -> tuple[int, ...]:
+        """The y-coordinate features, or none if the distance is not mirror-invariant."""
+
+        return MIRROR_COLUMNS if self.mirror_invariant else ()
+
     def __call__(self, a: Situation, b: Situation) -> float:
         fa, fb = self.features(a), self.features(b)
         if len(fa) != len(fb):
             raise ValueError(f"situations must have equal length, got {len(fa)} and {len(fb)}")
-        return dtw_from_cost_matrix(_frame_costs(fa, fb, self.weights), self.window)
+        return min(
+            dtw_from_cost_matrix(_frame_costs(version, fb, self.weights), self.window)
+            for version in query_versions(fa, self.mirror_columns)
+        )
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
-        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            fq, fs = self._stacked(query, batch)
-            return grouped_cost_dtw(fq, fs, self._cost_terms(), self.window)
+        if not candidates:
+            return self._empty(query)
+        versions = query_versions(self.features(query), self.mirror_columns)
+        terms = self._cost_terms()
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            fs = self._stacked(query, batch)[1]
+            return nearer([grouped_cost_dtw(fq, fs, terms, self.window) for fq in versions])
+
+        return in_chunks(chunk, candidates)
 
     def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """Per candidate, a value never larger than its distance (``lower_bounds``)."""
 
-        envelope: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+        if not candidates:
+            return self._empty(query)
+        versions = query_versions(self.features(query), self.mirror_columns)
+        envelopes = [query_envelope(fq, self.window) for fq in versions]
+        terms = self._cost_terms()
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            fq, fs = self._stacked(query, batch)
-            if not envelope:  # depends only on the query: compute it once
-                envelope.append(query_envelope(fq, self.window))
-            return grouped_cost_lower_bounds(fq, fs, self._cost_terms(), self.window, envelope[0])
+            fs = self._stacked(query, batch)[1]
+            return nearer(
+                [
+                    grouped_cost_lower_bounds(fq, fs, terms, self.window, envelope)
+                    for fq, envelope in zip(versions, envelopes, strict=True)
+                ]
+            )
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        return in_chunks(chunk, candidates)
 
     def frame_features(self, situation: Situation) -> NDArray[np.float64]:
         """The normalised (T, F) features ``cost_terms`` reads (same as ``features``)."""

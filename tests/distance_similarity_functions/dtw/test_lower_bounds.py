@@ -192,7 +192,10 @@ def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
     teams = {("M", sid): "Home" for sid in sids}
     a, b = situations[0], situations[1]
 
-    for fn in (BallDTWDistance(window=3), MultiAgentDistance(teams, window=2)):
+    for fn in (
+        BallDTWDistance(window=3, mirror_invariant=False),
+        MultiAgentDistance(teams, window=2, mirror_invariant=False),
+    ):
         assert isinstance(fn, GroupedCostDistance)
         fa, fb = fn.frame_features(a), fn.frame_features(b)
 

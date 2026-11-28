@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -14,3 +14,19 @@ class TrackingSequence:
     ball: NDArray[np.float64]
     home_players: NDArray[np.float64]
     away_players: NDArray[np.float64]
+
+
+def mirrored(tracking: TrackingSequence) -> TrackingSequence:
+    """The same tracking reflected across the pitch's long axis (y -> -y)."""
+
+    def flip(values: NDArray[np.float64]) -> NDArray[np.float64]:
+        out = values.copy()
+        out[..., 1] = -out[..., 1]
+        return out
+
+    return replace(
+        tracking,
+        ball=flip(tracking.ball),
+        home_players=flip(tracking.home_players),
+        away_players=flip(tracking.away_players),
+    )

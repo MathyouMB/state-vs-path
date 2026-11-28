@@ -15,6 +15,8 @@ Constraints:
   j with |i - j| <= window. window=0 is plain frame-by-frame (lockstep) distance.
 - Only ball x, y are used; any further columns (e.g. height) are ignored.
 - Missing observations (NaN) are rejected, never interpolated.
+- Mirror-invariant by default (``mirror``, D29): the score is the smaller of the DTW
+  against the query and against the query reflected left to right (y -> -y).
 """
 
 from __future__ import annotations
@@ -30,8 +32,10 @@ from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
+from .mirror import nearer, query_versions
 
 DEFAULT_WINDOW_FRAMES = round(0.4 / FRAME_SECONDS)
+BALL_Y = 1
 
 
 class MissingBallObservationError(ValueError):
@@ -79,41 +83,59 @@ class BallDTWDistance:
     """DistanceFunction: DTW over Situation.tracking.ball (see module docstring)."""
 
     window: int = DEFAULT_WINDOW_FRAMES
+    mirror_invariant: bool = True
 
     def __post_init__(self) -> None:
         if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
             raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
 
+    @property
+    def mirror_columns(self) -> tuple[int, ...]:
+        """The ball's y column, or none if the distance is not mirror-invariant."""
+
+        return (BALL_Y,) if self.mirror_invariant else ()
+
     def __call__(self, a: Situation, b: Situation) -> float:
-        return dtw_distance(a.tracking.ball, b.tracking.ball, self.window)
+        versions = query_versions(_validate(a.tracking.ball, "a"), self.mirror_columns)
+        return min(dtw_distance(version, b.tracking.ball, self.window) for version in versions)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
-        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            xq, xs = self._stacked(query, batch)
-            return grouped_cost_dtw(xq, xs, self.cost_terms(xq.shape[1]), self.window)
+        if not candidates:
+            return self._empty(query)
+        versions = query_versions(self.frame_features(query), self.mirror_columns)
+        terms = self.cost_terms(versions[0].shape[1])
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            xs = self._stacked(query, batch)[1]
+            return nearer([grouped_cost_dtw(xq, xs, terms, self.window) for xq in versions])
+
+        return in_chunks(chunk, candidates)
 
     def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
         """Per candidate, a value never larger than its distance (``lower_bounds``)."""
 
-        envelope: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+        if not candidates:
+            return self._empty(query)
+        versions = query_versions(self.frame_features(query), self.mirror_columns)
+        envelopes = [query_envelope(xq, self.window) for xq in versions]
+        terms = self.cost_terms(versions[0].shape[1])
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            xq, xs = self._stacked(query, batch)
-            if not envelope:  # depends only on the query: compute it once
-                envelope.append(query_envelope(xq, self.window))
-            return grouped_cost_lower_bounds(
-                xq, xs, self.cost_terms(xq.shape[1]), self.window, envelope[0]
+            xs = self._stacked(query, batch)[1]
+            return nearer(
+                [
+                    grouped_cost_lower_bounds(xq, xs, terms, self.window, envelope)
+                    for xq, envelope in zip(versions, envelopes, strict=True)
+                ]
             )
 
-        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+        return in_chunks(chunk, candidates)
 
     def frame_features(self, situation: Situation) -> NDArray[np.float64]:
         """(n, 2+) validated ball positions: the per-frame features of ``cost_terms``."""

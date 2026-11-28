@@ -7,8 +7,10 @@ Each transform keeps a situation valid for the distances: the possessing team st
 attacks +x (orientation is preserved), and a player observed in every frame stays
 observed in every frame (missing slots stay missing).
 
-- ``mirror``: reflect across the pitch's long axis (y -> -y). Team shape and the
-  defensive line are unchanged; the ball and players swap flanks.
+- ``mirrored`` (from ``soccer_situation_domain.tracking``): reflect across the pitch's
+  long axis (y -> -y). Team shape and the defensive line are unchanged; the ball and
+  players swap flanks. Every distance is mirror-invariant (D29), so a mirrored variant
+  is at distance zero from its source before the other transforms are applied.
 - ``time_warp``: replay the situation at a smoothly varying speed, ``strength`` in
   (-1, 1); frame k is read at time ``k + strength * (T - 1) / pi * sin(pi * k / (T - 1))``
   frames (monotone, endpoints fixed) by linear interpolation.
@@ -35,23 +37,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import TrackingSequence, mirrored
 
 AUGMENTED_MARKER = "+aug"
-
-
-def mirror(tracking: TrackingSequence) -> TrackingSequence:
-    def flip(values: NDArray[np.float64]) -> NDArray[np.float64]:
-        out = values.copy()
-        out[..., 1] = -out[..., 1]
-        return out
-
-    return replace(
-        tracking,
-        ball=flip(tracking.ball),
-        home_players=flip(tracking.home_players),
-        away_players=flip(tracking.away_players),
-    )
 
 
 def time_warp(tracking: TrackingSequence, strength: float) -> TrackingSequence:
@@ -124,7 +112,7 @@ def augment(
     """One random variant: maybe mirrored, then time-warped, permuted and jittered."""
 
     if rng.random() < settings.mirror_probability:
-        tracking = mirror(tracking)
+        tracking = mirrored(tracking)
     tracking = time_warp(tracking, rng.uniform(-settings.max_time_warp, settings.max_time_warp))
     tracking = permute_players(tracking, rng)
     return jitter(tracking, settings.jitter_sigma_m, rng)

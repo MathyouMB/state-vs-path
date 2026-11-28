@@ -29,7 +29,10 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   from a generator (`size=`) without keeping the situations, for corpora of 10^5-10^6
   segments (about 13 KB per `multi_agent` segment, 17 KB per `interaction` one). On the
   full corpus a query takes about 2 ms for `ball`, 16 ms for `multi_agent` and 63 ms for
-  `interaction` on one thread. `prefix(frames)` is the same index over each situation's
+  `interaction` on one thread, measured before the distances became mirror-invariant
+  (D29): a query and its mirror image are now both bounded and scored, and every bound and
+  distance is the smaller of the two, so a query costs about twice as much and the stored
+  features are unchanged. `prefix(frames)` is the same index over each situation's
   first `frames` frames (a view, no copy), for a query that is only that long so far, such as a
   possession still unfolding (P4-c). It is exact because every distance's per-frame features
   are causal: the first frames of a stored situation have the same features whether or not
