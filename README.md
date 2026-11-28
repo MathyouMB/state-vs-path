@@ -31,9 +31,9 @@ than that first part:
 
 | Part | What it covers | Status |
 |---|---|---|
-| **P4-a** | A unified corpus, the multi-agent distance, and the predictive-validity pilot: do retrieved precedents forecast what happens next better than base rates and ball-only retrieval? | In progress |
-| **P4-b** | Indexing, lower bounds and scale: fast nearest-neighbour search over many more situations | Planned |
-| **P4-c** | Live retrieval as a match is being played | Not started |
+| **P4&#8209;a** | A unified corpus, the multi-agent distance, and the predictive-validity pilot: do retrieved precedents forecast what happens next better than base rates and ball-only retrieval? | In progress |
+| **P4&#8209;b** | Indexing, lower bounds and scale: fast nearest-neighbour search over many more situations | Planned |
+| **P4&#8209;c** | Live retrieval as a match is being played | Not started |
 
 For P4-a, our proposal (`sources/project_proposal.pdf`) asks whether player
 interactions improve retrieval. It compares four methods: ball-only (StratAlign 1.0),
