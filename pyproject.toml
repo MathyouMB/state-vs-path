@@ -26,6 +26,7 @@ packages = [
     "src/visualization",
     "src/pitch_orientation",
     "src/evaluation",
+    "src/precedent_search",
     "src/cli",
     "tools/corpus_browser",
     "tools/evaluation_browser",
@@ -131,6 +132,7 @@ root_packages = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "evaluation",
+    "precedent_search",
     "cli",
 ]
 
@@ -146,6 +148,7 @@ forbidden_modules = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "evaluation",
+    "precedent_search",
 ]
 
 [[tool.importlinter.contracts]]
@@ -153,6 +156,7 @@ name = "Pipeline layers only depend downward"
 type = "layers"
 layers = [
     "cli",
+    "precedent_search",
     "evaluation",
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",

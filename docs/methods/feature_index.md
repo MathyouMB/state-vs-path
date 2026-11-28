@@ -49,7 +49,7 @@ in parallel processes.
 Prefixes: `prefix(frames)` is the same index over each stored situation's first `frames`
 frames (a view of the stored features, not a copy, and a shallow copy of the index, so it
 costs nothing at any size), for searching with a query that is only that long so far: a
-possession still unfolding (P4-c, `evaluation.precedent_search`). It is exact for the
+possession still unfolding (P4-c, `precedent_search`). It is exact for the
 distances here because their per-frame features are causal: each frame's features depend
 only on that frame and earlier ones (fixed scales, a backward velocity lag), so the first
 `frames` rows of a stored situation's features are the features of its first `frames`

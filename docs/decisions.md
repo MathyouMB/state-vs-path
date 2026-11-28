@@ -399,7 +399,7 @@ decisions at the end of the log, and move an open question into the log once it 
   distance, with the same forecasts as the evaluation (D6). Only the input is faked: recorded
   ground-truth tracking stands in for streaming tracking from broadcast video. There is no
   video, so the program's "OCR-aligned video clips" become a pitch preview of each precedent.
-- **Where:** one search interface, `evaluation.precedent_search` (`LiveMatch`,
+- **Where:** one search interface, `precedent_search` (`LiveMatch`,
   `PrecedentSearch`), used by `stratalign search` and by `tools/live_browser`.
 - **Why:** none of the remaining P4-b items (prefix signatures, clusters, the set-valued
   distance, Google Research Football) is needed for it: at the real corpus size a fresh exact
@@ -473,6 +473,21 @@ decisions at the end of the log, and move an open question into the log once it 
     first proposed: it exits with a message that names a command-line option.
 - **Not decided yet:** one method registry instead of three, and the larger steps (tier B).
 
+### D25. `precedent_search` is its own top-level package
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `evaluation/precedent_search/` becomes the top-level package
+  `precedent_search`, a layer of its own between `cli` and `evaluation` in the import-linter
+  layers contract. It is also added to `root_packages`, to the domain contract's forbidden
+  modules, and to the wheel's packages. `evaluation` now holds only the experiments
+  (accuracy and the speed benchmark); the live search that `stratalign search`, `figure`
+  and the live browser use reuses its corpus, targets and forecasts from above.
+- **Why:** the search is the product (P4-c, D19), not an experiment, and nothing in
+  `evaluation` imports it.
+- **Not decided yet:** the `situation_corpus` layer (the other half of the proposal's
+  section 4).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -482,10 +497,9 @@ Not decided yet. Do not act on these without asking the user.
   with/without-SoccerTrack comparison (D8) show the effect.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
   10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
-- **Module rebalance, larger steps** (`docs/module-rebalance-proposal.md`, section 4). Make
-  `precedent_search` its own top-level package between `evaluation` and `cli`, and add a
-  `situation_corpus` layer for the segment → extract → orient → label steps that
-  `build_corpus` and `LiveMatch` both perform. Both need a `[tool.importlinter]` change.
+- **Module rebalance, a `situation_corpus` layer** (`docs/module-rebalance-proposal.md`,
+  section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
+  and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

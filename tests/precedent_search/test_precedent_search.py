@@ -8,16 +8,16 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from evaluation.forecasting.prediction import base_rate, precedent_distribution
-from evaluation.precedent_search.live_match import (
+from evaluation.targets import targets
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+from precedent_search.live_match import (
     MIN_PREFIX_FRAMES,
     PREFIX_FRAMES,
     LiveMatch,
     LiveQuery,
     NoQuery,
 )
-from evaluation.precedent_search.search import SEARCH_METHODS, PrecedentSearch
-from evaluation.targets import targets
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+from precedent_search.search import SEARCH_METHODS, PrecedentSearch
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence

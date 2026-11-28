@@ -54,7 +54,7 @@ It looks and works like the corpus browser, with a precedents panel on the right
 ## Code
 
 - `live.py`: what is served. `LiveBrowser` reuses `corpus_browser.corpus.Corpus` for
-  playback and builds an `evaluation.precedent_search.search.PrecedentSearch` in a background
+  playback and builds an `precedent_search.search.PrecedentSearch` in a background
   thread (`start_indexing`); `live` answers a moment with `LiveMatch.query_at` and
   `PrecedentSearch.search` (the interface `stratalign search` uses too), `situations`
   marks which possessions are in the corpus, and `situation` gives a precedent's

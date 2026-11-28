@@ -3,7 +3,8 @@
 The predictive-validity pilot (P4-a, step 4): does the outcome distribution of a
 situation's retrieved precedents forecast what actually happens next better than the
 global base rate, and better than ball-only retrieval? Targets and protocol are
-recorded in `docs/decisions.md` (D6).
+recorded in `docs/decisions.md` (D6). The live search over the same corpus is the
+`precedent_search` package, one layer up (D25).
 
 - `protocol.py`: leave-one-match-out evaluation. `cross_match_rankings` ranks each
   situation's nearest situations from *other* matches under one distance;
@@ -28,23 +29,6 @@ A whole run is built from these, one module per step:
   possessing team, plus a count of the situations left out and why. `build_corpus`
   builds it from matches. `load_corpus` builds it from the prepared corpus
   (`stratalign prepare`). `without_dataset` drops one dataset's matches.
-- `precedent_search/`: precedent search for one moment of a match, the interface shared
-  by `stratalign search` and the live browser (`tools/live_browser`, P4-c, D19).
-  - `live_match.py`: `LiveMatch(match).query_at(period, row)` cuts the possession in
-    progress from its first frame to `row` (at most 5 s), oriented like the corpus
-    situations, or says why there is nothing to search (no possession, under 1 s of it,
-    ball not tracked). `LiveMatch.window(period, start_row, frames)` cuts the possession
-    that starts at that row the same way, with the rest of it as the continuation, for
-    `stratalign figure`.
-  - `search.py`: `PrecedentSearch` indexes the evaluation corpus once per distance
-    (`ball`, `multi_agent`, `interaction`; about 12 s for all four datasets) and
-    `search(query)` returns, per distance, the k nearest situations from other matches by
-    their first as many frames (`FeatureIndex.prefix`, exact) and the forecasts their
-    labels give (`forecasting.prediction`, shrunk toward the other matches' base rate). A
-    search of all three distances takes 8-20 ms. `EvaluationCorpus.start_rows` gives each
-    situation's first row within its period, so a precedent can be found in its match.
-  - `serialise.py`: `result_dict`, `query_dict` and `outcome_dict` turn the answer into
-    JSON.
 - `targets.py`: the three D6 targets (`next_action`, `possession_end`,
   `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a

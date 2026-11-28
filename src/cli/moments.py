@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dataset_loaders.prepared import PreparedMatch, list_prepared
 from dataset_loaders.sources.registry import DATASETS
-from evaluation.precedent_search.search import SEARCH_METHODS
+from precedent_search.search import SEARCH_METHODS
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
 from .prepare import DEFAULT_CORPUS_DIR

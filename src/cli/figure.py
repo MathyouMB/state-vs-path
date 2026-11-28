@@ -19,8 +19,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from evaluation.precedent_search.live_match import LiveMatch, LiveQuery
-from evaluation.precedent_search.search import MethodSearch, PrecedentSearch
+from precedent_search.live_match import LiveMatch, LiveQuery
+from precedent_search.search import MethodSearch, PrecedentSearch
 from segmentation.situations import SituationWindow
 from visualization.pitch import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 

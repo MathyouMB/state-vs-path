@@ -9,7 +9,7 @@ The possession in progress at that moment, from its first frame up to the moment
 most its first 5 s), is the query. Under each distance it prints the k nearest
 situations from *other* matches, compared over the same number of frames, and the
 outcome forecasts their labels give, as the live browser (``tools/live_browser``) shows
-them. Both use ``evaluation.precedent_search``.
+them. Both use ``precedent_search``.
 
 Times are the clock of the period (from its first frame), as in the corpus browser.
 """
@@ -21,13 +21,13 @@ import json
 import time
 from typing import Any
 
-from evaluation.precedent_search.live_match import LiveMatch, LiveQuery
-from evaluation.precedent_search.search import (
+from precedent_search.live_match import LiveMatch, LiveQuery
+from precedent_search.search import (
     DEFAULT_K,
     MethodSearch,
     PrecedentSearch,
 )
-from evaluation.precedent_search.serialise import outcome_dict, query_dict, result_dict
+from precedent_search.serialise import outcome_dict, query_dict, result_dict
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
 from .moments import add_moment_arguments, clock, find_match
