@@ -34,10 +34,15 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.lower_bounds import max_threads
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
-from pitch_orientation.attacking_direction import infer_attacking_directions, orient_tracking
+from pitch_orientation.attacking_direction import (
+    infer_attacking_directions,
+    normalize_window,
+    orient_tracking,
+)
 from segmentation.possessions import (
     PREFIX_SECONDS,
     PossessionSegment,
+    SituationWindow,
     ball_rejection,
     segment_possessions,
     situation_id,
@@ -171,6 +176,37 @@ class LiveMatch:
             frames=frames,
             corpus_key=(possession.match_id, situation_id(possession.id)),
         )
+
+    def window(self, period: int, start_row: int, frames: int) -> SituationWindow:
+        """The possession that starts at ``start_row`` of ``period``, oriented so its team
+        attacks +x: its first ``frames`` frames, then the rest of it as the continuation."""
+
+        segment = next(
+            (
+                segment
+                for start, _, segment in self._by_period.get(period, [])
+                if start == start_row
+            ),
+            None,
+        )
+        if segment is None:
+            raise KeyError(f"no possession starts at row {start_row} of period {period}")
+        possession = segment.possession
+        length = len(possession.tracking.timestamps)
+        observed = min(frames, length)
+        cut = SituationWindow(
+            situation=Situation(
+                id=situation_id(possession.id),
+                match_id=possession.match_id,
+                period=period,
+                tracking=slice_tracking(possession.tracking, 0, observed),
+            ),
+            continuation=slice_tracking(possession.tracking, observed, length),
+            segment=segment,
+            prefix_start_frame=segment.start_frame,
+            prefix_end_frame=segment.start_frame + observed - 1,
+        )
+        return normalize_window(cut, self.directions)
 
 
 @dataclass(frozen=True)

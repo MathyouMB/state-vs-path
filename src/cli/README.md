@@ -7,6 +7,7 @@ uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/
 uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
 uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
+uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
 uv run stratalign --help
 ```
 
@@ -62,4 +63,12 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   ambiguous), `--period` (1), `--at`, `--possessions` (list the period's possessions
   instead), `--methods` (all three), `--k` (20), `--include-own-match`, `--json` (the live
   browser's answer, as JSON), `--corpus`, `--datasets` (every prepared one). Indexing takes
-  about 12 s; the search itself a few milliseconds.
+  about 12 s; the search itself a few milliseconds. `add_moment_arguments` registers the
+  options that pick the moment and the corpus, shared with `figure`.
+- `figure.py`: `stratalign figure`. The same query and search as `search`, saved as a PNG
+  (`visualization.pitch.comparison_figure`): the query once, then one row per distance with
+  its three nearest precedents. Each panel is cut from its prepared match with
+  `LiveMatch.window`, so it shows what happened next in the possession as well. Takes
+  `search`'s moment and corpus options, plus `--out` (default
+  `outputs/figures/<match>_P<period>_<MM>m<SS.s>s.png`). This replaced the scripts
+  `demo_retrieval.py`, `compare_retrieval.py` and `demo_retrievals/` (D21).

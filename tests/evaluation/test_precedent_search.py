@@ -145,6 +145,38 @@ def test_a_complete_query_is_the_corpus_situation_itself(
         assert search.corpus.start_rows[query.corpus_key] == start
 
 
+def test_a_window_is_the_query_then_the_rest_of_its_possession(matches: list[Match]) -> None:
+    live = LiveMatch(matches[0])
+    start, _ = first_possession(live)
+    query = live.query_at(1, start + 59)
+    assert isinstance(query, LiveQuery)
+
+    window = live.window(1, start, query.frames)
+
+    np.testing.assert_array_equal(window.situation.tracking.ball, query.situation.tracking.ball)
+    assert window.situation.id == query.corpus_key[1]
+    observed, after = len(window.situation.tracking.timestamps), len(window.continuation.ball)
+    assert observed + after == len(window.segment.possession.tracking.timestamps)
+    np.testing.assert_array_equal(window.continuation.ball[0], query_continues(live, start, 60))
+
+
+def query_continues(live: LiveMatch, start: int, frames: int) -> np.ndarray:
+    """The oriented ball position ``frames`` frames into the possession that starts at ``start``."""
+
+    query = live.query_at(1, start + frames)
+    assert isinstance(query, LiveQuery)
+    position: np.ndarray = query.situation.tracking.ball[-1]
+    return position
+
+
+def test_a_window_must_start_a_possession(matches: list[Match]) -> None:
+    live = LiveMatch(matches[0])
+    start, _ = first_possession(live)
+
+    with pytest.raises(KeyError, match="no possession starts"):
+        live.window(1, start + 1, PREFIX_FRAMES)
+
+
 def cut(situation: Situation, frames: int) -> Situation:
     t = situation.tracking
     return Situation(

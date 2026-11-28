@@ -30,6 +30,8 @@ A whole run is built from these, one module per step:
   `LiveMatch(match).query_at(period, row)` cuts the possession in progress from its first
   frame to `row` (at most 5 s), oriented like the corpus situations, or says why there is
   nothing to search (no possession, under 1 s of it, ball not tracked).
+  `LiveMatch.window(period, start_row, frames)` cuts the possession that starts at that
+  row the same way, with the rest of it as the continuation, for `stratalign figure`.
   `PrecedentSearch` indexes the evaluation corpus once per distance (`ball`,
   `multi_agent`, `interaction`; about 12 s for all four datasets) and `search(query)`
   returns, per distance, the k nearest situations from other matches by their first

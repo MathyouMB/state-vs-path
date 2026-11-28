@@ -53,6 +53,18 @@ def add_parser(commands: Any) -> None:
             "under each distance, and print its precedents and outcome forecasts."
         ),
     )
+    add_moment_arguments(parser)
+    parser.add_argument("--possessions", action="store_true", help="list the period's possessions")
+    parser.add_argument(
+        "--k", type=int, default=DEFAULT_K, help=f"neighbours (default: {DEFAULT_K})"
+    )
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    parser.set_defaults(run=run)
+
+
+def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
+    """The options that pick a moment of a match and the corpus searched for it."""
+
     parser.add_argument("--match", required=True, help="the match ID (as in the corpus browser)")
     parser.add_argument(
         "--dataset", choices=list(DATASETS), help="its dataset, if the ID is ambiguous"
@@ -61,7 +73,6 @@ def add_parser(commands: Any) -> None:
     parser.add_argument(
         "--at", type=clock_row, help="the moment, as MM:SS, MM:SS.s or seconds into the period"
     )
-    parser.add_argument("--possessions", action="store_true", help="list the period's possessions")
     parser.add_argument(
         "--corpus",
         type=Path,
@@ -82,15 +93,10 @@ def add_parser(commands: Any) -> None:
         help="distances searched (default: all three)",
     )
     parser.add_argument(
-        "--k", type=int, default=DEFAULT_K, help=f"neighbours (default: {DEFAULT_K})"
-    )
-    parser.add_argument(
         "--include-own-match",
         action="store_true",
         help="also retrieve from the query's own match (the evaluation never does)",
     )
-    parser.add_argument("--json", action="store_true", help="print the result as JSON")
-    parser.set_defaults(run=run)
 
 
 def clock_row(text: str) -> int:
