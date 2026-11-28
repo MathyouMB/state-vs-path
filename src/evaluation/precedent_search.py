@@ -4,7 +4,9 @@ live browser share (P4-c, D19).
 ``LiveMatch.query_at(period, row)`` is the possession in progress, from its first frame to
 ``row`` (at most 5 s). ``PrecedentSearch.search(query)`` returns, under each distance, the
 nearest situations from other matches by their first as many frames, and the forecasts
-their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
+their outcomes give. ``query_dict``, ``result_dict`` and ``outcome_dict`` turn them into
+plain data for JSON (the live browser's API and ``stratalign search --json``). Why it works
+this way: ``docs/methods/precedent_search.md``.
 
     search = PrecedentSearch.load(Path("outputs/corpus"))
     query = LiveMatch(match).query_at(period=1, row=12_345)
@@ -64,9 +66,6 @@ SEARCH_METHODS: dict[str, Callable[[Mapping[Key, str]], GroupedCostDistance]] = 
 }
 
 Progress = Callable[[str], None]
-
-
-# --- the query: the current possession, so far ---------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -172,9 +171,6 @@ class LiveMatch:
             frames=frames,
             corpus_key=(possession.match_id, situation_id(possession.id)),
         )
-
-
-# --- the answer: precedents and forecasts, per distance -----------------------------------
 
 
 @dataclass(frozen=True)
@@ -388,9 +384,6 @@ class PrecedentSearch:
                 for target in self._targets
             ]
         return self._base_rates[exclude]
-
-
-# --- plain data, for JSON (the live browser's API and ``stratalign search --json``) -------
 
 
 def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | None] | None:

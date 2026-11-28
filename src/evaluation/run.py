@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -170,10 +171,7 @@ def evaluate(
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
     corpus = result.corpus
-    by_dataset: dict[str, int] = {}
-    for s in corpus.situations:
-        dataset = corpus.datasets[s.match_id]
-        by_dataset[dataset] = by_dataset.get(dataset, 0) + 1
+    by_dataset = Counter(corpus.datasets[s.match_id] for s in corpus.situations)
     return {
         "config": asdict(result.config),
         "corpus": {
@@ -182,7 +180,7 @@ def _run_record(result: EvaluationResult) -> dict[str, Any]:
                 for d in dict.fromkeys(corpus.datasets.values())
             },
             "situations": len(corpus.situations),
-            "situations_by_dataset": by_dataset,
+            "situations_by_dataset": dict(by_dataset),
             "excluded": dict(corpus.excluded.most_common()),
         },
         "ranking_seconds": {m: round(s, 1) for m, s in result.ranking_seconds.items()},
