@@ -468,8 +468,9 @@ decisions at the end of the log, and move an open question into the log once it 
     the copies in the loaders, distances, retrievers, visualization and evaluation.
   - The retrievers' shared helpers move out of `brute_force` into `base`.
   - `segmentation/possessions.py` is split: situation windows go to `situations.py`.
-  - `cli/moments.py` holds the arguments and clock helpers `search` and `figure` share,
-    and `find_match` moves to `dataset_loaders/prepared.py`.
+  - `cli/moments.py` holds the arguments, clock helpers and `find_match` that `search`
+    and `figure` share. `find_match` stays in `cli`, not `dataset_loaders/prepared.py` as
+    first proposed: it exits with a message that names a command-line option.
 - **Not decided yet:** one method registry instead of three, and the larger steps (tier B).
 
 ## Open questions

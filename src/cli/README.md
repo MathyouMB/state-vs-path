@@ -63,12 +63,15 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   ambiguous), `--period` (1), `--at`, `--possessions` (list the period's possessions
   instead), `--methods` (all three), `--k` (20), `--include-own-match`, `--json` (the live
   browser's answer, as JSON), `--corpus`, `--datasets` (every prepared one). Indexing takes
-  about 12 s; the search itself a few milliseconds. `add_moment_arguments` registers the
-  options that pick the moment and the corpus, shared with `figure`.
+  about 12 s; the search itself a few milliseconds.
+- `moments.py`: what `search` and `figure` share. `add_moment_arguments` registers the
+  options that pick the moment and the corpus, `clock_row` and `clock` convert between
+  `MM:SS` and a row of the period, and `find_match` finds the prepared match (exiting
+  with a message when the ID is missing or needs `--dataset`).
 - `figure.py`: `stratalign figure`. The same query and search as `search`, saved as a PNG
   (`visualization.pitch.comparison_figure`): the query once, then one row per distance with
   its three nearest precedents. Each panel is cut from its prepared match with
   `LiveMatch.window`, so it shows what happened next in the possession as well. Takes
-  `search`'s moment and corpus options, plus `--out` (default
+  the same moment and corpus options (`moments.py`), plus `--out` (default
   `outputs/figures/<match>_P<period>_<MM>m<SS.s>s.png`). This replaced the scripts
   `demo_retrieval.py`, `compare_retrieval.py` and `demo_retrievals/` (D21).

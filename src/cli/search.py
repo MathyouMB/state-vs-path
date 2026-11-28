@@ -19,22 +19,18 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from pathlib import Path
 from typing import Any
 
-from dataset_loaders.prepared import PreparedMatch, list_prepared
-from dataset_loaders.sources.registry import DATASETS
 from evaluation.precedent_search.live_match import LiveMatch, LiveQuery
 from evaluation.precedent_search.search import (
     DEFAULT_K,
-    SEARCH_METHODS,
     MethodSearch,
     PrecedentSearch,
 )
 from evaluation.precedent_search.serialise import outcome_dict, query_dict, result_dict
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
-from .prepare import DEFAULT_CORPUS_DIR
+from .moments import add_moment_arguments, clock, find_match
 
 PRECEDENTS_SHOWN = 5
 
@@ -57,75 +53,6 @@ def add_parser(commands: Any) -> None:
     )
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.set_defaults(run=run)
-
-
-def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
-    """The options that pick a moment of a match and the corpus searched for it."""
-
-    parser.add_argument("--match", required=True, help="the match ID (as in the corpus browser)")
-    parser.add_argument(
-        "--dataset", choices=list(DATASETS), help="its dataset, if the ID is ambiguous"
-    )
-    parser.add_argument("--period", type=int, default=1, help="period (default: 1)")
-    parser.add_argument(
-        "--at", type=clock_row, help="the moment, as MM:SS, MM:SS.s or seconds into the period"
-    )
-    parser.add_argument(
-        "--corpus",
-        type=Path,
-        default=DEFAULT_CORPUS_DIR,
-        help=f"the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
-    )
-    parser.add_argument(
-        "--datasets",
-        nargs="+",
-        choices=list(DATASETS),
-        help="datasets searched (default: every prepared one)",
-    )
-    parser.add_argument(
-        "--methods",
-        nargs="+",
-        choices=list(SEARCH_METHODS),
-        default=list(SEARCH_METHODS),
-        help="distances searched (default: all three)",
-    )
-    parser.add_argument(
-        "--include-own-match",
-        action="store_true",
-        help="also retrieve from the query's own match (the evaluation never does)",
-    )
-
-
-def clock_row(text: str) -> int:
-    """``MM:SS``, ``MM:SS.s`` or plain seconds, as a row index at 25 Hz."""
-
-    try:
-        minutes, _, seconds = text.rpartition(":")
-        total = (float(minutes) * 60 if minutes else 0.0) + float(seconds)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not a time: {text!r} (use MM:SS)") from None
-    if total < 0:
-        raise argparse.ArgumentTypeError(f"time must not be negative: {text!r}")
-    return round(total * FRAME_RATE_HZ)
-
-
-def clock(row: int) -> str:
-    seconds = max(0, row) / FRAME_RATE_HZ
-    return f"{int(seconds // 60):02d}:{seconds % 60:04.1f}"
-
-
-def find_match(corpus_dir: Path, match_id: str, dataset: str | None) -> PreparedMatch:
-    found = [
-        prepared
-        for prepared in list_prepared(corpus_dir)
-        if prepared.match_id == match_id and dataset in (None, prepared.dataset)
-    ]
-    if not found:
-        raise SystemExit(f"no prepared match {match_id!r} in {corpus_dir}")
-    if len(found) > 1:
-        datasets = [prepared.dataset for prepared in found]
-        raise SystemExit(f"{match_id!r} is in {datasets}; give --dataset")
-    return found[0]
 
 
 def _print_possessions(live: LiveMatch, period: int) -> None:

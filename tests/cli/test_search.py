@@ -1,26 +1,9 @@
-import argparse
 import json
 from pathlib import Path
 
 import pytest
 
-from cli import search as cli_search
 from cli.main import build_parser, main
-
-
-@pytest.mark.parametrize(
-    ("text", "row"), [("0:12", 300), ("1:02.5", 1562), ("12", 300), ("90", 2250)]
-)
-def test_times_become_rows(text: str, row: int) -> None:
-    parsed = cli_search.clock_row(text)
-
-    assert parsed == row
-
-
-@pytest.mark.parametrize("text", ["abc", "1:xx", "-3"])
-def test_bad_times_are_rejected(text: str) -> None:
-    with pytest.raises(argparse.ArgumentTypeError):
-        cli_search.clock_row(text)
 
 
 def test_defaults() -> None:
