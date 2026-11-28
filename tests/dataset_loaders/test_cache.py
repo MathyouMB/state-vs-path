@@ -40,7 +40,9 @@ def test_hit_returns_the_same_object_without_reloading(tmp_path: Path) -> None:
         return FakeMatch("a")
 
     first = cache.get(files, load)
-    assert cache.get(files, load) is first
+    second = cache.get(files, load)
+
+    assert second is first
     assert calls == ["a"]
 
 
@@ -48,9 +50,13 @@ def test_changed_file_is_reloaded(tmp_path: Path) -> None:
     cache: MatchCache[FakeMatch] = MatchCache()
     files = _files(tmp_path, "a")
     first = cache.get(files, lambda: FakeMatch("v1"))
+
     files[0].write_text("longer contents")
-    assert cache.get(files, lambda: FakeMatch("v2")).name == "v2"
-    assert cache.get(files, lambda: FakeMatch("v3")) is not first
+    reloaded = cache.get(files, lambda: FakeMatch("v2"))
+    again = cache.get(files, lambda: FakeMatch("v3"))
+
+    assert reloaded.name == "v2"
+    assert again is not first
 
 
 def test_oldest_entry_is_evicted_beyond_size(tmp_path: Path) -> None:
@@ -59,13 +65,18 @@ def test_oldest_entry_is_evicted_beyond_size(tmp_path: Path) -> None:
     cache.get(a, lambda: FakeMatch("a"))
     cache.get(b, lambda: FakeMatch("b"))
     cache.get(c, lambda: FakeMatch("c"))
-    assert cache.get(a, lambda: FakeMatch("a reloaded")).name == "a reloaded"
-    assert cache.get(c, lambda: FakeMatch("c reloaded")).name == "c"
+
+    oldest = cache.get(a, lambda: FakeMatch("a reloaded"))
+    newest = cache.get(c, lambda: FakeMatch("c reloaded"))
+
+    assert oldest.name == "a reloaded"
+    assert newest.name == "c"
 
 
 def test_cached_arrays_are_read_only(tmp_path: Path) -> None:
     match = MatchCache[FakeMatch]().get(_files(tmp_path, "a"), lambda: FakeMatch("a"))
     seq = match.tracking[1]
+
     for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players, match.frames[1]):
         with pytest.raises(ValueError, match="read-only"):
             array[0] = 1
