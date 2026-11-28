@@ -16,13 +16,13 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded_dtw import CostTerm, band_cells
+from .banded_dtw import KIND_CODES, NORM, CostTerm, TermKind, band_cells
 
 SAFETY_FACTOR = 1.0 - 1e-9
 # numba's thread count before anything lowers it: the core count, or NUMBA_NUM_THREADS.
 _MAX_THREADS = numba.get_num_threads()
 _CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
-_BOUNDED_KINDS = {"rms": 0, "norm": 1}
+_BOUNDED_KINDS: dict[TermKind, int] = {kind: KIND_CODES[kind] for kind in ("rms", "norm")}
 
 
 def query_envelope(
@@ -201,7 +201,7 @@ def _bound_range(
                     nans[b] += v - v
             w = weights[g]
             size = starts[g + 1] - starts[g]
-            if kinds[g] == 1:  # norm
+            if kinds[g] == NORM:
                 for b in range(width):
                     total[b] += w * np.sqrt(squares[b])
             else:  # rms

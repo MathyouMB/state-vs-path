@@ -47,7 +47,9 @@ CANDIDATE_CHUNK = 256
 _MAX_THREADS = numba.get_num_threads()
 
 TermKind = Literal["rms", "norm", "rms_if_defined"]
-_KIND_CODES: dict[TermKind, int] = {"rms": 0, "norm": 1, "rms_if_defined": 2}
+# Each kind's code in the compiled kernels, which take integers rather than strings.
+RMS, NORM, RMS_IF_DEFINED = 0, 1, 2
+KIND_CODES: dict[TermKind, int] = {"rms": RMS, "norm": NORM, "rms_if_defined": RMS_IF_DEFINED}
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ class CostTerm:
     def __post_init__(self) -> None:
         if not self.columns:
             raise ValueError("a cost term needs at least one column")
-        if self.kind not in _KIND_CODES:
+        if self.kind not in KIND_CODES:
             raise ValueError(f"unknown cost term kind {self.kind!r}")
 
 
@@ -162,7 +164,7 @@ def grouped_cost_dtw(
         np.array(columns, dtype=np.int64),
         starts,
         np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([_KIND_CODES[term.kind] for term in terms], dtype=np.int64),
+        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
         np.ascontiguousarray(qf),
         np.ascontiguousarray(cf),
         float(flag_weight),
@@ -331,11 +333,11 @@ def _frame_costs(
                 squares[b] += d * d
         w = weights[g]
         size = starts[g + 1] - starts[g]
-        if kinds[g] == 1:  # norm
+        if kinds[g] == NORM:
             for b in range(squares.shape[0]):
                 total[b] += w * np.sqrt(squares[b])
                 weight[b] += w
-        elif kinds[g] == 0:  # rms
+        elif kinds[g] == RMS:
             for b in range(squares.shape[0]):
                 total[b] += w * np.sqrt(squares[b] / size)
                 weight[b] += w
