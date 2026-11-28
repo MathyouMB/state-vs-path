@@ -3,7 +3,7 @@ import pytest
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
-from distance_similarity_functions.base import LowerBoundedDistance
+from distance_similarity_functions.base import GroupedCostDistance, LowerBoundedDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.lower_bounds import (
     SAFETY_FACTOR,
@@ -154,3 +154,17 @@ def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
 
 def test_the_interaction_distance_has_no_bound() -> None:
     assert not isinstance(InteractionAwareDistance({}), LowerBoundedDistance)
+
+
+def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
+    sids = [f"s{i}" for i in range(6)]
+    situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
+    teams = {("M", sid): "Home" for sid in sids}
+    for fn in (BallDTWDistance(window=3), MultiAgentDistance(teams, window=2)):
+        assert isinstance(fn, GroupedCostDistance)
+        a, b = situations[0], situations[1]
+        fa, fb = fn.frame_features(a), fn.frame_features(b)
+        via_terms = grouped_cost_dtw(fa, fb[..., None], fn.cost_terms(fa.shape[1]), fn.window)
+        assert via_terms[0] == fn(a, b)
+    with pytest.raises(ValueError, match="feature columns"):
+        MultiAgentDistance(teams).cost_terms(3)
