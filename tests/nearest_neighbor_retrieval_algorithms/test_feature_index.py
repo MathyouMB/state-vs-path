@@ -68,28 +68,32 @@ def test_ball_index_equals_brute_force_exactly(batch: int, k: int) -> None:
     corpus = ball_corpus(300)
     distance = BallDTWDistance(window=3)
     index = FeatureIndex.build(distance, corpus, batch=batch)
+
     for query in corpus[:10]:
         for match in (query.match_id, None):
-            assert index.search(query, k, exclude_match=match) == brute(
-                query, corpus, distance, k, match
-            )
+            hits = index.search(query, k, exclude_match=match)
+
+            assert hits == brute(query, corpus, distance, k, match)
 
 
 def test_multi_agent_index_equals_brute_force_exactly() -> None:
     corpus = team_corpus(80)
     distance = MultiAgentDistance({(s.match_id, s.id): "Home" for s in corpus}, window=2)
     index = FeatureIndex.build(distance, corpus)
+
     for query in corpus[:8]:
-        assert index.search(query, 10, query.match_id) == brute(
-            query, corpus, distance, 10, query.match_id
-        )
+        hits = index.search(query, 10, query.match_id)
+
+        assert hits == brute(query, corpus, distance, 10, query.match_id)
 
 
 def test_a_query_outside_the_index_is_searched_against_everything() -> None:
     corpus = ball_corpus(50)
     outsider = ball_situation("new", np.cumsum(np.ones((20, 2)), axis=0), "m9")
     index = FeatureIndex.build(BallDTWDistance(), corpus)
+
     hits, stats = index.search_with_stats(outsider, 3)
+
     assert stats.candidates == 50
     assert hits == brute(outsider, corpus, BallDTWDistance(), 3, None)
 
@@ -97,7 +101,9 @@ def test_a_query_outside_the_index_is_searched_against_everything() -> None:
 def test_the_index_prunes_and_reports_it() -> None:
     corpus = ball_corpus(400)
     index = FeatureIndex.build(BallDTWDistance(), corpus, batch=8)
+
     _, stats = index.search_with_stats(corpus[1], 5, exclude_match=corpus[1].match_id)
+
     assert stats.candidates == 320  # 400 minus the 80 of the query's match
     assert 5 <= stats.scored < stats.candidates
     assert stats.bound_seconds >= 0 and stats.refine_seconds >= 0
@@ -111,6 +117,7 @@ def test_building_from_a_generator_with_a_size_equals_building_from_a_list() -> 
 
     a = FeatureIndex.build(BallDTWDistance(), corpus)
     b = FeatureIndex.build(BallDTWDistance(), stream(), size=len(corpus))
+
     np.testing.assert_array_equal(a.features, b.features)
     assert a.keys == b.keys
     assert a.search(corpus[3], 4, "m3") == b.search(corpus[3], 4, "m3")
@@ -118,20 +125,32 @@ def test_building_from_a_generator_with_a_size_equals_building_from_a_list() -> 
 
 def test_build_rejects_bad_input() -> None:
     corpus = ball_corpus(10)
+    short = ball_situation("short", np.zeros((5, 2)), "m1")
+
     with pytest.raises(ValueError, match="at least one"):
         FeatureIndex.build(BallDTWDistance(), [])
+
     with pytest.raises(ValueError, match="expected 11"):
         FeatureIndex.build(BallDTWDistance(), iter(corpus), size=11)
+
     with pytest.raises(ValueError, match="more than size"):
         FeatureIndex.build(BallDTWDistance(), iter(corpus), size=9)
+
     with pytest.raises(ValueError, match="duplicate"):
         FeatureIndex.build(BallDTWDistance(), [corpus[0], corpus[0]])
-    short = ball_situation("short", np.zeros((5, 2)), "m1")
+
     with pytest.raises(ValueError, match="same length"):
         FeatureIndex.build(BallDTWDistance(), [corpus[0], short])
+
+
+def test_search_rejects_bad_input() -> None:
+    corpus = ball_corpus(10)
+    short = ball_situation("short", np.zeros((5, 2)), "m1")
     index = FeatureIndex.build(BallDTWDistance(), corpus)
+
     with pytest.raises(ValueError, match="query features"):
         index.search(short, 1)
+
     with pytest.raises(ValueError, match="k must be"):
         index.search(corpus[0], 0)
 
@@ -139,28 +158,49 @@ def test_build_rejects_bad_input() -> None:
 def test_excluding_everything_returns_nothing() -> None:
     corpus = [s for s in ball_corpus(10) if s.match_id == "m1"]
     index = FeatureIndex.build(BallDTWDistance(), corpus)
-    assert index.search(corpus[0], 3, exclude_match="m1") == []
+
+    hits = index.search(corpus[0], 3, exclude_match="m1")
+
+    assert hits == []
     assert len(index) == len(corpus)
 
 
 def test_exhaustive_search_equals_search() -> None:
     corpus = ball_corpus(200)
     index = FeatureIndex.build(BallDTWDistance(), corpus, batch=16)
+
     for query in corpus[:5]:
         expected = brute(query, corpus, BallDTWDistance(), 7, query.match_id)
-        assert index.exhaustive_search(query, 7, query.match_id) == expected
-        assert index.search(query, 7, query.match_id) == expected
+
+        exhaustive = index.exhaustive_search(query, 7, query.match_id)
+        pruned = index.search(query, 7, query.match_id)
+
+        assert exhaustive == expected
+        assert pruned == expected
+
+
+def test_exhaustive_search_rejects_a_bad_k() -> None:
+    corpus = ball_corpus(200)
+    index = FeatureIndex.build(BallDTWDistance(), corpus, batch=16)
+
     with pytest.raises(ValueError, match="k must be"):
         index.exhaustive_search(corpus[0], 0)
 
 
 def test_threads_give_identical_results() -> None:
     corpus = ball_corpus(400)
+
     one = FeatureIndex.build(BallDTWDistance(), corpus)
     many = FeatureIndex.build(BallDTWDistance(), corpus, threads=2)
+
     assert many.threads == 2
     for query in corpus[:6]:
         assert many.search(query, 9, query.match_id) == one.search(query, 9, query.match_id)
+
+
+def test_a_bad_thread_count_is_rejected() -> None:
+    corpus = ball_corpus(400)
+
     with pytest.raises(ValueError, match="threads"):
         FeatureIndex.build(BallDTWDistance(), corpus, threads=0)
 
@@ -194,20 +234,25 @@ def test_interaction_index_equals_brute_force_exactly(
     corpus = carrier_corpus(80)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
     distance = InteractionAwareDistance(teams, window=2, interaction_weights=weights)
+
     index = FeatureIndex.build(distance, corpus, threads=threads, batch=16)
+
     assert index.flags is not None and index.variable_weights
     assert np.isnan(index.features).any()  # undefined interaction values are kept
     for query in corpus[:8]:
         others = [s for s in corpus if s.match_id != query.match_id]
         found = BruteForceRetriever().search(query, others, distance, 10)
         expected = [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+
         assert index.search(query, 10, query.match_id) == expected
         assert index.exhaustive_search(query, 10, query.match_id) == expected
 
 
 def test_flags_must_match_the_distance() -> None:
     corpus = ball_corpus(5)
+
     index = FeatureIndex.build(BallDTWDistance(), corpus)
+
     assert index.flags is None and not index.variable_weights
     with pytest.raises(ValueError, match="flags"):
         FeatureIndex(BallDTWDistance(), index.features, index.keys, flags=np.zeros((20, 5), bool))
@@ -217,11 +262,13 @@ def test_only_a_variable_weight_distance_has_a_second_bounding_stage() -> None:
     corpus = carrier_corpus(80)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
     interaction = FeatureIndex.build(InteractionAwareDistance(teams, window=2), corpus)
-    _, stats = interaction.search_with_stats(corpus[0], 5, corpus[0].match_id)
-    assert 0 < stats.second_stage <= stats.candidates
     ball = FeatureIndex.build(BallDTWDistance(), ball_corpus(80))
-    _, stats = ball.search_with_stats(ball_corpus(80)[0], 5)
-    assert stats.second_stage == 0
+
+    _, interaction_stats = interaction.search_with_stats(corpus[0], 5, corpus[0].match_id)
+    _, ball_stats = ball.search_with_stats(ball_corpus(80)[0], 5)
+
+    assert 0 < interaction_stats.second_stage <= interaction_stats.candidates
+    assert ball_stats.second_stage == 0
 
 
 def cut(situation: Situation, frames: int) -> Situation:
@@ -251,22 +298,29 @@ def test_a_prefix_index_equals_brute_force_on_cut_situations(method: str, frames
         if method == "multi_agent"
         else InteractionAwareDistance(teams, window=2)
     )
-    index = FeatureIndex.build(distance, corpus, batch=8).prefix(frames)
-    assert index.frames == frames
     short = [cut(s, frames) for s in corpus]
+
+    index = FeatureIndex.build(distance, corpus, batch=8).prefix(frames)
+
+    assert index.frames == frames
     for query in short[:6]:
         others = [s for s in short if s.match_id != query.match_id]
         found = BruteForceRetriever().search(query, others, distance, 10)
         expected = [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+
         assert index.search(query, 10, query.match_id) == expected
         assert index.exhaustive_search(query, 10, query.match_id) == expected
 
 
 def test_a_prefix_shares_the_stored_features_and_is_made_once() -> None:
     index = FeatureIndex.build(BallDTWDistance(window=2), ball_corpus(20))
+
     five = index.prefix(5)
-    assert index.prefix(5) is five
-    assert index.prefix(index.frames) is index
+    five_again = index.prefix(5)
+    whole = index.prefix(index.frames)
+
+    assert five_again is five
+    assert whole is index
     assert np.shares_memory(five.features, index.features)
     assert five.keys == index.keys and len(five) == len(index)
 
@@ -274,5 +328,6 @@ def test_a_prefix_shares_the_stored_features_and_is_made_once() -> None:
 @pytest.mark.parametrize("frames", [0, -3, 21, True])
 def test_a_prefix_must_be_a_length_the_index_has(frames: int) -> None:
     index = FeatureIndex.build(BallDTWDistance(window=2), ball_corpus(10))
+
     with pytest.raises(ValueError, match="frames must be"):
         index.prefix(frames)
