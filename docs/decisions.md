@@ -442,6 +442,21 @@ decisions at the end of the log, and move an open question into the log once it 
   (`stratalign prepare`) and can be viewed in `tools/corpus_browser`. To look inside a new
   dataset, write its loader.
 
+### D23. Packages are split into subpackages, one PR each
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** the subpackages proposed in `docs/module-rebalance-proposal.md` (section 3) are
+  made first, inside the existing top-level packages, so the import-linter layers do not
+  change: `distance_similarity_functions/dtw/` and `play2vec/`, `dataset_loaders/sources/`,
+  and `evaluation/forecasting/`, `benchmark/` and `precedent_search/`. Each is its own PR,
+  made of file moves (`git mv`) and import updates only, with the tests moved to mirror `src/`.
+- **Checks:** besides `scripts/check.sh`, each PR runs `stratalign search`, `figure`,
+  `benchmark` and `evaluate` on the prepared corpus before and after the change, and shows
+  that the outputs are identical once timings are left out (figures compared pixel by pixel).
+- **Not decided yet:** the larger changes in section 4 of the proposal, and the
+  single-module moves in section 5. See the open questions.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -451,3 +466,11 @@ Not decided yet. Do not act on these without asking the user.
   with/without-SoccerTrack comparison (D8) show the effect.
 - **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
   10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
+- **Module rebalance, larger steps** (`docs/module-rebalance-proposal.md`, section 4). Make
+  `precedent_search` its own top-level package between `evaluation` and `cli`, and add a
+  `situation_corpus` layer for the segment → extract → orient → label steps that
+  `build_corpus` and `LiveMatch` both perform. Both need a `[tool.importlinter]` change.
+- **Module rebalance, the remaining moves** (section 5, after D23): `soccer_situation_domain`
+  gets `pitch.py` and a single situation key; the retrievers' shared helpers move out of
+  `brute_force`; `segmentation/possessions.py` is split; one method registry replaces three;
+  and `cli/moments.py`.
