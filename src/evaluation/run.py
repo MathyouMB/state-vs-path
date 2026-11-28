@@ -1,4 +1,4 @@
-"""One evaluation run, end to end: rank, forecast, score, compare, write.
+"""One evaluation run, end to end: rank, fit the classifiers, forecast, score, compare, write.
 
     config = EvaluationConfig(methods=("ball", "multi_agent"))
     for label, corpus in runs_required(load_corpus(corpus_dir, ["metrica", "pff"])):
@@ -23,6 +23,7 @@ from typing import Any
 from soccer_situation_domain.situation import situation_key
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
+from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
@@ -33,6 +34,7 @@ from .report import (
     Scored,
     comparisons,
     forecast_all,
+    score,
     write_comparisons_csv,
     write_scores_csv,
 )
@@ -53,6 +55,7 @@ class EvaluationConfig:
     """Every setting of a run. The defaults are the protocol in D6."""
 
     methods: tuple[str, ...] = tuple(METHODS)
+    classifiers: tuple[str, ...] = tuple(CLASSIFIERS)
     targets: tuple[str, ...] = TARGET_NAMES
     k: int = PRIMARY_K
     k_grid: tuple[int, ...] = K_GRID
@@ -67,6 +70,9 @@ class EvaluationConfig:
         unknown = [m for m in self.methods if m not in METHODS]
         if unknown:
             raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+        unknown = [c for c in self.classifiers if c not in CLASSIFIERS]
+        if unknown:
+            raise ValueError(f"unknown classifiers {unknown}; choose from {list(CLASSIFIERS)}")
         unknown = [t for t in self.targets if t not in TARGET_NAMES]
         if unknown:
             raise ValueError(f"unknown targets {unknown}; choose from {list(TARGET_NAMES)}")
@@ -106,6 +112,7 @@ class EvaluationResult:
     corpus: EvaluationCorpus
     targets: dict[str, TargetResult]
     ranking_seconds: dict[str, float] = field(default_factory=dict)
+    classifier_seconds: dict[str, float] = field(default_factory=dict)
 
 
 def runs_required(corpus: EvaluationCorpus) -> list[tuple[str, EvaluationCorpus]]:
@@ -152,22 +159,39 @@ def evaluate(
     config: EvaluationConfig,
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> EvaluationResult:
-    """Rank with every method, then forecast, score and compare every target."""
+    """Rank with every method and fit every classifier, then forecast, score and compare
+    every target."""
 
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
     rankings, seconds = rank_all(corpus, config, on_progress)
     keys = [situation_key(s) for s in corpus.situations]
+    chosen = targets(corpus.outcomes, config.targets)
+    features = situation_features(corpus) if config.classifiers else {}
+    classified: dict[str, dict[str, Scored]] = {t.name: {} for t in chosen}
+    classifier_seconds: dict[str, float] = {}
+    for name in config.classifiers:
+        start = time.perf_counter()
+        for target in chosen:
+            forecasts = classifier_forecasts(target, keys, features, CLASSIFIERS[name])
+            classified[target.name][name] = score(forecasts)
+        classifier_seconds[name] = time.perf_counter() - start
     results: dict[str, TargetResult] = {}
-    for target in targets(corpus.outcomes, config.targets):
+    for target in chosen:
         by_k = {
-            k: forecast_all(target, rankings, keys, k, config.prior_strength) for k in config.all_k
+            k: forecast_all(
+                target, rankings, keys, k, config.prior_strength, classified[target.name]
+            )
+            for k in config.all_k
         }
         compared = comparisons(
-            by_k[config.k], n_resamples=config.bootstrap_resamples, seed=config.seed
+            by_k[config.k],
+            classifiers=config.classifiers,
+            n_resamples=config.bootstrap_resamples,
+            seed=config.seed,
         )
         results[target.name] = TargetResult(target, by_k, compared)
-    return EvaluationResult(config, corpus, results, seconds)
+    return EvaluationResult(config, corpus, results, seconds, classifier_seconds)
 
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
@@ -185,6 +209,7 @@ def _run_record(result: EvaluationResult) -> dict[str, Any]:
             "excluded": dict(corpus.excluded.most_common()),
         },
         "ranking_seconds": {m: round(s, 1) for m, s in result.ranking_seconds.items()},
+        "classifier_seconds": {c: round(s, 1) for c, s in result.classifier_seconds.items()},
     }
 
 
@@ -194,7 +219,8 @@ def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
     scores.csv        mean Brier / log-loss per target, method and k
     comparisons.csv   paired-bootstrap 95% intervals at the primary k
     calibration.png   reliability diagrams for the final-third target (if evaluated)
-    run.json          the settings, the corpus and the ranking time per method
+    run.json          the settings, the corpus, the ranking time per method and the
+                      fitting time per classifier
     """
 
     output_dir.mkdir(parents=True, exist_ok=True)

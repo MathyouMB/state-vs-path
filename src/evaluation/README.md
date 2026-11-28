@@ -36,11 +36,17 @@ A whole run is built from these, one module per step:
   for play2vec. `ABLATIONS` maps each interaction ablation to `interaction`.
   `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
   both give identical rankings.
+- `classifiers.py`: `CLASSIFIERS`, the non-retrieval baselines by name (so far
+  `gradient_boosting`). `situation_features` summarises each situation's interaction-distance
+  frame features into one vector; `classifier_forecasts` fits scikit-learn's
+  `HistGradientBoostingClassifier` once per held-out match, on the other matches only,
+  and forecasts that match's situations. The forecast does not depend on k, so the
+  same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
 - `report.py`: scores, the planned comparisons (against the base rate, against
-  ball-only, and each ablation against the full interaction distance), the CSV files
-  and the text tables.
+  ball-only, each ablation against the full interaction distance, and each retrieval
+  method against each classifier baseline), the CSV files and the text tables.
 - `run.py`: `EvaluationConfig`, every setting with D6's values as defaults.
-  `evaluate` runs ranking, forecasting, scoring and comparing, and `write_result`
+  `evaluate` runs ranking, fits the classifiers, then forecasting, scoring and comparing, and `write_result`
   writes the files. `runs_required` applies D8: with SoccerTrack in the corpus, the
   run is repeated without it.
 

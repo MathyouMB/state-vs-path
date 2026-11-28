@@ -488,7 +488,35 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not decided yet:** the `situation_corpus` layer (the other half of the proposal's
   section 4).
 
-### D26. `src/README.md` diagrams the packages and entry points, and is kept current
+### D26. A gradient-boosting classifier is the non-retrieval baseline
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew, following the professor's feedback on the proposal (Ahmed El-Roby,
+  2026-11-10: "Would you add a non-retrieval baseline (gradient boosting on the same state
+  features)?").
+- **Decision:** `stratalign evaluate` also scores `gradient_boosting`, a classifier that
+  forecasts each target directly from the situation's state features. It retrieves nothing.
+  It is on by default (`--classifiers`; give none to skip it), and `EvaluationConfig.classifiers`
+  holds it apart from the retrieval `methods`.
+- **How:** scikit-learn's `HistGradientBoostingClassifier` with its default settings,
+  untuned, early stopping off. It is fitted per held-out match on the other matches only, one
+  model per target, on a 108-value summary of the interaction distance's per-frame features
+  (five 1 s block means and the last frame of each feature, plus carrier assigned). The
+  details are in `docs/methods/gradient_boosting.md`.
+- **Comparisons added:** gradient boosting against the base rate and against ball-only, as
+  for every method, and every retrieval method against gradient boosting.
+- **Dependency:** scikit-learn (BSD-3). LightGBM and XGBoost were ruled out: their macOS
+  wheels need libomp from Homebrew. scikit-learn ships no `py.typed` marker, so mypy needs a
+  `[[tool.mypy.overrides]]` entry for `sklearn.*` with `follow_untyped_imports = true`, like
+  kloppy's (D2). Matthew authorised the agent to add it in this one PR; agents may not
+  otherwise edit `[tool.mypy]`.
+- **Checked:** with `--classifiers` given no values, `stratalign evaluate` on Metrica (ball,
+  multi_agent, interaction) writes `scores.csv`, `comparisons.csv` and `calibration.png`
+  byte-identical to master's (D14), checked again after the D23-D25 refactor.
+- **Not decided:** whether play2vec becomes optional (the professor's other suggestion), and
+  whether the classifier's settings are tuned, which would need an inner split on training
+  matches.
+### D27. `src/README.md` diagrams the packages and entry points, and is kept current
 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew

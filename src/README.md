@@ -24,7 +24,7 @@ Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
 |---|---|---|
 | 1 | `cli` | the `stratalign` command: arguments and output only |
 | 2 | `precedent_search` | the live search (P4-c) over the evaluation corpus |
-| 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, speed benchmark |
+| 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, the classifier baseline, speed benchmark |
 | 4 | `visualization`, `pitch_orientation`, `nearest_neighbor_retrieval_algorithms` | figures; attacking direction; exact k-NN retrieval |
 | 5 | `segmentation`, `distance_similarity_functions` | possessions and 5 s situations; the distances and their DTW engine |
 | 6 | `dataset_loaders` | the four dataset parsers (`sources/`) and the prepared corpus |
@@ -173,6 +173,7 @@ sequenceDiagram
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
     participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, play2vec
+    participant Classifiers as evaluation/classifiers.py
     participant Report as evaluation/report.py and forecasting/
     participant Viz as visualization/calibration.py
 
@@ -191,7 +192,11 @@ sequenceDiagram
             end
             Protocol-->>Run: Rankings
         end
-        Run->>Report: forecast_all (precedent and base-rate forecasts), comparisons (bootstrap)
+        Run->>Classifiers: situation_features(corpus)
+        loop every classifier and target (gradient boosting, D26)
+            Classifiers-->>Run: classifier_forecasts, refitted per held-out match
+        end
+        Run->>Report: forecast_all (precedent, base-rate and classifier forecasts), comparisons (bootstrap)
         CLI->>Run: write_result(result, folder)
         Run->>Report: scores.csv, comparisons.csv
         Run->>Viz: calibration.png

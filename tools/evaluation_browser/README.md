@@ -78,7 +78,7 @@ Files are read on every request, so a new evaluation shows up when the page is r
   run that `Results.runs` found, and only files directly in `static/`.
 - `__main__.py`: the command line.
 - `static/`: the page (`index.html`, `style.css`, `app.js`). The styling follows the corpus
-  browser's. Method colours are fixed by the order of `config.methods` in `run.json`, so a
+  browser's. Method colours are fixed by the order of `config.methods`, then `config.classifiers`, in `run.json`, so a
   method keeps its colour across targets, metrics and runs.
 
 Tests are in `tests/evaluation_browser/`.
