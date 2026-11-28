@@ -292,6 +292,26 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not yet decided:** `tools/` is outside `[tool.mypy] files` and the import contracts, which
   agents may not edit. Whether to add it (and as which layer) is for Matthew.
 
+### D14. P4-b is in scope, but P4-a comes first and master always stays submittable
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** P4-b (indexing, lower bounds and scale; research program, Project 4, Stage 2) is
+  in scope, and parts of it are built in this repository. P4-a and its submission (the proposal's
+  claims and the paper due 2026-12-18) take priority. P4-b work must never break P4-a:
+  `master` is always in a state that could be submitted.
+- **In practice:**
+  - **Additive by default.** P4-b code goes in new modules, new options or new subcommands.
+    Defaults stay as P4-a uses them: `stratalign prepare` and `stratalign evaluate` behave the
+    same unless an option asks for P4-b behaviour (for example, retrieval stays brute force
+    by default).
+  - **Shared code keeps P4-a's results.** A P4-b change to code P4-a uses (for example a faster
+    DTW in `distance_similarity_functions`) must leave P4-a's output unchanged. Check this as
+    D12 did: `stratalign evaluate` on Metrica writes byte-identical `scores.csv` and
+    `comparisons.csv` before and after, and the PR says so.
+  - **P4-a first when they compete.** If a P4-b change would delay or risk a P4-a deliverable,
+    it waits.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
