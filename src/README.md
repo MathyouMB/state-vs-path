@@ -36,7 +36,6 @@ Every package imports `soccer_situation_domain`, so those arrows are left out:
 flowchart TD
     cli[cli]
     live[tools/live_browser]
-    corpus_browser[tools/corpus_browser]
     search[precedent_search]
     evaluation[evaluation]
     viz[visualization]
@@ -55,11 +54,8 @@ flowchart TD
     cli --> loaders
 
     live --> search
-    live --> corpus_browser
     live --> seg
     live --> loaders
-    corpus_browser --> seg
-    corpus_browser --> loaders
 
     search --> evaluation
     search --> nn
@@ -256,8 +252,9 @@ real queries. Results go to `outputs/benchmarks/<timestamp>/`, through
 
 ## 4. The live browser (`tools/live_browser`)
 
-The page replays a prepared match and searches the possession in progress at the
-playhead. The server answers as soon as it starts. Search requests get a 503 until the
+The one tool for looking through the prepared corpus (D28): the page replays a
+prepared match, with its possessions and events, and searches the possession in progress
+at the playhead. The server answers as soon as it starts. Search requests get a 503 until the
 background indexing has finished.
 
 ```mermaid
@@ -266,7 +263,7 @@ sequenceDiagram
     participant Main as live_browser/__main__.py
     participant Server as live_browser/server.py
     participant Browser as live_browser/live.py<br/>LiveBrowser
-    participant Playback as corpus_browser/corpus.py
+    participant Playback as live_browser/playback.py
     participant Search as precedent_search/search.py
     participant Live as precedent_search/live_match.py
     participant Serialise as precedent_search/serialise.py
