@@ -12,7 +12,8 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   `BruteForceRetriever`'s (same neighbours, distances and order). For a distance without
   a bound it is brute force. `search_with_stats` also reports how many candidates were
   scored exactly. On the full corpus (5,831 situations, k = 60) it scores about 4% of
-  candidates for `ball` and `multi_agent`.
+  candidates for `ball` and `multi_agent`, and about 9% for `interaction` and its
+  ablations.
 - `feature_index.py`: `FeatureIndex`, built once over a corpus. It stores every
   situation's features (for a `GroupedCostDistance`: `ball` or `multi_agent`) in one
   array, so a query only computes its own features. `search(query, k, exclude_match)`

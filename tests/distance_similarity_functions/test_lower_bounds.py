@@ -152,8 +152,9 @@ def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
         assert fn.lower_bounds_to(query, []).shape == (0,)
 
 
-def test_the_interaction_distance_has_no_bound() -> None:
-    assert not isinstance(InteractionAwareDistance({}), LowerBoundedDistance)
+def test_the_interaction_distance_has_a_bound() -> None:
+    # It has one since weighted_mean_bounds; tested in test_weighted_mean_bounds.py.
+    assert isinstance(InteractionAwareDistance({}), LowerBoundedDistance)
 
 
 def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
