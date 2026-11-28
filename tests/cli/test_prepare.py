@@ -6,7 +6,7 @@ import pytest
 from cli.main import build_parser, main
 from dataset_loaders import prepared
 from dataset_loaders.prepared import list_prepared
-from dataset_loaders.registry import Dataset
+from dataset_loaders.sources.registry import Dataset
 from soccer_situation_domain.match import Match
 from soccer_situation_domain.tracking import TrackingSequence
 

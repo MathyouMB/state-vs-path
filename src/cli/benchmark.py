@@ -26,7 +26,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders.registry import DATASETS
+from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.dtw.threads import max_threads
 from evaluation.corpus import load_corpus
 from evaluation.folders import (

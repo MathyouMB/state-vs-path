@@ -58,7 +58,7 @@ from numpy.typing import NDArray
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from ._cache import MatchCache
+from .match_cache import MatchCache
 
 PITCH_LENGTH_M = 105.0
 PITCH_WIDTH_M = 68.0

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.idsse import (
+from dataset_loaders.sources.idsse import (
     FRAME_RATE_HZ,
     _period_starts,
     _PeriodClock,
@@ -16,7 +16,7 @@ from dataset_loaders.idsse import (
 from pitch_orientation.attacking_direction import infer_attacking_directions
 from segmentation.possessions import extract_situations, segment_possessions
 
-IDSSE_DIR = Path(__file__).resolve().parents[2] / "data/raw/idsse"
+IDSSE_DIR = Path(__file__).resolve().parents[3] / "data/raw/idsse"
 MATCH = "DFL-MAT-J03WMX"
 real_data = pytest.mark.skipif(not IDSSE_DIR.is_dir(), reason="IDSSE raw data not downloaded")
 

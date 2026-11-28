@@ -59,7 +59,7 @@ from numpy.typing import NDArray
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from ._cache import MatchCache
+from .match_cache import MatchCache
 
 HALVES = {1: "1st", 2: "2nd"}
 PERIOD_NAMES = {1: "FIRST_HALF", 2: "SECOND_HALF"}
