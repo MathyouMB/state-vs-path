@@ -41,17 +41,21 @@ def as_tuples(results: list[SearchResult]) -> list[tuple[str, str, float]]:
 def test_cascade_equals_brute_force_exactly(batch: int, k: int) -> None:
     situations = corpus(300)
     distance = BallDTWDistance(window=3)
+
     for query in situations[:12]:
         brute = BruteForceRetriever().search(query, situations, distance, k)
         cascade = CascadeRetriever(batch=batch).search(query, situations, distance, k)
+
         assert as_tuples(cascade) == as_tuples(brute)
 
 
 def test_cascade_prunes_and_reports_it() -> None:
     situations = corpus(300)
+
     results, stats = CascadeRetriever(batch=8).search_with_stats(
         situations[1], situations, BallDTWDistance(), k=5
     )
+
     assert len(results) == 5
     assert stats.candidates == 299
     assert 5 <= stats.scored < stats.candidates
@@ -66,6 +70,7 @@ def test_without_a_bound_it_is_brute_force() -> None:
 
     results, stats = CascadeRetriever().search_with_stats(situations[0], situations, ball_gap, 4)
     brute = BruteForceRetriever().search(situations[0], situations, ball_gap, 4)
+
     assert as_tuples(results) == as_tuples(brute)
     assert stats == SearchStats(candidates=29, scored=29)
 
@@ -73,12 +78,24 @@ def test_without_a_bound_it_is_brute_force() -> None:
 def test_it_is_a_retriever_with_brute_force_edge_cases() -> None:
     r: Retriever = CascadeRetriever()
     query = corpus(3)[0]
-    assert r.search(query, [], BallDTWDistance(), 3) == []
-    assert r.search(query, [query], BallDTWDistance(), 3) == []
+
+    from_nothing = r.search(query, [], BallDTWDistance(), 3)
+    from_itself = r.search(query, [query], BallDTWDistance(), 3)
+
+    assert from_nothing == []
+    assert from_itself == []
+
+
+def test_bad_arguments_are_rejected_as_brute_force_rejects_them() -> None:
+    r: Retriever = CascadeRetriever()
+    query = corpus(3)[0]
+
     with pytest.raises(ValueError, match="k must be"):
         r.search(query, corpus(3), BallDTWDistance(), 0)
+
     with pytest.raises(ValueError, match="duplicate"):
         r.search(query, [corpus(3)[1], corpus(3)[1]], BallDTWDistance(), 1)
+
     with pytest.raises(ValueError, match="batch"):
         CascadeRetriever(batch=0)
 
@@ -92,5 +109,6 @@ class BadBounds(BallDTWDistance):
 
 def test_a_nan_bound_is_rejected() -> None:
     situations = corpus(5)
+
     with pytest.raises(ValueError, match="non-NaN"):
         CascadeRetriever().search(situations[0], situations, BadBounds(), 2)
