@@ -258,8 +258,13 @@ class MultiAgentDistance:
         terms = self._cost_terms()
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            fs = self._stacked(query, batch)[1]
-            return nearer([grouped_cost_dtw(fq, fs, terms, self.window) for fq in versions])
+            candidate_features = self._stacked(query, batch)[1]
+            return nearer(
+                [
+                    grouped_cost_dtw(version, candidate_features, terms, self.window)
+                    for version in versions
+                ]
+            )
 
         return in_chunks(chunk, candidates)
 
@@ -271,15 +276,17 @@ class MultiAgentDistance:
         if not candidates:
             return self._empty(query)
         versions = query_versions(self.features(query), self.mirror_columns)
-        envelopes = [query_envelope(fq, self.window) for fq in versions]
+        envelopes = [query_envelope(version, self.window) for version in versions]
         terms = self._cost_terms()
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            fs = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)[1]
             return nearer(
                 [
-                    grouped_cost_lower_bounds(fq, fs, terms, self.window, envelope)
-                    for fq, envelope in zip(versions, envelopes, strict=True)
+                    grouped_cost_lower_bounds(
+                        version, candidate_features, terms, self.window, envelope
+                    )
+                    for version, envelope in zip(versions, envelopes, strict=True)
                 ]
             )
 
@@ -315,11 +322,14 @@ class MultiAgentDistance:
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The query's features (n, F) and the candidates' stacked as (n, F, B)."""
 
-        fq = self.features(query)
+        query_features = self.features(query)
         stacked = []
         for candidate in candidates:
-            fc = self.features(candidate)
-            if len(fc) != len(fq):
-                raise ValueError(f"situations must have equal length, got {len(fq)} and {len(fc)}")
-            stacked.append(fc)
-        return fq, np.stack(stacked, axis=-1)
+            candidate_features = self.features(candidate)
+            if len(candidate_features) != len(query_features):
+                raise ValueError(
+                    "situations must have equal length, "
+                    f"got {len(query_features)} and {len(candidate_features)}"
+                )
+            stacked.append(candidate_features)
+        return query_features, np.stack(stacked, axis=-1)

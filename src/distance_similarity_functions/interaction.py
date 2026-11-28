@@ -396,24 +396,28 @@ class InteractionAwareDistance:
     def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> _Stacked:
         """The query's and candidates' features and carrier flags, stacked for the kernels."""
 
-        rq = self.representation(query)
-        reps = []
+        query_representation = self.representation(query)
+        representations = []
         for candidate in candidates:
-            rc = self.representation(candidate)
-            if len(rc.shape) != len(rq.shape):
+            representation = self.representation(candidate)
+            if len(representation.shape) != len(query_representation.shape):
                 raise ValueError(
-                    f"situations must have equal length, got {len(rq.shape)} and {len(rc.shape)}"
+                    "situations must have equal length, "
+                    f"got {len(query_representation.shape)} and {len(representation.shape)}"
                 )
-            reps.append(rc)
+            representations.append(representation)
         # Shape and interaction features side by side: columns [0, S) and [S, S + 4).
         return _Stacked(
-            query=np.concatenate([rq.shape, rq.interaction], axis=1),
-            candidates=np.stack(  # (n, S + 4, B)
-                [np.concatenate([r.shape, r.interaction], axis=1) for r in reps], axis=-1
+            query=np.concatenate(
+                [query_representation.shape, query_representation.interaction], axis=1
             ),
-            query_flags=rq.assigned,
-            candidate_flags=np.stack([r.assigned for r in reps], axis=-1),
-            n_shape=rq.shape.shape[1],
+            candidates=np.stack(  # (n, S + 4, B)
+                [np.concatenate([r.shape, r.interaction], axis=1) for r in representations],
+                axis=-1,
+            ),
+            query_flags=query_representation.assigned,
+            candidate_flags=np.stack([r.assigned for r in representations], axis=-1),
+            n_shape=query_representation.shape.shape[1],
         )
 
 
