@@ -1,5 +1,5 @@
 [project]
-name = "p4a"
+name = "stratalign2"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
@@ -7,6 +7,9 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
 ]
+
+[project.scripts]
+stratalign = "cli.main:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -23,6 +26,7 @@ packages = [
     "src/visualization",
     "src/pitch_orientation",
     "src/evaluation",
+    "src/cli",
 ]
 
 [tool.ruff]
@@ -130,6 +134,7 @@ root_packages = [
     "nearest_neighbor_retrieval_algorithms",
     "data_inspection",
     "evaluation",
+    "cli",
 ]
 
 [[tool.importlinter.contracts]]
@@ -151,6 +156,7 @@ forbidden_modules = [
 name = "Pipeline layers only depend downward"
 type = "layers"
 layers = [
+    "cli",
     "evaluation",
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",

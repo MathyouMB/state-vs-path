@@ -25,8 +25,9 @@ To keep the two apart:
 - **StratAlign 1.0** is the original, ball-only method. Here it is a baseline the
   other methods are compared against, called `ball` in the code.
 
-The repository and the project name in `pyproject.toml` are still `p4a`, after the
-first part of the project. The name covers more than that first part:
+The repository and the `pyproject.toml` project are `stratalign2`; the Hugging Face
+dataset is still `p4a-raw`, after the first part of the project. The name covers more
+than that first part:
 
 | Part | What it covers | Status |
 |---|---|---|
@@ -40,6 +41,24 @@ multi-agent (team shape), interaction-aware (defensive pressure, teammate suppor
 closing speed) and a play2vec-style learned embedding. The corpus is Metrica, IDSSE,
 PFF World Cup 2022 and SoccerTrack v2. Project decisions are recorded in
 [`docs/decisions.md`](docs/decisions.md).
+
+## Using it
+
+Everything runs through one command, `stratalign`, from the repository root:
+
+```bash
+uv run stratalign prepare                            # raw data -> outputs/corpus/
+uv run stratalign prepare --datasets metrica idsse   # only some datasets
+uv run stratalign --help                             # every command and option
+```
+
+`prepare` loads each match through its dataset's loader, already normalised (metres
+from the centre spot, 25 Hz), and saves it as `outputs/corpus/<dataset>/<match>/`
+with a `match.json` and a `tracking.npz`. Matches already prepared are skipped.
+Later steps read the prepared corpus instead of the raw files.
+
+`stratalign evaluate` comes next. Until then the evaluation is
+`scripts/evaluate_retrieval.py`.
 
 ## Development
 

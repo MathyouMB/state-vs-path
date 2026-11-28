@@ -41,6 +41,8 @@ pre-commit hook and in CI (`.github/workflows/check.yml`).
 Packages live in `src/` and may only import downward (enforced by import-linter):
 
 ```
+cli                            <- the `stratalign` command: arguments and output only
+evaluation
 visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms
 segmentation  | distance_similarity_functions
 dataset_loaders
