@@ -60,10 +60,17 @@ class GroupedCostDistance(Protocol):
     ``fa = frame_features(a)``, ``fb = frame_features(b)`` and F their column count. An
     index can therefore compute every situation's features once and score queries
     against them with the same kernels, and the same values, as ``distances_to``.
+
+    If ``mirror_columns`` is not empty the distance is mirror-invariant (``mirror``): the
+    grouped-cost DTW above is taken for the query and for the query with those columns
+    negated, and ``d(a, b)`` is the smaller of the two.
     """
 
     @property
     def window(self) -> int: ...
+
+    @property
+    def mirror_columns(self) -> tuple[int, ...]: ...
 
     def frame_features(self, situation: Situation) -> NDArray[np.float64]: ...
 

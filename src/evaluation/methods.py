@@ -110,8 +110,10 @@ def _interaction(
 
 def _play2vec(corpus: EvaluationCorpus) -> Fit:
     config = Play2VecConfig()
-    features = precompute_features(list(corpus.situations), corpus.teams, config)
-    return Play2VecFitter(corpus.teams, config, features)
+    situations = list(corpus.situations)
+    features = precompute_features(situations, corpus.teams, config)
+    mirrored = precompute_features(situations, corpus.teams, config, mirrored=True)
+    return Play2VecFitter(corpus.teams, config, features, mirrored)
 
 
 METHODS: dict[str, Method] = {

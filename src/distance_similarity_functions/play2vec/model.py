@@ -5,6 +5,10 @@ Each situation becomes a fixed-length play vector in three stages: segments to t
 encoder-decoder (``sequence``). The distance is the Euclidean distance between play
 vectors. It is fitted on data, so evaluation refits it per held-out match.
 
+The model is not symmetric under a left-right reflection, so the mirror-invariant distance
+(the default, D29) embeds each situation and its mirror image and keeps the smallest of the
+four distances between them.
+
 Stages, differences from the paper and leakage: ``docs/methods/play2vec.md``.
 """
 
@@ -16,6 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import NDArray
 
+from distance_similarity_functions.mirror import mirrored_situation
 from soccer_situation_domain.situation import Situation, SituationKey
 
 from .sequence import SequenceAutoencoder, train_autoencoder
@@ -136,34 +141,45 @@ def _euclidean(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.flo
 @dataclass
 class Play2VecDistance:
     """DistanceFunction (and BatchDistanceFunction): Euclidean distance between the
-    play vectors of a fitted model.
+    play vectors of a fitted model; for a mirror-invariant one, the smallest distance
+    between the vectors of either situation and of its mirror image.
 
     Vectors are cached by (match_id, situation_id), so each situation is encoded once;
-    ``features`` optionally supplies precomputed segment features.
+    ``features`` and ``mirrored_features`` optionally supply precomputed segment features
+    of the situations and of their mirror images.
     """
 
     model: Play2VecModel
     possessing_teams: Mapping[SituationKey, str]
     features: Mapping[SituationKey, NDArray[np.float64]] | None = None
-    _cache: dict[SituationKey, NDArray[np.float64]] = field(
+    mirrored_features: Mapping[SituationKey, NDArray[np.float64]] | None = None
+    mirror_invariant: bool = True
+    _cache: dict[SituationKey, tuple[NDArray[np.float64], ...]] = field(
         default_factory=dict, init=False, repr=False
     )
 
     def vector(self, situation: Situation) -> NDArray[np.float64]:
+        """(hidden,) the situation's play vector."""
+
+        return self.vectors(situation)[0]
+
+    def vectors(self, situation: Situation) -> tuple[NDArray[np.float64], ...]:
+        """The play vector, then (if mirror-invariant) the mirror image's."""
+
         key = (situation.match_id, situation.id)
         if key not in self._cache:
-            self._cache[key] = self.model.embed_features(
-                _features(
-                    situation,
-                    self.possessing_teams,
-                    self.model.config.segment_frames,
-                    self.features,
+            frames = self.model.config.segment_frames
+            versions = [_features(situation, self.possessing_teams, frames, self.features)]
+            if self.mirror_invariant:
+                mirrored = mirrored_situation(situation)
+                versions.append(
+                    _features(mirrored, self.possessing_teams, frames, self.mirrored_features)
                 )
-            )
+            self._cache[key] = tuple(self.model.embed_features(f) for f in versions)
         return self._cache[key]
 
     def __call__(self, a: Situation, b: Situation) -> float:
-        return float(_euclidean(self.vector(a), self.vector(b)))
+        return float(self.distances_to(a, [b])[0])
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
@@ -172,8 +188,10 @@ class Play2VecDistance:
 
         if not candidates:
             return np.zeros(0)
-        stacked = np.array([self.vector(c) for c in candidates])
-        return _euclidean(stacked, self.vector(query)[None])
+        stacked = np.array([self.vectors(c) for c in candidates])  # (B, versions, hidden)
+        query_vectors = np.array(self.vectors(query))  # (versions, hidden)
+        pairs = _euclidean(stacked[:, :, None], query_vectors[None, None])
+        return np.asarray(pairs.min(axis=(1, 2)), dtype=np.float64)
 
 
 @dataclass(frozen=True)
@@ -187,22 +205,27 @@ class Play2VecFitter:
     possessing_teams: Mapping[SituationKey, str]
     config: Play2VecConfig = field(default_factory=Play2VecConfig)
     features: Mapping[SituationKey, NDArray[np.float64]] | None = None
+    mirrored_features: Mapping[SituationKey, NDArray[np.float64]] | None = None
 
     def __call__(self, training: Sequence[Situation]) -> Play2VecDistance:
         model = Play2VecModel.fit(training, self.possessing_teams, self.config, self.features)
-        return Play2VecDistance(model, self.possessing_teams, self.features)
+        return Play2VecDistance(model, self.possessing_teams, self.features, self.mirrored_features)
 
 
 def precompute_features(
     situations: Sequence[Situation],
     possessing_teams: Mapping[SituationKey, str],
     config: Play2VecConfig | None = None,
+    mirrored: bool = False,
 ) -> dict[SituationKey, NDArray[np.float64]]:
-    """Every situation's segment features, for ``Play2VecFitter(features=...)``."""
+    """Every situation's segment features (or, with ``mirrored``, its mirror image's), for
+    ``Play2VecFitter(features=...)`` (or ``mirrored_features=...``)."""
 
     frames = (config or Play2VecConfig()).segment_frames
     return {
-        (s.match_id, s.id): segment_features(s, possessing_teams[(s.match_id, s.id)], frames)
+        (s.match_id, s.id): segment_features(
+            mirrored_situation(s) if mirrored else s, possessing_teams[(s.match_id, s.id)], frames
+        )
         for s in situations
     }
 
