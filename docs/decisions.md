@@ -431,6 +431,17 @@ decisions at the end of the log, and move an open question into the log once it 
   query or corpus from the one the evaluation and the live browser use. The figure stays
   available for the paper.
 
+### D22. The raw-data inspector is retired
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `scripts/inspect_datasets.py` and the `src/data_inspection` package are deleted.
+- **Why:** they were for choosing the corpus, which is now settled (D1 and later). Nothing
+  imported them, two of their six inspectors covered data the corpus excludes (SkillCorner, D1,
+  and SoccerTrack v1), and the corpus datasets are now read through their loaders
+  (`stratalign prepare`) and can be viewed in `tools/corpus_browser`. To look inside a new
+  dataset, write its loader.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

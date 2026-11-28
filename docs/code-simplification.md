@@ -57,8 +57,6 @@ than the old one? This is D18 applied to existing code.
 - Don't add an abstraction (a callback helper, a base class) to remove a handful of similar
   lines. Duplication is cheaper than the wrong abstraction.
 - Don't rework code that is already clean just to leave a mark on it.
-- Don't share code between `data_inspection` and the rest of `src/`. It is standard-library only
-  on purpose, so its duplication stays.
 
 ## Fences: odd-looking code that is deliberate
 

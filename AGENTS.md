@@ -49,7 +49,6 @@ dataset_loaders
 soccer_situation_domain        <- depends on nothing in the project
 ```
 
-`data_inspection` is standalone: standard library only, no project imports, no numpy/matplotlib.
 If a change seems to need an upward import, move the shared piece down a layer instead.
 
 ## Readable code
