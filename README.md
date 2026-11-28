@@ -88,8 +88,12 @@ and [`src/cli/README.md`](src/cli/README.md).
 Interactive tools for working with the data live in `tools/`, one package each.
 
 - [`tools/live_browser`](tools/live_browser/README.md): a local web page for browsing the
-  prepared corpus: play a match back on a pitch with its possessions and events, and see
-  the precedents and forecasts of the possession in progress (P4-c, D19).
+  prepared corpus, and the P4-c demo. Play a match back on a pitch with its possessions
+  and events, as if it were live, while the possession in progress is searched for
+  precedents under every distance as it unfolds, with their outcome forecasts side by side;
+  pause anywhere, pick any possession or event, preview a precedent and jump to it. The same
+  search is on the command line as `stratalign search` (D19), and `stratalign figure` saves
+  a moment and its precedents as a pitch figure (D21).
 
   ```bash
   uv run python -m live_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8768/
@@ -112,17 +116,6 @@ Interactive tools for working with the data live in `tools/`, one package each.
 
   ```bash
   uv run python -m benchmark_browser --open    # serves outputs/benchmarks/ at http://127.0.0.1:8767/
-  ```
-
-- [`tools/live_browser`](tools/live_browser/README.md): the P4-c demo. Watch a match as if
-  it were live while the possession in progress is searched for precedents under every
-  distance as it unfolds, with their outcome forecasts side by side; pause anywhere, pick
-  any possession, preview a precedent and jump to it. The same search is on the command
-  line as `stratalign search` (D19), and `stratalign figure` saves a moment and its
-  precedents as a pitch figure (D21).
-
-  ```bash
-  uv run python -m live_browser --open         # serves outputs/corpus/ at http://127.0.0.1:8768/
   ```
 
 ## Development
