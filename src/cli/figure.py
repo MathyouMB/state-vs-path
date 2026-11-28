@@ -24,7 +24,7 @@ from evaluation.precedent_search.search import MethodSearch, PrecedentSearch
 from segmentation.situations import SituationWindow
 from visualization.pitch import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 
-from .search import add_moment_arguments, clock, find_match
+from .moments import add_moment_arguments, clock, find_match
 
 DEFAULT_FIGURES_DIR = Path("outputs/figures")
 FIGURE_DPI = 130

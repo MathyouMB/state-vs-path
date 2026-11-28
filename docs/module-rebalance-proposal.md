@@ -154,7 +154,8 @@ How the PRs departed from section 3:
 - `folders.py` → `records.py`, with `run_summary` moved to `run.py`.
 - One method registry instead of three (F3). This is the only step that rewrites code, not
   just moves it.
-- `cli/moments.py`, and `find_match` into `dataset_loaders/prepared.py` (F9, F12).
+- `cli/moments.py`, with `find_match` (F12). `find_match` stays in `cli`: it exits with a
+  message naming `--dataset`, which is command-line behaviour.
 - Tier B (section 4).
 
 For every step: `git mv` so history follows the file; move the tests to mirror `src/`;
