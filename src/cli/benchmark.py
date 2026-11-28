@@ -162,15 +162,15 @@ def summary(result: BenchmarkResult) -> list[dict[str, Any]]:
 
     return [
         {
-            "size": r.size,
-            "latency_ms_median": round(r.latency_ms_median, 1),
-            "latency_ms_p95": round(r.latency_ms_p95, 1),
-            "latency_ms_max": round(r.latency_ms_max, 1),
-            "pruned_fraction_median": round(r.pruned_fraction_median, 4),
-            "verified": r.verified,
-            "verified_identical": r.verified_identical,
+            "size": size.size,
+            "latency_ms_median": round(size.latency_ms_median, 1),
+            "latency_ms_p95": round(size.latency_ms_p95, 1),
+            "latency_ms_max": round(size.latency_ms_max, 1),
+            "pruned_fraction_median": round(size.pruned_fraction_median, 4),
+            "verified": size.verified,
+            "verified_identical": size.verified_identical,
         }
-        for r in result.sizes
+        for size in result.sizes
     ]
 
 
@@ -209,9 +209,9 @@ def run(args: argparse.Namespace) -> int:
     record = {**record, "hardware": result.hardware, "results": summary(result)}
     write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
 
-    hw = result.hardware
     threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
-    print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({hw['cpu']})")
+    cpu = result.hardware["cpu"]
+    print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
     print(format_results(result))
     print(f"\nSaved {', '.join(p.name for p in written)} and {BENCHMARK_FILE} to {folder}")
     return 0
