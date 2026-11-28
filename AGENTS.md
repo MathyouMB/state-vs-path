@@ -73,5 +73,9 @@ The code is a research artifact: a reader should be able to follow it without co
 - Python 3.13+. Fully type-annotate everything in `src/` (mypy enforces it).
 - Keep changes small and focused; do not reformat or refactor code unrelated to the task.
 - New behaviour comes with tests under `tests/<package>/`, mirroring `src/`.
+- Write tests to be read. Each test has three sections, setup, the call under test and the
+  checks, separated by a blank line and never marked with `# Arrange`/`# Act`/`# Assert`
+  comments. Make the call before the checks rather than inside an `assert`. A
+  `with pytest.raises(...)` block is both the call and the check.
 - Each package has a `README.md`; update it when you change what the package does.
 - Prefer sibling-relative imports inside a package (`from .base import X`); never `from ..`.
