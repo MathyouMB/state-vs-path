@@ -8,3 +8,4 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 - [interaction.md](interaction.md): `InteractionAwareDistance`
 - [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
 - [feature_index.md](feature_index.md): `FeatureIndex`, exact pruned search
+- [lower_bounds.md](lower_bounds.md) and [weighted_mean_bounds.md](weighted_mean_bounds.md): why the pruning bounds never exceed the distance
