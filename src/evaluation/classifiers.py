@@ -145,22 +145,22 @@ def classifier_forecasts(
     Covers the same queries, in the same order, as ``base_rate_forecasts``.
     """
 
-    queries = [k for k in keys if target.labels.get(k) is not None]
-    labelled = [k for k, label in target.labels.items() if label is not None]
+    queries = [key for key in keys if target.labels.get(key) is not None]
+    labelled = [key for key, label in target.labels.items() if label is not None]
     rows: dict[SituationKey, NDArray[np.float64]] = {}
     for held_out in dict.fromkeys(match for match, _ in queries):
-        training = [k for k in labelled if k[0] != held_out]
-        held_out_queries = [k for k in queries if k[0] == held_out]
+        training = [key for key in labelled if key[0] != held_out]
+        held_out_queries = [key for key in queries if key[0] == held_out]
         probs = fold_probabilities(
-            np.array([features[k] for k in training]),
-            np.array([target.labels[k] for k in training], dtype=np.int64),
-            np.array([features[k] for k in held_out_queries]),
+            np.array([features[key] for key in training]),
+            np.array([target.labels[key] for key in training], dtype=np.int64),
+            np.array([features[key] for key in held_out_queries]),
             held_out_base_rate(target, held_out),
             config,
         )
         rows.update(zip(held_out_queries, probs, strict=True))
     return Forecasts(
         keys=tuple(queries),
-        probs=np.array([rows[k] for k in queries]).reshape(len(queries), len(target.classes)),
-        y=np.array([target.labels[k] for k in queries], dtype=np.int64),
+        probs=np.array([rows[key] for key in queries]).reshape(len(queries), len(target.classes)),
+        y=np.array([target.labels[key] for key in queries], dtype=np.int64),
     )
