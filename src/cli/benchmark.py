@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from dataset_loaders.registry import DATASETS
-from distance_similarity_functions.lower_bounds import max_threads
+from distance_similarity_functions.dtw.threads import max_threads
 from evaluation.corpus import load_corpus
 from evaluation.folders import (
     BENCHMARK_FILE,

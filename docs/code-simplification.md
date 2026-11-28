@@ -66,7 +66,8 @@ Read the decision before you touch any of these:
 - The SoccerTrack v2 byte-level GSR scan (D3).
 - PFF's raw ball with smoothed players (D7).
 - The resampling arithmetic in the loaders (D5).
-- The Numba kernels in `banded_dtw`, `lower_bounds`, `weighted_mean_bounds` and `feature_index`.
+- The Numba kernels in `distance_similarity_functions/dtw/` (`banded`, `lower_bounds`,
+  `weighted_mean_bounds`) and in `feature_index`.
 - The order of random draws in the play2vec training code.
 
 ## How to check that behaviour is unchanged

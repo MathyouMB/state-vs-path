@@ -20,7 +20,12 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES
-from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
+from .dtw.weighted_mean_bounds import (
+    VariableWeightEnvelope,
+    variable_weight_envelope,
+    variable_weight_lower_bounds,
+)
 from .multi_agent import (
     FEATURES,
     SHAPE_GROUPS,
@@ -30,11 +35,6 @@ from .multi_agent import (
     normalize_features,
     observed_players,
     team_shape_features,
-)
-from .weighted_mean_bounds import (
-    VariableWeightEnvelope,
-    variable_weight_envelope,
-    variable_weight_lower_bounds,
 )
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0

@@ -37,7 +37,9 @@ each situation's features once, keyed by `(match_id, situation id)`. It is off b
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
 
-`banded_dtw.py`: scores one query against many candidates at once, compiled with
+`dtw/` is the compiled DTW engine the three hand-built distances share:
+
+`dtw/banded.py`: scores one query against many candidates at once, compiled with
 Numba. Each distance has `distances_to(query, candidates)`, equal to
 `[d(query, c) for c in candidates]` exactly (same float64 operations in the same
 order, tested for equality), but much faster than calling the distance per pair.
@@ -49,7 +51,7 @@ terms and call it. `base.BatchDistanceFunction` describes the method;
 `BruteForceRetriever` uses it when a distance has it. The compiled code is cached on
 disk, so only the first run on a machine compiles it (a few seconds).
 
-`lower_bounds.py`: `grouped_cost_lower_bounds` bounds `grouped_cost_dtw` from below
+`dtw/lower_bounds.py`: `grouped_cost_lower_bounds` bounds `grouped_cost_dtw` from below
 (LB_Keogh generalised to weighted groups of features: each candidate frame's distance to
 the min/max envelope of the query frames it can be aligned with). `ball` and
 `multi_agent` expose it as `lower_bounds_to(query, candidates)`
@@ -57,7 +59,7 @@ the min/max envelope of the query frames it can be aligned with). `ball` and
 the nearest. The bound is exact in floating point up to a 1e-9 relative safety margin, and is
 tested never to exceed the distance.
 
-`weighted_mean_bounds.py`: `variable_weight_lower_bounds` does the same for frame costs
+`dtw/weighted_mean_bounds.py`: `variable_weight_lower_bounds` does the same for frame costs
 whose terms switch on and off, as the interaction distance's do: an interaction group
 counts only where both frames define it, and the carrier-flag term adds its weight when
 flags differ. The frame cost is a weighted mean over the active terms, so the bound takes
@@ -70,7 +72,10 @@ count); it costs about 6 us per candidate on one thread, roughly 7x the plain bo
 `rows=` bounds only some candidates. `always_active_lower_bounds` is a cheaper, looser
 bound on the same distance (the always-active terms' bound, scaled by their share of the
 largest possible weight), computed by the fast kernel; an index uses it first.
-`banded_dtw.grouped_cost_dtw` also takes `threads` (identical scores for any count).
+`banded.grouped_cost_dtw` also takes `threads` (identical scores for any count).
+
+`dtw/threads.py`: `max_threads` and `check_threads`, the thread limit every compiled
+kernel shares (used by the retrievers and the CLI as well).
 
 `base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball`,
 `multi_agent` and `interaction`) describes a distance as `grouped_cost_dtw` over

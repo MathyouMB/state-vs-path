@@ -1,6 +1,6 @@
 # Lower bounds for variable-weight frame costs
 
-Code: `src/distance_similarity_functions/weighted_mean_bounds.py` (`variable_weight_lower_bounds`).
+Code: `src/distance_similarity_functions/dtw/weighted_mean_bounds.py` (`variable_weight_lower_bounds`).
 
 `grouped_cost_lower_bounds` (`lower_bounds`) needs every cost term counted in every
 frame pair. The interaction distance's frame cost does not have that shape: an
@@ -12,7 +12,7 @@ bounds `grouped_cost_dtw` for any such frame cost from below, so the same prunin
 ## The bound
 
 A frame cost is a weighted mean of term values over the terms that are *active* for that
-frame pair (see `banded_dtw.CostTerm`):
+frame pair (see `dtw.banded.CostTerm`):
 
     cost(i, j) = sum_t w_t v_t(i, j) / sum_t w_t        over active terms t
 

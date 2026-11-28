@@ -28,8 +28,8 @@ from numpy.typing import NDArray
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
-from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
-from .lower_bounds import grouped_cost_lower_bounds, query_envelope
+from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
+from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
 
 DEFAULT_WINDOW_FRAMES = round(0.4 / FRAME_SECONDS)
 
