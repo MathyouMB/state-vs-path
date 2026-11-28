@@ -5,11 +5,14 @@ array laid out for the compiled kernels. ``search(query, k, exclude_match=...)``
 what ``BruteForceRetriever`` would, but uses the distance's lower bound to skip scoring most
 situations.
 
+``prefix(frames)`` is the same index over each situation's first ``frames`` frames.
+
 Why the pruning is exact, memory use, flags and threads: ``docs/methods/feature_index.md``.
 """
 
 from __future__ import annotations
 
+import copy
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -100,6 +103,7 @@ class FeatureIndex:
         matches = sorted({m for m, _ in self.keys})
         self._match_code = {m: i for i, m in enumerate(matches)}
         self._matches = np.array([self._match_code[m] for m, _ in self.keys], dtype=np.int64)
+        self._prefixes: dict[int, FeatureIndex] = {}
 
     @classmethod
     def build(
@@ -167,6 +171,35 @@ class FeatureIndex:
 
     def __len__(self) -> int:
         return len(self.keys)
+
+    @property
+    def frames(self) -> int:
+        """How many frames each stored situation (and so each query) has."""
+
+        return int(self.features.shape[0])
+
+    def prefix(self, frames: int) -> FeatureIndex:
+        """This index cut to each stored situation's first ``frames`` frames.
+
+        Searching it with a ``frames``-long query is exact (``docs/methods/feature_index.md``).
+        The stored features are shared, not copied, and each length is made once.
+        """
+
+        if isinstance(frames, bool) or not isinstance(frames, int):
+            raise ValueError(f"frames must be an integer, got {frames!r}")
+        if not 1 <= frames <= self.frames:
+            raise ValueError(f"frames must be in 1..{self.frames}, got {frames}")
+        if frames == self.frames:
+            return self
+        if frames not in self._prefixes:
+            # A shallow copy shares the keys and lookups (so this is O(1), not O(N)); the
+            # leading-axis slices of C-ordered arrays are C-ordered views.
+            cut = copy.copy(self)
+            cut.features = self.features[:frames]
+            cut.flags = None if self.flags is None else self.flags[:frames]
+            cut._prefixes = {}
+            self._prefixes[frames] = cut
+        return self._prefixes[frames]
 
     def search(self, query: Situation, k: int, exclude_match: str | None = None) -> list[IndexHit]:
         return self.search_with_stats(query, k, exclude_match)[0]

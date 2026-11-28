@@ -3,6 +3,7 @@
     stratalign prepare    raw datasets -> prepared corpus (normalised matches on disk)
     stratalign evaluate   prepared corpus -> scores of every retrieval method
     stratalign benchmark  prepared corpus -> exact k-NN speed at 10^4-10^6 situations
+    stratalign search     one moment of a match -> its precedents and forecasts (P4-c)
 
 Each subcommand has its own module here. A module only defines the subcommand's
 arguments, calls library code in the other packages, and prints the result; no pipeline
@@ -15,7 +16,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from . import benchmark, evaluate, prepare
+from . import benchmark, evaluate, prepare, search
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_parser(commands)
     evaluate.add_parser(commands)
     benchmark.add_parser(commands)
+    search.add_parser(commands)
     return parser
 
 

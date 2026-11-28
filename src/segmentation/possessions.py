@@ -245,6 +245,12 @@ def ball_rejection(
     return None
 
 
+def situation_id(possession_id: str, prefix_seconds: float = PREFIX_SECONDS) -> str:
+    """The ID ``extract_situations`` gives the situation cut from a possession."""
+
+    return f"{possession_id}-prefix{prefix_seconds:g}s"
+
+
 def extract_situations(
     segments: list[PossessionSegment],
     prefix_seconds: float = PREFIX_SECONDS,
@@ -273,7 +279,7 @@ def extract_situations(
         windows.append(
             SituationWindow(
                 situation=Situation(
-                    id=f"{possession.id}-prefix{prefix_seconds:g}s",
+                    id=situation_id(possession.id, prefix_seconds),
                     match_id=possession.match_id,
                     period=possession.period,
                     tracking=prefix,

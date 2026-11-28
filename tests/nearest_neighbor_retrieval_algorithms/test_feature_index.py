@@ -222,3 +222,57 @@ def test_only_a_variable_weight_distance_has_a_second_bounding_stage() -> None:
     ball = FeatureIndex.build(BallDTWDistance(), ball_corpus(80))
     _, stats = ball.search_with_stats(ball_corpus(80)[0], 5)
     assert stats.second_stage == 0
+
+
+def cut(situation: Situation, frames: int) -> Situation:
+    t = situation.tracking
+    tracking = TrackingSequence(
+        timestamps=t.timestamps[:frames],
+        ball=t.ball[:frames],
+        home_players=t.home_players[:frames],
+        away_players=t.away_players[:frames],
+    )
+    return Situation(id=situation.id, match_id=situation.match_id, period=1, tracking=tracking)
+
+
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction"])
+@pytest.mark.parametrize("frames", [1, 2, 7, 19])
+def test_a_prefix_index_equals_brute_force_on_cut_situations(method: str, frames: int) -> None:
+    # Exact because the features are causal: a situation's first frames have the same
+    # features whether or not the rest of it is there.
+    corpus = {"ball": ball_corpus, "multi_agent": team_corpus, "interaction": carrier_corpus}[
+        method
+    ](60)
+    teams = {(s.match_id, s.id): "Home" for s in corpus}
+    distance: BallDTWDistance | MultiAgentDistance | InteractionAwareDistance = (
+        BallDTWDistance(window=2)
+        if method == "ball"
+        else MultiAgentDistance(teams, window=2)
+        if method == "multi_agent"
+        else InteractionAwareDistance(teams, window=2)
+    )
+    index = FeatureIndex.build(distance, corpus, batch=8).prefix(frames)
+    assert index.frames == frames
+    short = [cut(s, frames) for s in corpus]
+    for query in short[:6]:
+        others = [s for s in short if s.match_id != query.match_id]
+        found = BruteForceRetriever().search(query, others, distance, 10)
+        expected = [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+        assert index.search(query, 10, query.match_id) == expected
+        assert index.exhaustive_search(query, 10, query.match_id) == expected
+
+
+def test_a_prefix_shares_the_stored_features_and_is_made_once() -> None:
+    index = FeatureIndex.build(BallDTWDistance(window=2), ball_corpus(20))
+    five = index.prefix(5)
+    assert index.prefix(5) is five
+    assert index.prefix(index.frames) is index
+    assert np.shares_memory(five.features, index.features)
+    assert five.keys == index.keys and len(five) == len(index)
+
+
+@pytest.mark.parametrize("frames", [0, -3, 21, True])
+def test_a_prefix_must_be_a_length_the_index_has(frames: int) -> None:
+    index = FeatureIndex.build(BallDTWDistance(window=2), ball_corpus(10))
+    with pytest.raises(ValueError, match="frames must be"):
+        index.prefix(frames)

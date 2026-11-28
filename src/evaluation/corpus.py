@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dataset_loaders.prepared import list_prepared
@@ -46,6 +46,10 @@ class EvaluationCorpus:
     teams: dict[Key, str]  # the team in possession, for the multi-agent distances
     datasets: dict[str, str]  # match_id -> dataset
     excluded_by_match: dict[str, Counter[str]]
+    # Each situation's first frame as a row index within its period (0 = the period's
+    # first frame), to find it again in the match (the live browser, ``stratalign
+    # search``). Not used by the evaluation itself.
+    start_rows: dict[Key, int] = field(default_factory=dict)
 
     @property
     def matches(self) -> list[str]:
@@ -70,6 +74,7 @@ class EvaluationCorpus:
             teams={k: v for k, v in self.teams.items() if k in keys},
             datasets={m: d for m, d in self.datasets.items() if m in keep},
             excluded_by_match={m: c for m, c in self.excluded_by_match.items() if m in keep},
+            start_rows={k: v for k, v in self.start_rows.items() if k in keys},
         )
 
 
@@ -80,6 +85,12 @@ def _windows(match: Match, excluded: Counter[str]) -> list[SituationWindow]:
     return [normalize_window(w, directions) for w in extraction.windows]
 
 
+def start_row(match: Match, window: SituationWindow) -> int:
+    """The row, within its period, of a window's first frame."""
+
+    return window.prefix_start_frame - int(match.frames[window.situation.period][0])
+
+
 def build_corpus(
     matches: Iterable[tuple[str, Match]],
     on_match: Callable[[str, str], None] | None = None,
@@ -87,6 +98,7 @@ def build_corpus(
     """The evaluation corpus of ``(dataset, match)`` pairs. ``on_match`` reports progress."""
 
     windows: list[SituationWindow] = []
+    rows: dict[Key, int] = {}
     datasets: dict[str, str] = {}
     excluded_by_match: dict[str, Counter[str]] = {}
     for dataset, match in matches:
@@ -96,7 +108,9 @@ def build_corpus(
             on_match(dataset, match.match_id)
         datasets[match.match_id] = dataset
         excluded_by_match[match.match_id] = Counter()
-        windows += _windows(match, excluded_by_match[match.match_id])
+        found = _windows(match, excluded_by_match[match.match_id])
+        rows.update((key_of(w.situation), start_row(match, w)) for w in found)
+        windows += found
 
     teams = {key_of(w.situation): w.segment.possession.team_id for w in windows}
     interaction = InteractionAwareDistance(teams)  # also computes the multi-agent features
@@ -122,6 +136,7 @@ def build_corpus(
         teams={k: v for k, v in teams.items() if k in kept_keys},
         datasets=datasets,
         excluded_by_match=excluded_by_match,
+        start_rows={k: v for k, v in rows.items() if k in kept_keys},
     )
 
 

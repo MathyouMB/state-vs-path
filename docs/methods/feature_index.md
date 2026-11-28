@@ -45,3 +45,13 @@ index; `threads` > 1 runs it on that many threads (`lower_bounds`), with identic
 results. Steps 2-3 use the same threads to gather the candidates to score and to score them
 (`grouped_cost_dtw`). The default, 1, suits callers that already run
 in parallel processes.
+
+Prefixes: `prefix(frames)` is the same index over each stored situation's first `frames`
+frames (a view of the stored features, not a copy, and a shallow copy of the index, so it
+costs nothing at any size), for searching with a query that is only that long so far: a
+possession still unfolding (P4-c, `evaluation.precedent_search`). It is exact for the
+distances here because their per-frame features are causal: each frame's features depend
+only on that frame and earlier ones (fixed scales, a backward velocity lag), so the first
+`frames` rows of a stored situation's features are the features of its first `frames`
+frames. `tests/nearest_neighbor_retrieval_algorithms/test_feature_index.py` checks this
+against brute force on cut situations for all three distances.
