@@ -4,7 +4,7 @@ The `stratalign` command: the project's entry points, one subcommand each.
 
 ```bash
 uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/)
-uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluation/)
+uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
 uv run stratalign --help
 ```
 
@@ -20,12 +20,14 @@ belongs in those packages, not here, so it can be tested and reused without the 
   `--overwrite`. Calls `dataset_loaders.prepared.prepare_corpus`.
 - `evaluate.py`: `stratalign evaluate`. Calls `evaluation.corpus.load_corpus`, then
   `evaluation.run.evaluate` and `write_result` for each run `runs_required` gives
-  (with SoccerTrack included, a second run without it goes to
-  `<output-dir>/without_soccertrack`, per D8). Options:
+  (with SoccerTrack included, a second run without it goes to the evaluation folder's
+  `without_soccertrack/`, per D8). Each evaluation is written to a new timestamped
+  folder under `--runs-dir`, with an `evaluation.json` (`evaluation.folders`). Options:
 
   | Group | Options (defaults) |
   |---|---|
-  | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--output-dir` (`outputs/evaluation`), `--config` (a TOML file) |
+  | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--config` (a TOML file) |
+  | output | `--runs-dir` (`outputs/evaluations`; a new `YYYY-MM-DD_HH-MM-SS` folder in it each time), `--name` (a label added to the folder name), `--output-dir` (write into exactly this folder instead) |
   | methods and targets | `--methods` (all seven), `--targets` (all three) |
   | protocol (D6) | `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
   | speed | `--workers` (CPU count minus 2), `--retriever` (`brute`, or `cascade`: lower-bound pruning for `ball` and `multi_agent`); results are identical for any value |

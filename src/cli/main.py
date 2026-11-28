@@ -33,6 +33,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if hasattr(args, "resolve"):  # a subcommand that reads option values from a file
         args = args.resolve(args, argv)
+    args.argv = argv  # the command line as typed, for records such as evaluation.json
     status: int = args.run(args)
     return status
 

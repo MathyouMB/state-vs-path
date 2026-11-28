@@ -312,6 +312,28 @@ decisions at the end of the log, and move an open question into the log once it 
   - **P4-a first when they compete.** If a P4-b change would delay or risk a P4-a deliverable,
     it waits.
 
+### D16. Every evaluation gets its own timestamped folder, described by `evaluation.json`
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** `stratalign evaluate` writes each evaluation into a new folder,
+  `outputs/evaluations/<YYYY-MM-DD_HH-MM-SS>[_<name>]/`, instead of overwriting
+  `outputs/evaluation/`. The folder holds the run on every chosen dataset, the D8 rerun in
+  `without_soccertrack/`, and an `evaluation.json`: status (`running`, `complete`, `failed`,
+  `interrupted`), start and end time, the command, the git commit and whether tracked files had
+  uncommitted changes, package versions, the datasets, every setting and a summary of each run.
+  The evaluation browser lists every evaluation folder, newest first.
+- **Options:** `--runs-dir` (default `outputs/evaluations`), `--name` (a label added to the
+  folder name), and `--output-dir` to write into one exact folder instead.
+- **Why:** many evaluations can be kept and compared side by side. The record also makes an
+  evaluation's provenance checkable: the first full run (2026-11-27) had its distance code
+  edited in the same checkout while it ran, which nothing on disk recorded.
+- **Results are unchanged:** the folder layout and metadata are new, but every run's
+  `scores.csv`, `comparisons.csv`, `calibration.png` and `run.json` are written exactly as
+  before (D14).
+- **Older results:** `outputs/evaluation/` from before this change is left in place. The browser
+  still reads it with `--results outputs/evaluation`.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
