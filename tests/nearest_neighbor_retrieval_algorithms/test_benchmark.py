@@ -97,8 +97,17 @@ def test_distances_by_name() -> None:
         ({"queries": 0}, ">= 1"),
         ({"k": 0}, ">= 1"),
         ({"queries": 2, "verify": 3}, "verify"),
+        ({"threads": 0}, "threads"),
     ],
 )
 def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         BenchmarkConfig(**kwargs)
+
+
+def test_the_thread_count_is_recorded_and_changes_no_result() -> None:
+    situations, teams = real_situations(12)
+    config = BenchmarkConfig("ball", (12, 30), 3, 3, 2, threads=2)
+    result = run_benchmark(situations, teams, config)
+    assert result.hardware["threads_per_query"] == 2
+    assert all(r.verified_identical for r in result.sizes)

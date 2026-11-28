@@ -33,5 +33,6 @@ quality claims (D15).** Variants keep their source's match and get ids containin
 `benchmark.py`: `run_benchmark` builds a `FeatureIndex` at each corpus size (real
 situations, then augmented ones) and times the same real queries, each excluding its own
 match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
-exhaustive-search check of a few queries per size. Latency is one query on one core, and
+exhaustive-search check of a few queries per size. Latency is one query at a time, with
+bounding on `config.threads` threads (default 1; the results are the same for any), and
 `hardware_info` records the machine. Run it with `stratalign benchmark`.

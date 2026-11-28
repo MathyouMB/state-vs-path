@@ -151,3 +151,14 @@ def test_exhaustive_search_equals_search() -> None:
         assert index.search(query, 7, query.match_id) == expected
     with pytest.raises(ValueError, match="k must be"):
         index.exhaustive_search(corpus[0], 0)
+
+
+def test_threads_give_identical_results() -> None:
+    corpus = ball_corpus(400)
+    one = FeatureIndex.build(BallDTWDistance(), corpus)
+    many = FeatureIndex.build(BallDTWDistance(), corpus, threads=2)
+    assert many.threads == 2
+    for query in corpus[:6]:
+        assert many.search(query, 9, query.match_id) == one.search(query, 9, query.match_id)
+    with pytest.raises(ValueError, match="threads"):
+        FeatureIndex.build(BallDTWDistance(), corpus, threads=0)
