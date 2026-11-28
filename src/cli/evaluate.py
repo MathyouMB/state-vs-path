@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shlex
 import time
 import tomllib
 from collections.abc import Callable, Sequence
@@ -49,7 +48,6 @@ from evaluation.folders import (
     INTERRUPTED,
     finish_record,
     git_state,
-    new_evaluation_dir,
     run_summary,
     start_record,
     write_record,
@@ -68,6 +66,7 @@ from evaluation.run import (
 from evaluation.targets import TARGET_NAMES
 
 from .prepare import DEFAULT_CORPUS_DIR
+from .run_folders import command_line, output_folder
 
 DEFAULT_RUNS_DIR = Path("outputs") / "evaluations"
 DEFAULT_WORKERS = max(1, (os.cpu_count() or 1) - 2)
@@ -251,23 +250,16 @@ def _progress_printer() -> Callable[[str, int, int], None]:
     return report
 
 
-def _output_folder(args: argparse.Namespace) -> Path:
-    if args.output_dir is not None:
-        args.output_dir.mkdir(parents=True, exist_ok=True)
-        return Path(args.output_dir)
-    return new_evaluation_dir(args.runs_dir, args.name)
-
-
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     corpus = load_corpus(args.corpus, args.datasets)
 
-    folder = _output_folder(args)
+    folder = output_folder(args)
     record = start_record(
         folder,
         name=args.name,
-        command=shlex.join(["stratalign", *getattr(args, "argv", ["evaluate"])]),
+        command=command_line(args, "evaluate"),
         corpus_dir=args.corpus,
         datasets=args.datasets,
         config=config,

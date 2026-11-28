@@ -6,6 +6,7 @@ draws only and depends on nothing above it.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -14,6 +15,7 @@ from matplotlib.figure import Figure
 from numpy.typing import NDArray
 
 INK, MUTED, GRID, CURVE = "#262624", "#6b6a65", "#e4e2dc", "#2a78d6"
+MAX_COLUMNS = 4
 
 
 @dataclass(frozen=True)
@@ -29,15 +31,13 @@ def calibration_figure(curves: Mapping[str, ReliabilityCurve], title: str) -> Fi
     """Small multiples, one reliability diagram per method, in ``curves`` order."""
 
     methods = list(curves)
-    n_cols = min(4, len(methods))
-    n_rows = -(-len(methods) // n_cols)
+    n_cols = min(MAX_COLUMNS, len(methods))
+    n_rows = math.ceil(len(methods) / n_cols)
     fig = Figure(figsize=(3.0 * n_cols, 3.1 * n_rows), layout="constrained")
-    grid = np.atleast_2d(fig.subplots(n_rows, n_cols, sharex=True, sharey=True, squeeze=False))
-    for index, ax in enumerate(grid.flat):
-        if index >= len(methods):
-            ax.set_visible(False)
-            continue
-        method = methods[index]
+    grid = fig.subplots(n_rows, n_cols, sharex=True, sharey=True, squeeze=False)
+    for ax in grid.flat[len(methods) :]:
+        ax.set_visible(False)
+    for ax, method in zip(grid.flat, methods, strict=False):
         curve = curves[method]
         filled = curve.count > 0
         x, y = curve.mean_predicted[filled], curve.observed_rate[filled]
