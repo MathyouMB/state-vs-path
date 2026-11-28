@@ -30,8 +30,8 @@ from dataset_loaders.prepared import list_prepared
 from dataset_loaders.registry import DATASETS
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
+from distance_similarity_functions.dtw.threads import max_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.lower_bounds import max_threads
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
 from pitch_orientation.attacking_direction import (

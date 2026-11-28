@@ -20,8 +20,8 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError
-from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
-from .lower_bounds import grouped_cost_lower_bounds, query_envelope
+from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
+from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
 
 MIN_PLAYERS_PER_TEAM = 7
 

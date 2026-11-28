@@ -16,12 +16,10 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded_dtw import KIND_CODES, NORM, CostTerm, TermKind, band_cells
+from .banded import KIND_CODES, NORM, CostTerm, TermKind, band_cells
+from .threads import CHUNKS_PER_THREAD, check_threads
 
 SAFETY_FACTOR = 1.0 - 1e-9
-# numba's thread count before anything lowers it: the core count, or NUMBA_NUM_THREADS.
-_MAX_THREADS = numba.get_num_threads()
-_CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
 _BOUNDED_KINDS: dict[TermKind, int] = {kind: KIND_CODES[kind] for kind in ("rms", "norm")}
 
 
@@ -95,22 +93,9 @@ def grouped_cost_lower_bounds(
         bounds = _lower_bounds_kernel(*arguments)
     else:
         numba.set_num_threads(threads)
-        bounds = _parallel_lower_bounds_kernel(*arguments, threads * _CHUNKS_PER_THREAD)
+        bounds = _parallel_lower_bounds_kernel(*arguments, threads * CHUNKS_PER_THREAD)
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
-
-
-def max_threads() -> int:
-    """The most threads the compiled kernels can use on this machine."""
-
-    return _MAX_THREADS
-
-
-def check_threads(threads: int) -> None:
-    if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
-        raise ValueError(f"threads must be a positive integer, got {threads!r}")
-    if threads > max_threads():
-        raise ValueError(f"threads must be at most {max_threads()} on this machine, got {threads}")
 
 
 @numba.njit(cache=True)

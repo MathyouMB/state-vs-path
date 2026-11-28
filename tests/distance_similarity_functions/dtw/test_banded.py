@@ -10,7 +10,7 @@ from distance_similarity_functions.ball_dtw import (
     MissingBallObservationError,
     dtw_distance,
 )
-from distance_similarity_functions.banded_dtw import (
+from distance_similarity_functions.dtw.banded import (
     CANDIDATE_CHUNK,
     CostTerm,
     band_cells,
@@ -18,7 +18,7 @@ from distance_similarity_functions.banded_dtw import (
     grouped_cost_dtw,
     in_chunks,
 )
-from distance_similarity_functions.lower_bounds import max_threads
+from distance_similarity_functions.dtw.threads import max_threads
 from distance_similarity_functions.multi_agent import dtw_from_cost_matrix
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence

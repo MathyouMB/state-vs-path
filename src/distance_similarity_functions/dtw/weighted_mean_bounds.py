@@ -17,10 +17,9 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded_dtw import KIND_CODES, NORM, RMS_IF_DEFINED, CostTerm, band_cells
-from .lower_bounds import SAFETY_FACTOR, check_threads, grouped_cost_lower_bounds
-
-_CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
+from .banded import KIND_CODES, NORM, RMS_IF_DEFINED, CostTerm, band_cells
+from .lower_bounds import SAFETY_FACTOR, grouped_cost_lower_bounds
+from .threads import CHUNKS_PER_THREAD, check_threads
 
 
 @dataclass(frozen=True)
@@ -153,7 +152,7 @@ def variable_weight_lower_bounds(
         bounds = _kernel(*arguments, which)
     else:
         numba.set_num_threads(threads)
-        bounds = _parallel_kernel(*arguments, which, threads * _CHUNKS_PER_THREAD)
+        bounds = _parallel_kernel(*arguments, which, threads * CHUNKS_PER_THREAD)
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
 

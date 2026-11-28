@@ -6,7 +6,7 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
 
-from .banded_dtw import CostTerm
+from .dtw.banded import CostTerm
 
 
 class DistanceFunction(Protocol):
@@ -54,7 +54,7 @@ class LowerBoundedDistance(Protocol):
 
 @runtime_checkable
 class GroupedCostDistance(Protocol):
-    """A distance that is ``banded_dtw.grouped_cost_dtw`` over per-frame features.
+    """A distance that is ``dtw.banded.grouped_cost_dtw`` over per-frame features.
 
     ``d(a, b) == grouped_cost_dtw(fa, fb[..., None], cost_terms(F), window)[0]`` with
     ``fa = frame_features(a)``, ``fb = frame_features(b)`` and F their column count. An

@@ -40,11 +40,11 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
+from .threads import MAX_THREADS
+
 # Candidates scored per batch. Each candidate's score is independent, so chunking changes
 # no value; it caps the memory of the stacked candidate features per call.
 CANDIDATE_CHUNK = 256
-# numba's thread count before anything lowers it: the core count, or NUMBA_NUM_THREADS.
-_MAX_THREADS = numba.get_num_threads()
 
 TermKind = Literal["rms", "norm", "rms_if_defined"]
 # Each kind's code in the compiled kernels, which take integers rather than strings.
@@ -173,8 +173,8 @@ def grouped_cost_dtw(
     )
     if threads == 1 or batch < 2:
         return _grouped_cost_dtw_kernel(*arguments)
-    if threads > _MAX_THREADS:
-        raise ValueError(f"threads must be at most {_MAX_THREADS} on this machine, got {threads}")
+    if threads > MAX_THREADS:
+        raise ValueError(f"threads must be at most {MAX_THREADS} on this machine, got {threads}")
     numba.set_num_threads(threads)
     return _parallel_grouped_cost_dtw_kernel(*arguments, min(batch, threads))
 

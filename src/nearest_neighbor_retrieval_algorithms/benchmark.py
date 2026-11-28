@@ -38,8 +38,8 @@ import numpy as np
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
+from distance_similarity_functions.dtw.threads import check_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.lower_bounds import check_threads
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from soccer_situation_domain.situation import Situation
 

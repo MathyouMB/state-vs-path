@@ -11,7 +11,7 @@ can be built from a generator far larger than memory would hold as `Situation`s.
 `search(query, k, exclude_match=...)` is exact: it returns the same neighbours, with the
 same distances and in the same order, as `BruteForceRetriever` on the corpus without
 the query and the excluded match. It uses the distance's lower bound
-(`distance_similarity_functions.lower_bounds`, or `weighted_mean_bounds`; see Flags)
+(`distance_similarity_functions.dtw.lower_bounds`, or `weighted_mean_bounds`; see Flags)
 to avoid scoring most of them:
 
 1. Bound every stored situation from below (one pass over the stored features). For a
