@@ -50,6 +50,9 @@ Everything runs through one command, `stratalign`, from the repository root:
 uv run stratalign prepare                            # raw data -> outputs/corpus/
 uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
 uv run stratalign evaluate                           # the full evaluation
+uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
+uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents
+uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn as a PNG
 uv run stratalign --help                             # every command and option
 ```
 
@@ -65,9 +68,19 @@ uv run stratalign --help                             # every command and option
    earlier results are kept. With SoccerTrack included, the run is repeated without it,
    into that folder's `without_soccertrack/` (D8). An `evaluation.json` in the folder
    records the status, times, command, git commit, package versions and settings.
+3. **`benchmark`** times exact nearest-neighbour search (P4-b) on corpora of 10^4,
+   10^5 and 10^6 situations, grown from the real one with augmented situations for
+   speed only (D15). Each benchmark goes into a new timestamped folder in
+   `outputs/benchmarks/`, like an evaluation.
+4. **`search`** takes the possession in progress at one moment of a match (`--match`,
+   `--period`, `--at MM:SS`) and prints its precedents and outcome forecasts under each
+   distance: the same search as the live browser (P4-c, D19). `--possessions` lists a
+   period's possessions to pick a moment from, and `--json` prints the answer as JSON.
+5. **`figure`** runs the same search and saves it as a pitch figure in
+   `outputs/figures/`: the query, then each distance's three nearest precedents (D21).
 
-`--datasets`, `--methods`, `--targets`, `--k` and the other options choose what to
-run. `--config run.toml` reads them from a file. See `uv run stratalign evaluate --help`
+For `evaluate`, `--datasets`, `--methods`, `--targets`, `--k` and the other options choose what to
+run. `--config run.toml` reads them from a file. See `uv run stratalign <command> --help`
 and [`src/cli/README.md`](src/cli/README.md).
 
 ## Tools
