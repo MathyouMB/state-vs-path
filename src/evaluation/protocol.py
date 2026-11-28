@@ -39,6 +39,9 @@ from .prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distributio
 Key = tuple[str, str]  # (match_id, situation_id)
 Rankings = dict[Key, tuple[Key, ...]]  # nearest first; other matches only
 
+# Queries are sent to workers in batches, several per worker so that the load evens out.
+BATCHES_PER_WORKER = 8
+
 
 def key_of(situation: Situation) -> Key:
     return (situation.match_id, situation.id)
@@ -133,7 +136,7 @@ def cross_match_rankings(
             if progress is not None:
                 progress(len(ranked), len(situations))
     else:
-        chunk = max(1, len(situations) // (workers * 8))
+        chunk = max(1, len(situations) // (workers * BATCHES_PER_WORKER))
         batches = [
             range(s, min(s + chunk, len(situations))) for s in range(0, len(situations), chunk)
         ]
@@ -228,11 +231,14 @@ def per_fold_rankings(
     return {key_of(s): rankings[key_of(s)] for s in situations}  # input order
 
 
-def _training_labels(target: Target, held_out_match: str) -> NDArray[np.int64]:
-    return np.array(
+def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np.float64]:
+    """The target's base rate over every match but ``held_out_match`` (None: every match)."""
+
+    training_labels = np.array(
         [v for (match, _), v in target.labels.items() if match != held_out_match and v is not None],
         dtype=np.int64,
     )
+    return base_rate(training_labels, len(target.classes))
 
 
 def _queries(target: Target, keys: Sequence[Key]) -> list[Key]:
@@ -247,7 +253,7 @@ def base_rate_forecasts(target: Target, keys: Sequence[Key]) -> Forecasts:
     rows = []
     for match, _ in queries:
         if match not in rates:
-            rates[match] = base_rate(_training_labels(target, match), len(target.classes))
+            rates[match] = held_out_base_rate(target, match)
         rows.append(rates[match])
     return _forecasts(target, queries, rows)
 
@@ -268,7 +274,7 @@ def precedent_forecasts(
     for query in queries:
         match = query[0]
         if match not in priors:
-            priors[match] = base_rate(_training_labels(target, match), len(target.classes))
+            priors[match] = held_out_base_rate(target, match)
         labelled = [target.labels.get(n) for n in rankings[query]]
         neighbours = [v for v in labelled if v is not None][:k]
         if len(neighbours) < k:
