@@ -74,6 +74,7 @@ def approaching_defender(n: int, step: float) -> np.ndarray:
 
 def test_pressure_and_support_match_hand_calculation() -> None:
     f = interaction_features(scene(), "Home")
+
     assert f.assigned.all()
     np.testing.assert_allclose(f.carrier_distance, 0.5)
     np.testing.assert_allclose(f.values[:, PRESSURE], 5.0)  # sqrt(3^2 + 4^2)
@@ -83,8 +84,10 @@ def test_pressure_and_support_match_hand_calculation() -> None:
 
 def test_closing_speed_approaching_vs_retreating() -> None:
     n = 10
+
     toward = interaction_features(scene(n, away=approaching_defender(n, 0.1)), "Home")
     away = interaction_features(scene(n, away=approaching_defender(n, -0.1)), "Home")
+
     # 0.1 m/frame over 0.04 s/frame = 2.5 m/s; first 5 frames have no past to compare to.
     assert np.isnan(toward.values[:5, CLOSING]).all()
     np.testing.assert_allclose(toward.values[5:, CLOSING], 2.5)
@@ -94,13 +97,21 @@ def test_closing_speed_approaching_vs_retreating() -> None:
 def test_closing_speed_uses_timestamps_and_lag() -> None:
     n = 10
     seq = scene(n, away=approaching_defender(n, 0.1), dt=0.1)  # 10 Hz
+
     f = interaction_features(seq, "Home", velocity_lag_frames=2)
+
     # Lag 2 frames = 0.2 s; distance shrinks 0.2 m in that time -> 1.0 m/s.
     assert np.isnan(f.values[:2, CLOSING]).all()
     np.testing.assert_allclose(f.values[2:, CLOSING], 1.0)
 
+
+def test_closing_speed_follows_uneven_timestamps() -> None:
+    n = 10
+    seq = scene(n, away=approaching_defender(n, 0.1), dt=0.1)  # 10 Hz
     seq.timestamps[:] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4]  # uneven spacing
+
     f = interaction_features(seq, "Home", velocity_lag_frames=1)
+
     np.testing.assert_allclose(f.values[1:5, CLOSING], 1.0)
     np.testing.assert_allclose(f.values[5:, CLOSING], 0.5)
 
@@ -112,18 +123,22 @@ def test_closing_speed_follows_the_same_pair_of_players() -> None:
     away = np.repeat(AWAY[None], n, axis=0).copy()
     away[:, 2] = [30, 10]
     away[5, 2] = [0.5, 3]  # 3 m from the carrier at frame 5 only
-    f = interaction_features(scene(n, away=away), "Home")
     before = np.hypot(30 - 0.5, 10)
+
+    f = interaction_features(scene(n, away=away), "Home")
+
     assert f.values[5, PRESSURE] == pytest.approx(3.0)
     assert f.values[5, CLOSING] == pytest.approx((before - 3.0) / 0.2)
 
 
 def test_only_past_frames_are_used() -> None:
     n = 10
-    full = interaction_features(scene(n, away=approaching_defender(n, 0.1)), "Home")
     changed_future = approaching_defender(n, 0.1)
     changed_future[7:, 1] = [40.0, 0.0]
+
+    full = interaction_features(scene(n, away=approaching_defender(n, 0.1)), "Home")
     partial = interaction_features(scene(n, away=changed_future), "Home")
+
     np.testing.assert_array_equal(full.values[:7], partial.values[:7])
 
 
@@ -133,7 +148,9 @@ def test_only_past_frames_are_used() -> None:
 def test_ball_far_from_attackers_is_unassigned_not_zero() -> None:
     ball = np.zeros((10, 2))
     ball[3:6] = [10.0, 10.0]  # pass in flight: > 2 m from every attacker
+
     f = interaction_features(scene(ball=ball), "Home")
+
     assert f.assigned.tolist() == [True] * 3 + [False] * 3 + [True] * 4
     assert (f.carrier[3:6] == -1).all()
     assert np.isnan(f.values[3:6]).all()
@@ -142,8 +159,11 @@ def test_ball_far_from_attackers_is_unassigned_not_zero() -> None:
 
 def test_carrier_threshold_is_configurable() -> None:
     seq = scene(ball=(0.5, 3.0))  # 3 m from the carrier slot, 1 m from the (0.5, 4) teammate
-    assert interaction_features(seq, "Home", max_carrier_distance=0.5).assigned.sum() == 0
+
+    strict = interaction_features(seq, "Home", max_carrier_distance=0.5)
     f = interaction_features(seq, "Home", max_carrier_distance=1.0)
+
+    assert strict.assigned.sum() == 0
     assert f.assigned.all()
     np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 4.0)  # now carrier is (0.5, 4)
 
@@ -154,6 +174,7 @@ def test_unassigned_frames_compare_consistently() -> None:
     uncertain = situation("a", scene(ball=ball))
     certain = situation("b", scene())
     with_status = distance(interaction_weights=InteractionWeights(carrier_status=1.0))
+
     for fn in (distance(), with_status):
         assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
         assert np.isfinite(fn(uncertain, certain)) and fn(uncertain, certain) > 0
@@ -161,8 +182,13 @@ def test_unassigned_frames_compare_consistently() -> None:
     assert with_status(uncertain, certain) > distance()(uncertain, certain)
 
 
-def test_default_ignores_carrier_status_and_uses_it_only_as_a_mask() -> None:
-    assert InteractionWeights().carrier_status == 0.0
+def test_carrier_status_has_no_weight_by_default() -> None:
+    weights = InteractionWeights()
+
+    assert weights.carrier_status == 0.0
+
+
+def test_default_uses_carrier_status_only_as_a_mask() -> None:
     ball = np.zeros((10, 2))
     ball[3:6] = [10.0, 10.0]
     fn = distance(window=0)
@@ -170,12 +196,14 @@ def test_default_ignores_carrier_status_and_uses_it_only_as_a_mask() -> None:
     closer_support = HOME.copy()
     closer_support[2] = [1.5, 0]  # nearest teammate 1 m instead of 3 m
     b = fn.representation(situation("b", scene(home=closer_support)))
-    costs = fn.frame_costs(a, b)
     teams = {("M", "a"): "Home", ("M", "b"): "Home"}
     shape_only = InteractionAwareDistance(
         teams, window=0, interaction_weights=InteractionWeights(0, 0, 0, 0)
     )
+
+    costs = fn.frame_costs(a, b)
     shape_costs = shape_only.frame_costs(a, b)
+
     # Where one side has no carrier, interaction groups drop out: shape-only cost.
     np.testing.assert_allclose(costs[3:6], shape_costs[3:6])
     # Where both have a carrier, interaction groups take part.
@@ -188,7 +216,9 @@ def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
     ball[:] = [10.0, 10.0]  # never assigned
     fn = distance(window=0)
     rep = fn.representation(situation("a", scene(ball=ball)))
+
     costs = fn.frame_costs(rep, rep)
+
     assert np.isfinite(costs).all()
     np.testing.assert_allclose(np.diag(costs), 0.0)
 
@@ -198,13 +228,18 @@ def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
 
 def test_satisfies_distance_function_protocol() -> None:
     fn: DistanceFunction = distance()
+
     result = fn(situation("a", scene()), situation("b", scene(ball=(0.6, 0.1))))
+
     assert isinstance(result, float) and result > 0
 
 
 def test_identical_situations_have_zero_distance() -> None:
     seq = scene(away=approaching_defender(10, 0.1))
-    assert distance()(situation("a", seq), situation("b", seq)) == 0.0
+
+    result = distance()(situation("a", seq), situation("b", seq))
+
+    assert result == 0.0
 
 
 def test_player_order_does_not_change_distance() -> None:
@@ -217,11 +252,14 @@ def test_player_order_does_not_change_distance() -> None:
         seq.away_players[:, rng.permutation(7)],
     )
     fn = distance()
-    np.testing.assert_allclose(
-        fn.features(situation("a", seq)).values, fn.features(situation("b", shuffled)).values
-    )
     other = situation("c", scene())
-    assert fn(situation("a", seq), other) == pytest.approx(fn(situation("b", shuffled), other))
+
+    features = fn.features(situation("a", seq)).values
+    shuffled_features = fn.features(situation("b", shuffled)).values
+    result, shuffled_result = fn(situation("a", seq), other), fn(situation("b", shuffled), other)
+
+    np.testing.assert_allclose(features, shuffled_features)
+    assert result == pytest.approx(shuffled_result)
 
 
 def test_increased_pressure_increases_distance() -> None:
@@ -235,32 +273,47 @@ def test_increased_pressure_increases_distance() -> None:
     shape_only = distance(interaction_weights=InteractionWeights(0, 0, 0, 0))
     tight = with_defender_at(0.5 + 1.2, 1.6)  # 2 m from the carrier instead of 5 m
     tighter = with_defender_at(0.5 + 0.6, 0.8)  # 1 m
-    assert fn(base, tighter) > fn(base, tight) > 0
+
+    to_tight, to_tighter = fn(base, tight), fn(base, tighter)
+    shape_only_to_tight = shape_only(base, tight)
+
+    assert to_tighter > to_tight > 0
     # The interaction features add distance beyond the small shape change.
-    assert fn(base, tight) > shape_only(base, tight)
+    assert to_tight > shape_only_to_tight
+
+
+def test_teammate_support_is_measured_from_the_carrier() -> None:
+    home = HOME.copy()
+    home[2] = [1.5, 0]  # nearest teammate 1 m away instead of 3 m
+
+    f = interaction_features(scene(home=home), "Home")
+
+    np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 1.0)
+    np.testing.assert_allclose(f.values[:, SUPPORT_MEAN3], (1 + 4 + 5) / 3)
 
 
 def test_teammate_support_affects_distance() -> None:
     home = HOME.copy()
     home[2] = [1.5, 0]  # nearest teammate 1 m away instead of 3 m
-    f = interaction_features(scene(home=home), "Home")
-    np.testing.assert_allclose(f.values[:, SUPPORT_NEAREST], 1.0)
-    np.testing.assert_allclose(f.values[:, SUPPORT_MEAN3], (1 + 4 + 5) / 3)
-    weights = InteractionWeights(pressure=0, support=1, closing_speed=0, carrier_status=0)
+    support_only = InteractionWeights(pressure=0, support=1, closing_speed=0, carrier_status=0)
     no_interaction = InteractionWeights(0, 0, 0, 0)
     a, b = situation("a", scene()), situation("b", scene(home=home))
-    assert distance(interaction_weights=weights)(a, b) > distance(
-        interaction_weights=no_interaction
-    )(a, b)
+
+    with_support = distance(interaction_weights=support_only)(a, b)
+    without = distance(interaction_weights=no_interaction)(a, b)
+
+    assert with_support > without
 
 
 def test_approaching_vs_retreating_defender_distance() -> None:
     a = situation("a", scene(away=approaching_defender(10, 0.1)))
     b = situation("b", scene(away=approaching_defender(10, -0.1)))
     closing_only = InteractionWeights(pressure=0, support=0, closing_speed=1, carrier_status=0)
-    assert distance(interaction_weights=closing_only)(a, b) > distance(
-        interaction_weights=InteractionWeights(0, 0, 0, 0)
-    )(a, b)
+
+    with_closing = distance(interaction_weights=closing_only)(a, b)
+    without = distance(interaction_weights=InteractionWeights(0, 0, 0, 0))(a, b)
+
+    assert with_closing > without
 
 
 def test_zero_interaction_weights_reduce_to_multi_agent() -> None:
@@ -268,17 +321,29 @@ def test_zero_interaction_weights_reduce_to_multi_agent() -> None:
     b = situation("b", scene(ball=(0.7, -0.2)))
     teams = {("M", "a"): "Home", ("M", "b"): "Home"}
     off = InteractionWeights(0, 0, 0, 0)
-    assert InteractionAwareDistance(teams, interaction_weights=off)(a, b) == pytest.approx(
-        MultiAgentDistance(teams)(a, b)
-    )
+
+    interaction = InteractionAwareDistance(teams, interaction_weights=off)(a, b)
+    multi_agent = MultiAgentDistance(teams)(a, b)
+
+    assert interaction == pytest.approx(multi_agent)
 
 
 def test_possessing_team_comes_from_lookup() -> None:
     seq = scene()
     fn = InteractionAwareDistance({("M", "h"): "Home", ("M", "w"): "Away"})
-    assert fn.features(situation("h", seq)).assigned.all()
+
+    home = fn.features(situation("h", seq))
+    away = fn.features(situation("w", seq))
+
+    assert home.assigned.all()
     # Away in possession: no Away player is near the ball -> no carrier.
-    assert not fn.features(situation("w", seq)).assigned.any()
+    assert not away.assigned.any()
+
+
+def test_a_situation_without_a_possessing_team_is_an_error() -> None:
+    seq = scene()
+    fn = InteractionAwareDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+
     with pytest.raises(KeyError, match="no possessing team"):
         fn(situation("x", seq), situation("h", seq))
 
@@ -298,6 +363,7 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
 
     fn = InteractionAwareDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
     a, b = oriented(first, 1), oriented(second, 2)
+
     np.testing.assert_allclose(fn.features(a).values, fn.features(b).values)
     assert fn(a, b) == pytest.approx(0.0)
 
@@ -308,6 +374,7 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
 def test_missing_player_observations_are_rejected() -> None:
     seq = scene()
     seq.home_players[4, 2] = NAN
+
     with pytest.raises(MissingPlayerObservationError):
         interaction_features(seq, "Home")
 
@@ -341,8 +408,10 @@ def test_real_situations_have_finite_distances() -> None:
     fn = InteractionAwareDistance(
         {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows}
     )
+
     for w in windows:
         f = fn.features(w.situation)
+
         assert f.assigned.any()
         assert np.isnan(f.values[~f.assigned]).all()
         assert np.isfinite(fn(w.situation, windows[0].situation))
@@ -353,6 +422,7 @@ def test_real_situations_have_finite_distances() -> None:
 
 def test_default_scales_are_local() -> None:
     scales = InteractionScales()
+
     assert (scales.pressure_m, scales.support_m, scales.closing_speed_ms) == (10.0, 20.0, 10.0)
     np.testing.assert_array_equal(scales.as_array(), [10.0, 20.0, 20.0, 10.0])
 
@@ -360,15 +430,23 @@ def test_default_scales_are_local() -> None:
 def test_representation_divides_raw_features_by_scales() -> None:
     seq = scene(away=approaching_defender(10, 0.1))
     raw = interaction_features(seq, "Home").values
+
     for scales in (
         InteractionScales(),
         InteractionScales(125.0, 125.0, 20.0),
         InteractionScales(1.0, 2.0, 4.0),
     ):
         rep = distance(scales=scales).representation(situation("a", seq))
+
         np.testing.assert_allclose(rep.interaction, raw / scales.as_array())
-    # Hand check, default scales: pressure 10 m / 10 m, support 3 m and 4 m / 20 m.
+
+
+def test_representation_with_default_scales_by_hand() -> None:
+    seq = scene(away=approaching_defender(10, 0.1))
+
     rep = distance().representation(situation("a", seq))
+
+    # Pressure 10 m / 10 m, support 3 m and 4 m / 20 m.
     np.testing.assert_allclose(rep.interaction[0, :3], [1.0, 0.15, 0.2], atol=1e-9)
     np.testing.assert_allclose(rep.interaction[5:, 3], 0.25)  # 2.5 m/s / 10 m/s
 
@@ -385,14 +463,20 @@ def test_invalid_scales_rejected(bad) -> None:
 def test_cache_computes_each_representation_once_and_changes_no_distance() -> None:
     a, b = situation("a", scene()), situation("b", scene(home=HOME + np.array([1.0, 0.0])))
     cached, uncached = distance(cache=True), distance()
-    assert cached.representation(a) is cached.representation(a)
-    assert uncached.representation(a) is not uncached.representation(a)
+
+    first, second = cached.representation(a), cached.representation(a)
+    first_uncached, second_uncached = uncached.representation(a), uncached.representation(a)
+
+    assert first is second
+    assert first_uncached is not second_uncached
     assert cached(a, b) == uncached(a, b)
     assert cached(b, a) == uncached(b, a)
 
 
 def test_cache_is_off_by_default() -> None:
-    assert distance().cache is False
+    fn = distance()
+
+    assert fn.cache is False
 
 
 # --- batched distances ---------------------------------------------------------------------
@@ -406,6 +490,7 @@ def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> No
         situation("b", scene(n=n, away=approaching_defender(n, -0.2))),
         situation("c", loose),
     ]
+
     for fn in (
         distance(),
         distance(window=2),
@@ -413,4 +498,7 @@ def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> No
         distance(interaction_weights=InteractionWeights(carrier_status=1.0)),
     ):
         expected = [fn(query, c) for c in candidates]
-        np.testing.assert_array_equal(fn.distances_to(query, candidates), expected)
+
+        distances = fn.distances_to(query, candidates)
+
+        np.testing.assert_array_equal(distances, expected)
