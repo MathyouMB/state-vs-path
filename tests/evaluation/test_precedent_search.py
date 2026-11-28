@@ -7,6 +7,7 @@ from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
+from evaluation.forecasting.prediction import base_rate, precedent_distribution
 from evaluation.precedent_search import (
     MIN_PREFIX_FRAMES,
     PREFIX_FRAMES,
@@ -16,7 +17,6 @@ from evaluation.precedent_search import (
     NoQuery,
     PrecedentSearch,
 )
-from evaluation.prediction import base_rate, precedent_distribution
 from evaluation.protocol import key_of
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever

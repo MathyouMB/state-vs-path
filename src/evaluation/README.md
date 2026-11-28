@@ -13,6 +13,9 @@ recorded in `docs/decisions.md` (D6).
   `per_fold_rankings` does the same for a distance learned from data (the play2vec
   baseline): it refits the distance once per held-out match, on the other matches only.
   `workers=n` runs folds in `n` processes, with identical results.
+
+`forecasting/` is the maths of a forecast and its score, with no other project imports:
+
 - `prediction.py`: the forecasts. The base rate is add-one-smoothed class frequencies
   of the training matches. A precedent forecast is the k neighbours' outcome
   frequencies, shrunk toward that base rate by `prior_strength` pseudo-observations.
@@ -36,7 +39,7 @@ A whole run is built from these, one module per step:
   `multi_agent`, `interaction`; about 12 s for all four datasets) and `search(query)`
   returns, per distance, the k nearest situations from other matches by their first
   as many frames (`FeatureIndex.prefix`, exact) and the forecasts their labels give
-  (`prediction`, shrunk toward the other matches' base rate). `result_dict` and friends
+  (`forecasting.prediction`, shrunk toward the other matches' base rate). `result_dict` and friends
   turn the answer into JSON. A search of all three distances takes 8-20 ms.
   `EvaluationCorpus.start_rows` gives each situation's first row within its period, so a
   precedent can be found in its match.

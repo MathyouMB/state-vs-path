@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from evaluation.scoring import (
+from evaluation.forecasting.scoring import (
     LOG_LOSS_FLOOR,
     brier_scores,
     calibration_bins,

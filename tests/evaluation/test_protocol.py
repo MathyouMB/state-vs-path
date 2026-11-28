@@ -5,7 +5,7 @@ import pytest
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
-from evaluation.prediction import base_rate
+from evaluation.forecasting.prediction import base_rate
 from evaluation.protocol import (
     Key,
     Target,

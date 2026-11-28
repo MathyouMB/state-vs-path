@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from evaluation.corpus import EvaluationCorpus
+from evaluation.forecasting.scoring import BootstrapInterval
 from evaluation.methods import ABLATIONS, BALL, INTERACTION, METHODS, Method
 from evaluation.protocol import key_of
 from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
@@ -18,7 +19,6 @@ from evaluation.run import (
     runs_required,
     write_result,
 )
-from evaluation.scoring import BootstrapInterval
 from evaluation.targets import TARGET_NAMES, targets
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
 from soccer_situation_domain.situation import Situation
