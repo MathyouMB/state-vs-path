@@ -18,12 +18,12 @@ swapped and compared.
   DTW. Same team lookup and orientation requirement; frames with no confident
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
-- `play2vec.py`: `Play2VecDistance`, the learned-embedding baseline in the style
+- `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
-  `play2vec_tokens.py`), tokens get skip-gram embeddings
-  (`play2vec_skipgram.py`), and a denoising GRU encoder–decoder turns the token
-  sequence into one play vector (`play2vec_sequence.py`, numpy with hand-written
+  `play2vec/tokens.py`), tokens get skip-gram embeddings
+  (`play2vec/skipgram.py`), and a denoising GRU encoder–decoder turns the token
+  sequence into one play vector (`play2vec/sequence.py`, numpy with hand-written
   backpropagation). Distance = Euclidean distance between play vectors. Same team
   lookup and orientation requirement as `MultiAgentDistance`. It is *fitted*, so
   evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.play2vec import (
+from distance_similarity_functions.play2vec.model import (
     Play2VecConfig,
     Play2VecDistance,
     Play2VecFitter,
@@ -10,13 +10,13 @@ from distance_similarity_functions.play2vec import (
     fit_play2vec_distance,
     precompute_features,
 )
-from distance_similarity_functions.play2vec_sequence import (
+from distance_similarity_functions.play2vec.sequence import (
     GRUParams,
     SequenceAutoencoder,
     train_autoencoder,
 )
-from distance_similarity_functions.play2vec_skipgram import context_pairs, train_skipgram
-from distance_similarity_functions.play2vec_tokens import (
+from distance_similarity_functions.play2vec.skipgram import context_pairs, train_skipgram
+from distance_similarity_functions.play2vec.tokens import (
     FEATURE_SIZE,
     MissingSegmentObservationError,
     SegmentTokenizer,
