@@ -6,22 +6,44 @@
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
 only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches at each
-size. Results go to ``<output-dir>/<method>/results.csv`` and ``run.json``, with the
-hardware. The work is done by ``nearest_neighbor_retrieval_algorithms.benchmark``.
+size. The work is done by ``nearest_neighbor_retrieval_algorithms.benchmark``.
+
+Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17)::
+
+    outputs/benchmarks/2026-11-28_10-15-02/           (``--name m4`` adds ``_m4``)
+        benchmark.json                                status, times, command, git, settings
+        results.csv, run.json                         one row per size; hardware and results
+
+``benchmark.json`` is the same record as an evaluation's ``evaluation.json``
+(``evaluation.folders``), with the benchmark's settings as ``config``, plus the method,
+the hardware and a per-size summary. ``--output-dir`` writes into one exact folder instead.
 """
 
 from __future__ import annotations
 
 import argparse
+import shlex
 from pathlib import Path
 from typing import Any
 
 from dataset_loaders.registry import DATASETS
 from evaluation.corpus import load_corpus
+from evaluation.folders import (
+    BENCHMARK_FILE,
+    COMPLETE,
+    FAILED,
+    INTERRUPTED,
+    finish_record,
+    git_state,
+    new_evaluation_dir,
+    start_record,
+    write_record,
+)
 from nearest_neighbor_retrieval_algorithms.benchmark import (
     DEFAULT_SIZES,
     METHOD_NAMES,
     BenchmarkConfig,
+    BenchmarkResult,
     format_results,
     run_benchmark,
     write_benchmark,
@@ -29,7 +51,7 @@ from nearest_neighbor_retrieval_algorithms.benchmark import (
 
 from .prepare import DEFAULT_CORPUS_DIR
 
-DEFAULT_OUTPUT_DIR = Path("outputs") / "benchmark"
+DEFAULT_RUNS_DIR = Path("outputs") / "benchmarks"
 
 
 def add_parser(commands: Any) -> None:
@@ -94,10 +116,21 @@ def add_parser(commands: Any) -> None:
         "--seed", type=int, default=BenchmarkConfig.seed, help="augmentation and query seed"
     )
     parser.add_argument(
+        "--runs-dir",
+        type=Path,
+        default=DEFAULT_RUNS_DIR,
+        help=(
+            "where benchmarks are kept; each gets a new timestamped folder in it "
+            f"(default: {DEFAULT_RUNS_DIR})"
+        ),
+    )
+    parser.add_argument(
+        "--name", help="a short label, added to the folder name and saved in benchmark.json"
+    )
+    parser.add_argument(
         "--output-dir",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help=f"results go to <output-dir>/<method>/ (default: {DEFAULT_OUTPUT_DIR})",
+        help="write into exactly this folder instead of a new one under --runs-dir",
     )
     parser.set_defaults(run=run)
 
@@ -113,16 +146,67 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
     )
 
 
+def _output_folder(args: argparse.Namespace) -> Path:
+    if args.output_dir is not None:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        return Path(args.output_dir)
+    return new_evaluation_dir(args.runs_dir, args.name)
+
+
+def summary(result: BenchmarkResult) -> list[dict[str, Any]]:
+    """Per size, the headline numbers, for ``benchmark.json``."""
+
+    return [
+        {
+            "size": r.size,
+            "latency_ms_median": round(r.latency_ms_median, 1),
+            "latency_ms_p95": round(r.latency_ms_p95, 1),
+            "latency_ms_max": round(r.latency_ms_max, 1),
+            "pruned_fraction_median": round(r.pruned_fraction_median, 4),
+            "verified": r.verified,
+            "verified_identical": r.verified_identical,
+        }
+        for r in result.sizes
+    ]
+
+
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     corpus = load_corpus(args.corpus, args.datasets)
-    print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches\n")
-    result = run_benchmark(list(corpus.situations), corpus.teams, config, on_progress=print)
+    print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
+
+    folder = _output_folder(args)
+    record = start_record(
+        folder,
+        name=args.name,
+        command=shlex.join(["stratalign", *getattr(args, "argv", ["benchmark"])]),
+        corpus_dir=args.corpus,
+        datasets=args.datasets,
+        config=config,
+        git=git_state(),
+    )
+    record["method"] = config.method
+    write_record(folder, record, BENCHMARK_FILE)
+    print(f"Writing this benchmark to {folder}\n")
+    if record["git"] and record["git"]["dirty"]:
+        print("  note: the working tree has uncommitted changes (recorded in benchmark.json)\n")
+
+    try:
+        result = run_benchmark(list(corpus.situations), corpus.teams, config, on_progress=print)
+        written = write_benchmark(result, folder)
+    except KeyboardInterrupt:
+        write_record(folder, finish_record(record, INTERRUPTED), BENCHMARK_FILE)
+        raise
+    except BaseException as error:
+        failed = finish_record(record, FAILED, f"{type(error).__name__}: {error}")
+        write_record(folder, failed, BENCHMARK_FILE)
+        raise
+    record = {**record, "hardware": result.hardware, "results": summary(result)}
+    write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
+
     hw = result.hardware
     print(f"\n{config.method}, k={config.k}, {config.queries} queries, one core ({hw['cpu']})")
     print(format_results(result))
-    output_dir = args.output_dir / config.method
-    written = write_benchmark(result, output_dir)
-    print(f"\nSaved {', '.join(p.name for p in written)} to {output_dir}")
+    print(f"\nSaved {', '.join(p.name for p in written)} and {BENCHMARK_FILE} to {folder}")
     return 0
