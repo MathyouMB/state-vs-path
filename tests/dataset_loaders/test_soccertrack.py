@@ -87,6 +87,7 @@ def _roster(tmp_path: Path) -> Path:
 
 def test_roster_sides_players_and_period_starts(tmp_path: Path) -> None:
     roster = _read_roster(_roster(tmp_path))
+
     assert roster.home_ids == ("1", "2") and roster.away_ids == ("3",)
     assert roster.side_of_player == {"1": "Home", "2": "Home", "3": "Away"}
     assert roster.period_start_s == {1: pytest.approx(0.04), 2: pytest.approx(2700.0)}
@@ -99,7 +100,9 @@ def test_scan_places_players_by_frame_and_slot_with_y_negated(tmp_path: Path) ->
         _object(1, 3, "right", 44.0, -2.0),
         _object(2, 2, "left", 10.0, 20.0),
     ]
+
     half = _scan_half(_write_gsr(tmp_path / "half.json", 3, objects), roster)
+
     np.testing.assert_array_equal(half.frames, [1, 2, 3])
     np.testing.assert_allclose(half.home[0, 0], [-45.0, -3.0])  # y negated
     np.testing.assert_allclose(half.home[1, 1], [10.0, -20.0])
@@ -114,6 +117,7 @@ def test_scan_rejects_annotations_it_cannot_parse(tmp_path: Path) -> None:
     odd = _object(1, 1, "left", 0.0, 0.0)
     odd["attributes"] = {"role": "player", "player_id": 1}  # no team or jersey
     gsr = _write_gsr(tmp_path / "half.json", 2, [_object(1, 3, "right", 1.0, 1.0), odd])
+
     with pytest.raises(ValueError, match="parsed 1 of 2"):
         _scan_half(gsr, roster)
 
@@ -121,6 +125,7 @@ def test_scan_rejects_annotations_it_cannot_parse(tmp_path: Path) -> None:
 def test_scan_rejects_players_missing_from_the_metadata(tmp_path: Path) -> None:
     roster = _read_roster(_roster(tmp_path))
     gsr = _write_gsr(tmp_path / "half.json", 2, [_object(1, 99, "left", 0.0, 0.0)])
+
     with pytest.raises(ValueError, match="99"):
         _scan_half(gsr, roster)
 
@@ -135,7 +140,9 @@ def test_ball_is_placed_by_frame_with_y_negated(tmp_path: Path) -> None:
         status=np.array([0, -1], dtype=np.int8),
         y_flipped=np.array(False),
     )
+
     ball = _read_ball(path, 3)
+
     np.testing.assert_allclose(ball[0], [1.5, -2.0])
     assert np.isnan(ball[1]).all() and np.isnan(ball[2, 0])
 
@@ -149,30 +156,43 @@ def _types(label: str, team: str = "Home", on_ball: str | None = "Home") -> list
 
 @pytest.mark.parametrize("label", ["PASS", "HIGH PASS", "CROSS"])
 def test_passes(label: str) -> None:
-    assert _types(label) == [("PASS", "Home")]
+    events = _types(label)
+
+    assert events == [("PASS", "Home")]
 
 
 @pytest.mark.parametrize("label", ["THROW IN", "FREE KICK"])
 def test_restarts_open_with_a_set_piece(label: str) -> None:
-    assert _types(label, "Away") == [("SET PIECE", "Away"), ("PASS", "Away")]
+    events = _types(label, "Away")
+
+    assert events == [("SET PIECE", "Away"), ("PASS", "Away")]
 
 
 def test_shots_and_goals_are_shots() -> None:
-    assert _types("SHOT") == [("SHOT", "Home")]
-    assert _types("GOAL") == [("SHOT", "Home")]
+    shot = _types("SHOT")
+    goal = _types("GOAL")
+
+    assert shot == [("SHOT", "Home")]
+    assert goal == [("SHOT", "Home")]
 
 
 @pytest.mark.parametrize(
     "label", ["DRIVE", "PLAYER SUCCESSFUL TACKLE", "BALL PLAYER BLOCK", "HEADER"]
 )
 def test_contests_are_recoveries_only_for_the_other_team(label: str) -> None:
-    assert _types(label, "Away", on_ball="Home") == [("RECOVERY", "Away")]
-    assert _types(label, "Home", on_ball="Home") == []  # a carry is not a pass
+    by_the_other_team = _types(label, "Away", on_ball="Home")
+    by_the_same_team = _types(label, "Home", on_ball="Home")
+
+    assert by_the_other_team == [("RECOVERY", "Away")]
+    assert by_the_same_team == []  # a carry is not a pass
 
 
 def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
-    assert _types("OUT", "Home", on_ball="Away") == [("BALL OUT", "Away")]
-    assert _types("OUT", "Home", on_ball=None) == []
+    after_a_team_had_it = _types("OUT", "Home", on_ball="Away")
+    with_no_team_on_the_ball = _types("OUT", "Home", on_ball=None)
+
+    assert after_a_team_had_it == [("BALL OUT", "Away")]
+    assert with_no_team_on_the_ball == []
 
 
 # --- files --------------------------------------------------------------------------------
@@ -190,7 +210,10 @@ def test_list_matches_needs_every_file(tmp_path: Path) -> None:
     (tmp_path / "ball").mkdir()
     for half in ("1st", "2nd"):
         (tmp_path / "ball" / f"900_{half}_ball.npz").touch()  # 901 has no ball files
-    assert list_matches(tmp_path) == ["900"]
+
+    matches = list_matches(tmp_path)
+
+    assert matches == ["900"]
 
 
 def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
@@ -203,12 +226,17 @@ def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
 
 @real_data
 def test_ten_matches() -> None:
-    assert len(list_matches(ST_DIR)) == 10
+    matches = list_matches(ST_DIR)
+
+    assert len(matches) == 10
 
 
 @real_data
 def test_loads_real_match() -> None:
     match = load_match(ST_DIR, MATCH)
+    again = load_match(ST_DIR, MATCH)
+
+    assert again is match  # cached
     assert match.match_id == MATCH
     assert sorted(match.tracking) == [1, 2]
     for period, seq in match.tracking.items():
@@ -222,30 +250,36 @@ def test_loads_real_match() -> None:
         assert np.mean(np.isnan(seq.ball[:, 0])) < 0.01  # interpolated everywhere (D8)
         assert np.nanmax(np.abs(seq.home_players[..., 0])) < 65
     assert match.tracking[2].timestamps[0] == pytest.approx(2700.0)  # match clock
-    assert load_match(ST_DIR, MATCH) is match  # cached
 
 
 @real_data
-def test_y_axis_points_away_from_the_camera_after_loading() -> None:
-    """In the raw GSR, pitch y grows down the image (toward the camera); the loader negates it.
-
-    The shared convention (PFF spec, Metrica docs) is x to the right of the main camera
-    and y away from it, i.e. up the image.
-    """
+def test_raw_gsr_y_grows_toward_the_camera() -> None:
+    """In the raw GSR, pitch y grows down the image (toward the camera)."""
 
     path = ST_DIR / "gsr" / MATCH / f"{MATCH}_1st.json"
     pattern = re.compile(
         rb'"y_center": ([-\d.]+),[^}]*\},\s*"bbox_pitch": \{[^}]*?'
         rb'"x_bottom_middle": ([-\d.eE]+),\s*"y_bottom_middle": ([-\d.eE]+)'
     )
+
     image_y, pitch_y = [], []
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
         for found, _ in zip(pattern.finditer(data), range(20000), strict=False):
             image_y.append(float(found.group(1)))
             pitch_y.append(float(found.group(3)))
+
     assert np.corrcoef(image_y, pitch_y)[0, 1] > 0.8  # raw: y grows toward the camera
 
-    match = load_match(ST_DIR, MATCH)
+
+@real_data
+def test_y_axis_points_away_from_the_camera_after_loading() -> None:
+    """The loader negates the raw GSR's y.
+
+    The shared convention (PFF spec, Metrica docs) is x to the right of the main camera
+    and y away from it, i.e. up the image.
+    """
+
+    path = ST_DIR / "gsr" / MATCH / f"{MATCH}_1st.json"
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
         first = next(_OBJECT.finditer(data), None)
         assert first is not None
@@ -255,9 +289,12 @@ def test_y_axis_points_away_from_the_camera_after_loading() -> None:
             bytes(first.group(4)),
             bytes(first.group(5)),
         )
+
+    match = load_match(ST_DIR, MATCH)
     players = np.concatenate(
         [match.tracking[1].home_players[frame - 1], match.tracking[1].away_players[frame - 1]]
     )
+
     assert np.isclose(players, [float(x), -float(y)]).all(axis=1).any(), player
 
 
@@ -265,10 +302,11 @@ def test_y_axis_points_away_from_the_camera_after_loading() -> None:
 def test_events_use_the_metrica_vocabulary() -> None:
     match = load_match(ST_DIR, MATCH)
     counts = Counter(e.type.value for e in match.events)
+    order = [(e.period, e.start_frame) for e in match.events]
+
     assert set(counts) <= {"SET PIECE", "PASS", "SHOT", "RECOVERY", "BALL OUT"}
     assert counts["PASS"] > 500 and counts["SHOT"] > 10
     assert all(e.team in ("Home", "Away") for e in match.events)
-    order = [(e.period, e.start_frame) for e in match.events]
     assert order == sorted(order)
     for e in match.events:
         assert match.frames[e.period][0] <= e.start_frame <= match.frames[e.period][-1]
@@ -277,10 +315,12 @@ def test_events_use_the_metrica_vocabulary() -> None:
 @real_data
 def test_segments_orients_and_labels_like_metrica() -> None:
     match = load_match(ST_DIR, MATCH)
+
     windows = extract_situations(segment_possessions(match)).windows
-    assert len(windows) > 100
     directions = infer_attacking_directions(match.tracking)
+    labels = [label_window(normalize_window(w, directions)) for w in windows]
+
+    assert len(windows) > 100
     assert directions[(1, "Home")] == -directions[(1, "Away")]
     assert directions[(1, "Home")] == -directions[(2, "Home")]
-    labels = [label_window(normalize_window(w, directions)) for w in windows]
     assert sum(label is not None for label in labels) > 100
