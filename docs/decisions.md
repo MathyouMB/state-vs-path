@@ -373,6 +373,24 @@ decisions at the end of the log, and move an open question into the log once it 
   they were. They have no record: they ran the code later committed as 57beda4 (merged in
   #30), on an Apple M4 Max.
 
+### D18. The live demo (P4-c) replays recorded matches instead of streaming tracking
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** the P4-c demo is built now, before P1-a, by replaying the prepared matches
+  frame by frame as if they were live. The retrieval is real: the possession in progress is
+  the query, searched exactly against the corpus as it grows (a prefix of up to 5 s, compared
+  with the first as many frames of every situation from *other* matches), under every
+  distance, with the same forecasts as the evaluation (D6). Only the input is faked: recorded
+  ground-truth tracking stands in for streaming tracking from broadcast video. There is no
+  video, so the program's "OCR-aligned video clips" become a pitch preview of each precedent.
+- **Where:** one search interface, `evaluation.precedent_search` (`LiveMatch`,
+  `PrecedentSearch`), used by `stratalign search` and by `tools/live_browser`.
+- **Why:** none of the remaining P4-b items (prefix signatures, clusters, the set-valued
+  distance, Google Research Football) is needed for it: at the real corpus size a fresh exact
+  search on each update takes milliseconds.
+- **Reporting:** anything written about the demo says the input was replayed, not streamed.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

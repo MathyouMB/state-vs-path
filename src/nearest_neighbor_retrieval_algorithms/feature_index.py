@@ -38,6 +38,14 @@ distance and bound kernels. A distance whose cost terms switch on and off
 ``lower_bounds.grouped_cost_lower_bounds``. NaN in an ``"rms_if_defined"`` column is a
 legitimate "undefined" value there, as in the distance itself.
 
+Prefixes: ``prefix(frames)`` is the same index over each stored situation's first
+``frames`` frames (a view of the stored features, not a copy), for searching with a query
+that is only that long so far: a possession still unfolding (P4-c). It is exact for the
+distances here because their per-frame features are causal (each frame's features depend
+only on that frame and earlier ones: fixed scales, a backward velocity lag), so the first
+``frames`` rows of a stored situation's features are the features of its first
+``frames`` frames.
+
 Threads: step 1, bounding every stored situation, is most of a query's time on a large
 index; ``threads`` > 1 runs it on that many threads (``lower_bounds``), with identical
 results. Steps 2-3 stay on one thread. The default, 1, suits callers that already run
@@ -46,6 +54,7 @@ in parallel processes.
 
 from __future__ import annotations
 
+import copy
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -136,6 +145,7 @@ class FeatureIndex:
         matches = sorted({m for m, _ in self.keys})
         self._match_code = {m: i for i, m in enumerate(matches)}
         self._matches = np.array([self._match_code[m] for m, _ in self.keys], dtype=np.int64)
+        self._prefixes: dict[int, FeatureIndex] = {}
 
     @classmethod
     def build(
@@ -203,6 +213,35 @@ class FeatureIndex:
 
     def __len__(self) -> int:
         return len(self.keys)
+
+    @property
+    def frames(self) -> int:
+        """How many frames each stored situation (and so each query) has."""
+
+        return int(self.features.shape[0])
+
+    def prefix(self, frames: int) -> FeatureIndex:
+        """This index cut to each stored situation's first ``frames`` frames.
+
+        Searching it with a ``frames``-long query is exact (see Prefixes above). The
+        stored features are shared, not copied, and each length is made once.
+        """
+
+        if isinstance(frames, bool) or not isinstance(frames, int):
+            raise ValueError(f"frames must be an integer, got {frames!r}")
+        if not 1 <= frames <= self.frames:
+            raise ValueError(f"frames must be in 1..{self.frames}, got {frames}")
+        if frames == self.frames:
+            return self
+        if frames not in self._prefixes:
+            # A shallow copy shares the keys and lookups (so this is O(1), not O(N)); the
+            # leading-axis slices of C-ordered arrays are C-ordered views.
+            cut = copy.copy(self)
+            cut.features = self.features[:frames]
+            cut.flags = None if self.flags is None else self.flags[:frames]
+            cut._prefixes = {}
+            self._prefixes[frames] = cut
+        return self._prefixes[frames]
 
     def search(self, query: Situation, k: int, exclude_match: str | None = None) -> list[IndexHit]:
         return self.search_with_stats(query, k, exclude_match)[0]

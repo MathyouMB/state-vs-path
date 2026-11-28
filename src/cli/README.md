@@ -6,6 +6,7 @@ The `stratalign` command: the project's entry points, one subcommand each.
 uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/)
 uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
 uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
+uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
 uv run stratalign --help
 ```
 
@@ -51,3 +52,11 @@ belongs in those packages, not here, so it can be tested and reused without the 
 
 To add a subcommand, write a module with `add_parser(commands)` that registers its
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.
+- `search.py`: `stratalign search`. The precedents and forecasts of one moment of a match:
+  the possession in progress at `--at MM:SS` of `--period`, up to that moment (at most its
+  first 5 s), searched under each distance with `evaluation.precedent_search`, the same
+  interface as the live browser. Options: `--match` (and `--dataset` if the ID is
+  ambiguous), `--period` (1), `--at`, `--possessions` (list the period's possessions
+  instead), `--methods` (all three), `--k` (20), `--include-own-match`, `--json` (the live
+  browser's answer, as JSON), `--corpus`, `--datasets` (every prepared one). Indexing takes
+  about 12 s; the search itself a few milliseconds.

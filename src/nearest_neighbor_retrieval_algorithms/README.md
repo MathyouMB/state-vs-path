@@ -26,7 +26,11 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   from a generator (`size=`) without keeping the situations, for corpora of 10^5-10^6
   segments (about 13 KB per `multi_agent` segment, 17 KB per `interaction` one). On the
   full corpus a query takes about 2 ms for `ball`, 16 ms for `multi_agent` and 63 ms for
-  `interaction` on one thread.
+  `interaction` on one thread. `prefix(frames)` is the same index over each situation's
+  first `frames` frames (a view, no copy), for a query that is only that long so far, such as a
+  possession still unfolding (P4-c). It is exact because every distance's per-frame features
+  are causal: the first frames of a stored situation have the same features whether or not
+  the rest of it is there.
 
 If the distance has `distances_to` (`distance_similarity_functions.base.BatchDistanceFunction`),
 `BruteForceRetriever` scores all candidates in one batched call; the results are the same.

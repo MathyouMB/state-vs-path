@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Browser</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <img class="logo" src="/logo.svg" alt="" width="34" height="34">
+      <div>
+        <div class="brand-name">StratAlign 2.0</div>
+        <div class="brand-sub">Live browser</div>
+      </div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input id="filter" type="search" placeholder="Filter matches" autocomplete="off">
+    </label>
+    <nav id="match-list" aria-label="Matches"></nav>
+    <div class="list-head">
+      <span>Possessions <b id="possession-count"></b></span>
+      <select id="possession-filter" aria-label="Which possessions to list">
+        <option value="all">All</option>
+        <option value="corpus">In corpus</option>
+      </select>
+    </div>
+    <ol id="possession-list" aria-label="Possessions in this period"></ol>
+  </aside>
+
+  <main class="main">
+    <header class="matchbar">
+      <button id="toggle-left" class="panel-toggle" title="Show or hide matches (M)" aria-label="Toggle the match list" aria-controls="sidebar"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg></button>
+      <div class="title">
+        <span id="match-title">Pick a match</span>
+        <span id="dataset-chip" class="chip" hidden></span>
+      </div>
+      <button id="back" class="ghost" hidden></button>
+      <div id="periods" class="segmented" role="tablist"></div>
+      <span id="search-status" class="search-status" title="The precedent search"></span>
+      <div class="legend">
+        <span><i class="dot home"></i>Home</span>
+        <span><i class="dot away"></i>Away</span>
+        <span><i class="dot ball"></i>Ball</span>
+        <span><i class="dash"></i>Query</span>
+      </div>
+      <button id="toggle-right" class="panel-toggle" title="Show or hide precedents (F)" aria-label="Toggle the precedents panel" aria-controls="live"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M15 4.5v15"/></svg></button>
+    </header>
+
+    <section class="stage card">
+      <canvas id="pitch"></canvas>
+      <div id="status" class="status">Choose a match on the left.</div>
+    </section>
+
+    <section class="player card">
+      <div class="transport">
+        <button id="play" class="play" disabled aria-label="Play"></button>
+        <div class="clock"><span id="clock">--:--</span><small id="frame-no"></small></div>
+        <div id="possession" class="possession"></div>
+        <div class="spacer"></div>
+        <label class="field">Speed
+          <select id="speed">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+          </select>
+        </label>
+        <label class="switch"><input id="trail" type="checkbox" checked><span></span>Query path</label>
+      </div>
+      <canvas id="timeline" class="timeline" aria-label="Timeline: click or drag to seek"></canvas>
+      <div class="keys">
+        <span><kbd>Space</kbd> play</span>
+        <span><kbd>←</kbd><kbd>→</kbd> 5 s</span>
+        <span><kbd>,</kbd><kbd>.</kbd> frame</span>
+        <span><kbd>N</kbd><kbd>P</kbd> possession</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> distance</span>
+        <span><kbd>O</kbd> outcome</span>
+        <span><kbd>M</kbd><kbd>F</kbd> panels</span>
+      </div>
+    </section>
+  </main>
+
+  <aside id="live" class="live">
+    <div class="live-head">
+      <span>Live precedents</span>
+      <label class="field">k
+        <select id="k" aria-label="Precedents per distance">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="40">40</option>
+        </select>
+      </label>
+    </div>
+    <div class="live-body">
+      <section id="query" class="query-card"></section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>Forecasts</h2>
+          <label class="switch small"><input id="reveal" type="checkbox"><span></span>Show outcome</label>
+        </div>
+        <p class="sub">Outcome shares among the k precedents (shrunk toward the base rate), one column per distance. The tick is the base rate.</p>
+        <div id="forecasts" class="forecasts"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>Precedents</h2>
+          <div id="method-tabs" class="segmented small" role="tablist" aria-label="Distance"></div>
+        </div>
+        <p id="method-sub" class="sub"></p>
+        <ol id="precedent-list" class="precedents"></ol>
+      </section>
+
+      <section id="preview" class="block preview" hidden>
+        <div class="block-head">
+          <h2 id="preview-title">Precedent</h2>
+          <button id="preview-close" class="ghost" aria-label="Close the preview">Close</button>
+        </div>
+        <p class="sub">Its first 5 s, turned so the team in possession attacks →. The dashed line is the query's ball path, turned the same way.</p>
+        <div class="preview-stage"><canvas id="preview-pitch"></canvas></div>
+        <div class="preview-actions">
+          <span id="preview-outcome" class="sub"></span>
+          <button id="preview-open" class="primary">Watch it in the replay</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
