@@ -5,9 +5,9 @@ import pytest
 from dataset_loaders.prepared import write_match
 from dataset_loaders.sources.registry import DATASETS, METRICA_GAMES
 from evaluation.corpus import ENDED_INSIDE_WINDOW, build_corpus, load_corpus
-from evaluation.protocol import key_of
 from evaluation.targets import targets
 from soccer_situation_domain.match import Match
+from soccer_situation_domain.situation import situation_key
 
 RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
 needs_metrica = pytest.mark.skipif(
@@ -22,7 +22,7 @@ def metrica_matches() -> list[tuple[str, Match]]:
 @needs_metrica
 def test_corpus_is_labelled_complete_and_accounts_for_every_exclusion() -> None:
     corpus = build_corpus(metrica_matches())
-    keys = [key_of(s) for s in corpus.situations]
+    keys = [situation_key(s) for s in corpus.situations]
 
     assert len(keys) == len(set(keys)) > 200
     assert set(corpus.outcomes) == set(corpus.teams) == set(keys)
@@ -43,7 +43,9 @@ def test_the_prepared_corpus_gives_the_same_evaluation_corpus(tmp_path: Path) ->
 
     from_prepared = load_corpus(tmp_path, ["metrica"])
 
-    assert [key_of(s) for s in from_prepared.situations] == [key_of(s) for s in from_raw.situations]
+    assert [situation_key(s) for s in from_prepared.situations] == [
+        situation_key(s) for s in from_raw.situations
+    ]
     assert from_prepared.outcomes == from_raw.outcomes
     assert from_prepared.teams == from_raw.teams
     assert from_prepared.excluded == from_raw.excluded

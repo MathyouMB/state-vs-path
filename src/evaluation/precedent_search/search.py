@@ -31,11 +31,11 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, load_corpus
 from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
-from evaluation.protocol import Key, Target, held_out_base_rate, key_of
+from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
 from soccer_situation_domain.events import SituationOutcome
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .live_match import LiveQuery
 
@@ -43,7 +43,7 @@ DEFAULT_K = 20  # the evaluation's k (D6)
 
 # The distances that can be searched live, with the evaluation's settings (``methods``),
 # but without feature caching: live queries are new situations every time.
-SEARCH_METHODS: dict[str, Callable[[Mapping[Key, str]], GroupedCostDistance]] = {
+SEARCH_METHODS: dict[str, Callable[[Mapping[SituationKey, str]], GroupedCostDistance]] = {
     "ball": lambda _: BallDTWDistance(),
     "multi_agent": MultiAgentDistance,
     "interaction": InteractionAwareDistance,
@@ -56,7 +56,7 @@ Progress = Callable[[str], None]
 class Precedent:
     """A retrieved situation: where it is and what happened after it."""
 
-    key: Key
+    key: SituationKey
     dataset: str
     period: int
     start_row: int
@@ -113,11 +113,11 @@ class PrecedentSearch:
         self.corpus = corpus
         self.methods = tuple(methods)
         self.threads = threads
-        self._situations = {key_of(s): s for s in corpus.situations}
+        self._situations = {situation_key(s): s for s in corpus.situations}
         self._targets: list[Target] = targets(corpus.outcomes)
         # The distances read the possessing team of every situation they see, queries
         # included: a query's team is added here for the length of its search.
-        self._teams: dict[Key, str] = dict(corpus.teams)
+        self._teams: dict[SituationKey, str] = dict(corpus.teams)
         self._lock = threading.Lock()
         self._base_rates: dict[str | None, list[tuple[float, ...]]] = {}
         self.indexes: dict[str, FeatureIndex] = {}
@@ -160,17 +160,17 @@ class PrecedentSearch:
     def __len__(self) -> int:
         return len(self.corpus.situations)
 
-    def situation(self, key: Key) -> Situation:
+    def situation(self, key: SituationKey) -> Situation:
         """A corpus situation (oriented, 5 s), by key."""
 
         return self._situations[key]
 
-    def outcome(self, key: Key) -> SituationOutcome | None:
+    def outcome(self, key: SituationKey) -> SituationOutcome | None:
         """What happened after a corpus situation, or None if it is not in the corpus."""
 
         return self.corpus.outcomes.get(key)
 
-    def precedent(self, key: Key, distance: float = 0.0) -> Precedent:
+    def precedent(self, key: SituationKey, distance: float = 0.0) -> Precedent:
         situation = self._situations[key]
         return Precedent(
             key=key,
@@ -202,7 +202,7 @@ class PrecedentSearch:
             raise ValueError(f"not indexed: {unknown}; this search has {list(self.methods)}")
         match_id = query.situation.match_id
         exclude = match_id if exclude_own_match else None
-        key = key_of(query.situation)
+        key = situation_key(query.situation)
         with self._lock:
             rates = self._rates(exclude)
             self._teams[key] = query.team

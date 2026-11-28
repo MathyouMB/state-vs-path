@@ -32,19 +32,14 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions.base import DistanceFunction
 from nearest_neighbor_retrieval_algorithms.base import Retriever
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
 
-Key = tuple[str, str]  # (match_id, situation_id)
-Rankings = dict[Key, tuple[Key, ...]]  # nearest first; other matches only
+Rankings = dict[SituationKey, tuple[SituationKey, ...]]  # nearest first; other matches only
 
 # Queries are sent to workers in batches, several per worker so that the load evens out.
 BATCHES_PER_WORKER = 8
-
-
-def key_of(situation: Situation) -> Key:
-    return (situation.match_id, situation.id)
 
 
 @dataclass(frozen=True)
@@ -53,7 +48,7 @@ class Target:
 
     name: str
     classes: tuple[str, ...]
-    labels: Mapping[Key, int | None]
+    labels: Mapping[SituationKey, int | None]
 
     def __post_init__(self) -> None:
         if len(self.classes) < 2:
@@ -69,7 +64,7 @@ class Target:
 class Forecasts:
     """Forecasts for one target: row i is the forecast for ``keys[i]``, which had outcome ``y[i]``."""
 
-    keys: tuple[Key, ...]
+    keys: tuple[SituationKey, ...]
     probs: NDArray[np.float64]  # (n, C)
     y: NDArray[np.int64]  # (n,)
 
@@ -80,12 +75,12 @@ def _rank_one(
     distance: DistanceFunction,
     retriever: Retriever,
     max_neighbours: int,
-) -> tuple[Key, ...]:
+) -> tuple[SituationKey, ...]:
     corpus = [s for s in situations if s.match_id != query.match_id]
     if not corpus:
-        raise ValueError(f"no other-match situations for {key_of(query)}: need >= 2 matches")
+        raise ValueError(f"no other-match situations for {situation_key(query)}: need >= 2 matches")
     found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
-    return tuple(key_of(r.situation) for r in found)
+    return tuple(situation_key(r.situation) for r in found)
 
 
 # Per-process state for parallel ranking: sent once to each worker, not with every query.
@@ -102,7 +97,7 @@ def _init_worker(
     _worker["state"] = (situations, distance, retriever, max_neighbours)
 
 
-def _rank_indices(indices: Sequence[int]) -> list[tuple[int, tuple[Key, ...]]]:
+def _rank_indices(indices: Sequence[int]) -> list[tuple[int, tuple[SituationKey, ...]]]:
     if "state" not in _worker:
         raise RuntimeError("worker was not initialised")
     situations, distance, retriever, max_neighbours = _worker["state"]
@@ -129,7 +124,7 @@ def cross_match_rankings(
 
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
-    ranked: dict[int, tuple[Key, ...]] = {}
+    ranked: dict[int, tuple[SituationKey, ...]] = {}
     if workers == 1:
         for i, query in enumerate(situations):
             ranked[i] = _rank_one(query, situations, distance, retriever, max_neighbours)
@@ -149,7 +144,7 @@ def cross_match_rankings(
                 ranked.update(done.result())
                 if progress is not None:
                     progress(len(ranked), len(situations))
-    return {key_of(situations[i]): ranked[i] for i in range(len(situations))}
+    return {situation_key(situations[i]): ranked[i] for i in range(len(situations))}
 
 
 Fit = Callable[[Sequence[Situation]], DistanceFunction]
@@ -161,13 +156,13 @@ def _rank_fold(
     fit: Fit,
     retriever: Retriever,
     max_neighbours: int,
-) -> list[tuple[Key, tuple[Key, ...]]]:
+) -> list[tuple[SituationKey, tuple[SituationKey, ...]]]:
     training = [s for s in situations if s.match_id != held_out]
     distance = fit(training)
     out = []
     for query in (s for s in situations if s.match_id == held_out):
         found = retriever.search(query, training, distance, k=min(max_neighbours, len(training)))
-        out.append((key_of(query), tuple(key_of(r.situation) for r in found)))
+        out.append((situation_key(query), tuple(situation_key(r.situation) for r in found)))
     return out
 
 
@@ -181,7 +176,7 @@ def _init_fold_worker(
     _fold_worker["state"] = (situations, fit, retriever, max_neighbours)
 
 
-def _rank_fold_in_worker(held_out: str) -> list[tuple[Key, tuple[Key, ...]]]:
+def _rank_fold_in_worker(held_out: str) -> list[tuple[SituationKey, tuple[SituationKey, ...]]]:
     if "state" not in _fold_worker:
         raise RuntimeError("worker was not initialised")
     return _rank_fold(held_out, *_fold_worker["state"])
@@ -212,7 +207,7 @@ def per_fold_rankings(
         raise ValueError("per-fold rankings need >= 2 matches")
     rankings: Rankings = {}
 
-    def record(fold: list[tuple[Key, tuple[Key, ...]]]) -> None:
+    def record(fold: list[tuple[SituationKey, tuple[SituationKey, ...]]]) -> None:
         rankings.update(fold)
         if progress is not None:
             progress(len(rankings), len(situations))
@@ -228,7 +223,7 @@ def per_fold_rankings(
         ) as pool:
             for done in as_completed([pool.submit(_rank_fold_in_worker, m) for m in matches]):
                 record(done.result())
-    return {key_of(s): rankings[key_of(s)] for s in situations}  # input order
+    return {situation_key(s): rankings[situation_key(s)] for s in situations}  # input order
 
 
 def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np.float64]:
@@ -241,11 +236,11 @@ def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np
     return base_rate(training_labels, len(target.classes))
 
 
-def _queries(target: Target, keys: Sequence[Key]) -> list[Key]:
+def _queries(target: Target, keys: Sequence[SituationKey]) -> list[SituationKey]:
     return [k for k in keys if target.labels.get(k) is not None]
 
 
-def base_rate_forecasts(target: Target, keys: Sequence[Key]) -> Forecasts:
+def base_rate_forecasts(target: Target, keys: Sequence[SituationKey]) -> Forecasts:
     """Forecast every labelled query with the class frequencies of the other matches."""
 
     queries = _queries(target, keys)
@@ -290,7 +285,9 @@ def precedent_forecasts(
     return _forecasts(target, queries, rows)
 
 
-def _forecasts(target: Target, queries: list[Key], rows: list[NDArray[np.float64]]) -> Forecasts:
+def _forecasts(
+    target: Target, queries: list[SituationKey], rows: list[NDArray[np.float64]]
+) -> Forecasts:
     probs = np.array(rows, dtype=np.float64).reshape(len(queries), len(target.classes))
     y = np.array([target.labels[q] for q in queries], dtype=np.int64)
     return Forecasts(keys=tuple(queries), probs=probs, y=y)

@@ -457,6 +457,21 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not decided yet:** the larger changes in section 4 of the proposal, and the
   single-module moves in section 5. See the open questions.
 
+### D24. The remaining rebalance moves are made, except the method registry
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** after D23, four more moves are made, one PR each and checked the same way
+  (moves and renames only, identical `stratalign` output):
+  - `soccer_situation_domain` gets `pitch.py` (`PITCH_LENGTH_M`, `PITCH_WIDTH_M`,
+    `FINAL_THIRD_X_M`) and one situation key (`SituationKey`, `situation_key`), replacing
+    the copies in the loaders, distances, retrievers, visualization and evaluation.
+  - The retrievers' shared helpers move out of `brute_force` into `base`.
+  - `segmentation/possessions.py` is split: situation windows go to `situations.py`.
+  - `cli/moments.py` holds the arguments and clock helpers `search` and `figure` share,
+    and `find_match` moves to `dataset_loaders/prepared.py`.
+- **Not decided yet:** one method registry instead of three, and the larger steps (tier B).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -470,7 +485,7 @@ Not decided yet. Do not act on these without asking the user.
   `precedent_search` its own top-level package between `evaluation` and `cli`, and add a
   `situation_corpus` layer for the segment → extract → orient → label steps that
   `build_corpus` and `LiveMatch` both perform. Both need a `[tool.importlinter]` change.
-- **Module rebalance, the remaining moves** (section 5, after D23): `soccer_situation_domain`
-  gets `pitch.py` and a single situation key; the retrievers' shared helpers move out of
-  `brute_force`; `segmentation/possessions.py` is split; one method registry replaces three;
-  and `cli/moments.py`.
+- **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
+  `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
+  same names to the same distances, differing only in feature caching. Replace them with one
+  registry in `evaluation/methods.py`. This is a code change, not a move (proposal, F3).

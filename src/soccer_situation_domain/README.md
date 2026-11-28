@@ -7,6 +7,9 @@ given one, and see what happened next.
   (`FRAME_RATE_HZ` = 25, `FRAME_SECONDS`)
 - `match.py`: a loaded match (`Match`) and its events (`MatchEvent`), the shared
   event vocabulary (`EventType`) every loader maps onto, and the `HOME`/`AWAY` labels
-- `situation.py`: possessions and the situations inside them
+- `situation.py`: possessions and the situations inside them, and `SituationKey`
+  (`situation_key(situation)` = `(match_id, situation id)`), which identifies a situation
+  everywhere a corpus is indexed, ranked or labelled
+- `pitch.py`: the 105 x 68 m pitch (`PITCH_LENGTH_M`, `PITCH_WIDTH_M`) and the
+  final-third line used to label territory (`FINAL_THIRD_X_M`)
 - `events.py`: outcome labels (`NextAction`, `PossessionEnd`, `SituationOutcome`)
-  and the final-third line used to label territory

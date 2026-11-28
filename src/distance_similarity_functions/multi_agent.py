@@ -16,7 +16,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
+from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError
@@ -25,8 +26,6 @@ from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
 
 MIN_PLAYERS_PER_TEAM = 7
 
-PITCH_LENGTH_M = 105.0
-PITCH_WIDTH_M = 68.0
 HALF_DIAGONAL_M = float(np.hypot(PITCH_LENGTH_M, PITCH_WIDTH_M) / 2)
 
 # name -> (normalisation scale, group)
@@ -198,11 +197,11 @@ class MultiAgentDistance:
     possession, "Home" or "Away".
     """
 
-    possessing_teams: Mapping[tuple[str, str], str] = field(repr=False)
+    possessing_teams: Mapping[SituationKey, str] = field(repr=False)
     window: int = DEFAULT_WINDOW_FRAMES
     weights: FeatureWeights = FeatureWeights()
     cache: bool = False
-    _memo: dict[tuple[str, str], NDArray[np.float64]] = field(
+    _memo: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 

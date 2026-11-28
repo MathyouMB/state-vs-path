@@ -12,8 +12,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
+from soccer_situation_domain.situation import SituationKey
 
-from .protocol import Key, Target
+from .protocol import Target
 
 TARGET_NAMES = ("next_action", "possession_end", "final_third")
 
@@ -23,7 +24,7 @@ def _index(value: object, options: Sequence[object]) -> int | None:
 
 
 def targets(
-    outcomes: Mapping[Key, SituationOutcome], names: Sequence[str] = TARGET_NAMES
+    outcomes: Mapping[SituationKey, SituationOutcome], names: Sequence[str] = TARGET_NAMES
 ) -> list[Target]:
     """The chosen targets, in ``TARGET_NAMES`` order, labelled from ``outcomes``."""
 

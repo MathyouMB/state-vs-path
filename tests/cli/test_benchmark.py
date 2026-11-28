@@ -9,8 +9,7 @@ from cli import benchmark as cli_benchmark
 from cli.main import build_parser, main
 from evaluation.benchmark.speed import BenchmarkConfig
 from evaluation.corpus import EvaluationCorpus
-from evaluation.protocol import key_of
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 
@@ -70,7 +69,7 @@ def synthetic_corpus() -> EvaluationCorpus:
     return EvaluationCorpus(
         situations=tuple(situations),
         outcomes={},
-        teams={key_of(s): "Home" for s in situations},
+        teams={situation_key(s): "Home" for s in situations},
         datasets={"m0": "metrica", "m1": "metrica", "m2": "idsse"},
         excluded_by_match={m: Counter() for m in ("m0", "m1", "m2")},
     )

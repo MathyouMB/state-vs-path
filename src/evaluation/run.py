@@ -20,13 +20,14 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from soccer_situation_domain.situation import situation_key
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .methods import BRUTE, METHODS, RETRIEVERS
-from .protocol import Rankings, Target, key_of
+from .protocol import Rankings, Target
 from .report import (
     Comparison,
     Scored,
@@ -156,7 +157,7 @@ def evaluate(
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
     rankings, seconds = rank_all(corpus, config, on_progress)
-    keys = [key_of(s) for s in corpus.situations]
+    keys = [situation_key(s) for s in corpus.situations]
     results: dict[str, TargetResult] = {}
     for target in targets(corpus.outcomes, config.targets):
         by_k = {

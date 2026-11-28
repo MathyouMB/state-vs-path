@@ -20,15 +20,9 @@ import math
 from collections.abc import Sequence
 
 from distance_similarity_functions.base import BatchDistanceFunction, DistanceFunction
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .base import SearchResult
-
-Key = tuple[str, str]  # (match_id, situation id)
-
-
-def situation_key(situation: Situation) -> Key:
-    return (situation.match_id, situation.id)
 
 
 def check_positive_integer(name: str, value: int) -> None:
@@ -44,7 +38,7 @@ def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situ
     """The corpus without the query, rejecting duplicate identities."""
 
     query_key = situation_key(query)
-    seen: set[Key] = set()
+    seen: set[SituationKey] = set()
     candidates: list[Situation] = []
     for candidate in corpus:
         key = situation_key(candidate)
@@ -63,7 +57,7 @@ def checked_distance(value: float, candidate: Situation) -> float:
     return value
 
 
-def nearest(scored: Sequence[tuple[float, Key, Situation]], k: int) -> list[SearchResult]:
+def nearest(scored: Sequence[tuple[float, SituationKey, Situation]], k: int) -> list[SearchResult]:
     """The k best (distance, key, situation) entries: ascending distance, ties by key."""
 
     ordered = sorted(scored, key=lambda item: (item[0], item[1]))

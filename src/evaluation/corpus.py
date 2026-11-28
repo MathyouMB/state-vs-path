@@ -26,9 +26,7 @@ from segmentation.outcomes import label_window
 from segmentation.possessions import SituationWindow, extract_situations, segment_possessions
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.match import Match
-from soccer_situation_domain.situation import Situation
-
-from .protocol import Key, key_of
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 ENDED_INSIDE_WINDOW = "possession ended inside the 5 s window"
 
@@ -42,14 +40,14 @@ class EvaluationCorpus:
     """
 
     situations: tuple[Situation, ...]
-    outcomes: dict[Key, SituationOutcome]
-    teams: dict[Key, str]  # the team in possession, for the multi-agent distances
+    outcomes: dict[SituationKey, SituationOutcome]
+    teams: dict[SituationKey, str]  # the team in possession, for the multi-agent distances
     datasets: dict[str, str]  # match_id -> dataset
     excluded_by_match: dict[str, Counter[str]]
     # Each situation's first frame as a row index within its period (0 = the period's
     # first frame), to find it again in the match (the live browser, ``stratalign
     # search``). Not used by the evaluation itself.
-    start_rows: dict[Key, int] = field(default_factory=dict)
+    start_rows: dict[SituationKey, int] = field(default_factory=dict)
 
     @property
     def matches(self) -> list[str]:
@@ -67,7 +65,7 @@ class EvaluationCorpus:
 
         keep = {m for m, d in self.datasets.items() if d != dataset}
         situations = tuple(s for s in self.situations if s.match_id in keep)
-        keys = {key_of(s) for s in situations}
+        keys = {situation_key(s) for s in situations}
         return EvaluationCorpus(
             situations=situations,
             outcomes={k: v for k, v in self.outcomes.items() if k in keys},
@@ -98,7 +96,7 @@ def build_corpus(
     """The evaluation corpus of ``(dataset, match)`` pairs. ``on_match`` reports progress."""
 
     windows: list[SituationWindow] = []
-    rows: dict[Key, int] = {}
+    rows: dict[SituationKey, int] = {}
     datasets: dict[str, str] = {}
     excluded_by_match: dict[str, Counter[str]] = {}
     for dataset, match in matches:
@@ -109,13 +107,13 @@ def build_corpus(
         datasets[match.match_id] = dataset
         excluded_by_match[match.match_id] = Counter()
         found = _windows(match, excluded_by_match[match.match_id])
-        rows.update((key_of(w.situation), start_row(match, w)) for w in found)
+        rows.update((situation_key(w.situation), start_row(match, w)) for w in found)
         windows += found
 
-    teams = {key_of(w.situation): w.segment.possession.team_id for w in windows}
+    teams = {situation_key(w.situation): w.segment.possession.team_id for w in windows}
     interaction = InteractionAwareDistance(teams)  # also computes the multi-agent features
     kept: list[Situation] = []
-    outcomes: dict[Key, SituationOutcome] = {}
+    outcomes: dict[SituationKey, SituationOutcome] = {}
     for w in windows:
         excluded = excluded_by_match[w.situation.match_id]
         outcome = label_window(w)
@@ -128,7 +126,7 @@ def build_corpus(
             excluded[f"incomplete tracking: {type(error).__name__}"] += 1
             continue
         kept.append(w.situation)
-        outcomes[key_of(w.situation)] = outcome
+        outcomes[situation_key(w.situation)] = outcome
     kept_keys = set(outcomes)
     return EvaluationCorpus(
         situations=tuple(kept),

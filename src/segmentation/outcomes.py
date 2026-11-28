@@ -37,12 +37,12 @@ from __future__ import annotations
 import numpy as np
 
 from soccer_situation_domain.events import (
-    FINAL_THIRD_X_M,
     NextAction,
     PossessionEnd,
     SituationOutcome,
 )
 from soccer_situation_domain.match import EventType
+from soccer_situation_domain.pitch import FINAL_THIRD_X_M
 
 from .possessions import CLOSING_REASONS, UNMARKED_TURNOVER, SituationWindow
 

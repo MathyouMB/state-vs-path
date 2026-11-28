@@ -16,7 +16,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES
@@ -184,7 +184,7 @@ class InteractionAwareDistance:
     others) compute it once. Only use it when the key identifies one fixed situation.
     """
 
-    possessing_teams: Mapping[tuple[str, str], str] = field(repr=False)
+    possessing_teams: Mapping[SituationKey, str] = field(repr=False)
     window: int = DEFAULT_WINDOW_FRAMES
     shape_weights: FeatureWeights = field(default_factory=FeatureWeights)
     interaction_weights: InteractionWeights = InteractionWeights()
@@ -192,7 +192,7 @@ class InteractionAwareDistance:
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
     cache: bool = False
-    _memo: dict[tuple[str, str], _Representation] = field(
+    _memo: dict[SituationKey, _Representation] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 

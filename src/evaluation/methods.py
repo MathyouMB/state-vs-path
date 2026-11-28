@@ -30,9 +30,10 @@ from distance_similarity_functions.play2vec.model import (
 from nearest_neighbor_retrieval_algorithms.base import Retriever
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from nearest_neighbor_retrieval_algorithms.cascade import CascadeRetriever
+from soccer_situation_domain.situation import SituationKey
 
 from .corpus import EvaluationCorpus
-from .protocol import Fit, Key, Rankings, cross_match_rankings, per_fold_rankings
+from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
 
 BALL = "ball"
 INTERACTION = "interaction"
@@ -45,7 +46,7 @@ class Method:
     """One method: how to build its distance (or its per-fold fit) for a corpus."""
 
     name: str
-    distance: Callable[[Mapping[Key, str]], DistanceFunction] | None = None
+    distance: Callable[[Mapping[SituationKey, str]], DistanceFunction] | None = None
     fit: Callable[[EvaluationCorpus], Fit] | None = None
 
     def __post_init__(self) -> None:
@@ -94,12 +95,14 @@ class Method:
 
 
 # Feature caching is on: every situation key in an evaluation corpus is unique.
-def _multi_agent(teams: Mapping[Key, str]) -> DistanceFunction:
+def _multi_agent(teams: Mapping[SituationKey, str]) -> DistanceFunction:
     return MultiAgentDistance(teams, cache=True)
 
 
-def _interaction(weights: InteractionWeights) -> Callable[[Mapping[Key, str]], DistanceFunction]:
-    def build(teams: Mapping[Key, str]) -> DistanceFunction:
+def _interaction(
+    weights: InteractionWeights,
+) -> Callable[[Mapping[SituationKey, str]], DistanceFunction]:
+    def build(teams: Mapping[SituationKey, str]) -> DistanceFunction:
         return InteractionAwareDistance(teams, interaction_weights=weights, cache=True)
 
     return build

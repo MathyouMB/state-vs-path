@@ -28,18 +28,16 @@ from dataclasses import dataclass
 import numpy as np
 
 from distance_similarity_functions.base import DistanceFunction, LowerBoundedDistance
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .base import SearchResult
 from .brute_force import (
     BruteForceRetriever,
-    Key,
     check_k,
     check_positive_integer,
     checked_distance,
     nearest,
     other_candidates,
-    situation_key,
 )
 
 # Candidates scored exactly per batch (the batched distance kernels work best on a few
@@ -96,7 +94,7 @@ class CascadeRetriever:
         keys = [situation_key(c) for c in candidates]
         order = sorted(range(len(candidates)), key=lambda i: (bounds[i], keys[i]))
 
-        scored: list[tuple[float, Key, Situation]] = []
+        scored: list[tuple[float, SituationKey, Situation]] = []
         position = 0
         while position < len(order):
             if len(scored) >= k and bounds[order[position]] > _kth_distance(scored, k):
@@ -111,5 +109,5 @@ class CascadeRetriever:
         return nearest(scored, k), SearchStats(len(candidates), len(scored))
 
 
-def _kth_distance(scored: Sequence[tuple[float, Key, Situation]], k: int) -> float:
+def _kth_distance(scored: Sequence[tuple[float, SituationKey, Situation]], k: int) -> float:
     return float(np.partition(np.array([d for d, _, _ in scored]), k - 1)[k - 1])

@@ -10,7 +10,6 @@ import pytest
 from evaluation.corpus import EvaluationCorpus
 from evaluation.forecasting.scoring import BootstrapInterval
 from evaluation.methods import ABLATIONS, BALL, INTERACTION, METHODS, Method
-from evaluation.protocol import key_of
 from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
 from evaluation.run import (
     WITHOUT_SOCCERTRACK,
@@ -21,7 +20,7 @@ from evaluation.run import (
 )
 from evaluation.targets import TARGET_NAMES, targets
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 ACTIONS, ENDS = list(NextAction), list(PossessionEnd)
@@ -43,7 +42,7 @@ def corpus(datasets: dict[str, str] | None = None, per_match: int = 8) -> Evalua
     rng = np.random.default_rng(0)
     situations = tuple(situation(m, i, rng) for m in datasets for i in range(per_match))
     outcomes = {
-        key_of(s): SituationOutcome(
+        situation_key(s): SituationOutcome(
             next_action=ACTIONS[i % 4],
             possession_end=None if i == 3 else ENDS[(i // 2) % 4],  # one undefined label
             reaches_final_third=bool(i % 3),
@@ -53,7 +52,7 @@ def corpus(datasets: dict[str, str] | None = None, per_match: int = 8) -> Evalua
     return EvaluationCorpus(
         situations=situations,
         outcomes=outcomes,
-        teams={key_of(s): "Home" for s in situations},
+        teams={situation_key(s): "Home" for s in situations},
         datasets=dict(datasets),
         excluded_by_match={m: Counter({"some reason": 1}) for m in datasets},
     )

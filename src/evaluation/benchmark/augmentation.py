@@ -34,8 +34,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from nearest_neighbor_retrieval_algorithms.brute_force import Key, situation_key
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 AUGMENTED_MARKER = "+aug"
@@ -137,7 +136,7 @@ def is_augmented(situation: Situation) -> bool:
 
 def augmented_corpus(
     situations: Sequence[Situation],
-    teams: Mapping[Key, str],
+    teams: Mapping[SituationKey, str],
     size: int,
     seed: int = 0,
     settings: AugmentationSettings = AugmentationSettings(),
