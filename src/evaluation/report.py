@@ -22,15 +22,15 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from .methods import ABLATIONS, BALL
-from .protocol import Forecasts, Key, Rankings, Target, base_rate_forecasts, precedent_forecasts
-from .scoring import (
+from .forecasting.scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     BootstrapInterval,
     brier_scores,
     log_losses,
     paired_bootstrap,
 )
+from .methods import ABLATIONS, BALL
+from .protocol import Forecasts, Key, Rankings, Target, base_rate_forecasts, precedent_forecasts
 
 BASE = "base_rate"
 METRICS = ("brier", "log_loss")

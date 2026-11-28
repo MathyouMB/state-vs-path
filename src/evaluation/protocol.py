@@ -34,7 +34,7 @@ from distance_similarity_functions.base import DistanceFunction
 from nearest_neighbor_retrieval_algorithms.base import Retriever
 from soccer_situation_domain.situation import Situation
 
-from .prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
+from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
 
 Key = tuple[str, str]  # (match_id, situation_id)
 Rankings = dict[Key, tuple[Key, ...]]  # nearest first; other matches only

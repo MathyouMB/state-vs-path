@@ -54,7 +54,7 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .corpus import EvaluationCorpus, load_corpus
-from .prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
 from .protocol import Key, Target, held_out_base_rate, key_of
 from .targets import targets
 

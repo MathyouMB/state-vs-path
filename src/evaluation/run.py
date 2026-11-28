@@ -23,8 +23,9 @@ from typing import Any
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .corpus import EvaluationCorpus
+from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH
+from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .methods import BRUTE, METHODS, RETRIEVERS
-from .prediction import DEFAULT_PRIOR_STRENGTH
 from .protocol import Rankings, Target, key_of
 from .report import (
     Comparison,
@@ -34,7 +35,6 @@ from .report import (
     write_comparisons_csv,
     write_scores_csv,
 )
-from .scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .targets import TARGET_NAMES, targets
 
 PRIMARY_K = 20  # fixed in advance (D6)
