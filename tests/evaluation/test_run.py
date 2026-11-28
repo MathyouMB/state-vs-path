@@ -67,6 +67,7 @@ SMALL = EvaluationConfig(methods=(BALL,), k=3, k_grid=(1, 3), max_neighbours=6, 
 
 def test_defaults_are_the_d6_protocol() -> None:
     config = EvaluationConfig()
+
     assert config.methods == tuple(METHODS)
     assert config.targets == TARGET_NAMES
     assert (config.k, config.all_k, config.max_neighbours) == (20, (5, 10, 20, 40), 60)
@@ -74,7 +75,9 @@ def test_defaults_are_the_d6_protocol() -> None:
 
 
 def test_primary_k_joins_the_grid() -> None:
-    assert EvaluationConfig(k=15).all_k == (5, 10, 15, 20, 40)
+    config = EvaluationConfig(k=15)
+
+    assert config.all_k == (5, 10, 15, 20, 40)
 
 
 @pytest.mark.parametrize(
@@ -98,7 +101,9 @@ def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], mes
 
 
 def test_methods_are_the_six_distances_and_play2vec() -> None:
-    assert list(METHODS) == [
+    names = list(METHODS)
+
+    assert names == [
         "ball",
         "multi_agent",
         "interaction",
@@ -122,10 +127,15 @@ def test_a_method_is_either_fixed_or_learned() -> None:
 
 def test_targets_can_be_chosen_and_keep_their_order() -> None:
     outcomes = corpus().outcomes
-    assert [t.name for t in targets(outcomes, ["final_third", "next_action"])] == [
-        "next_action",
-        "final_third",
-    ]
+
+    chosen = targets(outcomes, ["final_third", "next_action"])
+
+    assert [t.name for t in chosen] == ["next_action", "final_third"]
+
+
+def test_unknown_targets_are_rejected() -> None:
+    outcomes = corpus().outcomes
+
     with pytest.raises(ValueError, match="unknown targets"):
         targets(outcomes, ["goal"])
 
@@ -135,16 +145,24 @@ def test_targets_can_be_chosen_and_keep_their_order() -> None:
 
 def test_without_dataset_drops_its_matches_everywhere() -> None:
     full = corpus({"A": "metrica", "B": "soccertrack", "C": "idsse"})
+
     without = full.without_dataset("soccertrack")
+
     assert without.matches == ["A", "C"]
     assert {m for m, _ in without.outcomes} == {m for m, _ in without.teams} == {"A", "C"}
     assert set(without.datasets) == set(without.excluded_by_match) == {"A", "C"}
     assert without.excluded == Counter({"some reason": 2})
 
 
+def test_without_soccertrack_there_is_one_run() -> None:
+    runs = runs_required(corpus())
+
+    assert [label for label, _ in runs] == [""]
+
+
 def test_soccertrack_means_a_second_run_without_it() -> None:
-    assert [label for label, _ in runs_required(corpus())] == [""]
     runs = runs_required(corpus({"A": "metrica", "B": "soccertrack", "C": "idsse"}))
+
     assert [label for label, _ in runs] == ["", WITHOUT_SOCCERTRACK]
     assert runs[1][1].matches == ["A", "C"]
 
@@ -154,7 +172,9 @@ def test_soccertrack_means_a_second_run_without_it() -> None:
 
 def test_evaluate_scores_every_target_k_and_method() -> None:
     seen: list[tuple[str, int, int]] = []
+
     result = evaluate(corpus(), SMALL, on_progress=lambda m, d, t: seen.append((m, d, t)))
+
     assert set(result.targets) == set(TARGET_NAMES)
     assert seen[-1] == ("ball", 24, 24)
     assert set(result.ranking_seconds) == {"ball"}
@@ -170,6 +190,7 @@ def test_evaluate_scores_every_target_k_and_method() -> None:
 
 def test_evaluate_is_deterministic() -> None:
     a, b = evaluate(corpus(), SMALL), evaluate(corpus(), SMALL)
+
     for name in TARGET_NAMES:
         np.testing.assert_array_equal(
             a.targets[name].by_k[3][BALL].brier, b.targets[name].by_k[3][BALL].brier
@@ -180,6 +201,7 @@ def test_evaluate_is_deterministic() -> None:
 def test_the_cascade_retriever_gives_identical_results() -> None:
     brute = evaluate(corpus(), SMALL)
     cascade = evaluate(corpus(), EvaluationConfig(**{**SMALL.__dict__, "retriever": "cascade"}))
+
     for name in TARGET_NAMES:
         np.testing.assert_array_equal(
             brute.targets[name].by_k[3][BALL].brier, cascade.targets[name].by_k[3][BALL].brier
@@ -193,19 +215,22 @@ def test_one_match_cannot_be_evaluated() -> None:
 
 
 def test_write_result_writes_every_file(tmp_path: Path) -> None:
-    written = write_result(evaluate(corpus(), SMALL), tmp_path / "out")
+    result = evaluate(corpus(), SMALL)
+
+    written = write_result(result, tmp_path / "out")
+    with (tmp_path / "out" / "scores.csv").open() as handle:
+        rows = list(csv.DictReader(handle))
+    record = json.loads((tmp_path / "out" / "run.json").read_text())
+
     assert [p.name for p in written] == [
         "scores.csv",
         "comparisons.csv",
         "calibration.png",
         "run.json",
     ]
-    with (tmp_path / "out" / "scores.csv").open() as handle:
-        rows = list(csv.DictReader(handle))
     assert len(rows) == 3 * 2 * 2  # targets x k values x (base rate, ball)
     assert {r["k"] for r in rows if r["method"] == BASE} == {""}
     assert (tmp_path / "out" / "calibration.png").read_bytes()[:4] == b"\x89PNG"
-    record = json.loads((tmp_path / "out" / "run.json").read_text())
     assert record["config"]["methods"] == ["ball"]
     assert record["corpus"]["situations"] == 24
     assert record["corpus"]["matches"] == {"metrica": ["A", "B"], "idsse": ["C"]}
@@ -215,7 +240,10 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     config = EvaluationConfig(
         methods=(BALL,), targets=("next_action",), k=3, k_grid=(3,), max_neighbours=6
     )
-    names = [p.name for p in write_result(evaluate(corpus(), config), tmp_path)]
+    result = evaluate(corpus(), config)
+
+    names = [p.name for p in write_result(result, tmp_path)]
+
     assert "calibration.png" not in names
 
 
@@ -226,7 +254,9 @@ def test_planned_comparisons_include_ball_and_ablations() -> None:
     scored = dict(evaluate(corpus(), SMALL).targets["final_third"].by_k[3])
     for name in ("multi_agent", INTERACTION, "interaction_no_pressure"):
         scored[name] = scored[BALL]  # stand-ins: only which comparisons are planned is tested
+
     planned = {(c.method, c.baseline) for c in comparisons(scored, n_resamples=10)}
+
     assert planned == {
         (BALL, BASE),
         ("multi_agent", BASE),
@@ -239,14 +269,25 @@ def test_planned_comparisons_include_ball_and_ablations() -> None:
     }
 
 
-def test_verdict_reads_the_interval() -> None:
-    assert verdict(BootstrapInterval(-0.1, -0.2, -0.01, 10)) == "better"
-    assert verdict(BootstrapInterval(0.1, 0.01, 0.2, 10)) == "worse"
-    assert verdict(BootstrapInterval(0.0, -0.1, 0.1, 10)) == "no clear difference"
+@pytest.mark.parametrize(
+    ("interval", "expected"),
+    [
+        (BootstrapInterval(-0.1, -0.2, -0.01, 10), "better"),
+        (BootstrapInterval(0.1, 0.01, 0.2, 10), "worse"),
+        (BootstrapInterval(0.0, -0.1, 0.1, 10), "no clear difference"),
+    ],
+)
+def test_verdict_reads_the_interval(interval: BootstrapInterval, expected: str) -> None:
+    found = verdict(interval)
+
+    assert found == expected
 
 
 def test_text_tables_name_every_method() -> None:
     target_result = evaluate(corpus(), SMALL).targets["next_action"]
+
     table = format_table(target_result.target, target_result.by_k, 3)
+    comparison_table = format_comparisons(target_result.comparisons)
+
     assert "== next_action" in table and BASE in table and BALL in table
-    assert "Brier diff" in format_comparisons(target_result.comparisons)
+    assert "Brier diff" in comparison_table
