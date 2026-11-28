@@ -5,6 +5,7 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
@@ -162,3 +163,51 @@ def test_threads_give_identical_results() -> None:
         assert many.search(query, 9, query.match_id) == one.search(query, 9, query.match_id)
     with pytest.raises(ValueError, match="threads"):
         FeatureIndex.build(BallDTWDistance(), corpus, threads=0)
+
+
+def carrier_corpus(size: int, n: int = 20) -> list[Situation]:
+    """Teams with a ball that follows an attacker in some frames and is loose (far from
+    everyone) in others, so interaction features are undefined there."""
+    out = []
+    for i in range(size):
+        rng = np.random.default_rng(100 + i)
+        home, away = players(rng, -48.0, n), players(rng, 48.0, n)
+        ball = home[:, 3] + rng.normal(0, 0.5, (n, 2))
+        ball[rng.random(n) < 0.4] = [60.0, 40.0]
+        tracking = TrackingSequence(
+            timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+            ball=ball,
+            home_players=home,
+            away_players=away,
+        )
+        out.append(Situation(id=f"c{i:03d}", match_id=f"m{i % 4}", period=1, tracking=tracking))
+    return out
+
+
+@pytest.mark.parametrize("threads", [1, 2])
+@pytest.mark.parametrize(
+    "weights", [InteractionWeights(), InteractionWeights(carrier_status=1.0, support=0.0)]
+)
+def test_interaction_index_equals_brute_force_exactly(
+    threads: int, weights: InteractionWeights
+) -> None:
+    corpus = carrier_corpus(80)
+    teams = {(s.match_id, s.id): "Home" for s in corpus}
+    distance = InteractionAwareDistance(teams, window=2, interaction_weights=weights)
+    index = FeatureIndex.build(distance, corpus, threads=threads, batch=16)
+    assert index.flags is not None and index.variable_weights
+    assert np.isnan(index.features).any()  # undefined interaction values are kept
+    for query in corpus[:8]:
+        others = [s for s in corpus if s.match_id != query.match_id]
+        found = BruteForceRetriever().search(query, others, distance, 10)
+        expected = [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+        assert index.search(query, 10, query.match_id) == expected
+        assert index.exhaustive_search(query, 10, query.match_id) == expected
+
+
+def test_flags_must_match_the_distance() -> None:
+    corpus = ball_corpus(5)
+    index = FeatureIndex.build(BallDTWDistance(), corpus)
+    assert index.flags is None and not index.variable_weights
+    with pytest.raises(ValueError, match="flags"):
+        FeatureIndex(BallDTWDistance(), index.features, index.keys, flags=np.zeros((20, 5), bool))

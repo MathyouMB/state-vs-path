@@ -3,9 +3,13 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
-from distance_similarity_functions.base import LowerBoundedDistance
+from distance_similarity_functions.base import FlaggedGroupedCostDistance, LowerBoundedDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
-from distance_similarity_functions.lower_bounds import SAFETY_FACTOR, grouped_cost_lower_bounds
+from distance_similarity_functions.lower_bounds import (
+    SAFETY_FACTOR,
+    grouped_cost_lower_bounds,
+    max_threads,
+)
 from distance_similarity_functions.weighted_mean_bounds import (
     variable_weight_envelope,
     variable_weight_lower_bounds,
@@ -176,3 +180,44 @@ def test_interaction_lower_bounds_to_never_exceed_distances_to(weights: Interact
     assert (bounds <= exact).all()
     assert (bounds > 0).any()
     assert fn.lower_bounds_to(query, []).shape == (0,)
+
+
+@pytest.mark.parametrize("threads", [2, 3, 8])
+@pytest.mark.parametrize("batch", [0, 1, 7, 120])
+def test_threads_give_identical_bounds(threads: int, batch: int) -> None:
+    if threads > max_threads():
+        pytest.skip(f"this machine has only {max_threads()} threads")
+    query, candidates, query_flags, candidate_flags = random_case(threads, batch=batch)
+    if batch > 2:
+        candidates[2, 0, 1] = np.nan  # an always-active column: never pruned
+    kwargs = {"query_flags": query_flags, "candidate_flags": candidate_flags, "flag_weight": 1.5}
+    one = variable_weight_lower_bounds(query, candidates, TERMS, 2, **kwargs)
+    many = variable_weight_lower_bounds(query, candidates, TERMS, 2, threads=threads, **kwargs)
+    np.testing.assert_array_equal(one, many)
+    if batch > 2:
+        assert many[1] == -np.inf
+    with pytest.raises(ValueError, match="threads"):
+        variable_weight_lower_bounds(query, candidates, TERMS, 2, threads=0, **kwargs)
+
+
+def test_interaction_frame_features_flags_and_terms_reproduce_the_distance() -> None:
+    sids = [f"s{i}" for i in range(4)]
+    situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
+    teams = {("M", sid): "Home" for sid in sids}
+    for weights in (InteractionWeights(), InteractionWeights(carrier_status=1.0, pressure=0.0)):
+        fn = InteractionAwareDistance(teams, window=3, interaction_weights=weights)
+        assert isinstance(fn, FlaggedGroupedCostDistance)
+        (fa, ga), (fb, gb) = (fn.frame_features_and_flags(s) for s in situations[:2])
+        assert np.array_equal(fn.frame_features(situations[0]), fa, equal_nan=True)
+        via_terms = grouped_cost_dtw(
+            fa,
+            fb[..., None],
+            fn.cost_terms(fa.shape[1]),
+            fn.window,
+            query_flags=ga,
+            candidate_flags=gb[:, None],
+            flag_weight=fn.flag_weight,
+        )
+        assert via_terms[0] == fn(situations[0], situations[1])
+    with pytest.raises(ValueError, match="feature columns"):
+        InteractionAwareDistance(teams).cost_terms(13)

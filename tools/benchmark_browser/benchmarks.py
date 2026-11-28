@@ -32,7 +32,7 @@ RESULTS = "results.csv"
 RUN_RECORD = "run.json"
 BENCHMARK_RECORD = "benchmark.json"  # written by evaluation.folders (D17)
 
-METHOD_NAMES = {"ball": "Ball only", "multi_agent": "Multi-agent"}
+METHOD_NAMES = {"ball": "Ball only", "multi_agent": "Multi-agent", "interaction": "Interaction"}
 
 
 class UnknownBenchmarkError(KeyError):

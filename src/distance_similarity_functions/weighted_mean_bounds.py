@@ -49,9 +49,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .banded_dtw import CostTerm, band_cells
-from .lower_bounds import SAFETY_FACTOR
+from .lower_bounds import SAFETY_FACTOR, check_threads
 
 _KINDS = {"rms": 0, "norm": 1, "rms_if_defined": 2}
+_CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
 
 
 @dataclass(frozen=True)
@@ -116,13 +117,19 @@ def variable_weight_lower_bounds(
     candidate_flags: NDArray[np.bool_] | None = None,
     flag_weight: float = 0.0,
     envelope: VariableWeightEnvelope | None = None,
+    threads: int = 1,
 ) -> NDArray[np.float64]:
     """(B,) lower bounds on ``grouped_cost_dtw`` called with the same arguments.
 
     Shapes as for ``grouped_cost_dtw``: ``query`` (n, F), ``candidates`` (n, F, B), flags
     (n,) and (n, B). ``envelope`` is ``variable_weight_envelope(query, terms, window,
     query_flags)``, if already computed (it depends only on the query).
+
+    ``threads > 1`` bounds contiguous ranges of candidates on that many threads, each by
+    the same code, so the result is identical (as in ``lower_bounds``).
     """
+
+    check_threads(threads)
 
     if query.ndim != 2 or candidates.ndim != 3 or candidates.shape[:2] != query.shape:
         raise ValueError(
@@ -152,7 +159,7 @@ def variable_weight_lower_bounds(
         )
     if envelope.lower.shape != query.shape or envelope.defined.shape != (n, len(terms)):
         raise ValueError("envelope does not match the query and terms")
-    bounds = _kernel(
+    arguments = (
         envelope.lower,
         envelope.upper,
         envelope.defined,
@@ -167,6 +174,11 @@ def variable_weight_lower_bounds(
         float(flag_weight),
         has_flags,
     )
+    if threads == 1:
+        bounds = _kernel(*arguments)
+    else:
+        numba.set_num_threads(threads)
+        bounds = _parallel_kernel(*arguments, threads * _CHUNKS_PER_THREAD)
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
 
@@ -215,12 +227,102 @@ def _kernel(
 ) -> NDArray[np.float64]:
     """sum_j frame_bound(j) / n per candidate (see the module docstring)."""
 
-    n, batch = candidates.shape[0], candidates.shape[2]
+    result = np.empty(candidates.shape[2])
+    _bounds_range(
+        lower,
+        upper,
+        defined,
+        any_true,
+        any_false,
+        candidates,
+        candidate_flags,
+        columns,
+        starts,
+        weights,
+        kinds,
+        flag_weight,
+        has_flags,
+        0,
+        len(result),
+        result,
+    )
+    return result
+
+
+@numba.njit(cache=True, parallel=True)
+def _parallel_kernel(
+    lower: NDArray[np.float64],
+    upper: NDArray[np.float64],
+    defined: NDArray[np.bool_],
+    any_true: NDArray[np.bool_],
+    any_false: NDArray[np.bool_],
+    candidates: NDArray[np.float64],
+    candidate_flags: NDArray[np.bool_],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    flag_weight: float,
+    has_flags: bool,
+    chunks: int,
+) -> NDArray[np.float64]:
+    """``_kernel`` with the candidates split into ``chunks`` contiguous ranges, bounded in
+    parallel (each range by the same code, so the values are identical)."""
+
+    batch = candidates.shape[2]
+    result = np.empty(batch)
+    size = (batch + chunks - 1) // chunks
+    for c in numba.prange(chunks):
+        begin = c * size
+        end = min(batch, begin + size)
+        if begin < end:
+            _bounds_range(
+                lower,
+                upper,
+                defined,
+                any_true,
+                any_false,
+                candidates,
+                candidate_flags,
+                columns,
+                starts,
+                weights,
+                kinds,
+                flag_weight,
+                has_flags,
+                begin,
+                end,
+                result,
+            )
+    return result
+
+
+@numba.njit(cache=True)
+def _bounds_range(
+    lower: NDArray[np.float64],
+    upper: NDArray[np.float64],
+    defined: NDArray[np.bool_],
+    any_true: NDArray[np.bool_],
+    any_false: NDArray[np.bool_],
+    candidates: NDArray[np.float64],
+    candidate_flags: NDArray[np.bool_],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    flag_weight: float,
+    has_flags: bool,
+    begin: int,
+    end: int,
+    result: NDArray[np.float64],
+) -> None:
+    """Write the bounds of candidates [begin, end) into ``result[begin:end]``."""
+
+    n = candidates.shape[0]
     groups = weights.shape[0]
-    result = np.zeros(batch)
     optional_bound = np.empty(groups)
     optional_weight = np.empty(groups)
-    for b in range(batch):
+    for b in range(begin, end):
         total = 0.0
         never_prune = False
         for j in range(n):
@@ -260,4 +362,3 @@ def _kernel(
             if den > 0.0:
                 total += num / den
         result[b] = -np.inf if never_prune else total / n
-    return result

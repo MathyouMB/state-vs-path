@@ -394,6 +394,37 @@ class InteractionAwareDistance:
 
         return in_chunks(chunk, candidates) if candidates else self._empty(query)
 
+    def frame_features(self, situation: Situation) -> NDArray[np.float64]:
+        """(T, S + 4) per-frame features: the normalised shape features, then the
+        interaction features (NaN where undefined), as ``distances_to`` stacks them."""
+
+        return self.frame_features_and_flags(situation)[0]
+
+    def frame_features_and_flags(
+        self, situation: Situation
+    ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
+        """``frame_features`` and, per frame, whether a ball carrier is assigned."""
+
+        r = self.representation(situation)
+        return np.concatenate([r.shape, r.interaction], axis=1), r.assigned
+
+    @property
+    def flag_weight(self) -> float:
+        """The weight of the carrier-status term (frames whose flags differ)."""
+
+        return float(self.interaction_weights.carrier_status)
+
+    def cost_terms(self, features: int) -> list[CostTerm]:
+        """The frame cost over ``frame_features``, which has S + 4 columns."""
+
+        n_shape = features - len(INTERACTION_FEATURES)
+        if n_shape != len(FEATURES):
+            raise ValueError(
+                f"expected {len(FEATURES) + len(INTERACTION_FEATURES)} feature columns, "
+                f"got {features}"
+            )
+        return self._cost_terms(n_shape)
+
     def _cost_terms(self, n_shape: int) -> list[CostTerm]:
         """The frame cost's terms, in the order and with the arithmetic of frame_costs."""
 

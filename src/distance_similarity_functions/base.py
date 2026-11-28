@@ -68,3 +68,21 @@ class GroupedCostDistance(Protocol):
     def frame_features(self, situation: Situation) -> NDArray[np.float64]: ...
 
     def cost_terms(self, features: int) -> list[CostTerm]: ...
+
+
+@runtime_checkable
+class FlaggedGroupedCostDistance(GroupedCostDistance, Protocol):
+    """A ``GroupedCostDistance`` whose frame cost also compares a per-frame flag.
+
+    ``d(a, b) == grouped_cost_dtw(fa, fb[..., None], cost_terms(F), window,
+    query_flags=ga, candidate_flags=gb[:, None], flag_weight=flag_weight)[0]`` with
+    ``(fa, ga) = frame_features_and_flags(a)`` and likewise for b. The interaction distance
+    is one: its flag is whether someone is on the ball in that frame.
+    """
+
+    @property
+    def flag_weight(self) -> float: ...
+
+    def frame_features_and_flags(
+        self, situation: Situation
+    ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
