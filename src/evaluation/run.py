@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,7 +34,7 @@ from .report import (
     write_comparisons_csv,
     write_scores_csv,
 )
-from .scoring import calibration_bins
+from .scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .targets import TARGET_NAMES, targets
 
 PRIMARY_K = 20  # fixed in advance (D6)
@@ -42,6 +43,8 @@ MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefi
 SOCCERTRACK = "soccertrack"
 WITHOUT_SOCCERTRACK = "without_soccertrack"
 CALIBRATION_TARGET = "final_third"
+CALIBRATION_BINS = 10
+CALIBRATION_DPI = 130
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ class EvaluationConfig:
     k_grid: tuple[int, ...] = K_GRID
     prior_strength: float = DEFAULT_PRIOR_STRENGTH
     max_neighbours: int = MAX_NEIGHBOURS
-    bootstrap_resamples: int = 2000
+    bootstrap_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES
     seed: int = 0
     workers: int = 1
     retriever: str = BRUTE
@@ -168,10 +171,7 @@ def evaluate(
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
     corpus = result.corpus
-    by_dataset: dict[str, int] = {}
-    for s in corpus.situations:
-        dataset = corpus.datasets[s.match_id]
-        by_dataset[dataset] = by_dataset.get(dataset, 0) + 1
+    by_dataset = Counter(corpus.datasets[s.match_id] for s in corpus.situations)
     return {
         "config": asdict(result.config),
         "corpus": {
@@ -180,7 +180,7 @@ def _run_record(result: EvaluationResult) -> dict[str, Any]:
                 for d in dict.fromkeys(corpus.datasets.values())
             },
             "situations": len(corpus.situations),
-            "situations_by_dataset": by_dataset,
+            "situations_by_dataset": dict(by_dataset),
             "excluded": dict(corpus.excluded.most_common()),
         },
         "ranking_seconds": {m: round(s, 1) for m, s in result.ranking_seconds.items()},
@@ -207,14 +207,16 @@ def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
         cls = len(target_result.target.classes) - 1
         curves = {}
         for method, scored in target_result.by_k[k].items():
-            bins = calibration_bins(scored.forecasts.probs, scored.forecasts.y, cls, n_bins=10)
+            bins = calibration_bins(
+                scored.forecasts.probs, scored.forecasts.y, cls, n_bins=CALIBRATION_BINS
+            )
             curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
         title = (
             f"Calibration, {CALIBRATION_TARGET.replace('_', ' ')} (k = {k}). Diagonal = perfectly "
             "calibrated; dot size = number of forecasts in the bin"
         )
         path = output_dir / "calibration.png"
-        calibration_figure(curves, title).savefig(path, dpi=130)
+        calibration_figure(curves, title).savefig(path, dpi=CALIBRATION_DPI)
         written.append(path)
 
     path = output_dir / "run.json"

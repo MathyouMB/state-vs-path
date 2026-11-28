@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 
 LOG_LOSS_FLOOR = 1e-15
 ROW_SUM_TOLERANCE = 1e-9
+DEFAULT_BOOTSTRAP_RESAMPLES = 2000
 
 
 def _check(probs: NDArray[np.float64], y: NDArray[np.int64]) -> None:
@@ -106,7 +107,7 @@ def paired_bootstrap(
     scores_a: NDArray[np.float64],
     scores_b: NDArray[np.float64],
     *,
-    n_resamples: int = 2000,
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     confidence: float = 0.95,
     seed: int = 0,
 ) -> BootstrapInterval:

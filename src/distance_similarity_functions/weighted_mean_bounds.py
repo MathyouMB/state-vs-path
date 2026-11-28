@@ -17,10 +17,9 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded_dtw import CostTerm, band_cells
+from .banded_dtw import KIND_CODES, NORM, RMS_IF_DEFINED, CostTerm, band_cells
 from .lower_bounds import SAFETY_FACTOR, check_threads, grouped_cost_lower_bounds
 
-_KINDS = {"rms": 0, "norm": 1, "rms_if_defined": 2}
 _CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
 
 
@@ -143,7 +142,7 @@ def variable_weight_lower_bounds(
         np.array(columns, dtype=np.int64),
         np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
         np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([_KINDS[term.kind] for term in terms], dtype=np.int64),
+        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
         float(flag_weight),
         has_flags,
     )
@@ -213,7 +212,7 @@ def _term_bound(
             return np.nan
         gap = max(v - upper[j, c], lower[j, c] - v, 0.0)
         squares += gap * gap
-    mean = squares if kind == 1 else squares / (end - start)
+    mean = squares if kind == NORM else squares / (end - start)
     return float(np.sqrt(mean))
 
 
@@ -347,7 +346,7 @@ def _bounds_range(
                 value = _term_bound(
                     lower, upper, candidates, j, b, columns, starts[g], starts[g + 1], kinds[g]
                 )
-                if kinds[g] == 2:  # rms_if_defined: undefined in either frame -> never active
+                if kinds[g] == RMS_IF_DEFINED:  # undefined in either frame -> never active
                     if value == value and defined[j, g]:
                         # insertion sort by bound, ascending
                         k = m

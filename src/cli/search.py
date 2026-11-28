@@ -39,7 +39,7 @@ from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
 from .prepare import DEFAULT_CORPUS_DIR
 
-SHOWN = 5  # precedents printed per distance
+PRECEDENTS_SHOWN = 5
 
 
 def add_parser(commands: Any) -> None:
@@ -113,14 +113,15 @@ def clock(row: int) -> str:
 
 def find_match(corpus_dir: Path, match_id: str, dataset: str | None) -> PreparedMatch:
     found = [
-        m
-        for m in list_prepared(corpus_dir)
-        if m.match_id == match_id and dataset in (None, m.dataset)
+        prepared
+        for prepared in list_prepared(corpus_dir)
+        if prepared.match_id == match_id and dataset in (None, prepared.dataset)
     ]
     if not found:
         raise SystemExit(f"no prepared match {match_id!r} in {corpus_dir}")
     if len(found) > 1:
-        raise SystemExit(f"{match_id!r} is in {[m.dataset for m in found]}; give --dataset")
+        datasets = [prepared.dataset for prepared in found]
+        raise SystemExit(f"{match_id!r} is in {datasets}; give --dataset")
     return found[0]
 
 
@@ -135,39 +136,49 @@ def _print_possessions(live: LiveMatch, period: int) -> None:
         )
 
 
+def _print_progress(message: str) -> None:
+    if not message.startswith("loading"):
+        print(message)
+
+
 def _labels(outcome: dict[str, Any] | None) -> str:
     if outcome is None:
         return "not labelled"
-    return " / ".join("-" if v is None else str(v) for v in outcome.values())
+    return " / ".join("-" if label is None else str(label) for label in outcome.values())
 
 
-def format_results(results: list[MethodSearch], shown: int = SHOWN) -> str:
+def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -> str:
     """The forecasts side by side, then each distance's nearest precedents."""
 
-    ok = [r for r in results if r.error is None]
+    searched = [result for result in results if result.error is None]
     lines = []
-    if ok:
-        width = max(len(r.method) for r in ok) + 2
-        lines.append(" " * 28 + "".join(f"{r.method:>{width}}" for r in ok) + f"{'base':>8}")
-        for i, forecast in enumerate(ok[0].forecasts):
-            for c, name in enumerate(forecast.classes):
-                label = f"{forecast.target if c == 0 else '':<16}{name:<12}"
-                values = "".join(f"{r.forecasts[i].probabilities[c]:>{width}.0%}" for r in ok)
-                lines.append(label + values + f"{forecast.base_rate[c]:>8.0%}")
-    for r in results:
+    if searched:
+        width = max(len(result.method) for result in searched) + 2
+        methods = "".join(f"{result.method:>{width}}" for result in searched)
+        lines.append(" " * 28 + methods + f"{'base':>8}")
+        for target_index, forecast in enumerate(searched[0].forecasts):
+            for class_index, class_name in enumerate(forecast.classes):
+                target = forecast.target if class_index == 0 else ""
+                probabilities = "".join(
+                    f"{result.forecasts[target_index].probabilities[class_index]:>{width}.0%}"
+                    for result in searched
+                )
+                base_rate = forecast.base_rate[class_index]
+                lines.append(f"{target:<16}{class_name:<12}{probabilities}{base_rate:>8.0%}")
+    for result in results:
         lines.append("")
-        if r.error is not None:
-            lines.append(f"{r.method}: could not search ({r.error})")
+        if result.error is not None:
+            lines.append(f"{result.method}: could not search ({result.error})")
             continue
         lines.append(
-            f"{r.method}: {r.scored} of {r.candidates} candidates scored exactly, "
-            f"{1000 * r.seconds:.1f} ms"
+            f"{result.method}: {result.scored} of {result.candidates} candidates scored "
+            f"exactly, {1000 * result.seconds:.1f} ms"
         )
-        for rank, p in enumerate(r.precedents[:shown], start=1):
-            name = f"{p.dataset}/{p.key[0]}"
+        for rank, precedent in enumerate(result.precedents[:shown], start=1):
+            name = f"{precedent.dataset}/{precedent.key[0]}"
             lines.append(
-                f"  {rank:>2}  {name:<30} P{p.period} {clock(p.start_row)}"
-                f"  d={p.distance:7.3f}  {_labels(outcome_dict(p.outcome))}"
+                f"  {rank:>2}  {name:<30} P{precedent.period} {clock(precedent.start_row)}"
+                f"  d={precedent.distance:7.3f}  {_labels(outcome_dict(precedent.outcome))}"
             )
     return "\n".join(lines)
 
@@ -199,7 +210,7 @@ def run(args: argparse.Namespace) -> int:
         args.corpus,
         args.datasets,
         args.methods,
-        on_progress=None if quiet else lambda m: None if m.startswith("loading") else print(m),
+        on_progress=None if quiet else _print_progress,
     )
     if not quiet:
         print(f"ready in {time.perf_counter() - started:.1f} s\n")

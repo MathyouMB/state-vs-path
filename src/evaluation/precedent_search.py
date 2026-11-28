@@ -4,7 +4,9 @@ live browser share (P4-c, D19).
 ``LiveMatch.query_at(period, row)`` is the possession in progress, from its first frame to
 ``row`` (at most 5 s). ``PrecedentSearch.search(query)`` returns, under each distance, the
 nearest situations from other matches by their first as many frames, and the forecasts
-their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
+their outcomes give. ``query_dict``, ``result_dict`` and ``outcome_dict`` turn them into
+plain data for JSON (the live browser's API and ``stratalign search --json``). Why it works
+this way: ``docs/methods/precedent_search.md``.
 
     search = PrecedentSearch.load(Path("outputs/corpus"))
     query = LiveMatch(match).query_at(period=1, row=12_345)
@@ -47,8 +49,8 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .corpus import EvaluationCorpus, load_corpus
-from .prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
-from .protocol import Key, Target, key_of
+from .prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from .protocol import Key, Target, held_out_base_rate, key_of
 from .targets import targets
 
 PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
@@ -64,9 +66,6 @@ SEARCH_METHODS: dict[str, Callable[[Mapping[Key, str]], GroupedCostDistance]] = 
 }
 
 Progress = Callable[[str], None]
-
-
-# --- the query: the current possession, so far ---------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -172,9 +171,6 @@ class LiveMatch:
             frames=frames,
             corpus_key=(possession.match_id, situation_id(possession.id)),
         )
-
-
-# --- the answer: precedents and forecasts, per distance -----------------------------------
 
 
 @dataclass(frozen=True)
@@ -383,18 +379,11 @@ class PrecedentSearch:
         """Each target's base rate over the corpus without ``exclude``'s situations."""
 
         if exclude not in self._base_rates:
-            rates = []
-            for target in self._targets:
-                labels = np.array(
-                    [v for k, v in target.labels.items() if v is not None and k[0] != exclude],
-                    dtype=np.int64,
-                )
-                rates.append(tuple(float(p) for p in base_rate(labels, len(target.classes))))
-            self._base_rates[exclude] = rates
+            self._base_rates[exclude] = [
+                tuple(float(p) for p in held_out_base_rate(target, exclude))
+                for target in self._targets
+            ]
         return self._base_rates[exclude]
-
-
-# --- plain data, for JSON (the live browser's API and ``stratalign search --json``) -------
 
 
 def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | None] | None:

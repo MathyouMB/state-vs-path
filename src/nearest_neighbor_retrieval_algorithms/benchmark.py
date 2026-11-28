@@ -44,9 +44,9 @@ from distance_similarity_functions.multi_agent import MultiAgentDistance
 from soccer_situation_domain.situation import Situation
 
 from .augmentation import augmented_corpus
+from .brute_force import Key, situation_key
 from .feature_index import FeatureIndex
 
-Key = tuple[str, str]
 METHOD_NAMES = ("ball", "multi_agent", "interaction")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
 
@@ -165,7 +165,7 @@ def run_benchmark(
 
         def corpus(size: int = size) -> Iterator[Situation]:
             for situation, team in augmented_corpus(situations, teams, size, config.seed):
-                all_teams[(situation.match_id, situation.id)] = team
+                all_teams[situation_key(situation)] = team
                 yield situation
 
         start = time.perf_counter()

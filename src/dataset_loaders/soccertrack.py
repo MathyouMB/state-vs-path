@@ -64,7 +64,8 @@ from ._cache import MatchCache
 HALVES = {1: "1st", 2: "2nd"}
 PERIOD_NAMES = {1: "FIRST_HALF", 2: "SECOND_HALF"}
 NOMINAL_HALF_S = 45 * 60
-_NAN = float("nan")
+MILLISECONDS_PER_SECOND = 1000
+_INFO_BLOCK_BYTES = 8192  # the GSR "info" block (seq_length, frame_rate) sits in the file head
 
 _OBJECT = re.compile(
     rb'"image_id": "\d*?(\d{6})",\s*"track_id": -?\d+,\s*"supercategory": "object",\s*'
@@ -72,9 +73,8 @@ _OBJECT = re.compile(
     rb'"team": "(\w+)",\s*"player_id": (\d+)\s*\},\s*"bbox_image": \{[^}]*\},\s*'
     rb'"bbox_pitch": \{[^}]*?"x_bottom_middle": ([-\d.eE]+),\s*"y_bottom_middle": ([-\d.eE]+)'
 )
-_ANY_OBJECT = re.compile(
-    rb'"supercategory": "object",\s*"category_id"'
-)  # annotations, not categories
+# Object annotations, not the categories list.
+_ANY_OBJECT = re.compile(rb'"supercategory": "object",\s*"category_id"')
 _SEQ_LENGTH = re.compile(rb'"seq_length": (\d+)')
 _FRAME_RATE = re.compile(rb'"frame_rate": ([\d.]+)')
 
@@ -149,7 +149,7 @@ def _read_roster(path: Path) -> _Roster:
             (p.attrib.get("matchTimeStart") for p in periods if p.attrib.get("period") == name),
             None,
         )
-        value = float(start) / 1000 if start not in (None, "nan") else math.nan
+        value = float(start) / MILLISECONDS_PER_SECOND if start not in (None, "nan") else math.nan
         starts[number] = value if math.isfinite(value) else (number - 1) * NOMINAL_HALF_S
     return _Roster(tuple(ids[HOME]), tuple(ids[AWAY]), side_of_player, starts)
 
@@ -168,7 +168,7 @@ def _scan_half(path: Path, roster: _Roster) -> _Half:
     slot = {pid: (HOME, i) for i, pid in enumerate(roster.home_ids)}
     slot |= {pid: (AWAY, i) for i, pid in enumerate(roster.away_ids)}
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        head = data[:8192]
+        head = data[:_INFO_BLOCK_BYTES]
         length, rate = _SEQ_LENGTH.search(head), _FRAME_RATE.search(head)
         if length is None or rate is None:
             raise ValueError(f"{path.name}: no seq_length/frame_rate in the GSR info block")
@@ -228,6 +228,12 @@ class _Record:
     team: str
 
 
+def _period(action: Mapping[str, Any]) -> int:
+    """The half of a BAS action: the number before the "-" in its ``gameTime``."""
+
+    return int(str(action["gameTime"]).split("-")[0])
+
+
 def _translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
     """Shared-vocabulary records for one SoccerTrack (BAS) action.
 
@@ -263,9 +269,8 @@ def _convert_events(
 ) -> tuple[MatchEvent, ...]:
     converted: list[MatchEvent] = []
     on_ball: str | None = None
-    keyed = sorted(actions, key=lambda a: (int(str(a["gameTime"]).split("-")[0]), int(a["frame"])))
-    for action in keyed:
-        period = int(str(action["gameTime"]).split("-")[0])
+    for action in sorted(actions, key=lambda action: (_period(action), int(action["frame"]))):
+        period = _period(action)
         if period not in frames:
             continue
         player = str(action["player_id"]) if action.get("player_id") not in (None, "") else None

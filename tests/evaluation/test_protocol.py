@@ -11,6 +11,7 @@ from evaluation.protocol import (
     Target,
     base_rate_forecasts,
     cross_match_rankings,
+    held_out_base_rate,
     key_of,
     per_fold_rankings,
     precedent_forecasts,
@@ -54,17 +55,21 @@ def rankings(max_neighbours: int = 10) -> dict[Key, tuple[Key, ...]]:
 
 def test_rankings_exclude_the_query_match_and_are_nearest_first() -> None:
     ranked = rankings()
+
     assert ranked[("A", "a1")] == (("C", "c2"), ("B", "b1"), ("C", "c1"), ("B", "b2"))
     for (match, _), neighbours in ranked.items():
         assert all(n_match != match for n_match, _ in neighbours)
 
 
 def test_rankings_are_truncated_to_max_neighbours() -> None:
-    assert all(len(v) == 2 for v in rankings(max_neighbours=2).values())
+    ranked = rankings(max_neighbours=2)
+
+    assert all(len(v) == 2 for v in ranked.values())
 
 
 def test_rankings_report_progress() -> None:
     calls: list[tuple[int, int]] = []
+
     cross_match_rankings(
         SITUATIONS,
         ball_x_distance,
@@ -72,6 +77,7 @@ def test_rankings_report_progress() -> None:
         3,
         progress=lambda d, n: calls.append((d, n)),
     )
+
     assert calls[-1] == (6, 6) and len(calls) == 6
 
 
@@ -90,39 +96,55 @@ def target(labels: Mapping[str, int | None]) -> Target:
 
 def test_base_rate_uses_only_other_matches() -> None:
     t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": 1})
+
     forecasts = base_rate_forecasts(t, [key_of(s) for s in SITUATIONS])
     row = forecasts.keys.index(("A", "a1"))
+
     # other matches: B (0, 0) and C (0, 1) -> counts (3, 1), add-one -> (4, 2) / 6
     np.testing.assert_allclose(forecasts.probs[row], [4 / 6, 2 / 6])
 
 
+def test_held_out_base_rate_without_a_held_out_match_uses_every_match() -> None:
+    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": None})
+    np.testing.assert_allclose(held_out_base_rate(t, "A"), [4 / 5, 1 / 5])
+    np.testing.assert_allclose(held_out_base_rate(t, None), [4 / 7, 3 / 7])
+
+
 def test_precedent_forecast_counts_the_k_nearest_neighbours() -> None:
     t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 1, "c1": 1, "c2": 1})
+
     forecasts = precedent_forecasts(t, rankings(), k=2, prior_strength=0)
     row = forecasts.keys.index(("A", "a1"))
+
     np.testing.assert_allclose(forecasts.probs[row], [0.5, 0.5])  # c2 = yes, b1 = no
     assert forecasts.y[row] == 1
 
 
 def test_prior_comes_from_other_matches() -> None:
     t = target({"a1": 0, "a2": 0, "b1": 1, "b2": 1, "c1": 1, "c2": 1})
+    prior = base_rate(np.array([1, 1, 1, 1]), 2)
+
     forecasts = precedent_forecasts(t, rankings(), k=1, prior_strength=1)
     row = forecasts.keys.index(("A", "a1"))
-    prior = base_rate(np.array([1, 1, 1, 1]), 2)
+
     np.testing.assert_allclose(forecasts.probs[row], (np.array([0, 1]) + prior) / 2)
 
 
 def test_unlabelled_queries_and_neighbours_are_skipped() -> None:
     t = target({"a1": 1, "a2": None, "b1": None, "b2": 0, "c1": 1, "c2": 0})
+
     forecasts = precedent_forecasts(t, rankings(), k=2, prior_strength=0)
-    assert ("A", "a2") not in forecasts.keys and ("B", "b1") not in forecasts.keys
+    base_rates = base_rate_forecasts(t, list(rankings()))
     row = forecasts.keys.index(("A", "a1"))
+
+    assert ("A", "a2") not in forecasts.keys and ("B", "b1") not in forecasts.keys
     np.testing.assert_allclose(forecasts.probs[row], [0.5, 0.5])  # c2 = no, (b1 skipped), c1 = yes
-    assert set(base_rate_forecasts(t, list(rankings())).keys) == set(forecasts.keys)
+    assert set(base_rates.keys) == set(forecasts.keys)
 
 
 def test_too_few_labelled_precedents_raises() -> None:
     t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": 1})
+
     with pytest.raises(ValueError, match="rank more neighbours"):
         precedent_forecasts(t, rankings(max_neighbours=2), k=3)
 
@@ -130,12 +152,14 @@ def test_too_few_labelled_precedents_raises() -> None:
 def test_own_match_labels_never_change_its_forecasts() -> None:
     base = {"a1": 1, "a2": 0, "b1": 0, "b2": 1, "c1": 1, "c2": 0}
     flipped = {**base, "a2": 1}  # change only another situation in match A
+
     for make in (
         lambda t: precedent_forecasts(t, rankings(), k=3),
         lambda t: base_rate_forecasts(t, list(rankings())),
     ):
         before, after = make(target(base)), make(target(flipped))
         row_b, row_a = before.keys.index(("A", "a1")), after.keys.index(("A", "a1"))
+
         np.testing.assert_array_equal(before.probs[row_b], after.probs[row_a])
 
 
@@ -155,13 +179,15 @@ def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankin
         return ball_x_distance
 
     ranked = per_fold_rankings(SITUATIONS, fit, BruteForceRetriever(), 10)
+
     assert fitted_on == [{"B", "C"}, {"A", "C"}, {"A", "B"}]  # once per held-out match
     assert ranked == rankings()
     assert list(ranked) == [key_of(s) for s in SITUATIONS]
 
 
-def test_per_fold_rankings_report_progress_and_need_two_matches() -> None:
+def test_per_fold_rankings_report_progress() -> None:
     calls: list[tuple[int, int]] = []
+
     per_fold_rankings(
         SITUATIONS,
         lambda _: ball_x_distance,
@@ -169,9 +195,14 @@ def test_per_fold_rankings_report_progress_and_need_two_matches() -> None:
         3,
         progress=lambda d, n: calls.append((d, n)),
     )
+
     assert calls == [(2, 6), (4, 6), (6, 6)]  # once per fold
+
+
+def test_per_fold_rankings_need_two_matches_and_a_worker() -> None:
     with pytest.raises(ValueError, match=">= 2 matches"):
         per_fold_rankings(SITUATIONS[:2], lambda _: ball_x_distance, BruteForceRetriever(), 3)
+
     with pytest.raises(ValueError, match="workers"):
         per_fold_rankings(
             SITUATIONS, lambda _: ball_x_distance, BruteForceRetriever(), 3, workers=0
@@ -188,12 +219,14 @@ def test_parallel_rankings_equal_serial_rankings() -> None:
     parallel = cross_match_rankings(
         SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3, workers=2
     )
+
     assert parallel == serial
     assert list(parallel) == list(serial)  # same query order too
 
 
 def test_parallel_rankings_report_progress_to_the_end() -> None:
     calls: list[tuple[int, int]] = []
+
     cross_match_rankings(
         SITUATIONS,
         BallDTWDistance(),
@@ -202,6 +235,7 @@ def test_parallel_rankings_report_progress_to_the_end() -> None:
         progress=lambda d, n: calls.append((d, n)),
         workers=2,
     )
+
     assert calls[-1] == (6, 6)
 
 

@@ -78,19 +78,31 @@ def window(
 @pytest.mark.parametrize("closing", ["BALL LOST", "BALL OUT", "SHOT", "FAULT RECEIVED"])
 def test_closing_event_inside_window_means_no_labels(closing: str) -> None:
     w = window([ev("RECOVERY", 1), ev("PASS", 40), ev(closing, PREFIX_END)], closing)
-    assert ended_inside_window(w)
-    assert label_window(w) is None
+
+    ended = ended_inside_window(w)
+    labels = label_window(w)
+
+    assert ended
+    assert labels is None
 
 
 def test_closing_event_after_window_is_labelled() -> None:
     w = window([ev("RECOVERY", 1), ev("SHOT", PREFIX_END + 1)], "SHOT")
-    assert not ended_inside_window(w)
-    assert label_window(w) is not None
+
+    ended = ended_inside_window(w)
+    labels = label_window(w)
+
+    assert not ended
+    assert labels is not None
 
 
 @pytest.mark.parametrize("reason", ["unmarked_turnover", "next_restart", "period_end"])
 def test_possessions_without_closing_event_never_count_as_ended(reason: str) -> None:
-    assert not ended_inside_window(window([ev("PASS", 10)], reason))
+    w = window([ev("PASS", 10)], reason)
+
+    ended = ended_inside_window(w)
+
+    assert not ended
 
 
 # --- next action --------------------------------------------------------------------------
@@ -108,26 +120,43 @@ def test_possessions_without_closing_event_never_count_as_ended(reason: str) -> 
 )
 def test_next_action_is_first_event_after_window(type_: str, expected: NextAction) -> None:
     w = window([ev("PASS", 50), ev(type_, PREFIX_END + 10), ev("SHOT", PREFIX_END + 90)], "SHOT")
-    assert next_action(w) is expected
+
+    action = next_action(w)
+
+    assert action is expected
 
 
 def test_events_inside_window_are_not_the_next_action() -> None:
     w = window([ev("SHOT", PREFIX_END), ev("PASS", PREFIX_END + 1)], "BALL LOST")
-    assert next_action(w) is NextAction.PASS
+
+    action = next_action(w)
+
+    assert action is NextAction.PASS
 
 
 def test_unknown_event_types_are_skipped() -> None:
     w = window([ev("CHALLENGE", PREFIX_END + 1), ev("PASS", PREFIX_END + 5)], "BALL LOST")
-    assert next_action(w) is NextAction.PASS
+
+    action = next_action(w)
+
+    assert action is NextAction.PASS
 
 
 def test_no_later_event_and_unmarked_turnover_is_a_loss() -> None:
-    assert next_action(window([ev("PASS", 60)], "unmarked_turnover")) is NextAction.LOSS
+    w = window([ev("PASS", 60)], "unmarked_turnover")
+
+    action = next_action(w)
+
+    assert action is NextAction.LOSS
 
 
 @pytest.mark.parametrize("reason", ["next_restart", "period_end"])
 def test_no_later_event_otherwise_is_undefined(reason: str) -> None:
-    assert next_action(window([ev("PASS", 60)], reason)) is None
+    w = window([ev("PASS", 60)], reason)
+
+    action = next_action(w)
+
+    assert action is None
 
 
 # --- possession end ----------------------------------------------------------------------
@@ -146,7 +175,11 @@ def test_no_later_event_otherwise_is_undefined(reason: str) -> None:
     ],
 )
 def test_possession_end_maps_end_reason(reason: str, expected: PossessionEnd | None) -> None:
-    assert possession_end(window([ev("PASS", PREFIX_END + 1)], reason)) is expected
+    w = window([ev("PASS", PREFIX_END + 1)], reason)
+
+    end = possession_end(w)
+
+    assert end is expected
 
 
 # --- final third ----------------------------------------------------------------------------
@@ -165,13 +198,19 @@ def test_possession_end_maps_end_reason(reason: str, expected: PossessionEnd | N
 )
 def test_reaches_final_third(ball_x: list[float], expected: bool | None) -> None:
     w = window([ev("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=ball_x)
-    assert reaches_final_third(w) is expected
+
+    reached = reaches_final_third(w)
+
+    assert reached is expected
 
 
 def test_window_itself_does_not_count_for_final_third() -> None:
     w = window([ev("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=[0.0])
     w.situation.tracking.ball[:, 0] = 40.0  # deep in the final third, but inside the window
-    assert reaches_final_third(w) is False
+
+    reached = reaches_final_third(w)
+
+    assert reached is False
 
 
 # --- real data ------------------------------------------------------------------------------
@@ -185,8 +224,10 @@ def test_real_labels_cover_every_situation_that_did_not_end_inside_its_window() 
         normalize_window(w, directions)
         for w in extract_situations(segment_possessions(match)).windows
     ]
+
     labels = [label_window(w) for w in windows]
     kept = [lab for lab in labels if lab is not None]
+
     assert 0 < len(kept) < len(windows)
     assert all(lab.next_action is not None for lab in kept)
     assert all(lab.possession_end is not None for lab in kept)

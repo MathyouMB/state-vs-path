@@ -37,7 +37,8 @@ from numpy.typing import NDArray
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-Key = tuple[str, str]
+from .brute_force import Key, situation_key
+
 AUGMENTED_MARKER = "+aug"
 
 
@@ -155,11 +156,11 @@ def augmented_corpus(
     order = rng.permutation(len(situations))
     if size <= len(situations):
         for i in sorted(order[:size].tolist()):
-            s = situations[i]
-            yield s, teams[(s.match_id, s.id)]
+            situation = situations[i]
+            yield situation, teams[situation_key(situation)]
         return
-    for s in situations:
-        yield s, teams[(s.match_id, s.id)]
+    for situation in situations:
+        yield situation, teams[situation_key(situation)]
     for n in range(size - len(situations)):
         source = situations[int(order[n % len(situations)])]
         variant = Situation(
@@ -168,4 +169,4 @@ def augmented_corpus(
             period=source.period,
             tracking=augment(source.tracking, rng, settings),
         )
-        yield variant, teams[(source.match_id, source.id)]
+        yield variant, teams[situation_key(source)]

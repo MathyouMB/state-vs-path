@@ -8,7 +8,8 @@ recorded in `docs/decisions.md` (D6).
 - `protocol.py`: leave-one-match-out evaluation. `cross_match_rankings` ranks each
   situation's nearest situations from *other* matches under one distance;
   `precedent_forecasts` and `base_rate_forecasts` turn those rankings and the labels
-  into one forecast per query. A query's own match never informs its forecast.
+  into one forecast per query. A query's own match never informs its forecast;
+  `held_out_base_rate` is a target's base rate without one match.
   `per_fold_rankings` does the same for a distance learned from data (the play2vec
   baseline): it refits the distance once per held-out match, on the other matches only.
   `workers=n` runs folds in `n` processes, with identical results.

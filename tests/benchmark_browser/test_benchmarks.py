@@ -9,12 +9,13 @@ from .conftest import record, write_benchmark
 
 def test_benchmarks_are_listed_newest_first_with_their_summary(benchmarks_dir: Path) -> None:
     listing = Benchmarks(benchmarks_dir).listing()
+    running, named, plain = listing
+
     assert [b["id"] for b in listing] == [
         "2026-11-28_11-00-00",
         "2026-11-28_10-00-00_m4",
         "2026-11-28_09-00-00",
     ]
-    running, named, plain = listing
     assert (
         running["status"] == "running" and running["largest"] is None and running["exact"] is None
     )
@@ -28,13 +29,15 @@ def test_benchmarks_are_listed_newest_first_with_their_summary(benchmarks_dir: P
 
 def test_one_benchmark_has_its_results_and_records(benchmarks_dir: Path) -> None:
     bench = Benchmarks(benchmarks_dir).benchmark("2026-11-28_10-00-00_m4")
-    assert bench["path"] == str(benchmarks_dir / "2026-11-28_10-00-00_m4")
+    running = Benchmarks(benchmarks_dir).benchmark("2026-11-28_11-00-00")
     first = bench["results"][0]
+
+    assert bench["path"] == str(benchmarks_dir / "2026-11-28_10-00-00_m4")
     assert first["size"] == 10000 and first["verified_identical"] is True
     assert isinstance(first["index_bytes"], int) and first["latency_ms_median"] == 13.1
     assert bench["record"]["name"] == "m4"
     assert bench["run"]["config"]["k"] == 20
-    assert Benchmarks(benchmarks_dir).benchmark("2026-11-28_11-00-00")["results"] == []
+    assert running["results"] == []
 
 
 def test_an_older_benchmark_without_a_record_is_dated_by_its_results(tmp_path: Path) -> None:
@@ -43,7 +46,9 @@ def test_an_older_benchmark_without_a_record_is_dated_by_its_results(tmp_path: P
     newer = write_benchmark(root / "multi_agent", None)
     os.utime(old / "results.csv", (1_700_000_000, 1_700_000_000))
     os.utime(newer / "results.csv", (1_800_000_000, 1_800_000_000))
+
     listing = Benchmarks(root).listing()
+
     assert [b["id"] for b in listing] == ["multi_agent", "ball"]
     assert listing[0]["has_record"] is False and listing[0]["status"] is None
     assert listing[0]["method"] == "multi_agent"  # from run.json
@@ -52,23 +57,35 @@ def test_an_older_benchmark_without_a_record_is_dated_by_its_results(tmp_path: P
 
 def test_a_single_benchmark_folder(tmp_path: Path) -> None:
     folder = write_benchmark(tmp_path / "one", record("solo", "2026-11-28T09:00:00-05:00"))
+
     benchmarks = Benchmarks(folder)
+    listing = benchmarks.listing()
+
     assert benchmarks.single
-    assert [b["id"] for b in benchmarks.listing()] == ["one"]
+    assert [b["id"] for b in listing] == ["one"]
 
 
 def test_unknown_or_outside_benchmarks_are_not_found(benchmarks_dir: Path) -> None:
     benchmarks = Benchmarks(benchmarks_dir)
+
     for name in ["notes", "..", "../benchmarks", "nope"]:
         with pytest.raises(UnknownBenchmarkError):
             benchmarks.benchmark(name)
-    assert Benchmarks(benchmarks_dir / "missing").listing() == []
+
+
+def test_a_missing_folder_lists_no_benchmarks(benchmarks_dir: Path) -> None:
+    listing = Benchmarks(benchmarks_dir / "missing").listing()
+
+    assert listing == []
 
 
 def test_results_cells_are_parsed(tmp_path: Path) -> None:
     path = tmp_path / "results.csv"
     path.write_text("size,latency_ms_median,verified_identical,note\n10,nan,False,x\n2,,True,\n")
-    assert read_results(path) == [
+
+    rows = read_results(path)
+
+    assert rows == [
         {"size": 2, "latency_ms_median": None, "verified_identical": True, "note": None},
         {"size": 10, "latency_ms_median": None, "verified_identical": False, "note": "x"},
     ]

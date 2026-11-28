@@ -50,6 +50,9 @@ belongs in those packages, not here, so it can be tested and reused without the 
   `--output-dir` writes into one exact folder instead. Corpora larger than the real one
   are grown with augmented situations, for speed only (D15).
 
+- `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
+  `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.
+
 To add a subcommand, write a module with `add_parser(commands)` that registers its
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.
 - `search.py`: `stratalign search`. The precedents and forecasts of one moment of a match:

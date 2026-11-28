@@ -94,7 +94,7 @@ class BallDTWDistance:
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
             xq, xs = self._stacked(query, batch)
-            return grouped_cost_dtw(xq, xs, self._cost_terms(xq), self.window)
+            return grouped_cost_dtw(xq, xs, self.cost_terms(xq.shape[1]), self.window)
 
         return in_chunks(chunk, candidates) if candidates else self._empty(query)
 
@@ -109,7 +109,9 @@ class BallDTWDistance:
             xq, xs = self._stacked(query, batch)
             if not envelope:  # depends only on the query: compute it once
                 envelope.append(query_envelope(xq, self.window))
-            return grouped_cost_lower_bounds(xq, xs, self._cost_terms(xq), self.window, envelope[0])
+            return grouped_cost_lower_bounds(
+                xq, xs, self.cost_terms(xq.shape[1]), self.window, envelope[0]
+            )
 
         return in_chunks(chunk, candidates) if candidates else self._empty(query)
 
@@ -119,15 +121,9 @@ class BallDTWDistance:
         return _validate(situation.tracking.ball, "a")
 
     def cost_terms(self, features: int) -> list[CostTerm]:
-        """The frame cost over ``frame_features`` with ``features`` columns."""
-
-        return [CostTerm(tuple(range(features)), 1.0, "norm")]
-
-    @staticmethod
-    def _cost_terms(xq: NDArray[np.float64]) -> list[CostTerm]:
         """The frame cost: the Euclidean distance between the two ball positions."""
 
-        return [CostTerm(tuple(range(xq.shape[1])), 1.0, "norm")]
+        return [CostTerm(tuple(range(features)), 1.0, "norm")]
 
     @staticmethod
     def _empty(query: Situation) -> NDArray[np.float64]:

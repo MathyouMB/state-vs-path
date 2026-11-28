@@ -24,7 +24,13 @@ from numpy.typing import NDArray
 
 from .methods import ABLATIONS, BALL
 from .protocol import Forecasts, Key, Rankings, Target, base_rate_forecasts, precedent_forecasts
-from .scoring import BootstrapInterval, brier_scores, log_losses, paired_bootstrap
+from .scoring import (
+    DEFAULT_BOOTSTRAP_RESAMPLES,
+    BootstrapInterval,
+    brier_scores,
+    log_losses,
+    paired_bootstrap,
+)
 
 BASE = "base_rate"
 METRICS = ("brier", "log_loss")
@@ -72,7 +78,10 @@ def forecast_all(
 
 
 def comparisons(
-    scored: Mapping[str, Scored], *, n_resamples: int = 2000, seed: int = 0
+    scored: Mapping[str, Scored],
+    *,
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    seed: int = 0,
 ) -> list[Comparison]:
     """Every planned comparison among the methods present in ``scored``."""
 

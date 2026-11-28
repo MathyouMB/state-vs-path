@@ -50,7 +50,9 @@ retriever = BruteForceRetriever()
 
 def test_returns_k_nearest_in_ascending_distance() -> None:
     corpus = [sit("far", 9), sit("near", 1), sit("mid", 4), sit("next", 2)]
+
     results = retriever.search(sit("q", 0), corpus, ball_x_gap, k=3)
+
     assert ids(results) == ["near", "next", "mid"]
     assert [r.distance for r in results] == [1.0, 2.0, 4.0]
 
@@ -58,20 +60,25 @@ def test_returns_k_nearest_in_ascending_distance() -> None:
 def test_scores_every_candidate() -> None:
     corpus = [sit(f"s{i}", i) for i in range(6)]
     distance = CountingDistance()
+
     retriever.search(sit("q", 0), corpus, distance, k=1)
+
     assert sorted(distance.calls) == sorted(s.id for s in corpus)
 
 
 def test_k_larger_than_corpus_returns_everything() -> None:
     results = retriever.search(sit("q", 0), [sit("a", 2), sit("b", 1)], ball_x_gap, k=10)
+
     assert ids(results) == ["b", "a"]
 
 
 def test_ties_are_broken_deterministically_by_match_then_id() -> None:
     corpus = [sit("b", 1, "m2"), sit("a", 1, "m2"), sit("z", 1, "m1"), sit("c", -1, "m1")]
     expected = [("m1", "c"), ("m1", "z"), ("m2", "a"), ("m2", "b")]
+
     for ordering in (corpus, corpus[::-1], corpus[1:] + corpus[:1]):
         results = retriever.search(sit("q", 0), ordering, ball_x_gap, k=4)
+
         assert [(r.situation.match_id, r.situation.id) for r in results] == expected
 
 
@@ -81,7 +88,9 @@ def test_does_not_hardcode_a_distance() -> None:
     def inverted(a: Situation, b: Situation) -> float:
         return 10 - ball_x_gap(a, b)
 
-    assert ids(retriever.search(sit("q", 0), corpus, inverted, k=1)) == ["b"]
+    results = retriever.search(sit("q", 0), corpus, inverted, k=1)
+
+    assert ids(results) == ["b"]
 
 
 # --- self-exclusion -------------------------------------------------------------------
@@ -90,7 +99,10 @@ def test_does_not_hardcode_a_distance() -> None:
 def test_query_is_excluded_by_identity() -> None:
     query = sit("s1", 0, "m1")
     corpus = [query, sit("s2", 3, "m1"), sit("s3", 5, "m1")]
-    assert ids(retriever.search(query, corpus, ball_x_gap, k=3)) == ["s2", "s3"]
+
+    results = retriever.search(query, corpus, ball_x_gap, k=3)
+
+    assert ids(results) == ["s2", "s3"]
 
 
 def test_exclusion_uses_identity_not_object_or_content() -> None:
@@ -98,7 +110,9 @@ def test_exclusion_uses_identity_not_object_or_content() -> None:
     same_identity_copy = sit("s1", 0, "m1")
     same_id_other_match = sit("s1", 0, "m2")
     corpus = [same_identity_copy, same_id_other_match]
+
     results = retriever.search(query, corpus, ball_x_gap, k=5)
+
     assert [(r.situation.match_id, r.situation.id) for r in results] == [("m2", "s1")]
 
 
@@ -106,12 +120,17 @@ def test_exclusion_uses_identity_not_object_or_content() -> None:
 
 
 def test_empty_corpus_returns_empty_list() -> None:
-    assert retriever.search(sit("q"), [], ball_x_gap, k=3) == []
+    results = retriever.search(sit("q"), [], ball_x_gap, k=3)
+
+    assert results == []
 
 
 def test_corpus_of_only_the_query_returns_empty_list() -> None:
     query = sit("q")
-    assert retriever.search(query, [query], ball_x_gap, k=3) == []
+
+    results = retriever.search(query, [query], ball_x_gap, k=3)
+
+    assert results == []
 
 
 @pytest.mark.parametrize("k", [0, -1, 1.5, True, "3", None])
@@ -137,6 +156,7 @@ def test_duplicate_identities_in_corpus_are_rejected() -> None:
 def test_distance_errors_propagate() -> None:
     nan_ball = sit("gap", 1)
     nan_ball.tracking.ball[0] = np.nan
+
     with pytest.raises(MissingBallObservationError):
         retriever.search(sit("q", 0), [nan_ball], BallDTWDistance(), k=1)
 
@@ -147,7 +167,9 @@ def test_distance_errors_propagate() -> None:
 def test_satisfies_retriever_and_distance_protocols() -> None:
     r: Retriever = BruteForceRetriever()
     d: DistanceFunction = BallDTWDistance(window=0)
+
     results = r.search(sit("q", 0), [sit("a", 3)], d, k=1)
+
     assert isinstance(results[0], SearchResult)
     assert results[0].distance == pytest.approx(3.0)
 
@@ -172,7 +194,11 @@ def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     corpus = situations("Sample_Game_2")
     distance = BallDTWDistance()
 
+    # Agrees with an independent exhaustive ranking.
+    expected = sorted(corpus, key=lambda s: (distance(query, s), s.match_id, s.id))[:3]
+
     results = BruteForceRetriever().search(query, corpus, distance, k=3)
+    distances = [r.distance for r in results]
 
     print(f"\nquery {query.id}")
     for rank, r in enumerate(results, 1):
@@ -180,11 +206,8 @@ def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
 
     assert len(results) == 3
     assert all(r.situation.match_id == "Sample_Game_2" for r in results)
-    distances = [r.distance for r in results]
     assert distances == sorted(distances)
     assert all(math.isfinite(d) and d > 0 for d in distances)
-    # Agrees with an independent exhaustive ranking.
-    expected = sorted(corpus, key=lambda s: (distance(query, s), s.match_id, s.id))[:3]
     assert ids(results) == [s.id for s in expected]
 
 
@@ -209,8 +232,10 @@ def test_batched_distance_gives_the_same_results_in_one_call() -> None:
     corpus = [sit(f"s{i}", x) for i, x in enumerate([3.0, -1.0, 2.0, 2.0, 7.0])]
     query = sit("q", 1.5)
     batched = BatchedGap()
+
     with_batch = BruteForceRetriever().search(query, [query, *corpus], batched, k=3)
     per_pair = BruteForceRetriever().search(query, [query, *corpus], ball_x_gap, k=3)
+
     assert batched.batched_calls == 1
     assert [(r.situation.id, r.distance) for r in with_batch] == [
         (r.situation.id, r.distance) for r in per_pair

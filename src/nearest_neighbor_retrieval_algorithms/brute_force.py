@@ -24,21 +24,27 @@ from soccer_situation_domain.situation import Situation
 
 from .base import SearchResult
 
+Key = tuple[str, str]  # (match_id, situation id)
 
-def situation_key(situation: Situation) -> tuple[str, str]:
+
+def situation_key(situation: Situation) -> Key:
     return (situation.match_id, situation.id)
 
 
+def check_positive_integer(name: str, value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} must be a positive integer, got {value!r}")
+
+
 def check_k(k: int) -> None:
-    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
-        raise ValueError(f"k must be a positive integer, got {k!r}")
+    check_positive_integer("k", k)
 
 
 def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situation]:
     """The corpus without the query, rejecting duplicate identities."""
 
     query_key = situation_key(query)
-    seen: set[tuple[str, str]] = set()
+    seen: set[Key] = set()
     candidates: list[Situation] = []
     for candidate in corpus:
         key = situation_key(candidate)
@@ -57,9 +63,7 @@ def checked_distance(value: float, candidate: Situation) -> float:
     return value
 
 
-def nearest(
-    scored: Sequence[tuple[float, tuple[str, str], Situation]], k: int
-) -> list[SearchResult]:
+def nearest(scored: Sequence[tuple[float, Key, Situation]], k: int) -> list[SearchResult]:
     """The k best (distance, key, situation) entries: ascending distance, ties by key."""
 
     ordered = sorted(scored, key=lambda item: (item[0], item[1]))

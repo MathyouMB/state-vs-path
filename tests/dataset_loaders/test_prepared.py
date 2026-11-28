@@ -64,19 +64,24 @@ def assert_same(a: Match, b: Match) -> None:
 
 def test_a_written_match_reads_back_exactly(tmp_path: Path) -> None:
     original = match()
+
     folder = write_match(original, "metrica", tmp_path)
+    read_back = read_match(folder)
+
     assert folder == tmp_path / "metrica" / "M1"
-    assert_same(read_match(folder), original)
+    assert_same(read_back, original)
 
 
 def test_read_match_is_read_only_like_a_loaded_match(tmp_path: Path) -> None:
     loaded = read_match(write_match(match(), "metrica", tmp_path))
+
     assert not loaded.tracking[1].ball.flags.writeable
     assert not loaded.frames[2].flags.writeable
 
 
 def test_match_json_is_readable(tmp_path: Path) -> None:
     meta = json.loads((write_match(match(), "pff", tmp_path) / MATCH_FILE).read_text())
+
     assert meta["dataset"] == "pff"
     assert meta["frame_rate_hz"] == 25
     assert meta["periods"] == [1, 2]
@@ -92,8 +97,12 @@ def test_match_json_is_readable(tmp_path: Path) -> None:
 def test_a_folder_without_match_json_is_not_prepared(tmp_path: Path) -> None:
     folder = write_match(match(), "metrica", tmp_path)
     (folder / MATCH_FILE).unlink()
-    assert not is_prepared(tmp_path, "metrica", "M1")
-    assert list_prepared(tmp_path) == []
+
+    still_prepared = is_prepared(tmp_path, "metrica", "M1")
+    listing = list_prepared(tmp_path)
+
+    assert not still_prepared
+    assert listing == []
     with pytest.raises(PreparedMatchError, match=r"no match\.json"):
         read_match(folder)
 
@@ -103,6 +112,7 @@ def test_another_schema_version_is_rejected(tmp_path: Path) -> None:
     meta = json.loads((folder / MATCH_FILE).read_text())
     meta["schema_version"] = 0
     (folder / MATCH_FILE).write_text(json.dumps(meta))
+
     with pytest.raises(PreparedMatchError, match="schema version"):
         read_match(folder)
 
@@ -112,6 +122,7 @@ def test_an_unknown_event_type_is_a_load_error(tmp_path: Path) -> None:
     meta = json.loads((folder / MATCH_FILE).read_text())
     meta["events"][0]["type"] = "DRIBBLE"
     (folder / MATCH_FILE).write_text(json.dumps(meta))
+
     with pytest.raises(ValueError, match="DRIBBLE"):
         read_match(folder)
 
@@ -119,11 +130,21 @@ def test_an_unknown_event_type_is_a_load_error(tmp_path: Path) -> None:
 def test_list_prepared_orders_by_dataset_then_match_and_filters(tmp_path: Path) -> None:
     for dataset, match_id in [("pff", "2"), ("idsse", "B"), ("pff", "1"), ("idsse", "A")]:
         write_match(match(match_id), dataset, tmp_path)
-    found = [(m.dataset, m.match_id) for m in list_prepared(tmp_path)]
-    assert found == [("idsse", "A"), ("idsse", "B"), ("pff", "1"), ("pff", "2")]
-    assert [m.match_id for m in list_prepared(tmp_path, ["pff"])] == ["1", "2"]
-    assert list_prepared(tmp_path / "missing") == []
-    assert_same(list_prepared(tmp_path, ["idsse"])[0].load(), match("A"))
+
+    everything = list_prepared(tmp_path)
+    pff_only = list_prepared(tmp_path, ["pff"])
+    missing = list_prepared(tmp_path / "missing")
+    first_idsse = list_prepared(tmp_path, ["idsse"])[0].load()
+
+    assert [(m.dataset, m.match_id) for m in everything] == [
+        ("idsse", "A"),
+        ("idsse", "B"),
+        ("pff", "1"),
+        ("pff", "2"),
+    ]
+    assert [m.match_id for m in pff_only] == ["1", "2"]
+    assert missing == []
+    assert_same(first_idsse, match("A"))
 
 
 @pytest.fixture
@@ -141,20 +162,31 @@ def fake_dataset(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return loads
 
 
-def test_prepare_corpus_writes_every_match_then_skips_them(
-    tmp_path: Path, fake_dataset: list[str]
-) -> None:
+def test_prepare_corpus_writes_every_match(tmp_path: Path, fake_dataset: list[str]) -> None:
     seen: list[PrepareStep] = []
+
     steps = prepare_corpus(tmp_path / "raw", tmp_path / "out", ["fake"], on_step=seen.append)
+    written = read_match(tmp_path / "out" / "fake" / "B")
+
     assert [(s.match_id, s.action) for s in steps] == [("A", "written"), ("B", "written")]
     assert seen == steps
-    assert_same(read_match(tmp_path / "out" / "fake" / "B"), match("B"))
+    assert_same(written, match("B"))
+
+
+def test_prepare_corpus_skips_prepared_matches(tmp_path: Path, fake_dataset: list[str]) -> None:
+    prepare_corpus(tmp_path / "raw", tmp_path / "out", ["fake"])
 
     again = prepare_corpus(tmp_path / "raw", tmp_path / "out", ["fake"])
+
     assert [s.action for s in again] == ["skipped", "skipped"]
     assert fake_dataset == ["A", "B"]  # skipped matches are not loaded
 
+
+def test_prepare_corpus_can_overwrite(tmp_path: Path, fake_dataset: list[str]) -> None:
+    prepare_corpus(tmp_path / "raw", tmp_path / "out", ["fake"])
+
     prepare_corpus(tmp_path / "raw", tmp_path / "out", ["fake"], overwrite=True)
+
     assert fake_dataset == ["A", "B", "A", "B"]
 
 
@@ -164,10 +196,15 @@ def test_prepare_corpus_rejects_unknown_datasets(tmp_path: Path) -> None:
 
 
 def test_registry_has_exactly_the_closed_corpus() -> None:
-    assert list(DATASETS) == ["metrica", "idsse", "pff", "soccertrack"]  # D9
+    names = list(DATASETS)
+
+    assert names == ["metrica", "idsse", "pff", "soccertrack"]  # D9
 
 
 def test_registry_lists_only_metrica_games_present(tmp_path: Path) -> None:
     (tmp_path / "metrica" / "data" / "Sample_Game_2").mkdir(parents=True)
     (tmp_path / "metrica" / "data" / "Sample_Game_3").mkdir()  # another format: not listed
-    assert DATASETS["metrica"].list_matches(tmp_path) == ["Sample_Game_2"]
+
+    games = DATASETS["metrica"].list_matches(tmp_path)
+
+    assert games == ["Sample_Game_2"]

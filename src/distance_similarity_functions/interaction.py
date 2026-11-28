@@ -15,21 +15,22 @@ from dataclasses import dataclass, field, fields
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import DEFAULT_WINDOW_FRAMES
-from distance_similarity_functions.multi_agent import (
-    AWAY,
+from soccer_situation_domain.match import AWAY, HOME
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+
+from .ball_dtw import DEFAULT_WINDOW_FRAMES
+from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .multi_agent import (
     FEATURES,
-    HOME,
+    SHAPE_GROUPS,
     FeatureWeights,
     dtw_from_cost_matrix,
+    group_columns,
     normalize_features,
     observed_players,
     team_shape_features,
 )
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
-
-from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 from .weighted_mean_bounds import (
     VariableWeightEnvelope,
     variable_weight_envelope,
@@ -157,15 +158,7 @@ def interaction_features(
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
 
 
-def _group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
-    groups: dict[str, list[int]] = {}
-    for i, group in enumerate(groups_in_order):
-        groups.setdefault(group, []).append(i)
-    return groups
-
-
-SHAPE_GROUPS = _group_columns([group for _, group in FEATURES.values()])
-INTERACTION_GROUPS = _group_columns(list(INTERACTION_FEATURES.values()))
+INTERACTION_GROUPS = group_columns(list(INTERACTION_FEATURES.values()))
 
 
 def _rms(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:

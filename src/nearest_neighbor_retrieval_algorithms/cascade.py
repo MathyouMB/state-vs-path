@@ -33,7 +33,9 @@ from soccer_situation_domain.situation import Situation
 from .base import SearchResult
 from .brute_force import (
     BruteForceRetriever,
+    Key,
     check_k,
+    check_positive_integer,
     checked_distance,
     nearest,
     other_candidates,
@@ -62,8 +64,7 @@ class CascadeRetriever:
     batch: int = DEFAULT_BATCH
 
     def __post_init__(self) -> None:
-        if isinstance(self.batch, bool) or not isinstance(self.batch, int) or self.batch < 1:
-            raise ValueError(f"batch must be a positive integer, got {self.batch!r}")
+        check_positive_integer("batch", self.batch)
 
     def search(
         self,
@@ -82,12 +83,11 @@ class CascadeRetriever:
         k: int,
     ) -> tuple[list[SearchResult], SearchStats]:
         check_k(k)
+        candidates = other_candidates(query, corpus)
         if not isinstance(distance, LowerBoundedDistance):
-            candidates = other_candidates(query, corpus)
             results = BruteForceRetriever().search(query, corpus, distance, k)
             return results, SearchStats(len(candidates), len(candidates))
 
-        candidates = other_candidates(query, corpus)
         if not candidates:
             return [], SearchStats(0, 0)
         bounds = np.asarray(distance.lower_bounds_to(query, candidates), dtype=np.float64)
@@ -96,7 +96,7 @@ class CascadeRetriever:
         keys = [situation_key(c) for c in candidates]
         order = sorted(range(len(candidates)), key=lambda i: (bounds[i], keys[i]))
 
-        scored: list[tuple[float, tuple[str, str], Situation]] = []
+        scored: list[tuple[float, Key, Situation]] = []
         position = 0
         while position < len(order):
             if len(scored) >= k and bounds[order[position]] > _kth_distance(scored, k):
@@ -111,5 +111,5 @@ class CascadeRetriever:
         return nearest(scored, k), SearchStats(len(candidates), len(scored))
 
 
-def _kth_distance(scored: Sequence[tuple[float, tuple[str, str], Situation]], k: int) -> float:
+def _kth_distance(scored: Sequence[tuple[float, Key, Situation]], k: int) -> float:
     return float(np.partition(np.array([d for d, _, _ in scored]), k - 1)[k - 1])

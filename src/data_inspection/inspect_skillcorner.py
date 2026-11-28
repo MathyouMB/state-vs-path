@@ -6,7 +6,7 @@ import csv
 import json
 from pathlib import Path
 
-from .inspection import InspectionResult, is_lfs_pointer
+from .inspection import InspectionResult, is_lfs_pointer, lfs_object_size
 from .view import format_result
 
 
@@ -67,7 +67,7 @@ def inspect(root: Path) -> InspectionResult:
     if pointer:
         notes.insert(
             0,
-            f"The 133-byte file points to an {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.",
+            f"The 133-byte file points to an {lfs_object_size(tracking_file)}-byte LFS object that is not materialized locally.",
         )
 
     return InspectionResult(
