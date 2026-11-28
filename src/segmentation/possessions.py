@@ -61,6 +61,8 @@ CLOSING_TYPES = frozenset(
 IGNORED_TYPES = frozenset({EventType.CHALLENGE, EventType.CARD})
 # A possession's end_reason is its closing event's type, written as EventType.value.
 CLOSING_REASONS = frozenset(t.value for t in CLOSING_TYPES)
+# The end_reason of a possession the other team took over without a closing event.
+UNMARKED_TURNOVER = "unmarked_turnover"
 
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
 
@@ -159,7 +161,7 @@ def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
         if event.type in IGNORED_TYPES:
             continue
         if event.type in OPENING_TYPES:
-            close("next_restart" if event.type == EventType.SET_PIECE else "unmarked_turnover")
+            close("next_restart" if event.type == EventType.SET_PIECE else UNMARKED_TURNOVER)
             current = _Open(event.team, event.type.value, [event])
             continue
         if event.type not in CONTINUING_TYPES | CLOSING_TYPES:
@@ -170,7 +172,7 @@ def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
             closed[-1] = (previous, event.type.value)
             continue
         if current is not None and current.team != event.team:
-            close("unmarked_turnover")
+            close(UNMARKED_TURNOVER)
         if current is None:
             current = _Open(event.team, "inferred", [])
         current.events.append(event)
@@ -265,7 +267,8 @@ def extract_situations(
     rejections: Counter[str] = Counter()
 
     for segment in segments:
-        tracking = segment.possession.tracking
+        possession = segment.possession
+        tracking = possession.tracking
         if len(tracking.timestamps) < prefix_frames:
             rejections["too_short"] += 1
             continue
@@ -275,7 +278,6 @@ def extract_situations(
             rejections[reason] += 1
             continue
 
-        possession = segment.possession
         windows.append(
             SituationWindow(
                 situation=Situation(

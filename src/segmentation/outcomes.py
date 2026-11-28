@@ -44,7 +44,7 @@ from soccer_situation_domain.events import (
 )
 from soccer_situation_domain.match import EventType
 
-from .possessions import CLOSING_REASONS, SituationWindow
+from .possessions import CLOSING_REASONS, UNMARKED_TURNOVER, SituationWindow
 
 NEXT_ACTIONS: dict[EventType, NextAction] = {
     EventType.PASS: NextAction.PASS,
@@ -57,7 +57,7 @@ NEXT_ACTIONS: dict[EventType, NextAction] = {
 POSSESSION_ENDS: dict[str, PossessionEnd] = {  # keyed by PossessionSegment.end_reason
     EventType.SHOT.value: PossessionEnd.SHOT,
     EventType.BALL_LOST.value: PossessionEnd.TURNOVER,
-    "unmarked_turnover": PossessionEnd.TURNOVER,
+    UNMARKED_TURNOVER: PossessionEnd.TURNOVER,
     EventType.BALL_OUT.value: PossessionEnd.OUT_OF_PLAY,
     EventType.FAULT_RECEIVED.value: PossessionEnd.FOUL_WON,
 }
@@ -78,7 +78,7 @@ def next_action(window: SituationWindow) -> NextAction | None:
     for event in later:
         if event.type in NEXT_ACTIONS:
             return NEXT_ACTIONS[event.type]
-    if window.segment.end_reason == "unmarked_turnover":
+    if window.segment.end_reason == UNMARKED_TURNOVER:
         return NextAction.LOSS
     return None
 
