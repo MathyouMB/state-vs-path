@@ -142,12 +142,9 @@ class FeatureIndex:
                 flag_block.clear()
 
         for situation in items:
-            if isinstance(distance, FlaggedGroupedCostDistance):
-                raw, raw_flags = distance.frame_features_and_flags(situation)
-                flag_block.append(np.asarray(raw_flags, dtype=np.bool_))
-            else:
-                raw = distance.frame_features(situation)
-            values = np.asarray(raw, dtype=np.float64)
+            values, situation_flags = _frame_features_and_flags(distance, situation)
+            if situation_flags is not None:
+                flag_block.append(situation_flags)
             if features is None:
                 features = np.empty((*values.shape, count))
                 flags = np.empty((values.shape[0], count), dtype=np.bool_) if flagged else None
@@ -214,19 +211,21 @@ class FeatureIndex:
 
         check_k(k)
         start = time.perf_counter()
-        q, qf, candidates = self._query(query, exclude_match)
+        query_features, query_flags, candidates = self._query(query, exclude_match)
         if len(candidates) == 0:
             return [], IndexSearchStats(0, 0, time.perf_counter() - start, 0.0)
 
-        bounds = self._bounds(q)[candidates]
+        bounds = self._bounds(query_features)[candidates]
         bounded = time.perf_counter()
 
         scored_rows: list[NDArray[np.int64]] = []
         scored_values: list[NDArray[np.float64]] = []
         first = min(len(candidates), 2 * k)  # enough for a tight first threshold
-        nearest_bounds = np.argpartition(bounds, first - 1)[:first] if first < len(bounds) else None
-        initial = np.arange(len(candidates)) if nearest_bounds is None else nearest_bounds
-        self._score(q, qf, candidates[initial], scored_rows, scored_values)
+        if first < len(candidates):
+            initial = np.argpartition(bounds, first - 1)[:first]
+        else:
+            initial = np.arange(len(candidates))
+        self._score(query_features, query_flags, candidates[initial], scored_rows, scored_values)
         threshold = _kth(scored_values, k)
 
         done = np.zeros(len(candidates), dtype=np.bool_)
@@ -236,11 +235,11 @@ class FeatureIndex:
         second_seconds = 0.0
         if self.variable_weights and len(remaining):
             # The first bound was the cheap one; give what it kept the exact one too.
-            t = time.perf_counter()
-            tighter = self._variable_bounds(q, qf, candidates[remaining])
+            second_stage_start = time.perf_counter()
+            tighter = self._variable_bounds(query_features, query_flags, candidates[remaining])
             bounds[remaining] = np.maximum(bounds[remaining], tighter)  # both are bounds
             second_stage = len(remaining)
-            second_seconds = time.perf_counter() - t
+            second_seconds = time.perf_counter() - second_stage_start
             remaining = remaining[bounds[remaining] <= threshold]
         remaining = remaining[np.argsort(bounds[remaining], kind="stable")]
         for begin in range(0, len(remaining), self.batch):
@@ -248,7 +247,7 @@ class FeatureIndex:
             chunk = chunk[bounds[chunk] <= threshold]
             if len(chunk) == 0:
                 break  # sorted by bound: nothing later can pass either
-            self._score(q, qf, candidates[chunk], scored_rows, scored_values)
+            self._score(query_features, query_flags, candidates[chunk], scored_rows, scored_values)
             threshold = _kth(scored_values, k)
 
         rows = np.concatenate(scored_rows)
@@ -268,12 +267,12 @@ class FeatureIndex:
         """``search`` without pruning: every candidate scored. The reference for checks."""
 
         check_k(k)
-        q, qf, candidates = self._query(query, exclude_match)
+        query_features, query_flags, candidates = self._query(query, exclude_match)
         if len(candidates) == 0:
             return []
         rows: list[NDArray[np.int64]] = []
         values: list[NDArray[np.float64]] = []
-        self._score(q, qf, candidates, rows, values)
+        self._score(query_features, query_flags, candidates, rows, values)
         return self._nearest(np.concatenate(rows), np.concatenate(values), k)
 
     def _query(
@@ -282,24 +281,20 @@ class FeatureIndex:
         """The query's features and flags (None without), and the rows it is searched
         against."""
 
-        qf: NDArray[np.bool_] | None = None
-        if isinstance(self.distance, FlaggedGroupedCostDistance):
-            raw, raw_flags = self.distance.frame_features_and_flags(query)
-            qf = np.asarray(raw_flags, dtype=np.bool_)
-        else:
-            raw = self.distance.frame_features(query)
-        q = np.asarray(raw, dtype=np.float64)
-        if q.shape != self.features.shape[:2]:
-            raise ValueError(f"query features {q.shape}, index has {self.features.shape[:2]}")
+        query_features, query_flags = _frame_features_and_flags(self.distance, query)
+        if query_features.shape != self.features.shape[:2]:
+            raise ValueError(
+                f"query features {query_features.shape}, index has {self.features.shape[:2]}"
+            )
         allowed = np.ones(len(self), dtype=np.bool_)
         if exclude_match is not None and exclude_match in self._match_code:
             allowed &= self._matches != self._match_code[exclude_match]
         own = self._row.get(situation_key(query))
         if own is not None:
             allowed[own] = False
-        return q, qf, np.flatnonzero(allowed)
+        return query_features, query_flags, np.flatnonzero(allowed)
 
-    def _bounds(self, q: NDArray[np.float64]) -> NDArray[np.float64]:
+    def _bounds(self, query_features: NDArray[np.float64]) -> NDArray[np.float64]:
         """A lower bound on the distance from the query to every stored situation.
 
         For a variable-weight distance this is the cheap always-active bound; the search
@@ -310,10 +305,10 @@ class FeatureIndex:
         window = self.distance.window
         if not self.variable_weights:
             return grouped_cost_lower_bounds(
-                q, self.features, self.terms, window, threads=self.threads
+                query_features, self.features, self.terms, window, threads=self.threads
             )
         return always_active_lower_bounds(
-            q,
+            query_features,
             self.features,
             self.terms,
             window,
@@ -323,16 +318,19 @@ class FeatureIndex:
         )
 
     def _variable_bounds(
-        self, q: NDArray[np.float64], qf: NDArray[np.bool_] | None, rows: NDArray[np.int64]
+        self,
+        query_features: NDArray[np.float64],
+        query_flags: NDArray[np.bool_] | None,
+        rows: NDArray[np.int64],
     ) -> NDArray[np.float64]:
         """``weighted_mean_bounds.variable_weight_lower_bounds`` for the stored ``rows``."""
 
         return variable_weight_lower_bounds(
-            q,
+            query_features,
             self.features,
             self.terms,
             self.distance.window,
-            query_flags=qf,
+            query_flags=query_flags,
             candidate_flags=self.flags,
             flag_weight=self.flag_weight,
             threads=self.threads,
@@ -351,8 +349,8 @@ class FeatureIndex:
 
     def _score(
         self,
-        q: NDArray[np.float64],
-        qf: NDArray[np.bool_] | None,
+        query_features: NDArray[np.float64],
+        query_flags: NDArray[np.bool_] | None,
         rows: NDArray[np.int64],
         scored_rows: list[NDArray[np.int64]],
         scored_values: list[NDArray[np.float64]],
@@ -364,17 +362,17 @@ class FeatureIndex:
                 if self.threads == 1
                 else _gather_parallel(self.features, np.ascontiguousarray(chunk, np.int64))
             )
-            if qf is None or self.flags is None:
+            if query_flags is None or self.flags is None:
                 values = grouped_cost_dtw(
-                    q, gathered, self.terms, self.distance.window, threads=self.threads
+                    query_features, gathered, self.terms, self.distance.window, threads=self.threads
                 )
             else:
                 values = grouped_cost_dtw(
-                    q,
+                    query_features,
                     gathered,
                     self.terms,
                     self.distance.window,
-                    query_flags=qf,
+                    query_flags=query_flags,
                     candidate_flags=self.flags[:, chunk],
                     flag_weight=self.flag_weight,
                     threads=self.threads,
@@ -385,6 +383,17 @@ class FeatureIndex:
                 raise ValueError(f"distance to {key} is not finite and >= 0")
             scored_rows.append(chunk)
             scored_values.append(values)
+
+
+def _frame_features_and_flags(
+    distance: GroupedCostDistance, situation: Situation
+) -> tuple[NDArray[np.float64], NDArray[np.bool_] | None]:
+    """A situation's per-frame features, and its carrier flags (None for an unflagged distance)."""
+
+    if isinstance(distance, FlaggedGroupedCostDistance):
+        raw, raw_flags = distance.frame_features_and_flags(situation)
+        return np.asarray(raw, dtype=np.float64), np.asarray(raw_flags, dtype=np.bool_)
+    return np.asarray(distance.frame_features(situation), dtype=np.float64), None
 
 
 def _kth(values: list[NDArray[np.float64]], k: int) -> float:
