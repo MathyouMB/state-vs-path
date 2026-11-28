@@ -65,6 +65,7 @@ from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 from ._cache import MatchCache
 
 MAX_PERIOD = 4  # 1-2 halves, 3-4 extra time; a shoot-out (5) is dropped
+MAX_GAP_SOURCE_FRAMES = 1.5  # neighbours further apart than this are a tracking gap
 _NAN = float("nan")
 
 # setpieceType codes that open a SET PIECE: kick-off, throw-in, free kick, goal kick,
@@ -121,7 +122,7 @@ def resample(
 
     Returns ``(frames, resampled)`` where output frame ``k`` is at ``k / 25`` seconds,
     covering ``[times[0], times[-1]]``. NaN if either neighbour is NaN, or if the
-    neighbours are more than 1.5 source frames apart.
+    neighbours are more than ``MAX_GAP_SOURCE_FRAMES`` source frames apart.
     """
 
     if len(times) < 2 or np.any(np.diff(times) <= 0):
@@ -139,7 +140,7 @@ def resample(
     w = weight.reshape(shape)
     out = values[lo] * (1 - w) + values[hi] * w
     out = np.where(w == 0, values[lo], np.where(w == 1, values[hi], out))
-    out[span > 1.5 / source_hz] = np.nan
+    out[span > MAX_GAP_SOURCE_FRAMES / source_hz] = np.nan
     return frames, out
 
 
@@ -179,11 +180,17 @@ def _load_tracking(files: _Files) -> _Tracking:
     if dataset.metadata.frame_rate is None:
         raise ValueError(f"{files.metadata.name}: no frame rate")
     fps = float(dataset.metadata.frame_rate)
-    teams = {(HOME if t.ground == Ground.HOME else AWAY): t for t in dataset.metadata.teams}
+    teams = {
+        (HOME if team.ground == Ground.HOME else AWAY): team for team in dataset.metadata.teams
+    }
     if set(teams) != {HOME, AWAY}:
         raise ValueError(f"{files.metadata.name}: expected a home and an away team")
     ids = {side: tuple(str(p.player_id) for p in teams[side].players) for side in (HOME, AWAY)}
-    slot = {pid: (side, i) for side in (HOME, AWAY) for i, pid in enumerate(ids[side])}
+    slot = {
+        player_id: (side, index)
+        for side in (HOME, AWAY)
+        for index, player_id in enumerate(ids[side])
+    }
 
     unique: dict[int, Frame] = {}
     for frame in dataset.records:
@@ -192,9 +199,11 @@ def _load_tracking(files: _Files) -> _Tracking:
 
     raw_ball = _raw_ball(files.tracking)
     n = len(ordered)
-    numbers = np.array([f.frame_id for f in ordered], dtype=np.int64)
-    periods = np.array([f.period.id for f in ordered], dtype=np.int64)
-    ball = np.array([raw_ball.get(int(k), (_NAN, _NAN)) for k in numbers], dtype=np.float64)
+    frame_numbers = np.array([frame.frame_id for frame in ordered], dtype=np.int64)
+    periods = np.array([frame.period.id for frame in ordered], dtype=np.int64)
+    ball = np.array(
+        [raw_ball.get(int(number), (_NAN, _NAN)) for number in frame_numbers], dtype=np.float64
+    )
     players = {side: np.full((n, len(ids[side]), 2), np.nan) for side in (HOME, AWAY)}
     for row, frame in enumerate(ordered):
         for player, data in frame.players_data.items():
@@ -210,15 +219,18 @@ def _load_tracking(files: _Files) -> _Tracking:
         if period > MAX_PERIOD:
             continue
         rows = periods == period
-        times = numbers[rows] / fps
-        k, home = resample(times, players[HOME][rows], fps)
+        times = frame_numbers[rows] / fps
+        resampled_frames, home = resample(times, players[HOME][rows], fps)
         _, away = resample(times, players[AWAY][rows], fps)
         _, ball_25 = resample(times, ball[rows], fps)
         tracking[period] = TrackingSequence(
-            timestamps=k / FRAME_RATE_HZ, ball=ball_25, home_players=home, away_players=away
+            timestamps=resampled_frames / FRAME_RATE_HZ,
+            ball=ball_25,
+            home_players=home,
+            away_players=away,
         )
-        frames[period] = k
-    side_of_player = {pid: side for pid, (side, _) in slot.items()}
+        frames[period] = resampled_frames
+    side_of_player = {player_id: side for player_id, (side, _) in slot.items()}
     return _Tracking(tracking, frames, side_of_player)
 
 

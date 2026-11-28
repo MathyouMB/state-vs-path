@@ -42,7 +42,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -56,6 +56,8 @@ SCHEMA_VERSION = 1
 MATCH_FILE = "match.json"
 TRACKING_FILE = "tracking.npz"
 _ARRAYS = ("timestamps", "ball", "home_players", "away_players")
+
+type PrepareAction = Literal["written", "skipped"]
 
 
 class PreparedMatchError(ValueError):
@@ -92,6 +94,16 @@ def _event_json(event: MatchEvent) -> dict[str, Any]:
     }
 
 
+def _event_from_json(event: dict[str, Any]) -> MatchEvent:
+    return MatchEvent(
+        team=event["team"],
+        type=EventType(event["type"]),
+        period=event["period"],
+        start_frame=event["start_frame"],
+        end_frame=event["end_frame"],
+    )
+
+
 def write_match(match: Match, dataset: str, corpus_dir: Path) -> Path:
     """Save one match under ``<corpus_dir>/<dataset>/<match_id>/``; returns that folder."""
 
@@ -101,11 +113,11 @@ def write_match(match: Match, dataset: str, corpus_dir: Path) -> Path:
 
     periods = sorted(match.tracking)
     arrays: dict[str, np.ndarray] = {}
-    for p in periods:
-        seq = match.tracking[p]
+    for period in periods:
+        sequence = match.tracking[period]
         for name in _ARRAYS:
-            arrays[f"p{p}_{name}"] = getattr(seq, name)
-        arrays[f"p{p}_frames"] = match.frames[p]
+            arrays[f"p{period}_{name}"] = getattr(sequence, name)
+        arrays[f"p{period}_frames"] = match.frames[period]
     np.savez(folder / TRACKING_FILE, allow_pickle=False, **arrays)
 
     meta = {
@@ -114,7 +126,7 @@ def write_match(match: Match, dataset: str, corpus_dir: Path) -> Path:
         "match_id": match.match_id,
         "frame_rate_hz": FRAME_RATE_HZ,
         "periods": periods,
-        "events": [_event_json(e) for e in match.events],
+        "events": [_event_json(event) for event in match.events],
     }
     (folder / MATCH_FILE).write_text(json.dumps(meta, indent=1) + "\n")
     return folder
@@ -143,19 +155,10 @@ def read_match(folder: Path) -> Match:
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, np.ndarray] = {}
     with np.load(folder / TRACKING_FILE, allow_pickle=False) as arrays:
-        for p in meta["periods"]:
-            tracking[p] = TrackingSequence(*(arrays[f"p{p}_{name}"] for name in _ARRAYS))
-            frames[p] = arrays[f"p{p}_frames"]
-    events = tuple(
-        MatchEvent(
-            team=e["team"],
-            type=EventType(e["type"]),
-            period=e["period"],
-            start_frame=e["start_frame"],
-            end_frame=e["end_frame"],
-        )
-        for e in meta["events"]
-    )
+        for period in meta["periods"]:
+            tracking[period] = TrackingSequence(*(arrays[f"p{period}_{name}"] for name in _ARRAYS))
+            frames[period] = arrays[f"p{period}_frames"]
+    events = tuple(_event_from_json(event) for event in meta["events"])
     return freeze(Match(meta["match_id"], tracking, frames, events))
 
 
@@ -179,11 +182,11 @@ def list_prepared(corpus_dir: Path, datasets: list[str] | None = None) -> list[P
 
 @dataclass(frozen=True)
 class PrepareStep:
-    """What ``prepare_corpus`` did with one match: ``"written"`` or ``"skipped"``."""
+    """What ``prepare_corpus`` did with one match."""
 
     dataset: str
     match_id: str
-    action: str
+    action: PrepareAction
     seconds: float
 
 
@@ -210,6 +213,7 @@ def prepare_corpus(
         dataset = DATASETS[name]
         for match_id in dataset.list_matches(raw_root):
             start = time.perf_counter()
+            action: PrepareAction
             if overwrite or not is_prepared(corpus_dir, name, match_id):
                 write_match(dataset.load_match(raw_root, match_id), name, corpus_dir)
                 action = "written"

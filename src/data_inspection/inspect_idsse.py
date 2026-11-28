@@ -5,14 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from .inspection import InspectionResult, is_lfs_pointer
+from .inspection import InspectionResult, is_lfs_pointer, lfs_object_size
 from .view import format_result
+
+
+def _local_name(tag: str) -> str:
+    """An XML tag without its ``{namespace}`` prefix."""
+
+    return tag.rsplit("}", 1)[-1]
 
 
 def _first_event(path: Path) -> dict[str, str]:
     for _, element in ET.iterparse(path, events=("end",)):
-        if element.tag.rsplit("}", 1)[-1] == "Event":
-            child_type = element[0].tag.rsplit("}", 1)[-1] if len(element) else "unknown"
+        if _local_name(element.tag) == "Event":
+            child_type = _local_name(element[0].tag) if len(element) else "unknown"
             result = dict(element.attrib)
             result["type"] = child_type
             if len(element):
@@ -27,7 +33,7 @@ def _bounded_tracking_sample(path: Path, limit: int = 3) -> list[dict]:
     observations: list[dict] = []
     frame_set: dict[str, str] | None = None
     for event, element in ET.iterparse(path, events=("start", "end")):
-        local_name = element.tag.rsplit("}", 1)[-1]
+        local_name = _local_name(element.tag)
         if event == "start" and local_name == "FrameSet":
             frame_set = dict(element.attrib)
         elif event == "end" and local_name == "Frame" and frame_set is not None:
@@ -62,7 +68,7 @@ def inspect(root: Path) -> InspectionResult:
     if pointer:
         notes.insert(
             0,
-            f"The 134-byte file points to a {tracking_file.read_text().splitlines()[-1].split()[-1]}-byte LFS object that is not materialized locally.",
+            f"The 134-byte file points to a {lfs_object_size(tracking_file)}-byte LFS object that is not materialized locally.",
         )
 
     return InspectionResult(

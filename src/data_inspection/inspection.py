@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+LFS_POINTER_MAX_BYTES = 1024
+LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+
 
 @dataclass
 class InspectionResult:
@@ -38,7 +41,13 @@ class InspectionResult:
 def is_lfs_pointer(path: Path) -> bool:
     """Return True when *path* is a Git LFS pointer rather than its payload."""
 
-    if not path.is_file() or path.stat().st_size > 1024:
+    if not path.is_file() or path.stat().st_size > LFS_POINTER_MAX_BYTES:
         return False
     with path.open("rb") as handle:
-        return handle.read(200).startswith(b"version https://git-lfs.github.com/spec/v1")
+        return handle.read(len(LFS_POINTER_PREFIX)).startswith(LFS_POINTER_PREFIX)
+
+
+def lfs_object_size(pointer: Path) -> str:
+    """The payload size in bytes that a Git LFS pointer file declares (its last line)."""
+
+    return pointer.read_text().splitlines()[-1].split()[-1]

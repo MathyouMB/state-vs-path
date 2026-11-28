@@ -153,7 +153,6 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
     teams = {_side(team): team for team in dataset.metadata.teams}
     if set(teams) != {HOME, AWAY}:
         raise ValueError(f"{meta_path.name}: expected a home and an away team, got {set(teams)}")
-    ids = {side: tuple(p.player_id for p in teams[side].players) for side in (HOME, AWAY)}
     slot = {
         player.player_id: (side, index)
         for side in (HOME, AWAY)
@@ -164,7 +163,7 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
     frame_ids = np.empty(n, dtype=np.int64)
     periods = np.empty(n, dtype=np.int64)
     ball = np.full((n, 2), np.nan)
-    players = {side: np.full((n, len(ids[side]), 2), np.nan) for side in (HOME, AWAY)}
+    players = {side: np.full((n, len(teams[side].players), 2), np.nan) for side in (HOME, AWAY)}
     for row, frame in enumerate(dataset.records):
         frame_ids[row] = frame.frame_id
         periods[row] = frame.period.id
