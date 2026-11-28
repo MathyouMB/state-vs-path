@@ -11,6 +11,7 @@ from evaluation.protocol import (
     Target,
     base_rate_forecasts,
     cross_match_rankings,
+    held_out_base_rate,
     key_of,
     per_fold_rankings,
     precedent_forecasts,
@@ -94,6 +95,12 @@ def test_base_rate_uses_only_other_matches() -> None:
     row = forecasts.keys.index(("A", "a1"))
     # other matches: B (0, 0) and C (0, 1) -> counts (3, 1), add-one -> (4, 2) / 6
     np.testing.assert_allclose(forecasts.probs[row], [4 / 6, 2 / 6])
+
+
+def test_held_out_base_rate_without_a_held_out_match_uses_every_match() -> None:
+    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": None})
+    np.testing.assert_allclose(held_out_base_rate(t, "A"), [4 / 5, 1 / 5])
+    np.testing.assert_allclose(held_out_base_rate(t, None), [4 / 7, 3 / 7])
 
 
 def test_precedent_forecast_counts_the_k_nearest_neighbours() -> None:

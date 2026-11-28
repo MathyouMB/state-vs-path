@@ -47,8 +47,8 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .corpus import EvaluationCorpus, load_corpus
-from .prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
-from .protocol import Key, Target, key_of
+from .prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from .protocol import Key, Target, held_out_base_rate, key_of
 from .targets import targets
 
 PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
@@ -383,14 +383,10 @@ class PrecedentSearch:
         """Each target's base rate over the corpus without ``exclude``'s situations."""
 
         if exclude not in self._base_rates:
-            rates = []
-            for target in self._targets:
-                labels = np.array(
-                    [v for k, v in target.labels.items() if v is not None and k[0] != exclude],
-                    dtype=np.int64,
-                )
-                rates.append(tuple(float(p) for p in base_rate(labels, len(target.classes))))
-            self._base_rates[exclude] = rates
+            self._base_rates[exclude] = [
+                tuple(float(p) for p in held_out_base_rate(target, exclude))
+                for target in self._targets
+            ]
         return self._base_rates[exclude]
 
 
