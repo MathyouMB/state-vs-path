@@ -54,7 +54,9 @@ class Target:
         if len(self.classes) < 2:
             raise ValueError(f"{self.name}: need at least two classes")
         bad = [
-            k for k, v in self.labels.items() if v is not None and not 0 <= v < len(self.classes)
+            key
+            for key, v in self.labels.items()
+            if v is not None and not 0 <= v < len(self.classes)
         ]
         if bad:
             raise ValueError(f"{self.name}: labels out of range for {bad[:3]}")
@@ -237,7 +239,7 @@ def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np
 
 
 def _queries(target: Target, keys: Sequence[SituationKey]) -> list[SituationKey]:
-    return [k for k in keys if target.labels.get(k) is not None]
+    return [key for key in keys if target.labels.get(key) is not None]
 
 
 def base_rate_forecasts(target: Target, keys: Sequence[SituationKey]) -> Forecasts:
