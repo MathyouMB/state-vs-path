@@ -10,12 +10,11 @@ from evaluation.benchmark.augmentation import (
     augmented_corpus,
     is_augmented,
     jitter,
-    mirror,
     permute_players,
     time_warp,
 )
 from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.tracking import TrackingSequence, mirrored
 
 N = 25
 
@@ -47,8 +46,8 @@ def teams_of(corpus: list[Situation]) -> dict[tuple[str, str], str]:
 def test_mirror_flips_y_and_twice_is_the_identity() -> None:
     t = tracking(0)
 
-    m = mirror(t)
-    twice = mirror(m)
+    m = mirrored(t)
+    twice = mirrored(m)
 
     np.testing.assert_array_equal(m.ball[:, 0], t.ball[:, 0])
     np.testing.assert_array_equal(m.ball[:, 1], -t.ball[:, 1])
