@@ -20,10 +20,12 @@ TERMS = [CostTerm((0, 1, 2), 0.5), CostTerm((3, 4), 2.0, "norm"), CostTerm((5,),
 
 def test_envelope_is_the_min_and_max_over_the_window() -> None:
     query = np.array([[0.0, 5.0], [3.0, 1.0], [-1.0, 2.0], [4.0, 0.0]])
+
     lower, upper = query_envelope(query, 1)
+    lower0, upper0 = query_envelope(query, 0)
+
     np.testing.assert_array_equal(lower, [[0, 1], [-1, 1], [-1, 0], [-1, 0]])
     np.testing.assert_array_equal(upper, [[3, 5], [3, 5], [4, 2], [4, 2]])
-    lower0, upper0 = query_envelope(query, 0)
     np.testing.assert_array_equal(lower0, query)
     np.testing.assert_array_equal(upper0, query)
 
@@ -38,8 +40,10 @@ def test_bound_never_exceeds_the_distance(window: int, scale: float) -> None:
     noise = rng.normal(size=(n, features, batch)) * np.geomspace(1e-6, 1.0, batch) * scale
     candidates = query[:, :, None] + noise
     candidates[..., -50:] = rng.normal(scale=scale, size=(n, features, 50))
+
     bounds = grouped_cost_lower_bounds(query, candidates, TERMS, window)
     exact = grouped_cost_dtw(query, candidates, TERMS, window)
+
     assert (bounds <= exact).all()
     assert (bounds >= 0).all()
     assert (bounds[-50:] < exact[-50:]).all()  # far candidates: a real gap, not equality
@@ -48,12 +52,14 @@ def test_bound_never_exceeds_the_distance(window: int, scale: float) -> None:
 def test_bound_is_zero_for_a_copy_of_the_query_and_positive_when_out_of_envelope() -> None:
     query = np.arange(12.0).reshape(6, 2)
     candidates = np.stack([query, query + 100.0], axis=-1)
+
     bounds = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 0)
+    wide = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 1)
+
     assert bounds[0] == 0.0
     assert bounds[1] == pytest.approx(100.0 * SAFETY_FACTOR, rel=1e-12)
     # A wider window widens the envelope: frames step 2 apart, so the gap shrinks to 98
     # in every frame but the last.
-    wide = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 1)
     assert wide[1] == pytest.approx((5 * 98 + 100) / 6 * SAFETY_FACTOR, rel=1e-12)
 
 
@@ -61,10 +67,17 @@ def test_bound_with_a_precomputed_envelope_is_the_same() -> None:
     rng = np.random.default_rng(1)
     query, candidates = rng.normal(size=(9, 6)), rng.normal(size=(9, 6, 5))
     envelope = query_envelope(query, 2)
-    np.testing.assert_array_equal(
-        grouped_cost_lower_bounds(query, candidates, TERMS, 2, envelope),
-        grouped_cost_lower_bounds(query, candidates, TERMS, 2),
-    )
+
+    precomputed = grouped_cost_lower_bounds(query, candidates, TERMS, 2, envelope)
+    computed = grouped_cost_lower_bounds(query, candidates, TERMS, 2)
+
+    np.testing.assert_array_equal(precomputed, computed)
+
+
+def test_an_envelope_of_another_query_is_rejected() -> None:
+    rng = np.random.default_rng(1)
+    query, candidates = rng.normal(size=(9, 6)), rng.normal(size=(9, 6, 5))
+
     with pytest.raises(ValueError, match="envelope"):
         grouped_cost_lower_bounds(query, candidates, TERMS, 2, query_envelope(query[:4], 2))
 
@@ -73,21 +86,28 @@ def test_a_candidate_with_nan_features_is_never_pruned() -> None:
     query = np.zeros((5, 2))
     candidates = np.zeros((5, 2, 2))
     candidates[2, 1, 1] = np.nan
+
     bounds = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 1)
+
     assert bounds[0] == 0.0
     assert bounds[1] == -np.inf
 
 
 def test_bounds_reject_what_they_cannot_bound_and_bad_inputs() -> None:
     query, candidates = np.zeros((5, 2)), np.zeros((5, 2, 3))
+
     with pytest.raises(ValueError, match="rms_if_defined"):
         grouped_cost_lower_bounds(query, candidates, [CostTerm((0,), 1.0, "rms_if_defined")], 1)
+
     with pytest.raises(ValueError, match="candidates"):
         grouped_cost_lower_bounds(query, np.zeros((3, 5, 2)), [CostTerm((0,), 1.0)], 1)
+
     with pytest.raises(ValueError, match="at least one cost term"):
         grouped_cost_lower_bounds(query, candidates, [], 1)
+
     with pytest.raises(ValueError, match="columns must lie"):
         grouped_cost_lower_bounds(query, candidates, [CostTerm((2,), 1.0)], 1)
+
     with pytest.raises(ValueError, match="window"):
         query_envelope(query, -1)
 
@@ -128,12 +148,15 @@ def test_ball_lower_bounds_to_never_exceed_distances_to() -> None:
     candidates = [
         ball_situation(f"c{i}", np.cumsum(rng.normal(0, 1, (30, 2)), axis=0)) for i in range(300)
     ]
+
     for fn in (BallDTWDistance(), BallDTWDistance(window=0), BallDTWDistance(window=4)):
-        assert isinstance(fn, LowerBoundedDistance)
         bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
+        empty = fn.lower_bounds_to(query, [])
+
+        assert isinstance(fn, LowerBoundedDistance)
         assert bounds.shape == (300,)
         assert (bounds <= exact).all()
-        assert fn.lower_bounds_to(query, []).shape == (0,)
+        assert empty.shape == (0,)
 
 
 def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
@@ -141,33 +164,46 @@ def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
     situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
     teams = {("M", sid): "Home" for sid in sids}
     query, candidates = situations[0], situations[1:]
+
     for fn in (
         MultiAgentDistance(teams),
         MultiAgentDistance(teams, window=1),
         MultiAgentDistance(teams, weights=FeatureWeights(ball=0.0, extent=3.0)),
     ):
-        assert isinstance(fn, LowerBoundedDistance)
         bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
+        empty = fn.lower_bounds_to(query, [])
+
+        assert isinstance(fn, LowerBoundedDistance)
         assert (bounds <= exact).all()
         assert (bounds > 0).any()
-        assert fn.lower_bounds_to(query, []).shape == (0,)
+        assert empty.shape == (0,)
 
 
 def test_the_interaction_distance_has_a_bound() -> None:
     # It has one since weighted_mean_bounds; tested in test_weighted_mean_bounds.py.
-    assert isinstance(InteractionAwareDistance({}), LowerBoundedDistance)
+    distance = InteractionAwareDistance({})
+
+    assert isinstance(distance, LowerBoundedDistance)
 
 
 def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
     sids = [f"s{i}" for i in range(6)]
     situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
     teams = {("M", sid): "Home" for sid in sids}
+    a, b = situations[0], situations[1]
+
     for fn in (BallDTWDistance(window=3), MultiAgentDistance(teams, window=2)):
         assert isinstance(fn, GroupedCostDistance)
-        a, b = situations[0], situations[1]
         fa, fb = fn.frame_features(a), fn.frame_features(b)
+
         via_terms = grouped_cost_dtw(fa, fb[..., None], fn.cost_terms(fa.shape[1]), fn.window)
+
         assert via_terms[0] == fn(a, b)
+
+
+def test_multi_agent_cost_terms_need_its_feature_columns() -> None:
+    teams = {("M", "s0"): "Home"}
+
     with pytest.raises(ValueError, match="feature columns"):
         MultiAgentDistance(teams).cost_terms(3)
 
@@ -182,16 +218,19 @@ def test_threads_give_identical_bounds(batch: int, threads: int) -> None:
     candidates = rng.normal(size=(15, 6, batch))
     if batch > 3:
         candidates[4, 2, 3] = np.nan
+
     one = grouped_cost_lower_bounds(query, candidates, TERMS, 3, threads=1)
     many = grouped_cost_lower_bounds(query, candidates, TERMS, 3, threads=threads)
+
     np.testing.assert_array_equal(one, many)
     if batch > 3:
         assert many[3] == -np.inf
 
 
-def test_bad_thread_counts_are_rejected() -> None:
+@pytest.mark.parametrize("threads", [0, -1, True, max_threads() + 1])
+def test_bad_thread_counts_are_rejected(threads: int) -> None:
     query, candidates = np.zeros((5, 2)), np.zeros((5, 2, 3))
     terms = [CostTerm((0,), 1.0)]
-    for threads in [0, -1, True, max_threads() + 1]:
-        with pytest.raises(ValueError, match="threads"):
-            grouped_cost_lower_bounds(query, candidates, terms, 1, threads=threads)
+
+    with pytest.raises(ValueError, match="threads"):
+        grouped_cost_lower_bounds(query, candidates, terms, 1, threads=threads)
