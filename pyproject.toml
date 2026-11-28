@@ -21,7 +21,6 @@ packages = [
     "src/soccer_situation_domain",
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
-    "src/data_inspection",
     "src/dataset_loaders",
     "src/segmentation",
     "src/visualization",
@@ -104,8 +103,8 @@ dev = [
 
 [tool.mypy]
 python_version = "3.13"
-mypy_path = ["src", "scripts"]
-files = ["src", "scripts"]
+mypy_path = ["src"]
+files = ["src"]
 explicit_package_bases = true
 check_untyped_defs = true
 disallow_untyped_defs = true
@@ -115,12 +114,6 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 strict_equality = true
 enable_error_code = ["ignore-without-code", "truthy-bool"]
-
-[[tool.mypy.overrides]]
-# Scripts are thin CLI drivers; library code in src/ is held to the full standard.
-module = ["demo_retrieval", "compare_retrieval", "diagnose_interaction", "inspect_datasets", "segment_possessions"]
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
 
 [[tool.mypy.overrides]]
 # kloppy has inline annotations but no py.typed marker; analyse it anyway so calls stay checked.
@@ -137,7 +130,6 @@ root_packages = [
     "visualization",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
-    "data_inspection",
     "evaluation",
     "cli",
 ]
@@ -153,7 +145,6 @@ forbidden_modules = [
     "visualization",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
-    "data_inspection",
     "evaluation",
 ]
 
@@ -167,23 +158,6 @@ layers = [
     "segmentation | distance_similarity_functions",
     "dataset_loaders",
     "soccer_situation_domain",
-]
-
-[[tool.importlinter.contracts]]
-name = "Data inspection stays standalone (stdlib only, no project imports)"
-type = "forbidden"
-source_modules = ["data_inspection"]
-forbidden_modules = [
-    "soccer_situation_domain",
-    "dataset_loaders",
-    "segmentation",
-    "pitch_orientation",
-    "visualization",
-    "distance_similarity_functions",
-    "nearest_neighbor_retrieval_algorithms",
-    "evaluation",
-    "numpy",
-    "matplotlib",
 ]
 
 [tool.pytest.ini_options]
