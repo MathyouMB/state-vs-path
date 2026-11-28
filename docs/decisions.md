@@ -405,6 +405,17 @@ decisions at the end of the log, and move an open question into the log once it 
   search on each update takes milliseconds.
 - **Reporting:** anything written about the demo says the input was replayed, not streamed.
 
+### D20. Simplification passes follow `docs/code-simplification.md`
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** cleanup and refactor work follows `docs/code-simplification.md`, which adapts
+  the `code-simplification` skill from addyosmani/agent-skills (MIT) to this project. It is
+  linked from `AGENTS.md`, so every agent reads it, and not only Claude Code.
+- **Why:** future changes should be consistent with the first simplification pass (PRs from the
+  `simplify/*` branches). The guide is kept in `docs/` because agents may not edit `.claude/`. A
+  Claude Code skill in `.claude/skills/` that points at this file is left to Matthew.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
