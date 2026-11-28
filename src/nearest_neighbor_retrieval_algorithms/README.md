@@ -3,7 +3,10 @@
 Ways to find the `k` situations in a corpus closest to a query, using any
 `DistanceFunction`. Each one implements `Retriever` from `base.py`.
 
-- `base.py`: the `Retriever` interface and `SearchResult`
+- `base.py`: the `Retriever` interface and `SearchResult`, and what every retriever
+  shares: argument checks (`check_k`), the corpus without the query (`other_candidates`,
+  which rejects duplicate keys), distance validation (`checked_distance`) and the final
+  ordering (`nearest`: ascending distance, ties by key)
 - `brute_force.py`: `BruteForceRetriever`, scores every candidate, excludes
   the query by (match_id, id), ties broken by (match_id, id)
 - `cascade.py`: `CascadeRetriever`, filter and refine: bounds every candidate with the
