@@ -24,17 +24,14 @@ from typing import Any
 
 from dataset_loaders.prepared import PreparedMatch, list_prepared
 from dataset_loaders.sources.registry import DATASETS
-from evaluation.precedent_search import (
+from evaluation.precedent_search.live_match import LiveMatch, LiveQuery
+from evaluation.precedent_search.search import (
     DEFAULT_K,
     SEARCH_METHODS,
-    LiveMatch,
-    LiveQuery,
     MethodSearch,
     PrecedentSearch,
-    outcome_dict,
-    query_dict,
-    result_dict,
 )
+from evaluation.precedent_search.serialise import outcome_dict, query_dict, result_dict
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
 from .prepare import DEFAULT_CORPUS_DIR

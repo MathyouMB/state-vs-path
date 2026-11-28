@@ -8,15 +8,14 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from evaluation.forecasting.prediction import base_rate, precedent_distribution
-from evaluation.precedent_search import (
+from evaluation.precedent_search.live_match import (
     MIN_PREFIX_FRAMES,
     PREFIX_FRAMES,
-    SEARCH_METHODS,
     LiveMatch,
     LiveQuery,
     NoQuery,
-    PrecedentSearch,
 )
+from evaluation.precedent_search.search import SEARCH_METHODS, PrecedentSearch
 from evaluation.protocol import key_of
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever

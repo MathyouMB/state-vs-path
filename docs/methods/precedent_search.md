@@ -1,6 +1,7 @@
 # Live precedent search
 
-Code: `src/evaluation/precedent_search.py` (`LiveMatch`, `PrecedentSearch`), used by
+Code: `src/evaluation/precedent_search/` (`LiveMatch` in `live_match.py`, `PrecedentSearch` in
+`search.py`), used by
 `stratalign search` (`src/cli/search.py`) and the live browser (`tools/live_browser`). D19
 records the decision to build the P4-c demo this way.
 
