@@ -25,6 +25,11 @@ so they are identical, not just close.
 
 Memory: n x F x 8 bytes per situation (for 125 frames, 2 KB for ``ball`` and 13 KB for
 ``multi_agent``; 13 GB for a million ``multi_agent`` situations).
+
+Threads: step 1, bounding every stored situation, is most of a query's time on a large
+index; ``threads`` > 1 runs it on that many threads (``lower_bounds``), with identical
+results. Steps 2-3 stay on one thread. The default, 1, suits callers that already run
+in parallel processes.
 """
 
 from __future__ import annotations
@@ -38,7 +43,7 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
 from distance_similarity_functions.base import GroupedCostDistance
-from distance_similarity_functions.lower_bounds import grouped_cost_lower_bounds
+from distance_similarity_functions.lower_bounds import check_threads, grouped_cost_lower_bounds
 from soccer_situation_domain.situation import Situation
 
 from .brute_force import check_k, situation_key
@@ -76,6 +81,7 @@ class FeatureIndex:
         features: NDArray[np.float64],
         keys: Sequence[Key],
         batch: int = DEFAULT_BATCH,
+        threads: int = 1,
     ) -> None:
         """Use ``build``; this takes features already laid out as (n, F, N)."""
 
@@ -85,7 +91,9 @@ class FeatureIndex:
             raise ValueError("duplicate situation keys in the index")
         if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1:
             raise ValueError(f"batch must be a positive integer, got {batch!r}")
+        check_threads(threads)
         self.distance = distance
+        self.threads = threads
         self.features = np.ascontiguousarray(features)
         self.keys: tuple[Key, ...] = tuple(keys)
         self.batch = batch
@@ -102,6 +110,7 @@ class FeatureIndex:
         situations: Iterable[Situation],
         size: int | None = None,
         batch: int = DEFAULT_BATCH,
+        threads: int = 1,
     ) -> FeatureIndex:
         """Featurise ``situations`` once. ``size``, if given, is how many there are.
 
@@ -144,7 +153,7 @@ class FeatureIndex:
             flush()
         if features is None or len(keys) != count:
             raise ValueError(f"expected {count} situations, got {len(keys)}")
-        return cls(distance, features, keys, batch)
+        return cls(distance, features, keys, batch, threads)
 
     def __len__(self) -> int:
         return len(self.keys)
@@ -167,7 +176,9 @@ class FeatureIndex:
         if len(candidates) == 0:
             return [], IndexSearchStats(0, 0, time.perf_counter() - start, 0.0)
 
-        bounds = grouped_cost_lower_bounds(q, self.features, self.terms, self.distance.window)
+        bounds = grouped_cost_lower_bounds(
+            q, self.features, self.terms, self.distance.window, threads=self.threads
+        )
         bounds = bounds[candidates]
         bounded = time.perf_counter()
 

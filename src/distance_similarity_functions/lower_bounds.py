@@ -47,6 +47,9 @@ from numpy.typing import NDArray
 from .banded_dtw import CostTerm, band_cells
 
 SAFETY_FACTOR = 1.0 - 1e-9
+# numba's thread count before anything lowers it: the core count, or NUMBA_NUM_THREADS.
+_MAX_THREADS = numba.get_num_threads()
+_CHUNKS_PER_THREAD = 4  # ranges per thread, so a slow thread does not hold up the rest
 _BOUNDED_KINDS = {"rms": 0, "norm": 1}
 
 
@@ -72,13 +75,21 @@ def grouped_cost_lower_bounds(
     terms: Sequence[CostTerm],
     window: int,
     envelope: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None,
+    threads: int = 1,
 ) -> NDArray[np.float64]:
     """(B,) lower bounds on ``grouped_cost_dtw(query, candidates, terms, window)``.
 
     Same shapes as ``grouped_cost_dtw``: ``query`` (n, F), ``candidates`` (n, F, B).
     ``envelope`` is ``query_envelope(query, window)``, if already computed (it depends
     only on the query, so batches of candidates can share it).
+
+    ``threads > 1`` splits the candidates into contiguous chunks bounded on that many
+    threads. Each candidate's bound is computed by the same operations in the same order
+    either way, so the result is identical; only the time changes. Keep the default when
+    the caller already runs in parallel processes (``stratalign evaluate`` does).
     """
+
+    check_threads(threads)
 
     if query.ndim != 2 or candidates.ndim != 3 or candidates.shape[:2] != query.shape:
         raise ValueError(
@@ -99,7 +110,7 @@ def grouped_cost_lower_bounds(
     lower, upper = envelope
     if lower.shape != query.shape or upper.shape != query.shape:
         raise ValueError(f"envelope must have the query's shape {query.shape}")
-    bounds = _lower_bounds_kernel(
+    arguments = (
         lower,
         upper,
         np.ascontiguousarray(candidates, dtype=np.float64),
@@ -108,8 +119,26 @@ def grouped_cost_lower_bounds(
         np.array([float(term.weight) for term in terms], dtype=np.float64),
         np.array([_BOUNDED_KINDS[term.kind] for term in terms], dtype=np.int64),
     )
+    if threads == 1:
+        bounds = _lower_bounds_kernel(*arguments)
+    else:
+        numba.set_num_threads(threads)
+        bounds = _parallel_lower_bounds_kernel(*arguments, threads * _CHUNKS_PER_THREAD)
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
+
+
+def max_threads() -> int:
+    """The most threads the compiled kernels can use on this machine."""
+
+    return _MAX_THREADS
+
+
+def check_threads(threads: int) -> None:
+    if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
+        raise ValueError(f"threads must be a positive integer, got {threads!r}")
+    if threads > max_threads():
+        raise ValueError(f"threads must be at most {max_threads()} on this machine, got {threads}")
 
 
 @numba.njit(cache=True)
@@ -122,18 +151,66 @@ def _lower_bounds_kernel(
     weights: NDArray[np.float64],
     kinds: NDArray[np.int64],
 ) -> NDArray[np.float64]:
-    """sum_j frame_bound(j) / n per candidate; candidates (n, F, B), envelopes (n, F).
+    """sum_j frame_bound(j) / n per candidate; candidates (n, F, B), envelopes (n, F)."""
+
+    result = np.empty(candidates.shape[2])
+    _bound_range(lower, upper, candidates, columns, starts, weights, kinds, 0, len(result), result)
+    return result
+
+
+@numba.njit(cache=True, parallel=True)
+def _parallel_lower_bounds_kernel(
+    lower: NDArray[np.float64],
+    upper: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    chunks: int,
+) -> NDArray[np.float64]:
+    """``_lower_bounds_kernel`` with the candidates split into ``chunks`` contiguous ranges,
+    bounded in parallel (each range by the same code, so the values are identical)."""
+
+    batch = candidates.shape[2]
+    result = np.empty(batch)
+    size = (batch + chunks - 1) // chunks
+    for c in numba.prange(chunks):
+        begin = c * size
+        end = min(batch, begin + size)
+        if begin < end:
+            _bound_range(
+                lower, upper, candidates, columns, starts, weights, kinds, begin, end, result
+            )
+    return result
+
+
+@numba.njit(cache=True)
+def _bound_range(
+    lower: NDArray[np.float64],
+    upper: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    begin: int,
+    end: int,
+    result: NDArray[np.float64],
+) -> None:
+    """Write the bounds of candidates [begin, end) into ``result[begin:end]``.
 
     The inner loops are branch-free so they vectorise across candidates: the gap is
     ``max(v - hi, lo - v, 0)`` (equal to the case analysis in the module docstring) and
     ``nans`` accumulates ``v - v``, which is 0 unless v is NaN.
     """
 
-    n, batch = candidates.shape[0], candidates.shape[2]
-    sums = np.zeros(batch)
-    total = np.empty(batch)
-    squares = np.empty(batch)
-    nans = np.zeros(batch)
+    n = candidates.shape[0]
+    width = end - begin
+    sums = np.zeros(width)
+    total = np.empty(width)
+    squares = np.empty(width)
+    nans = np.zeros(width)
     for j in range(n):
         total[:] = 0.0
         weight = 0.0
@@ -142,8 +219,8 @@ def _lower_bounds_kernel(
             for t in range(starts[g], starts[g + 1]):
                 lo = lower[j, columns[t]]
                 hi = upper[j, columns[t]]
-                row = candidates[j, columns[t]]
-                for b in range(batch):
+                row = candidates[j, columns[t], begin:end]
+                for b in range(width):
                     v = row[b]
                     above = v - hi
                     below = lo - v
@@ -153,16 +230,13 @@ def _lower_bounds_kernel(
             w = weights[g]
             size = starts[g + 1] - starts[g]
             if kinds[g] == 1:  # norm
-                for b in range(batch):
+                for b in range(width):
                     total[b] += w * np.sqrt(squares[b])
             else:  # rms
-                for b in range(batch):
+                for b in range(width):
                     total[b] += w * np.sqrt(squares[b] / size)
             weight += w
-        for b in range(batch):
+        for b in range(width):
             sums[b] += total[b] / weight
-    result: NDArray[np.float64] = sums / n
-    for b in range(batch):
-        if nans[b] != 0.0:  # NaN != 0
-            result[b] = -np.inf
-    return result
+    for b in range(width):
+        result[begin + b] = -np.inf if nans[b] != 0.0 else sums[b] / n  # NaN != 0

@@ -42,6 +42,8 @@ def test_options_reach_the_config() -> None:
         ]
     )
     assert cli_benchmark.to_config(args) == BenchmarkConfig("ball", (100, 1000), 5, 3, 1, 7)
+    threaded = build_parser().parse_args(["benchmark", "--threads", "2"])
+    assert cli_benchmark.to_config(threaded).threads == 2
 
 
 def synthetic_corpus() -> EvaluationCorpus:
@@ -102,7 +104,7 @@ def test_each_benchmark_gets_a_timestamped_folder_with_its_record(
     assert [r["size"] for r in record["results"]] == [12, 40]
     assert all(r["verified_identical"] for r in record["results"])
     out = capsys.readouterr().out
-    assert "2/2 identical" in out and "one core" in out
+    assert "2/2 identical" in out and "one thread" in out
 
 
 def test_output_dir_writes_into_one_exact_folder(

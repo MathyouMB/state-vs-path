@@ -3,7 +3,7 @@
 // The server (server.py) lists the benchmarks (one timestamped folder per
 // `stratalign benchmark`, newest first, each with its benchmark.json; D17) and sends one
 // benchmark's results.csv (one row per corpus size, numbers parsed), run.json and
-// benchmark.json as JSON. Latency is one exact k-NN query on one core; corpora above the
+// benchmark.json as JSON. Latency is one exact k-NN query at a time; corpora above the
 // real size are grown with augmented situations, for speed only (D15).
 "use strict";
 
@@ -54,6 +54,13 @@ function ms(value) {
 // Axis ticks: whole numbers where they are whole (10 ms, 1 s, 0.5 ms).
 function tickMs(value) {
   return value >= 1000 ? `${+(value / 1000).toFixed(2)} s` : `${+value.toFixed(3)} ms`;
+}
+
+// "one thread" / "12 threads": how a benchmark bounded each query (older ones used one).
+function threadsText(bench) {
+  const hardware = (bench.record && bench.record.hardware) || (bench.run && bench.run.hardware) || {};
+  const threads = bench.config.threads || hardware.threads_per_query || 1;
+  return threads === 1 ? "one thread" : `${threads} threads`;
 }
 
 function bytes(n) {
@@ -379,7 +386,7 @@ function renderLatency() {
   const sizes = unionSizes(bench, other);
   const visible = SERIES.filter((s) => !state.hidden.has(s.id));
   const sub = `${bench.results.length} sizes, ${bench.config.queries || "?"} queries each, k = ${bench.config.k || "?"}`;
-  $("latency-sub").textContent = `${sub}. One query on one core${bench.cpu ? ` (${bench.cpu})` : ""}; the dashed red line is the 1 s target.`;
+  $("latency-sub").textContent = `${sub}. One query at a time, bounded on ${threadsText(bench)}${bench.cpu ? ` (${bench.cpu})` : ""}; the dashed red line is the 1 s target.`;
   if (!sizes.length) return;
 
   const values = [];
