@@ -4,7 +4,8 @@ Planned comparisons (docs/decisions.md, D6), at the primary k:
 
 - every method against the base rate;
 - every method against ball-only retrieval (StratAlign 1.0);
-- every interaction ablation against the full interaction distance.
+- every interaction ablation against the full interaction distance;
+- every retrieval method against each classifier baseline (``classifiers``).
 
 Each is a paired bootstrap interval on the mean score difference, for Brier score and
 log-loss. A negative difference means the method scores lower, i.e. better.
@@ -68,12 +69,16 @@ def forecast_all(
     keys: Sequence[SituationKey],
     k: int,
     prior_strength: float,
+    classified: Mapping[str, Scored] | None = None,
 ) -> dict[str, Scored]:
-    """The base rate and every method's precedent forecasts, scored; base rate first."""
+    """The base rate, every method's precedent forecasts and the ``classified`` forecasts
+    (which do not depend on k), scored; base rate first, classifiers last."""
 
     scored = {BASE: score(base_rate_forecasts(target, keys))}
     for method, ranked in rankings.items():
         scored[method] = score(precedent_forecasts(target, ranked, k, prior_strength))
+    scored.update(classified or {})
+    for method in scored:
         if scored[method].forecasts.keys != scored[BASE].forecasts.keys:
             raise RuntimeError(f"{method}: forecasts cover different situations than the base rate")
     return scored
@@ -82,14 +87,21 @@ def forecast_all(
 def comparisons(
     scored: Mapping[str, Scored],
     *,
+    classifiers: Sequence[str] = (),
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     seed: int = 0,
 ) -> list[Comparison]:
-    """Every planned comparison among the methods present in ``scored``."""
+    """Every planned comparison among the methods present in ``scored``.
 
+    ``classifiers`` names the classifier baselines in ``scored``; every other method
+    except the base rate is a retrieval method.
+    """
+
+    retrieval = [m for m in scored if m != BASE and m not in classifiers]
     planned = [(m, BASE) for m in scored if m != BASE]
     planned += [(m, BALL) for m in scored if m not in (BASE, BALL) and BALL in scored]
     planned += [(m, base) for m, base in ABLATIONS.items() if m in scored and base in scored]
+    planned += [(m, c) for c in classifiers if c in scored for m in retrieval]
     out = []
     for method, baseline in planned:
         for metric in METRICS:

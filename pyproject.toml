@@ -7,6 +7,7 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numba>=0.68.1",
     "numpy>=2.5.4",
+    "scikit-learn>=1.9.1",
 ]
 
 [project.scripts]
@@ -119,6 +120,11 @@ enable_error_code = ["ignore-without-code", "truthy-bool"]
 [[tool.mypy.overrides]]
 # kloppy has inline annotations but no py.typed marker; analyse it anyway so calls stay checked.
 module = ["kloppy", "kloppy.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+# scikit-learn has no py.typed marker either; analyse it the same way (D26).
+module = ["sklearn", "sklearn.*"]
 follow_untyped_imports = true
 
 [tool.importlinter]

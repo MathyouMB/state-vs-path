@@ -28,6 +28,7 @@ const METHOD_NAMES = {
   interaction_no_support: "Interaction − support",
   interaction_no_closing_speed: "Interaction − closing speed",
   play2vec: "play2vec",
+  gradient_boosting: "Gradient boosting",
 };
 const DATASET_NAMES = { metrica: "Metrica", idsse: "IDSSE", pff: "PFF", soccertrack: "SoccerTrack" };
 const SERIES_SLOTS = 8; // --s1 .. --s8 in style.css
@@ -137,7 +138,8 @@ const tickDigits = (step) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
 function prepare(data) {
   const config = (data.record && data.record.config) || {};
   const scoreMethods = [...new Set(data.scores.map((r) => r.method))];
-  const methods = (config.methods || scoreMethods).filter((m) => m !== BASE_RATE && scoreMethods.includes(m));
+  const listed = config.methods ? [...config.methods, ...(config.classifiers || [])] : scoreMethods;
+  const methods = listed.filter((m) => m !== BASE_RATE && scoreMethods.includes(m));
   const targets = config.targets || [...new Set(data.scores.map((r) => r.target))];
   const kGrid = [...new Set(data.scores.map((r) => r.k).filter((k) => k !== null))].sort((a, b) => a - b);
   const primaryK = kGrid.includes(config.k) ? config.k : kGrid[Math.floor((kGrid.length - 1) / 2)];
@@ -768,9 +770,9 @@ function renderDetails() {
     body.append(s);
   }
 
-  const timing = Object.entries(record.ranking_seconds || {});
+  const timing = [...Object.entries(record.ranking_seconds || {}), ...Object.entries(record.classifier_seconds || {})];
   if (timing.length) {
-    const s = section("Ranking time");
+    const s = section(record.classifier_seconds && Object.keys(record.classifier_seconds).length ? "Ranking and fitting time" : "Ranking time");
     s.append(
       barList(
         timing.map(([m, seconds]) => ({ label: methodName(m), value: duration(seconds), amount: seconds, color: colorOf(m) })),

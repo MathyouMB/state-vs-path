@@ -122,6 +122,7 @@ def test_evaluate_runs_with_and_without_soccertrack(
                 "evaluate",
                 "--methods",
                 "ball",
+                "--classifiers",
                 "--k",
                 "3",
                 "--k-grid",
@@ -150,6 +151,7 @@ def test_evaluate_runs_with_and_without_soccertrack(
 QUICK = [
     "--methods",
     "ball",
+    "--classifiers",
     "--k",
     "3",
     "--k-grid",
