@@ -72,9 +72,6 @@ class FeatureWeights:
             raise ValueError(f"weights must be finite, >= 0 and not all zero: {self}")
 
 
-# --- representation ---------------------------------------------------------------------
-
-
 def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
     """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
 
@@ -152,9 +149,6 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
 def normalize_features(features: NDArray[np.float64]) -> NDArray[np.float64]:
     normalized: NDArray[np.float64] = features / FEATURE_SCALES
     return normalized
-
-
-# --- distance -------------------------------------------------------------------------------
 
 
 def _frame_costs(

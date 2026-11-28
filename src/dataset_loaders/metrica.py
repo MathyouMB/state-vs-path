@@ -67,9 +67,6 @@ _HEADER_ROWS = 3
 _LEADING_COLUMNS = 3  # Period, Frame, Time [s]
 
 
-# --- coordinates ---------------------------------------------------------------
-
-
 def to_metres_x(x: NDArray[np.float64] | float) -> NDArray[np.float64] | float:
     return (x - 0.5) * PITCH_LENGTH_M
 
@@ -87,9 +84,7 @@ def to_metres(xy: NDArray[np.float64]) -> NDArray[np.float64]:
     return out
 
 
-# --- raw-file checks (what kloppy does not verify) -------------------------------
-
-
+# The raw-file checks below cover what kloppy does not verify.
 def _read_header(path: Path, expected_team: str) -> tuple[str, ...]:
     """Check one tracking file's header rows; return its player IDs in column order."""
 
@@ -132,9 +127,7 @@ def _check_rows(home_path: Path, away_path: Path) -> None:
         raise ValueError(f"home has {home_rows} frames, away has {away_rows}")
 
 
-# --- tracking (parsed by kloppy) ------------------------------------------------
-
-
+# kloppy parses the tracking; this checks and reshapes its output.
 def _load_tracking(
     home_path: Path, away_path: Path, n_home: int, n_away: int
 ) -> tuple[dict[int, TrackingSequence], dict[int, NDArray[np.int64]]]:
@@ -188,9 +181,6 @@ def _load_tracking(
     return tracking, frames
 
 
-# --- events --------------------------------------------------------------------
-
-
 def _event_type(value: str) -> EventType:
     try:
         return EventType(value)
@@ -212,9 +202,6 @@ def _parse_event(row: dict[str, str]) -> MatchEvent:
 def load_events(path: Path) -> tuple[MatchEvent, ...]:
     with path.open(newline="") as handle:
         return tuple(_parse_event(row) for row in csv.DictReader(handle))
-
-
-# --- public entry point --------------------------------------------------------
 
 
 _cache: MatchCache[Match] = MatchCache()

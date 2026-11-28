@@ -102,9 +102,6 @@ class InteractionFeatures:
         return self.carrier >= 0
 
 
-# --- feature extraction --------------------------------------------------------------------
-
-
 def interaction_features(
     tracking: TrackingSequence,
     possessing_team: str,
@@ -158,9 +155,6 @@ def interaction_features(
             distance_now = opponent_distances[nearest_opponent]
             values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
-
-
-# --- distance -------------------------------------------------------------------------------
 
 
 def _group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
