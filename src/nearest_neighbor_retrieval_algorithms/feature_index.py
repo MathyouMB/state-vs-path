@@ -12,8 +12,8 @@ the query and the excluded match. It uses the distance's lower bound
 (``distance_similarity_functions.lower_bounds``) to avoid scoring most of them:
 
 1. Bound every stored situation from below (one pass over the stored features).
-2. Score the ``max(k, batch)`` situations with the smallest bounds exactly; the k-th
-   smallest distance so far is a threshold.
+2. Score the ``2k`` situations with the smallest bounds exactly; the k-th smallest
+   distance so far is a threshold.
 3. Score, in increasing order of bound and in batches, only the situations whose bound
    is at most the threshold, lowering the threshold as better neighbours are found.
 
@@ -163,16 +163,7 @@ class FeatureIndex:
 
         check_k(k)
         start = time.perf_counter()
-        q = np.asarray(self.distance.frame_features(query), dtype=np.float64)
-        if q.shape != self.features.shape[:2]:
-            raise ValueError(f"query features {q.shape}, index has {self.features.shape[:2]}")
-        allowed = np.ones(len(self), dtype=np.bool_)
-        if exclude_match is not None and exclude_match in self._match_code:
-            allowed &= self._matches != self._match_code[exclude_match]
-        own = self._row.get(situation_key(query))
-        if own is not None:
-            allowed[own] = False
-        candidates = np.flatnonzero(allowed)
+        q, candidates = self._query(query, exclude_match)
         if len(candidates) == 0:
             return [], IndexSearchStats(0, 0, time.perf_counter() - start, 0.0)
 
@@ -182,7 +173,7 @@ class FeatureIndex:
 
         scored_rows: list[NDArray[np.int64]] = []
         scored_values: list[NDArray[np.float64]] = []
-        first = min(len(candidates), max(k, self.batch))
+        first = min(len(candidates), 2 * k)  # enough for a tight first threshold
         nearest_bounds = np.argpartition(bounds, first - 1)[:first] if first < len(bounds) else None
         initial = np.arange(len(candidates)) if nearest_bounds is None else nearest_bounds
         self._score(q, candidates[initial], scored_rows, scored_values)
@@ -201,10 +192,7 @@ class FeatureIndex:
             threshold = _kth(scored_values, k)
 
         rows = np.concatenate(scored_rows)
-        values = np.concatenate(scored_values)
-        contenders = np.flatnonzero(values <= threshold)  # the top k, plus any ties
-        order = sorted(contenders, key=lambda i: (values[i], self.keys[rows[i]]))[:k]
-        hits = [IndexHit(self.keys[rows[i]], float(values[i])) for i in order]
+        hits = self._nearest(rows, np.concatenate(scored_values), k)
         stats = IndexSearchStats(
             candidates=len(candidates),
             scored=len(rows),
@@ -212,6 +200,46 @@ class FeatureIndex:
             refine_seconds=time.perf_counter() - bounded,
         )
         return hits, stats
+
+    def exhaustive_search(
+        self, query: Situation, k: int, exclude_match: str | None = None
+    ) -> list[IndexHit]:
+        """``search`` without pruning: every candidate scored. The reference for checks."""
+
+        check_k(k)
+        q, candidates = self._query(query, exclude_match)
+        if len(candidates) == 0:
+            return []
+        rows: list[NDArray[np.int64]] = []
+        values: list[NDArray[np.float64]] = []
+        self._score(q, candidates, rows, values)
+        return self._nearest(np.concatenate(rows), np.concatenate(values), k)
+
+    def _query(
+        self, query: Situation, exclude_match: str | None
+    ) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
+        """The query's features and the rows it is searched against."""
+
+        q = np.asarray(self.distance.frame_features(query), dtype=np.float64)
+        if q.shape != self.features.shape[:2]:
+            raise ValueError(f"query features {q.shape}, index has {self.features.shape[:2]}")
+        allowed = np.ones(len(self), dtype=np.bool_)
+        if exclude_match is not None and exclude_match in self._match_code:
+            allowed &= self._matches != self._match_code[exclude_match]
+        own = self._row.get(situation_key(query))
+        if own is not None:
+            allowed[own] = False
+        return q, np.flatnonzero(allowed)
+
+    def _nearest(
+        self, rows: NDArray[np.int64], values: NDArray[np.float64], k: int
+    ) -> list[IndexHit]:
+        """The k best scored rows: ascending distance, ties by (match_id, id)."""
+
+        threshold = _kth([values], k)
+        contenders = np.flatnonzero(values <= threshold)  # the top k, plus any ties
+        order = sorted(contenders, key=lambda i: (values[i], self.keys[rows[i]]))[:k]
+        return [IndexHit(self.keys[rows[i]], float(values[i])) for i in order]
 
     def _score(
         self,

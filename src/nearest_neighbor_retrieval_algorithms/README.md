@@ -29,3 +29,9 @@ If the distance has `distances_to` (`distance_similarity_functions.base.BatchDis
 permutation, jitter) and `augmented_corpus`, which yields the real situations then
 seeded random variants up to a given size. **For speed benchmarks only, never for
 quality claims (D15).** Variants keep their source's match and get ids containing `+aug`.
+
+`benchmark.py`: `run_benchmark` builds a `FeatureIndex` at each corpus size (real
+situations, then augmented ones) and times the same real queries, each excluding its own
+match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
+exhaustive-search check of a few queries per size. Latency is one query on one core, and
+`hardware_info` records the machine. Run it with `stratalign benchmark`.

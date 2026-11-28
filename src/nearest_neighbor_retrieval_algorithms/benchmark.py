@@ -1,0 +1,246 @@
+"""Speed and pruning of exact k-NN search as the corpus grows (P4-b exit criterion).
+
+``run_benchmark(situations, teams, config)`` builds a ``FeatureIndex`` over corpora of
+increasing size: the real situations, then augmented variants of them
+(``augmentation.augmented_corpus``; speed only, never quality, D15). Each corpus
+is searched with the same real queries, each query excluding its own match (as
+the evaluation does), and the following are recorded:
+
+- build time and index memory;
+- per-query latency (median, 95th percentile, max), split into bounding and refining;
+- how many candidates were scored exactly (pruning);
+- for the first ``verify`` queries, whether the result equals an exhaustive search
+  (every candidate scored), which is the "no false dismissals" check at scale.
+
+Latency is one query on one core: the compiled kernels are single-threaded, and
+queries run one after another. ``hardware_info`` records the machine, as the
+program's latency-honesty rule asks (Section 9).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import csv
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numba
+import numpy as np
+
+from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.base import GroupedCostDistance
+from distance_similarity_functions.multi_agent import MultiAgentDistance
+from soccer_situation_domain.situation import Situation
+
+from .augmentation import augmented_corpus
+from .feature_index import FeatureIndex
+
+Key = tuple[str, str]
+METHOD_NAMES = ("ball", "multi_agent")
+DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
+
+
+def benchmark_distance(method: str, teams: Mapping[Key, str]) -> GroupedCostDistance:
+    """The evaluation's distance by name (default window and weights), without caching."""
+
+    if method == "ball":
+        return BallDTWDistance()
+    if method == "multi_agent":
+        return MultiAgentDistance(teams)
+    raise ValueError(f"unknown method {method!r}; choose from {list(METHOD_NAMES)}")
+
+
+@dataclass(frozen=True)
+class BenchmarkConfig:
+    method: str = "multi_agent"
+    sizes: tuple[int, ...] = DEFAULT_SIZES
+    queries: int = 50
+    k: int = 20  # the primary k (D6)
+    verify: int = 3  # queries also checked against an exhaustive search, per size
+    seed: int = 0
+
+    def __post_init__(self) -> None:
+        if self.method not in METHOD_NAMES:
+            raise ValueError(f"unknown method {self.method!r}; choose from {list(METHOD_NAMES)}")
+        if not self.sizes or min(self.sizes) < 1:
+            raise ValueError("sizes must be positive")
+        if self.queries < 1 or self.k < 1:
+            raise ValueError("queries and k must be >= 1")
+        if not 0 <= self.verify <= self.queries:
+            raise ValueError("verify must be between 0 and queries")
+
+
+@dataclass(frozen=True)
+class SizeResult:
+    size: int
+    real: int  # real situations in the corpus
+    augmented: int
+    build_seconds: float
+    index_bytes: int
+    latency_ms_median: float
+    latency_ms_p95: float
+    latency_ms_max: float
+    bound_ms_median: float
+    refine_ms_median: float
+    scored_median: float  # candidates scored exactly per query
+    pruned_fraction_median: float
+    pruned_fraction_min: float
+    verified: int
+    verified_identical: bool
+
+
+@dataclass(frozen=True)
+class BenchmarkResult:
+    config: BenchmarkConfig
+    hardware: dict[str, Any]
+    sizes: list[SizeResult] = field(default_factory=list)
+
+
+def hardware_info() -> dict[str, Any]:
+    cpu = platform.processor() or platform.machine()
+    if sys.platform == "darwin":
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            cpu = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=5,
+            ).stdout.strip()
+    try:
+        memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError, AttributeError):
+        memory = None
+    return {
+        "cpu": cpu,
+        "cores": os.cpu_count(),
+        "memory_bytes": memory,
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "numba": numba.__version__,
+        "threads_per_query": 1,
+    }
+
+
+def run_benchmark(
+    situations: Sequence[Situation],
+    teams: Mapping[Key, str],
+    config: BenchmarkConfig,
+    on_progress: Callable[[str], None] | None = None,
+) -> BenchmarkResult:
+    """Benchmark ``config.method`` at every size in ``config.sizes`` (see module docstring).
+
+    ``situations`` are real, oriented situations and ``teams`` their possessing teams.
+    """
+
+    def say(message: str) -> None:
+        if on_progress is not None:
+            on_progress(message)
+
+    rng = np.random.default_rng(config.seed)
+    picks = rng.choice(len(situations), size=min(config.queries, len(situations)), replace=False)
+    queries = [situations[int(i)] for i in picks]
+    all_teams: dict[Key, str] = dict(teams)  # grows with the augmented situations
+    distance = benchmark_distance(config.method, all_teams)
+    result = BenchmarkResult(config, hardware_info())
+
+    for size in config.sizes:
+        say(f"size {size:,}: building the index")
+
+        def corpus(size: int = size) -> Iterator[Situation]:
+            for situation, team in augmented_corpus(situations, teams, size, config.seed):
+                all_teams[(situation.match_id, situation.id)] = team
+                yield situation
+
+        start = time.perf_counter()
+        index = FeatureIndex.build(distance, corpus(), size=size)
+        build_seconds = time.perf_counter() - start
+        real = min(size, len(situations))
+        say(f"size {size:,}: built in {build_seconds:.1f}s; searching {len(queries)} queries")
+
+        index.search(queries[0], config.k, queries[0].match_id)  # compile and warm up
+        latency, bound, refine, scored, pruned = [], [], [], [], []
+        for query in queries:
+            t = time.perf_counter()
+            _, stats = index.search_with_stats(query, config.k, exclude_match=query.match_id)
+            latency.append(time.perf_counter() - t)
+            bound.append(stats.bound_seconds)
+            refine.append(stats.refine_seconds)
+            scored.append(stats.scored)
+            pruned.append(stats.pruned_fraction)
+
+        identical = True
+        for query in queries[: config.verify]:
+            say(f"size {size:,}: verifying {query.match_id}/{query.id} against every candidate")
+            fast = index.search(query, config.k, exclude_match=query.match_id)
+            identical &= fast == index.exhaustive_search(query, config.k, query.match_id)
+
+        result.sizes.append(
+            SizeResult(
+                size=size,
+                real=real,
+                augmented=size - real,
+                build_seconds=build_seconds,
+                index_bytes=int(index.features.nbytes),
+                latency_ms_median=float(np.median(latency)) * 1e3,
+                latency_ms_p95=float(np.percentile(latency, 95)) * 1e3,
+                latency_ms_max=float(np.max(latency)) * 1e3,
+                bound_ms_median=float(np.median(bound)) * 1e3,
+                refine_ms_median=float(np.median(refine)) * 1e3,
+                scored_median=float(np.median(scored)),
+                pruned_fraction_median=float(np.median(pruned)),
+                pruned_fraction_min=float(np.min(pruned)),
+                verified=min(config.verify, len(queries)),
+                verified_identical=identical,
+            )
+        )
+        del index
+    return result
+
+
+def format_results(result: BenchmarkResult) -> str:
+    header = (
+        f"{'size':>10} {'augmented':>10} {'build s':>8} {'index MB':>9} {'median ms':>10} "
+        f"{'p95 ms':>8} {'max ms':>8} {'bound ms':>9} {'refine ms':>10} {'scored':>8} "
+        f"{'pruned':>7}  exact"
+    )
+    lines = [header]
+    for r in result.sizes:
+        exact = f"{r.verified}/{r.verified} identical" if r.verified_identical else "MISMATCH"
+        lines.append(
+            f"{r.size:>10,} {r.augmented:>10,} {r.build_seconds:>8.1f} "
+            f"{r.index_bytes / 1e6:>9.0f} {r.latency_ms_median:>10.1f} {r.latency_ms_p95:>8.1f} "
+            f"{r.latency_ms_max:>8.1f} {r.bound_ms_median:>9.1f} {r.refine_ms_median:>10.1f} "
+            f"{r.scored_median:>8.0f} {r.pruned_fraction_median:>7.1%}  {exact}"
+        )
+    return "\n".join(lines)
+
+
+def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
+    """``results.csv`` (one row per size) and ``run.json`` (settings, hardware, results)."""
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rows = [asdict(r) for r in result.sizes]
+    csv_path = output_dir / "results.csv"
+    with csv_path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(SizeResult.__dataclass_fields__))
+        writer.writeheader()
+        writer.writerows(rows)
+    json_path = output_dir / "run.json"
+    record = {
+        "config": asdict(result.config),
+        "hardware": result.hardware,
+        "results": rows,
+        "note": "augmented situations: speed and pruning only, never quality (D15)",
+    }
+    json_path.write_text(json.dumps(record, indent=2) + "\n")
+    return [csv_path, json_path]
