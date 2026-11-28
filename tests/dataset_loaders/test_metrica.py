@@ -87,11 +87,14 @@ def make_game(
 def test_to_metres_maps_normalised_pitch_to_centre_origin(
     normalised: tuple[float, float], metres: tuple[float, float]
 ) -> None:
-    np.testing.assert_allclose(to_metres(np.array(normalised)), metres)
+    out = to_metres(np.array(normalised))
+
+    np.testing.assert_allclose(out, metres)
 
 
 def test_to_metres_keeps_nan_and_off_pitch_values() -> None:
     out = to_metres(np.array([[NAN, NAN], [1.05, -0.05]]))
+
     assert np.isnan(out[0]).all()
     np.testing.assert_allclose(out[1], [57.75, 37.4])
 
@@ -99,6 +102,7 @@ def test_to_metres_keeps_nan_and_off_pitch_values() -> None:
 def test_loaded_positions_are_in_metres(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     first = match.tracking[1]
+
     np.testing.assert_allclose(first.home_players[0, 0], [0.0, 0.0])
     np.testing.assert_allclose(first.home_players[0, 1], [-26.25, -17.0])
     np.testing.assert_allclose(first.away_players[0, 0], [26.25, 17.0])
@@ -110,8 +114,9 @@ def test_loaded_positions_are_in_metres(tmp_path: Path) -> None:
 
 def test_splits_by_period_with_expected_shapes(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path, periods=[1, 1, 1, 2, 2]))
-    assert sorted(match.tracking) == [1, 2]
     first, second = match.tracking[1], match.tracking[2]
+
+    assert sorted(match.tracking) == [1, 2]
     assert first.timestamps.shape == (3,)
     assert first.ball.shape == (3, 2)
     assert first.home_players.shape == (3, 2, 2)
@@ -121,13 +126,16 @@ def test_splits_by_period_with_expected_shapes(tmp_path: Path) -> None:
 
 def test_teams_can_have_different_squad_sizes(tmp_path: Path) -> None:
     away = {f"Player{i}": [(0.6, 0.6)] * 4 for i in (15, 16, 17)}
+
     match = load_match(make_game(tmp_path, away=away))
+
     assert match.tracking[1].home_players.shape == (2, 2, 2)
     assert match.tracking[1].away_players.shape == (2, 3, 2)
 
 
 def test_timestamps_and_frames_are_preserved(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path, periods=[1, 1, 2, 2]))
+
     np.testing.assert_allclose(match.tracking[1].timestamps, [0.04, 0.08])
     np.testing.assert_allclose(match.tracking[2].timestamps, [0.12, 0.16])  # match clock, no reset
     np.testing.assert_array_equal(match.frames[1], [1, 2])
@@ -137,7 +145,9 @@ def test_timestamps_and_frames_are_preserved(tmp_path: Path) -> None:
 def test_player_axis_follows_file_column_order(tmp_path: Path) -> None:
     home = {"Player7": [(0.0, 0.5)] * 4, "Player3": [(1.0, 0.5)] * 4}
     events = ["Home,PASS,,1,1,0.04,2,0.08,Player7,Player3,0.5,0.5,0.5,0.5"]
+
     match = load_match(make_game(tmp_path, home=home, events=events))
+
     assert match.tracking[1].home_players[0, 0, 0] == pytest.approx(-52.5)
     assert match.tracking[1].home_players[0, 1, 0] == pytest.approx(52.5)
 
@@ -151,7 +161,9 @@ def test_missing_observations_stay_nan(tmp_path: Path) -> None:
         "Player2": [(0.25, 0.75)] * 4,
     }
     ball = [(0.5, 0.5), (0.5, 0.5), (NAN, NAN), (0.5, 0.5)]
+
     match = load_match(make_game(tmp_path, home=home, ball=ball))
+
     assert np.isnan(match.tracking[1].home_players[1, 0]).all()
     assert np.isnan(match.tracking[2].ball[0]).all()
     assert not np.isnan(match.tracking[1].home_players[0, 0]).any()
@@ -159,6 +171,7 @@ def test_missing_observations_stay_nan(tmp_path: Path) -> None:
 
 def test_rejects_x_without_y(tmp_path: Path) -> None:
     ball = [(0.5, NAN), (0.5, 0.5), (0.5, 0.5), (0.5, 0.5)]
+
     with pytest.raises(ValueError, match="missing together"):
         load_match(make_game(tmp_path, ball=ball))
 
@@ -168,6 +181,7 @@ def test_rejects_x_without_y(tmp_path: Path) -> None:
 
 def test_rejects_ball_disagreement_between_files(tmp_path: Path) -> None:
     away_ball = [(0.5, 0.5), (0.9, 0.9), (0.5, 0.5), (0.5, 0.5)]
+
     with pytest.raises(ValueError, match="ball"):
         load_match(make_game(tmp_path, away_ball=away_ball))
 
@@ -175,7 +189,9 @@ def test_rejects_ball_disagreement_between_files(tmp_path: Path) -> None:
 def test_rejects_different_frame_counts(tmp_path: Path) -> None:
     game = make_game(tmp_path)
     away = game / "Sample_Game_9_RawTrackingData_Away_Team.csv"
+
     away.write_text("".join(away.read_text().splitlines(keepends=True)[:-1]))
+
     with pytest.raises(ValueError, match="frames"):
         load_match(game)
 
@@ -183,13 +199,16 @@ def test_rejects_different_frame_counts(tmp_path: Path) -> None:
 def test_rejects_swapped_team_files(tmp_path: Path) -> None:
     game = make_game(tmp_path)
     home = game / "Sample_Game_9_RawTrackingData_Home_Team.csv"
+
     home.write_text(home.read_text().replace("Home", "Away"))
+
     with pytest.raises(ValueError, match="team label"):
         load_match(game)
 
 
 def test_unsupported_format_gives_clear_error(tmp_path: Path) -> None:
     (tmp_path / "Sample_Game_3").mkdir()
+
     with pytest.raises(FileNotFoundError, match="EPTS"):
         load_match(tmp_path / "Sample_Game_3")
 
@@ -200,13 +219,16 @@ def test_unsupported_format_gives_clear_error(tmp_path: Path) -> None:
 def test_events_keep_team_type_period_and_frames(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     (event,) = match.events
+
     assert (event.team, event.type.value, event.period) == ("Home", "PASS", 1)
     assert (event.start_frame, event.end_frame) == (1, 2)
 
 
 def test_instantaneous_event_has_no_end_frame(tmp_path: Path) -> None:
     events = ["Away,SET PIECE,KICK OFF,1,1,0.04,0,0,Player15,,NaN,NaN,NaN,NaN"]
+
     (event,) = load_match(make_game(tmp_path, events=events)).events
+
     assert event.end_frame is None
 
 
@@ -216,20 +238,28 @@ def test_instantaneous_event_has_no_end_frame(tmp_path: Path) -> None:
 def test_rejects_unknown_event_type(tmp_path: Path) -> None:
     game = make_game(tmp_path)
     events = game / "Sample_Game_9_RawEventsData.csv"
+
     events.write_text(events.read_text().replace("PASS", "DRIBBLE"))
+
     with pytest.raises(ValueError, match="unknown Metrica event type 'DRIBBLE'"):
         load_match(game)
 
 
 def test_repeated_load_returns_the_cached_match(tmp_path: Path) -> None:
     game = make_game(tmp_path)
-    assert load_match(game) is load_match(game)
-    assert load_match(game) is load_match(tmp_path / "." / game.name)  # same directory
+
+    first = load_match(game)
+    second = load_match(game)
+    same_directory = load_match(tmp_path / "." / game.name)
+
+    assert second is first
+    assert same_directory is first
 
 
 def test_cached_arrays_are_read_only(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     seq = match.tracking[1]
+
     for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players, match.frames[1]):
         with pytest.raises(ValueError, match="read-only"):
             array[0] = 0
@@ -239,8 +269,10 @@ def test_changed_file_is_reloaded(tmp_path: Path) -> None:
     game = make_game(tmp_path)
     first = load_match(game)
     events = game / "Sample_Game_9_RawEventsData.csv"
+
     events.write_text(events.read_text().replace("PASS", "SHOT"))
     second = load_match(game)
+
     assert second is not first
     assert second.events[0].type.value == "SHOT"
 
@@ -255,6 +287,7 @@ def test_real_first_frame_keeps_metricas_documented_orientation() -> None:
     kloppy's CSV reader stores 1 - y; the loader must undo that, or every y is mirrored.
     """
     match = load_match(REAL_GAME)
+
     np.testing.assert_allclose(
         match.tracking[1].ball[0], [(0.45472 - 0.5) * 105, (0.5 - 0.38709) * 68], atol=1e-9
     )
@@ -266,8 +299,9 @@ def test_real_first_frame_keeps_metricas_documented_orientation() -> None:
 @pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
 def test_loads_real_sample_game_1() -> None:
     match = load_match(REAL_GAME)
-    assert sorted(match.tracking) == [1, 2]
     total = sum(len(t.timestamps) for t in match.tracking.values())
+
+    assert sorted(match.tracking) == [1, 2]
     assert total == 145_006
     assert match.frames[2][0] == match.frames[1][-1] + 1
     for seq in match.tracking.values():
