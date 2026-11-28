@@ -1,0 +1,211 @@
+"""One evaluation run, end to end: rank, forecast, score, compare, write.
+
+    config = EvaluationConfig(methods=("ball", "multi_agent"))
+    for label, corpus in runs_required(load_corpus(corpus_dir, ["metrica", "pff"])):
+        result = evaluate(corpus, config)
+        write_result(result, output_dir / label)
+
+``runs_required`` applies D8: when SoccerTrack is in the corpus, every result is also
+produced without it. Everything here is deterministic; ``workers`` only changes speed.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+from visualization.calibration import ReliabilityCurve, calibration_figure
+
+from .corpus import EvaluationCorpus
+from .methods import METHODS
+from .prediction import DEFAULT_PRIOR_STRENGTH
+from .protocol import Rankings, Target, key_of
+from .report import (
+    Comparison,
+    Scored,
+    comparisons,
+    forecast_all,
+    write_comparisons_csv,
+    write_scores_csv,
+)
+from .scoring import calibration_bins
+from .targets import TARGET_NAMES, targets
+
+PRIMARY_K = 20  # fixed in advance (D6)
+K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
+MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label
+SOCCERTRACK = "soccertrack"
+WITHOUT_SOCCERTRACK = "without_soccertrack"
+CALIBRATION_TARGET = "final_third"
+
+
+@dataclass(frozen=True)
+class EvaluationConfig:
+    """Every setting of a run. The defaults are the protocol in D6."""
+
+    methods: tuple[str, ...] = tuple(METHODS)
+    targets: tuple[str, ...] = TARGET_NAMES
+    k: int = PRIMARY_K
+    k_grid: tuple[int, ...] = K_GRID
+    prior_strength: float = DEFAULT_PRIOR_STRENGTH
+    max_neighbours: int = MAX_NEIGHBOURS
+    bootstrap_resamples: int = 2000
+    seed: int = 0
+    workers: int = 1
+
+    def __post_init__(self) -> None:
+        unknown = [m for m in self.methods if m not in METHODS]
+        if unknown:
+            raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+        unknown = [t for t in self.targets if t not in TARGET_NAMES]
+        if unknown:
+            raise ValueError(f"unknown targets {unknown}; choose from {list(TARGET_NAMES)}")
+        if not self.methods or not self.targets:
+            raise ValueError("choose at least one method and one target")
+        if min(self.all_k) < 1:
+            raise ValueError("every k must be >= 1")
+        if self.max_neighbours <= max(self.all_k):
+            raise ValueError(
+                f"max_neighbours ({self.max_neighbours}) must exceed the largest k "
+                f"({max(self.all_k)}), to leave room for neighbours with no label"
+            )
+        if self.workers < 1 or self.bootstrap_resamples < 1:
+            raise ValueError("workers and bootstrap_resamples must be >= 1")
+
+    @property
+    def all_k(self) -> tuple[int, ...]:
+        """The sensitivity grid plus the primary k, in increasing order."""
+
+        return tuple(sorted({*self.k_grid, self.k}))
+
+
+@dataclass(frozen=True)
+class TargetResult:
+    target: Target
+    by_k: dict[int, dict[str, Scored]]  # k -> method -> scores (base rate first)
+    comparisons: list[Comparison]  # at the primary k
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    config: EvaluationConfig
+    corpus: EvaluationCorpus
+    targets: dict[str, TargetResult]
+    ranking_seconds: dict[str, float] = field(default_factory=dict)
+
+
+def runs_required(corpus: EvaluationCorpus) -> list[tuple[str, EvaluationCorpus]]:
+    """The corpora to evaluate, labelled: the corpus, and without SoccerTrack if present (D8).
+
+    The label is the output sub-folder; the full corpus has the empty label.
+    """
+
+    runs = [("", corpus)]
+    if SOCCERTRACK in corpus.datasets.values():
+        runs.append((WITHOUT_SOCCERTRACK, corpus.without_dataset(SOCCERTRACK)))
+    return runs
+
+
+def rank_all(
+    corpus: EvaluationCorpus,
+    config: EvaluationConfig,
+    on_progress: Callable[[str, int, int], None] | None = None,
+) -> tuple[dict[str, Rankings], dict[str, float]]:
+    """Every method's rankings, and the seconds each took."""
+
+    rankings: dict[str, Rankings] = {}
+    seconds: dict[str, float] = {}
+    for name in config.methods:
+
+        def progress(done: int, total: int, name: str = name) -> None:
+            if on_progress is not None:
+                on_progress(name, done, total)
+
+        start = time.perf_counter()
+        rankings[name] = METHODS[name].rank(corpus, config.max_neighbours, config.workers, progress)
+        seconds[name] = time.perf_counter() - start
+    return rankings, seconds
+
+
+def evaluate(
+    corpus: EvaluationCorpus,
+    config: EvaluationConfig,
+    on_progress: Callable[[str, int, int], None] | None = None,
+) -> EvaluationResult:
+    """Rank with every method, then forecast, score and compare every target."""
+
+    if len(corpus.matches) < 2:
+        raise ValueError("leave-one-match-out needs at least two matches")
+    rankings, seconds = rank_all(corpus, config, on_progress)
+    keys = [key_of(s) for s in corpus.situations]
+    results: dict[str, TargetResult] = {}
+    for target in targets(corpus.outcomes, config.targets):
+        by_k = {
+            k: forecast_all(target, rankings, keys, k, config.prior_strength) for k in config.all_k
+        }
+        compared = comparisons(
+            by_k[config.k], n_resamples=config.bootstrap_resamples, seed=config.seed
+        )
+        results[target.name] = TargetResult(target, by_k, compared)
+    return EvaluationResult(config, corpus, results, seconds)
+
+
+def _run_record(result: EvaluationResult) -> dict[str, Any]:
+    corpus = result.corpus
+    by_dataset: dict[str, int] = {}
+    for s in corpus.situations:
+        dataset = corpus.datasets[s.match_id]
+        by_dataset[dataset] = by_dataset.get(dataset, 0) + 1
+    return {
+        "config": asdict(result.config),
+        "corpus": {
+            "matches": {
+                d: sorted(m for m, x in corpus.datasets.items() if x == d)
+                for d in dict.fromkeys(corpus.datasets.values())
+            },
+            "situations": len(corpus.situations),
+            "situations_by_dataset": by_dataset,
+            "excluded": dict(corpus.excluded.most_common()),
+        },
+        "ranking_seconds": {m: round(s, 1) for m, s in result.ranking_seconds.items()},
+    }
+
+
+def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
+    """Write the run's files to ``output_dir``; returns their paths.
+
+    scores.csv        mean Brier / log-loss per target, method and k
+    comparisons.csv   paired-bootstrap 95% intervals at the primary k
+    calibration.png   reliability diagrams for the final-third target (if evaluated)
+    run.json          the settings, the corpus and the ranking time per method
+    """
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    written = [output_dir / "scores.csv", output_dir / "comparisons.csv"]
+    write_scores_csv(written[0], {name: r.by_k for name, r in result.targets.items()})
+    write_comparisons_csv(written[1], {name: r.comparisons for name, r in result.targets.items()})
+
+    if CALIBRATION_TARGET in result.targets:
+        target_result = result.targets[CALIBRATION_TARGET]
+        k = result.config.k
+        cls = len(target_result.target.classes) - 1
+        curves = {}
+        for method, scored in target_result.by_k[k].items():
+            bins = calibration_bins(scored.forecasts.probs, scored.forecasts.y, cls, n_bins=10)
+            curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
+        title = (
+            f"Calibration, {CALIBRATION_TARGET.replace('_', ' ')} (k = {k}). Diagonal = perfectly "
+            "calibrated; dot size = number of forecasts in the bin"
+        )
+        path = output_dir / "calibration.png"
+        calibration_figure(curves, title).savefig(path, dpi=130)
+        written.append(path)
+
+    path = output_dir / "run.json"
+    path.write_text(json.dumps(_run_record(result), indent=2) + "\n")
+    written.append(path)
+    return written

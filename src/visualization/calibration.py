@@ -1,0 +1,68 @@
+"""Reliability diagrams: one small panel per method, for one class of one target.
+
+Takes curves already binned (``evaluation.scoring.calibration_bins``), so this module
+draws only and depends on nothing above it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+from matplotlib.figure import Figure
+from numpy.typing import NDArray
+
+INK, MUTED, GRID, CURVE = "#262624", "#6b6a65", "#e4e2dc", "#2a78d6"
+
+
+@dataclass(frozen=True)
+class ReliabilityCurve:
+    """One method's binned forecasts; bins with ``count == 0`` are not drawn."""
+
+    mean_predicted: NDArray[np.float64]
+    observed_rate: NDArray[np.float64]
+    count: NDArray[np.int64]
+
+
+def calibration_figure(curves: Mapping[str, ReliabilityCurve], title: str) -> Figure:
+    """Small multiples, one reliability diagram per method, in ``curves`` order."""
+
+    methods = list(curves)
+    n_cols = min(4, len(methods))
+    n_rows = -(-len(methods) // n_cols)
+    fig = Figure(figsize=(3.0 * n_cols, 3.1 * n_rows), layout="constrained")
+    grid = np.atleast_2d(fig.subplots(n_rows, n_cols, sharex=True, sharey=True, squeeze=False))
+    for index, ax in enumerate(grid.flat):
+        if index >= len(methods):
+            ax.set_visible(False)
+            continue
+        method = methods[index]
+        curve = curves[method]
+        filled = curve.count > 0
+        x, y = curve.mean_predicted[filled], curve.observed_rate[filled]
+        ax.plot([0, 1], [0, 1], color=GRID, linewidth=1.5, zorder=1)
+        ax.plot(x, y, color=CURVE, linewidth=2, zorder=2)
+        # Dot area is proportional to the number of forecasts in the bin, so bins holding
+        # one or two forecasts (and their noisy observed rates) read as small.
+        ax.scatter(
+            x,
+            y,
+            s=6 + 300 * curve.count[filled] / int(curve.count.sum()),
+            color=CURVE,
+            edgecolors="white",
+            linewidths=1.5,
+            zorder=3,
+        )
+        ax.set_title(method.replace("_", " "), color=INK, fontsize=9, loc="left")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.tick_params(colors=MUTED, labelsize=7)
+        for spine in ax.spines.values():
+            spine.set_color(GRID)
+    for ax in grid[-1]:
+        ax.set_xlabel("forecast P(yes)", color=MUTED, fontsize=8)
+    for ax in grid[:, 0]:
+        ax.set_ylabel("observed frequency", color=MUTED, fontsize=8)
+    fig.suptitle(title, color=INK, fontsize=10, x=0.01, ha="left")
+    return fig

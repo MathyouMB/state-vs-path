@@ -1,6 +1,7 @@
 """``stratalign``: the project's command line, one subcommand per entry point.
 
     stratalign prepare    raw datasets -> prepared corpus (normalised matches on disk)
+    stratalign evaluate   prepared corpus -> scores of every retrieval method
 
 Each subcommand has its own module here. A module only defines the subcommand's
 arguments, calls library code in the other packages, and prints the result; no pipeline
@@ -10,9 +11,10 @@ logic lives in ``cli``.
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 
-from . import prepare
+from . import evaluate, prepare
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,11 +24,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     prepare.add_parser(commands)
+    evaluate.add_parser(commands)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
+    if hasattr(args, "resolve"):  # a subcommand that reads option values from a file
+        args = args.resolve(args, argv)
     status: int = args.run(args)
     return status
 

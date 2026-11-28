@@ -4,6 +4,7 @@ The `stratalign` command: the project's entry points, one subcommand each.
 
 ```bash
 uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/)
+uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluation/)
 uv run stratalign --help
 ```
 
@@ -17,6 +18,21 @@ belongs in those packages, not here, so it can be tested and reused without the 
 - `prepare.py`: `stratalign prepare`. Options: `--datasets` (default: all four),
   `--raw-dir` (default `data/raw`), `--out` (default `outputs/corpus`) and
   `--overwrite`. Calls `dataset_loaders.prepared.prepare_corpus`.
+- `evaluate.py`: `stratalign evaluate`. Calls `evaluation.corpus.load_corpus`, then
+  `evaluation.run.evaluate` and `write_result` for each run `runs_required` gives
+  (with SoccerTrack included, a second run without it goes to
+  `<output-dir>/without_soccertrack`, per D8). Options:
+
+  | Group | Options (defaults) |
+  |---|---|
+  | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--output-dir` (`outputs/evaluation`), `--config` (a TOML file) |
+  | methods and targets | `--methods` (all seven), `--targets` (all three) |
+  | protocol (D6) | `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
+  | speed | `--workers` (CPU count minus 2; results are identical for any value) |
+
+  A `--config` file is TOML whose keys are the option names, for example
+  `methods = ["ball", "interaction"]`. Options on the command line override it, and
+  the settings actually used are saved in `run.json` with the results.
 
 To add a subcommand, write a module with `add_parser(commands)` that registers its
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.

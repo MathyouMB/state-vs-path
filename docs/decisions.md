@@ -266,9 +266,13 @@ decisions at the end of the log, and move an open question into the log once it 
     reproduces its `scores.csv` and `comparisons.csv` exactly on Metrica.
   - **Project name.** The `pyproject.toml` project is renamed from `p4a` to `stratalign2`, the
     repository's name (D11).
-- **Checked:** every match prepared so far reads back equal to its raw loader's output
-  (events, and every array including NaNs). A prepared match loads in about 0.01 s, against
-  7-19 s from raw (Metrica, IDSSE), and takes 65-100 MB on disk.
+- **Checked:**
+  - All 50 prepared matches read back equal to their raw loaders' output (events, and every
+    array including NaNs). A prepared match loads in 0.01-0.03 s, against 7-40 s from raw.
+    The corpus takes 5.4 GB.
+  - Parity: on Metrica with every method (play2vec included), `stratalign evaluate` writes
+    `scores.csv`, `comparisons.csv` and `calibration.png` byte-identical to
+    `scripts/evaluate_retrieval.py`'s, in 27 s against 42 s.
 - **Import contract:** Matthew added `cli` to `[tool.importlinter]`, as a root package and as
   the top layer above `evaluation`, so no other package may import it.
 

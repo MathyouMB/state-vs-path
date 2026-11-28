@@ -1,0 +1,139 @@
+import argparse
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from cli import evaluate as cli_evaluate
+from cli.main import build_parser, main
+from evaluation.corpus import EvaluationCorpus
+from evaluation.protocol import key_of
+from evaluation.run import EvaluationConfig
+from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+
+def parse(argv: list[str]) -> argparse.Namespace:
+    args = build_parser().parse_args(argv)
+    return cli_evaluate.resolve(args, argv)
+
+
+def test_defaults_match_the_protocol_and_cover_everything() -> None:
+    args = parse(["evaluate"])
+    assert cli_evaluate.to_config(args) == EvaluationConfig(workers=args.workers)
+    assert args.datasets == ["metrica", "idsse", "pff", "soccertrack"]
+    assert args.corpus == Path("outputs") / "corpus"
+    assert args.output_dir == Path("outputs") / "evaluation"
+
+
+def test_options_reach_the_config() -> None:
+    args = parse(
+        [
+            "evaluate",
+            "--methods",
+            "ball",
+            "play2vec",
+            "--targets",
+            "final_third",
+            "--k",
+            "10",
+            "--k-grid",
+            "5",
+            "10",
+            "--seed",
+            "3",
+            "--workers",
+            "2",
+        ]
+    )
+    config = cli_evaluate.to_config(args)
+    assert config.methods == ("ball", "play2vec")
+    assert config.targets == ("final_third",)
+    assert (config.k, config.k_grid, config.seed, config.workers) == (10, (5, 10), 3, 2)
+
+
+def test_a_config_file_sets_defaults_and_the_command_line_wins(tmp_path: Path) -> None:
+    path = tmp_path / "run.toml"
+    path.write_text('datasets = ["metrica"]\nmethods = ["ball"]\nk = 10\noutput-dir = "out/x"\n')
+    args = parse(["evaluate", "--config", str(path), "--k", "5"])
+    assert args.datasets == ["metrica"]
+    assert args.methods == ["ball"]
+    assert args.k == 5  # the command line overrides the file
+    assert args.output_dir == Path("out/x")
+
+
+def test_a_config_file_with_an_unknown_option_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "run.toml"
+    path.write_text("neighbours = 3\n")
+    with pytest.raises(SystemExit, match="unknown options"):
+        parse(["evaluate", "--config", str(path)])
+
+
+def test_unknown_methods_are_rejected_by_the_parser() -> None:
+    with pytest.raises(SystemExit):
+        parse(["evaluate", "--methods", "dtw"])
+
+
+def synthetic_corpus() -> EvaluationCorpus:
+    rng = np.random.default_rng(0)
+    situations = []
+    for match in ("A", "B", "C"):
+        for i in range(8):
+            ball = np.cumsum(rng.normal(size=(6, 2)), axis=0)
+            seq = TrackingSequence(np.zeros(6), ball, np.zeros((6, 1, 2)), np.zeros((6, 1, 2)))
+            situations.append(Situation(f"{match}{i}", match, 1, seq))
+    outcomes = {
+        key_of(s): SituationOutcome(
+            list(NextAction)[i % 4], list(PossessionEnd)[i % 4], bool(i % 2)
+        )
+        for i, s in enumerate(situations)
+    }
+    return EvaluationCorpus(
+        tuple(situations),
+        outcomes,
+        {key_of(s): "Home" for s in situations},
+        {"A": "metrica", "B": "soccertrack", "C": "idsse"},
+        {m: Counter() for m in "ABC"},
+    )
+
+
+def test_evaluate_runs_with_and_without_soccertrack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
+    status = main(
+        [
+            *[
+                "evaluate",
+                "--methods",
+                "ball",
+                "--k",
+                "3",
+                "--k-grid",
+                "3",
+                "--max-neighbours",
+                "6",
+                "--workers",
+                "1",
+            ],
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    assert status == 0
+    assert (tmp_path / "scores.csv").is_file()
+    assert (tmp_path / "without_soccertrack" / "scores.csv").is_file()
+    out = capsys.readouterr().out
+    assert "24 situations from 3 matches" in out
+    assert "without soccertrack: 16 situations from 2 matches" in out
+
+
+def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: object) -> EvaluationCorpus:
+        raise AssertionError("the corpus should not be loaded")
+
+    monkeypatch.setattr(cli_evaluate, "load_corpus", fail)
+    with pytest.raises(ValueError, match="must exceed"):
+        main(["evaluate", "--k", "80"])
