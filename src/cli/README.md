@@ -5,7 +5,7 @@ The `stratalign` command: the project's entry points, one subcommand each.
 ```bash
 uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/)
 uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
-uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmark/)
+uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
 uv run stratalign --help
 ```
 
@@ -41,9 +41,13 @@ belongs in those packages, not here, so it can be tested and reused without the 
   `nearest_neighbor_retrieval_algorithms.benchmark.run_benchmark` and `write_benchmark`.
   Options: `--method` (`multi_agent` or `ball`), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
-  exhaustive search), `--seed`, `--corpus`, `--datasets`, `--output-dir`
-  (`outputs/benchmark`; results go to `<output-dir>/<method>/`). Corpora larger than the
-  real one are grown with augmented situations, for speed only (D15).
+  exhaustive search), `--seed`, `--corpus`, `--datasets`. Like `evaluate` (D16, D17),
+  each benchmark gets a new timestamped folder under `--runs-dir` (`outputs/benchmarks`),
+  named `<YYYY-MM-DD_HH-MM-SS>[_<name>]` (`--name`), holding `results.csv`, `run.json`
+  and `benchmark.json` (the `evaluation.json` record: status, times, command, git
+  commit, versions, settings, plus the method, hardware and a per-size summary).
+  `--output-dir` writes into one exact folder instead. Corpora larger than the real one
+  are grown with augmented situations, for speed only (D15).
 
 To add a subcommand, write a module with `add_parser(commands)` that registers its
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.

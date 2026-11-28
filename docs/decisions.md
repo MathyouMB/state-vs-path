@@ -355,6 +355,24 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Older results:** `outputs/evaluation/` from before this change is left in place. The browser
   still reads it with `--results outputs/evaluation`.
 
+### D17. Benchmarks are kept like evaluations: one timestamped folder each
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `stratalign benchmark` writes each benchmark into a new folder,
+  `outputs/benchmarks/<YYYY-MM-DD_HH-MM-SS>[_<name>]/`, the same way as D16 for
+  evaluations, instead of overwriting `outputs/benchmark/<method>/`. The folder holds
+  `results.csv`, `run.json` and a `benchmark.json`: the same record as `evaluation.json`
+  (status, start and end time, the command, git commit and dirty flag, package versions,
+  datasets, settings), plus the method, the hardware and a per-size summary.
+- **Options:** `--runs-dir` (default `outputs/benchmarks`), `--name`, and `--output-dir` for
+  one exact folder, as for `evaluate`.
+- **Why:** benchmark numbers are timings, which depend on the code, the machine and what else
+  was running, so each one needs its provenance and none should overwrite another.
+- **Older results:** the first benchmarks (2026-11-27) are left in `outputs/benchmark/` as
+  they were. They have no record: they ran the code later committed as 57beda4 (merged in
+  #30), on an Apple M4 Max.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

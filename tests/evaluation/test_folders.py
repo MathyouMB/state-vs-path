@@ -7,6 +7,7 @@ import pytest
 
 from evaluation.corpus import EvaluationCorpus
 from evaluation.folders import (
+    BENCHMARK_FILE,
     COMPLETE,
     FAILED,
     METADATA_FILE,
@@ -78,6 +79,13 @@ def test_write_and_read_a_record(tmp_path: Path) -> None:
     assert read_record(tmp_path) == {"id": "x", "status": COMPLETE}
     assert json.loads(path.read_text())["status"] == COMPLETE
     assert sorted(p.name for p in tmp_path.iterdir()) == [METADATA_FILE]  # no temp file left
+
+
+def test_a_record_can_have_another_file_name(tmp_path: Path) -> None:
+    path = write_record(tmp_path, {"id": "b"}, BENCHMARK_FILE)
+    assert path == tmp_path / BENCHMARK_FILE
+    assert read_record(tmp_path) is None  # no evaluation.json
+    assert read_record(tmp_path, BENCHMARK_FILE) == {"id": "b"}
 
 
 def test_run_summary_names_the_run_and_its_folder() -> None:

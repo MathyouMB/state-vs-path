@@ -34,6 +34,11 @@ that stopped early is recognisable. It records::
 
 The run on every chosen dataset has the id ``all`` and lives in the folder itself
 (``"folder": "."``); a D8 rerun has the id and folder ``without_soccertrack``.
+
+``stratalign benchmark`` keeps its runs the same way (D17): a timestamped folder under
+``outputs/benchmarks/`` with the same record, written to ``benchmark.json``
+(``write_record(..., filename=BENCHMARK_FILE)``) and with ``config`` holding the
+benchmark's settings.
 """
 
 from __future__ import annotations
@@ -48,12 +53,16 @@ from dataclasses import asdict
 from datetime import datetime
 from importlib import metadata as package_metadata
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .run import EvaluationConfig, EvaluationResult
+from .run import EvaluationResult
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 SCHEMA_VERSION = 1
 METADATA_FILE = "evaluation.json"
+BENCHMARK_FILE = "benchmark.json"
 ALL_RUN_ID = "all"
 TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
 VERSIONED_PACKAGES = ("stratalign2", "numpy", "numba", "kloppy")
@@ -144,11 +153,14 @@ def start_record(
     command: str,
     corpus_dir: Path,
     datasets: Sequence[str],
-    config: EvaluationConfig,
+    config: DataclassInstance,
     git: dict[str, Any] | None,
     started_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """The metadata of an evaluation that is just starting (status ``running``)."""
+    """The metadata of an evaluation that is just starting (status ``running``).
+
+    ``config`` is the run's settings: an ``EvaluationConfig``, or a benchmark's settings.
+    """
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -199,20 +211,20 @@ def finish_record(
     }
 
 
-def write_record(folder: Path, record: dict[str, Any]) -> Path:
-    """Write ``evaluation.json`` into the folder (replacing it), and return its path."""
+def write_record(folder: Path, record: dict[str, Any], filename: str = METADATA_FILE) -> Path:
+    """Write the record (``evaluation.json`` by default) into the folder, replacing it."""
 
-    path = Path(folder) / METADATA_FILE
+    path = Path(folder) / filename
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(path)  # readers never see a half-written file
     return path
 
 
-def read_record(folder: Path) -> dict[str, Any] | None:
-    """The folder's ``evaluation.json``, or None if it has none."""
+def read_record(folder: Path, filename: str = METADATA_FILE) -> dict[str, Any] | None:
+    """The folder's record (``evaluation.json`` by default), or None if it has none."""
 
-    path = Path(folder) / METADATA_FILE
+    path = Path(folder) / filename
     if not path.is_file():
         return None
     record: dict[str, Any] = json.loads(path.read_text())
