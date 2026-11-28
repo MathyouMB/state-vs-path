@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
+from typing import Literal
 
 import numpy as np
 
@@ -25,6 +26,9 @@ PREFIX_SECONDS = 5.0
 # rejects NaN rather than interpolating. Loosen these once gaps are handled downstream.
 MAX_MISSING_BALL_FRACTION = 0.0
 MAX_BALL_GAP_SECONDS = 0.0
+
+BallRejection = Literal["ball_missing_at_prefix_end", "ball_missing_fraction", "ball_gap_too_long"]
+Rejection = Literal["too_short"] | BallRejection
 
 
 @dataclass(frozen=True)
@@ -41,7 +45,7 @@ class SituationWindow:
 @dataclass(frozen=True)
 class SituationExtraction:
     windows: tuple[SituationWindow, ...]
-    rejections: Counter[str] = field(default_factory=Counter)
+    rejections: Counter[Rejection] = field(default_factory=Counter)
 
 
 def _longest_run(mask: np.ndarray) -> int:
@@ -56,7 +60,7 @@ def ball_rejection(
     ball: np.ndarray,
     max_missing_fraction: float = MAX_MISSING_BALL_FRACTION,
     max_gap_frames: int = round(MAX_BALL_GAP_SECONDS / FRAME_SECONDS),
-) -> str | None:
+) -> BallRejection | None:
     """Why a prefix's ball track is unusable, or None if it is usable."""
 
     missing = np.isnan(ball[:, 0])
@@ -86,7 +90,7 @@ def extract_situations(
     prefix_frames = round(prefix_seconds / FRAME_SECONDS)
     max_gap_frames = round(max_ball_gap_seconds / FRAME_SECONDS)
     windows: list[SituationWindow] = []
-    rejections: Counter[str] = Counter()
+    rejections: Counter[Rejection] = Counter()
 
     for segment in segments:
         possession = segment.possession
