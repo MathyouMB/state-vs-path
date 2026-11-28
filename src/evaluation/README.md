@@ -47,8 +47,17 @@ uv run stratalign evaluate --datasets metrica        # about 30 s
 uv run stratalign evaluate                           # every dataset and method
 ```
 
-This writes `outputs/evaluation/scores.csv`, `comparisons.csv`, `calibration.png` and
-`run.json` (the settings, the corpus, and the ranking time per method).
+Each evaluation gets a new timestamped folder, `outputs/evaluations/<YYYY-MM-DD_HH-MM-SS>/`
+(`folders.new_evaluation_dir`), holding `scores.csv`, `comparisons.csv`, `calibration.png`
+and `run.json` (the settings, the corpus, and the ranking time per method), the D8 rerun
+in `without_soccertrack/`, and an `evaluation.json` describing the whole evaluation.
+
+- `folders.py`: the evaluation folders and `evaluation.json`. It is written when the
+  evaluation starts (status `running`) and again when it ends (`complete`, `failed` or
+  `interrupted`). It records the start and end time, the command, the git commit and
+  whether tracked files had uncommitted changes, package versions (numba among them),
+  the datasets, every setting, and a summary of each run. The full field list is in the
+  module docstring.
 
 Ranking is the expensive step (every situation against every other-match situation,
 per method). `workers=n` spreads it over `n` processes with identical results, and

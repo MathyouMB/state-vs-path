@@ -8,7 +8,15 @@
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
 retrieves the k nearest situations from *other* matches with each method, forecasts
 from their outcomes, and scores the forecasts against what happened. When SoccerTrack
-is included, the run is repeated without it (D8), into ``<output-dir>/without_soccertrack``.
+is included, the run is repeated without it (D8), into a ``without_soccertrack`` subfolder.
+
+Each evaluation goes into a new timestamped folder, so nothing is overwritten::
+
+    outputs/evaluations/2026-11-28_10-15-02/          (``--name full`` adds ``_full``)
+
+with an ``evaluation.json`` describing it: status, start and end time, the command, the
+git commit, package versions, the settings and a summary of each run
+(``evaluation.folders``). ``--output-dir`` writes into one exact folder instead.
 
 A ``--config`` file is TOML whose keys are the option names, for example::
 
@@ -26,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shlex
 import time
 import tomllib
 from collections.abc import Callable, Sequence
@@ -34,6 +43,17 @@ from typing import Any
 
 from dataset_loaders.registry import DATASETS
 from evaluation.corpus import EvaluationCorpus, load_corpus
+from evaluation.folders import (
+    COMPLETE,
+    FAILED,
+    INTERRUPTED,
+    finish_record,
+    git_state,
+    new_evaluation_dir,
+    run_summary,
+    start_record,
+    write_record,
+)
 from evaluation.methods import BRUTE, METHODS, RETRIEVERS
 from evaluation.report import format_comparisons, format_table
 from evaluation.run import (
@@ -49,9 +69,9 @@ from evaluation.targets import TARGET_NAMES
 
 from .prepare import DEFAULT_CORPUS_DIR
 
-DEFAULT_OUTPUT_DIR = Path("outputs") / "evaluation"
+DEFAULT_RUNS_DIR = Path("outputs") / "evaluations"
 DEFAULT_WORKERS = max(1, (os.cpu_count() or 1) - 2)
-PATH_OPTIONS = ("corpus", "output_dir")
+PATH_OPTIONS = ("corpus", "runs_dir", "output_dir")
 PROGRESS_EVERY = 250
 
 
@@ -83,10 +103,22 @@ def add_parser(commands: Any) -> None:
         help="datasets to evaluate on (default: all)",
     )
     data.add_argument(
+        "--runs-dir",
+        type=Path,
+        default=DEFAULT_RUNS_DIR,
+        help=(
+            "where evaluations are kept; each gets a new timestamped folder in it "
+            f"(default: {DEFAULT_RUNS_DIR})"
+        ),
+    )
+    data.add_argument(
+        "--name",
+        help="a short label, added to the folder name and saved in evaluation.json",
+    )
+    data.add_argument(
         "--output-dir",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help=f"where to write the results (default: {DEFAULT_OUTPUT_DIR})",
+        help="write into exactly this folder instead of a new one under --runs-dir",
     )
 
     method = parser.add_argument_group("methods and targets")
@@ -219,19 +251,52 @@ def _progress_printer() -> Callable[[str, int, int], None]:
     return report
 
 
+def _output_folder(args: argparse.Namespace) -> Path:
+    if args.output_dir is not None:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        return Path(args.output_dir)
+    return new_evaluation_dir(args.runs_dir, args.name)
+
+
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     corpus = load_corpus(args.corpus, args.datasets)
 
-    for label, run_corpus in runs_required(corpus):
-        _print_corpus(label, run_corpus)
-        print("\nRanking precedents (other matches only):")
-        result = evaluate(run_corpus, config, on_progress=_progress_printer())
-        for target_result in result.targets.values():
-            print(format_table(target_result.target, target_result.by_k, config.k))
-            print(format_comparisons(target_result.comparisons))
-        output_dir = args.output_dir / label if label else args.output_dir
-        written = write_result(result, output_dir)
-        print(f"\nSaved {', '.join(p.name for p in written)} to {output_dir}")
+    folder = _output_folder(args)
+    record = start_record(
+        folder,
+        name=args.name,
+        command=shlex.join(["stratalign", *getattr(args, "argv", ["evaluate"])]),
+        corpus_dir=args.corpus,
+        datasets=args.datasets,
+        config=config,
+        git=git_state(),
+    )
+    write_record(folder, record)
+    print(f"Writing this evaluation to {folder}")
+    if record["git"] and record["git"]["dirty"]:
+        print("  note: the working tree has uncommitted changes (recorded in evaluation.json)")
+
+    try:
+        for label, run_corpus in runs_required(corpus):
+            _print_corpus(label, run_corpus)
+            print("\nRanking precedents (other matches only):")
+            result = evaluate(run_corpus, config, on_progress=_progress_printer())
+            for target_result in result.targets.values():
+                print(format_table(target_result.target, target_result.by_k, config.k))
+                print(format_comparisons(target_result.comparisons))
+            output_dir = folder / label if label else folder
+            written = write_result(result, output_dir)
+            record["runs"].append(run_summary(label, result))
+            write_record(folder, record)
+            print(f"\nSaved {', '.join(p.name for p in written)} to {output_dir}")
+    except KeyboardInterrupt:
+        write_record(folder, finish_record(record, INTERRUPTED))
+        raise
+    except BaseException as error:
+        write_record(folder, finish_record(record, FAILED, f"{type(error).__name__}: {error}"))
+        raise
+    write_record(folder, finish_record(record, COMPLETE))
+    print(f"\nEvaluation complete: {folder}")
     return 0

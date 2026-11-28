@@ -1,10 +1,20 @@
-"""What the browser serves: the evaluation runs on disk, and each run's files as plain data.
+"""What the browser serves: the evaluations on disk, their runs, and each run's files.
 
-``stratalign evaluate`` writes one run into a folder (``scores.csv``, ``comparisons.csv``,
-``calibration.png``, ``run.json``) and, under D8, a rerun without SoccerTrack into a
-subfolder of it. A **run** here is any folder, the top one or one directly inside it,
-that holds a ``scores.csv``. The top folder's run is called ``all``; the others are called
-by their folder name.
+``stratalign evaluate`` writes each **evaluation** into its own timestamped folder under
+``outputs/evaluations/`` (``evaluation.folders``), with an ``evaluation.json`` describing
+it. Inside, the evaluation's **runs**: the run on every chosen dataset in the folder
+itself (``scores.csv``, ``comparisons.csv``, ``calibration.png``, ``run.json``), and under
+D8 a rerun without SoccerTrack in a subfolder. A run is any folder, the evaluation's own
+or one directly inside it, that holds a ``scores.csv``. The evaluation's own run is called
+``all``; the others are called by their folder name.
+
+``Results`` is pointed at either:
+
+- a folder of evaluations (``outputs/evaluations``): every folder directly inside it that
+  has an ``evaluation.json`` or a ``scores.csv`` is an evaluation, newest first. A run's ID
+  is ``<evaluation>/<run>``, for example ``2026-11-28_10-15-02/without_soccertrack``; or
+- a single evaluation folder (one with its own ``scores.csv`` or ``evaluation.json``, such
+  as the older ``outputs/evaluation``). Its run IDs are just ``all``, ``without_...``.
 
 Everything here is plain data (dicts, lists, paths), so the HTTP layer in ``server.py``
 only routes and encodes.
@@ -24,6 +34,7 @@ SCORES = "scores.csv"
 COMPARISONS = "comparisons.csv"
 CALIBRATION = "calibration.png"
 RUN_RECORD = "run.json"
+EVALUATION_RECORD = "evaluation.json"  # written by evaluation.folders
 
 # CSV columns kept as text; every other column is read as a number (empty means None).
 TEXT_COLUMNS = frozenset({"target", "method", "metric", "baseline"})
@@ -42,14 +53,78 @@ class UnknownRunError(KeyError):
 
 @dataclass(frozen=True)
 class Run:
-    """One evaluation run: its ID and the folder its files are in."""
+    """One evaluation run: its ID, the folder its files are in, and its evaluation.
+
+    ``run_id`` is unique across everything ``Results`` serves; ``local_id`` is the run's
+    name within its evaluation (``all``, ``without_soccertrack``).
+    """
 
     run_id: str
     path: Path
+    evaluation_id: str = ""
+    local_id: str = ""
 
     @property
     def label(self) -> str:
-        return run_label(self.run_id)
+        return run_label(self.local_id or self.run_id)
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    """One evaluation folder: its ID (the folder name), path and ``evaluation.json``."""
+
+    evaluation_id: str
+    path: Path
+    record: dict[str, Any] | None
+    prefix: str = ""  # put before each run's local ID to make its run_id
+
+    @property
+    def label(self) -> str:
+        return evaluation_label(self.evaluation_id, self.record)
+
+    def runs(self) -> list[Run]:
+        """The evaluation's own run first (if it has one), then its subfolders' by name."""
+
+        def run(local_id: str, path: Path) -> Run:
+            return Run(f"{self.prefix}{local_id}", path, self.evaluation_id, local_id)
+
+        top = [run(ROOT_RUN_ID, self.path)] if (self.path / SCORES).is_file() else []
+        # a subfolder named like the top run would be ambiguous, so it is skipped
+        subs = [
+            run(sub.name, sub)
+            for sub in sorted(self.path.iterdir())
+            if sub.name != ROOT_RUN_ID and sub.is_dir() and (sub / SCORES).is_file()
+        ]
+        return top + subs
+
+
+def evaluation_label(evaluation_id: str, record: dict[str, Any] | None) -> str:
+    """The evaluation's ``--name`` if it has one, else its folder name."""
+
+    name = (record or {}).get("name")
+    return str(name) if name else evaluation_id
+
+
+def evaluation_summary(evaluation: Evaluation) -> dict[str, Any]:
+    """What the sidebar shows about an evaluation, from its ``evaluation.json``."""
+
+    record = evaluation.record or {}
+    config = record.get("config") or {}
+    git = record.get("git") or {}
+    return {
+        "id": evaluation.evaluation_id,
+        "label": evaluation.label,
+        "name": record.get("name"),
+        "status": record.get("status"),
+        "started_at": record.get("started_at"),
+        "duration_seconds": record.get("duration_seconds"),
+        "datasets": record.get("datasets", []),
+        "methods": config.get("methods", []),
+        "commit": git.get("commit"),
+        "dirty": git.get("dirty"),
+        "error": record.get("error"),
+        "has_record": evaluation.record is not None,
+    }
 
 
 def run_label(run_id: str) -> str:
@@ -96,31 +171,45 @@ def corpus_summary(record: dict[str, Any] | None) -> dict[str, Any]:
 
 
 class Results:
-    """The evaluation folder written by ``stratalign evaluate`` (``outputs/evaluation``).
+    """The evaluations ``stratalign evaluate`` wrote: a folder of them, or a single one.
 
-    Nothing is cached: the files are small, and a rerun shows up on the next request.
+    Nothing is cached: the files are small, and a new evaluation shows up on the next
+    request.
     """
 
     def __init__(self, evaluation_dir: Path) -> None:
         self.evaluation_dir = Path(evaluation_dir)
 
-    def runs(self) -> list[Run]:
-        """The top folder's run first (if it has one), then the subfolders' runs by name."""
+    @property
+    def single(self) -> bool:
+        """True when the folder is one evaluation rather than a folder of them."""
 
-        if not self.evaluation_dir.is_dir():
+        root = self.evaluation_dir
+        return (root / SCORES).is_file() or (root / EVALUATION_RECORD).is_file()
+
+    def evaluations(self) -> list[Evaluation]:
+        """Every evaluation, newest first (by start time, else folder name)."""
+
+        root = self.evaluation_dir
+        if not root.is_dir():
             return []
-        top = (
-            [Run(ROOT_RUN_ID, self.evaluation_dir)]
-            if (self.evaluation_dir / SCORES).is_file()
-            else []
-        )
-        # a subfolder named like the top run would be ambiguous, so it is skipped
-        subs = [
-            Run(sub.name, sub)
-            for sub in sorted(self.evaluation_dir.iterdir())
-            if sub.name != ROOT_RUN_ID and sub.is_dir() and (sub / SCORES).is_file()
+        if self.single:
+            return [Evaluation(root.name, root, _json(root / EVALUATION_RECORD))]
+        found = [
+            Evaluation(sub.name, sub, _json(sub / EVALUATION_RECORD), prefix=f"{sub.name}/")
+            for sub in root.iterdir()
+            if sub.is_dir() and ((sub / EVALUATION_RECORD).is_file() or (sub / SCORES).is_file())
         ]
-        return top + subs
+
+        def newest_first(e: Evaluation) -> tuple[str, str]:
+            return (str((e.record or {}).get("started_at") or ""), e.evaluation_id)
+
+        return sorted(found, key=newest_first, reverse=True)
+
+    def runs(self) -> list[Run]:
+        """Every run of every evaluation, in ``evaluations()`` order."""
+
+        return [run for evaluation in self.evaluations() for run in evaluation.runs()]
 
     def _find(self, run_id: str) -> Run:
         # Look the run up in the listing rather than joining the name into a path, so a
@@ -138,14 +227,36 @@ class Results:
             for run in self.runs()
         ]
 
+    def evaluation_listing(self) -> list[dict[str, Any]]:
+        """Every evaluation, newest first, with its runs (an unfinished one may have none)."""
+
+        return [
+            {
+                **evaluation_summary(evaluation),
+                "runs": [
+                    {
+                        "id": run.run_id,
+                        "local_id": run.local_id,
+                        "label": run.label,
+                        **corpus_summary(_record(run.path)),
+                    }
+                    for run in evaluation.runs()
+                ],
+            }
+            for evaluation in self.evaluations()
+        ]
+
     def run(self, run_id: str) -> dict[str, Any]:
-        """One run's scores, comparisons and ``run.json`` record (None if a file is missing)."""
+        """One run's scores, comparisons and ``run.json`` record (None if a file is missing),
+        with its evaluation's ``evaluation.json`` (None if it has none)."""
 
         run = self._find(run_id)
+        evaluation = next(e for e in self.evaluations() if e.evaluation_id == run.evaluation_id)
         comparisons = run.path / COMPARISONS
         record = _record(run.path)
         return {
             "id": run.run_id,
+            "local_id": run.local_id,
             "label": run.label,
             "path": str(run.path),
             "summary": corpus_summary(record),
@@ -153,6 +264,11 @@ class Results:
             "comparisons": read_csv(comparisons) if comparisons.is_file() else [],
             "record": record,
             "calibration": (run.path / CALIBRATION).is_file(),
+            "evaluation": {
+                "id": evaluation.evaluation_id,
+                "label": evaluation.label,
+                "record": evaluation.record,
+            },
         }
 
     def calibration(self, run_id: str) -> Path:
@@ -161,9 +277,12 @@ class Results:
         return self._find(run_id).path / CALIBRATION
 
 
-def _record(folder: Path) -> dict[str, Any] | None:
-    path = folder / RUN_RECORD
+def _json(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     record: dict[str, Any] = json.loads(path.read_text())
     return record
+
+
+def _record(folder: Path) -> dict[str, Any] | None:
+    return _json(folder / RUN_RECORD)

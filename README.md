@@ -60,9 +60,11 @@ uv run stratalign --help                             # every command and option
 2. **`evaluate`** reads the prepared corpus. Every situation's k nearest situations
    from *other* matches forecast what happens next, with each retrieval method, and
    the forecasts are scored against what happened (Brier score and log-loss, against
-   the base rate and ball-only retrieval). Results go to `outputs/evaluation/`. With
-   SoccerTrack included, the run is repeated without it, into
-   `outputs/evaluation/without_soccertrack/` (D8).
+   the base rate and ball-only retrieval). Each evaluation goes into a new timestamped
+   folder, `outputs/evaluations/2026-11-28_10-15-02/` (`--name` adds a label), so
+   earlier results are kept. With SoccerTrack included, the run is repeated without it,
+   into that folder's `without_soccertrack/` (D8). An `evaluation.json` in the folder
+   records the status, times, command, git commit, package versions and settings.
 
 `--datasets`, `--methods`, `--targets`, `--k` and the other options choose what to
 run. `--config run.toml` reads them from a file. See `uv run stratalign evaluate --help`
@@ -80,11 +82,12 @@ Interactive tools for working with the data live in `tools/`, one package each.
   ```
 
 - [`tools/evaluation_browser`](tools/evaluation_browser/README.md): a local web page for
-  reading the results of `stratalign evaluate`: scores by k, the planned comparisons with
-  their intervals, calibration and the run's settings, with the D8 rerun alongside.
+  reading the results of `stratalign evaluate`: every evaluation in `outputs/evaluations/`,
+  newest first, with scores by k, the planned comparisons with their intervals,
+  calibration and each run's settings; any two runs can be overlaid.
 
   ```bash
-  uv run python -m evaluation_browser --open   # serves outputs/evaluation/ at http://127.0.0.1:8766/
+  uv run python -m evaluation_browser --open   # serves outputs/evaluations/ at http://127.0.0.1:8766/
   ```
 
 ## Development

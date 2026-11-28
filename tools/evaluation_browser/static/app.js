@@ -1,8 +1,9 @@
 // Evaluation browser: read the results of `stratalign evaluate`, one run at a time.
 //
-// The server (server.py) lists the runs (the top folder, and D8's reruns in its
-// subfolders) and sends each run's scores.csv, comparisons.csv and run.json as JSON, with
-// numbers already parsed. Scores are mean Brier score and log-loss, so lower is better; a
+// The server (server.py) lists the evaluations (one timestamped folder per
+// `stratalign evaluate`, newest first, each with its evaluation.json) and their runs (the
+// run on every chosen dataset, and D8's rerun without SoccerTrack). It sends each run's
+// scores.csv, comparisons.csv and run.json as JSON, with numbers already parsed. Scores are mean Brier score and log-loss, so lower is better; a
 // comparison is the mean difference (method minus baseline) with a 95% bootstrap interval.
 "use strict";
 
@@ -34,7 +35,8 @@ const SERIES_SLOTS = 8; // --s1 .. --s8 in style.css
 const $ = (id) => document.getElementById(id);
 
 const state = {
-  runs: [], // the listing from /api/runs
+  evaluations: [], // the listing from /api/evaluations, newest first
+  runs: [], // every evaluation's runs, flattened, each with .evaluation (its evaluation)
   cache: new Map(), // run id -> run data (or a Promise while loading)
   run: null, // the open run's data, with derived fields (see prepare)
   target: null,
@@ -68,6 +70,21 @@ function duration(seconds) {
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds % 60);
   return m < 60 ? `${m} min ${s} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+function when(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+const STATUS_NAMES = { running: "Running", complete: "Complete", failed: "Failed", interrupted: "Interrupted" };
+
+// A run's name with its evaluation's, when there is more than one evaluation to tell apart.
+function fullLabel(run) {
+  const evaluation = run.evaluation && (run.evaluation.label || run.evaluation.id);
+  return state.evaluations.length > 1 && evaluation ? `${evaluation} · ${run.label}` : run.label;
 }
 
 function el(tag, className, text) {
@@ -169,16 +186,40 @@ function runSummary(r) {
   return parts.join(" · ");
 }
 
+function evaluationSummary(e) {
+  const parts = [];
+  if (e.started_at) parts.push(when(e.started_at));
+  if (e.datasets && e.datasets.length) parts.push(`${e.datasets.length} datasets`);
+  if (e.methods && e.methods.length) parts.push(`${e.methods.length} methods`);
+  return parts.join(" · ");
+}
+
 function renderRunList() {
   const nav = $("run-list");
   nav.replaceChildren();
-  for (const r of state.runs) {
-    const button = el("button", "run");
-    button.classList.toggle("active", state.run && state.run.id === r.id);
-    button.append(el("b", "", r.label), el("small", "", runSummary(r) || r.id));
-    if (r.datasets && r.datasets.length) button.title = r.datasets.map(datasetName).join(", ");
-    button.addEventListener("click", () => openRun(r.id));
-    nav.append(button);
+  for (const e of state.evaluations) {
+    const group = el("div", "evaluation");
+    group.classList.toggle("active", Boolean(state.run && state.run.evaluation && state.run.evaluation.id === e.id));
+    const head = el("div", "evaluation-head");
+    const title = el("div", "evaluation-title");
+    title.append(el("b", "", e.label));
+    if (e.status && e.status !== "complete") title.append(el("span", `status-pill ${e.status}`, STATUS_NAMES[e.status] || e.status));
+    if (e.dirty) title.append(el("span", "status-pill dirty", "Uncommitted"));
+    head.append(title, el("small", "", evaluationSummary(e) || e.id));
+    head.title = [e.id, e.commit ? `commit ${e.commit.slice(0, 10)}${e.dirty ? " + uncommitted changes" : ""}` : "", e.error || ""]
+      .filter(Boolean)
+      .join("\n");
+    group.append(head);
+    if (!e.runs.length) group.append(el("p", "evaluation-empty", e.status === "running" ? "No run finished yet." : "No results."));
+    for (const r of e.runs) {
+      const button = el("button", "run");
+      button.classList.toggle("active", Boolean(state.run && state.run.id === r.id));
+      button.append(el("b", "", r.label), el("small", "", runSummary(r) || r.local_id || r.id));
+      if (r.datasets && r.datasets.length) button.title = r.datasets.map(datasetName).join(", ");
+      button.addEventListener("click", () => openRun(r.id));
+      group.append(button);
+    }
+    nav.append(group);
   }
 }
 
@@ -197,13 +238,13 @@ function segmented(container, items, selected, onPick) {
 
 function renderHeader() {
   const run = state.run;
-  $("run-title").textContent = run.label;
+  $("run-title").textContent = fullLabel(run);
   const chip = $("run-chip");
   const datasets = run.summary.datasets || [];
   chip.textContent = datasets.length ? `${datasets.length} datasets` : "";
   chip.title = datasets.map(datasetName).join(", ");
   chip.hidden = !datasets.length;
-  document.title = `${run.label} · Evaluation Browser`;
+  document.title = `${fullLabel(run)} · Evaluation Browser`;
   segmented(
     $("targets"),
     run.targets.map((t) => ({ id: t, label: targetName(t) })),
@@ -486,8 +527,13 @@ function interval(c) {
 function renderOverlayPicker() {
   const select = $("overlay");
   select.replaceChildren(new Option("None", ""));
-  for (const r of state.runs) {
-    if (r.id !== state.run.id) select.append(new Option(r.label, r.id));
+  for (const e of state.evaluations) {
+    const runs = e.runs.filter((r) => r.id !== state.run.id);
+    if (!runs.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = e.label;
+    for (const r of runs) group.append(new Option(r.label, r.id));
+    select.append(group);
   }
   select.value = state.overlay;
   $("overlay-field").hidden = state.runs.length < 2;
@@ -521,10 +567,10 @@ async function renderComparisons() {
     key.innerHTML = "";
     const solid = el("span");
     solid.innerHTML = '<svg viewBox="0 0 26 10"><line x1="1" x2="25" y1="5" y2="5"/><circle cx="13" cy="5" r="4"/></svg>';
-    solid.append(run.label);
+    solid.append(fullLabel(run));
     const hollow = el("span");
     hollow.innerHTML = '<svg viewBox="0 0 26 10"><line class="other" x1="1" x2="25" y1="5" y2="5"/><circle class="other" cx="13" cy="5" r="3.5"/></svg>';
-    hollow.append(other.label);
+    hollow.append(fullLabel(other));
     key.append(solid, hollow);
   }
 
@@ -576,11 +622,11 @@ async function renderComparisons() {
       const v = verdict(c);
       const pill = el("span", `verdict ${v.cls}`);
       pill.append(icon(v.path), v.text);
-      row.title = `${run.label}: ${signed(c.mean_diff)} ${interval(c)}`;
+      row.title = `${fullLabel(run)}: ${signed(c.mean_diff)} ${interval(c)}`;
       if (o) {
         const ov = verdict(o);
-        row.title += `\n${other.label}: ${signed(o.mean_diff)} ${interval(o)} (${ov.text.toLowerCase()})`;
-        if (ov.cls !== v.cls) pill.title = `${ov.text} in ${other.label}`;
+        row.title += `\n${fullLabel(other)}: ${signed(o.mean_diff)} ${interval(o)} (${ov.text.toLowerCase()})`;
+        if (ov.cls !== v.cls) pill.title = `${ov.text} in ${fullLabel(other)}`;
       }
       row.append(name, plot, numbers, pill);
       section.append(row);
@@ -636,10 +682,39 @@ function barList(items, max) {
   return list;
 }
 
+function renderEvaluation(body) {
+  const evaluation = state.run.evaluation;
+  const record = evaluation && evaluation.record;
+  if (!record) return;
+  const s = section("Evaluation");
+  const list = el("dl", "kv");
+  const add = (name, value, cls = "text") => {
+    if (value === null || value === undefined || value === "") return;
+    list.append(el("dt", "", name), el("dd", cls, String(value)));
+  };
+  add("Name", record.name);
+  add("Folder", evaluation.id);
+  add("Status", STATUS_NAMES[record.status] || record.status);
+  add("Started", when(record.started_at));
+  add("Finished", when(record.finished_at));
+  if (record.duration_seconds !== null && record.duration_seconds !== undefined) add("Took", duration(record.duration_seconds));
+  if (record.git) {
+    add("Commit", `${(record.git.commit || "").slice(0, 10)}${record.git.branch ? ` (${record.git.branch})` : ""}`);
+    if (record.git.dirty) add("Working tree", "uncommitted changes");
+  }
+  const versions = Object.entries(record.versions || {}).filter(([, v]) => v);
+  if (versions.length) add("Versions", versions.map(([k, v]) => `${k} ${v}`).join(", "));
+  add("Error", record.error);
+  s.append(list);
+  if (record.command) s.append(el("div", "path", record.command));
+  body.append(s);
+}
+
 function renderDetails() {
   const run = state.run;
   const body = $("details-body");
   body.replaceChildren();
+  renderEvaluation(body);
   const record = run.record;
   if (!record) {
     body.append(el("p", "path", "This run has no run.json."));
@@ -831,7 +906,8 @@ function onKey(event) {
     const next = step(ids, run.id, key === "j" ? 1 : -1);
     if (next !== run.id) openRun(next);
   } else if (key === "o") {
-    const other = state.runs.find((r) => r.id !== run.id);
+    const sameEvaluation = state.runs.find((r) => r.id !== run.id && r.evaluation === run.evaluation.id);
+    const other = sameEvaluation || state.runs.find((r) => r.id !== run.id);
     update({ overlay: state.overlay || !other ? "" : other.id });
   } else if (key === "r") togglePanel("left");
   else if (key === "d") togglePanel("right");
@@ -862,12 +938,13 @@ async function start() {
   });
 
   try {
-    state.runs = await getJSON("/api/runs");
+    state.evaluations = await getJSON("/api/evaluations");
   } catch (err) {
     $("run-title").textContent = "No results";
-    setStatus(`Could not list the runs: ${err.message}`);
+    setStatus(`Could not list the evaluations: ${err.message}`);
     return;
   }
+  state.runs = state.evaluations.flatMap((e) => e.runs.map((r) => ({ ...r, evaluation: e.id })));
   if (!state.runs.length) {
     $("run-title").textContent = "No results";
     setStatus("No evaluation runs found. Run `uv run stratalign evaluate` first.");
