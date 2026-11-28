@@ -29,6 +29,7 @@ packages = [
     "src/evaluation",
     "src/cli",
     "tools/corpus_browser",
+    "tools/evaluation_browser",
 ]
 
 [tool.ruff]

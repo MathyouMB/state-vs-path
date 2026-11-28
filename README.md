@@ -79,6 +79,14 @@ Interactive tools for working with the data live in `tools/`, one package each.
   uv run python -m corpus_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8765/
   ```
 
+- [`tools/evaluation_browser`](tools/evaluation_browser/README.md): a local web page for
+  reading the results of `stratalign evaluate`: scores by k, the planned comparisons with
+  their intervals, calibration and the run's settings, with the D8 rerun alongside.
+
+  ```bash
+  uv run python -m evaluation_browser --open   # serves outputs/evaluation/ at http://127.0.0.1:8766/
+  ```
+
 ## Development
 
 ```bash
