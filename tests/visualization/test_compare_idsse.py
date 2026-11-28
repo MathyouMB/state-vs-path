@@ -23,11 +23,13 @@ def load_script() -> ModuleType:
 def test_idsse_demo_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     script = load_script()
     out = tmp_path / "idsse.png"
-    assert script.main(["--output", str(out)]) == 0
-    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    printed = capsys.readouterr().out
 
+    exit_code = script.main(["--output", str(out)])
+    printed = capsys.readouterr().out
     summary = script.run(output=tmp_path / "again.png")
+
+    assert exit_code == 0
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert summary.query.startswith(script.QUERY_MATCH)
     assert summary.corpus_size > 20
     for method, neighbours in summary.results.items():
@@ -41,5 +43,6 @@ def test_idsse_demo_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str
 @pytest.mark.skipif(not IDSSE_DIR.is_dir(), reason="IDSSE raw data not downloaded")
 def test_idsse_demo_rejects_same_match_for_query_and_corpus(tmp_path: Path) -> None:
     script = load_script()
+
     with pytest.raises(SystemExit, match="different matches"):
         script.run(output=tmp_path / "x.png", corpus_match=script.QUERY_MATCH)
