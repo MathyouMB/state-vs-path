@@ -81,7 +81,7 @@ from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-from .banded_dtw import band_cells, banded_dtw, in_chunks
+from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 
 MIN_PLAYERS_PER_TEAM = 7
 
@@ -309,18 +309,11 @@ class MultiAgentDistance:
             if len(fc) != len(fq):
                 raise ValueError(f"situations must have equal length, got {len(fq)} and {len(fc)}")
             stacked.append(fc)
-        fs = np.stack(stacked)  # (B, n, F)
-        rows, cols = band_cells(len(fq), self.window)
-        q_band, c_band = fq[rows][:, None, :], fs[:, cols, :].transpose(1, 0, 2)  # (cells, B, F)
+        fs = np.stack(stacked, axis=-1)  # (n, F, B)
         groups = [g for _, g in FEATURES.values()]
-        total = np.zeros((len(rows), len(fs)))
-        weight_sum = 0.0
-        for name in dict.fromkeys(groups):  # same order and arithmetic as _frame_costs
-            w = getattr(self.weights, name)
-            if w == 0:
-                continue
-            idx = [i for i, g in enumerate(groups) if g == name]
-            diff = q_band[..., idx] - c_band[..., idx]
-            total += w * np.sqrt((diff**2).mean(axis=-1))
-            weight_sum += w
-        return banded_dtw(total / weight_sum, len(fq), self.window)
+        terms = [  # same groups, order and arithmetic as _frame_costs
+            CostTerm(tuple(i for i, g in enumerate(groups) if g == name), w)
+            for name in dict.fromkeys(groups)
+            if (w := getattr(self.weights, name)) != 0
+        ]
+        return grouped_cost_dtw(fq, fs, terms, self.window)

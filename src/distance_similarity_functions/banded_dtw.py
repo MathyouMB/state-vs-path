@@ -1,30 +1,77 @@
 """DTW of one query against many candidates at once, inside a Sakoe-Chiba band.
 
-The per-pair DTWs in ``ball_dtw`` and ``multi_agent`` fill an (n+1, n+1) table one cell
-at a time in Python. Ranking an evaluation corpus calls that millions of times, so the
-distances also offer ``distances_to(query, candidates)``, built on the two helpers here:
+The per-pair DTWs in ``ball_dtw``, ``multi_agent`` and ``interaction`` fill an (n+1, n+1)
+table one cell at a time in Python. Ranking an evaluation corpus calls that millions of
+times, so the distances also offer ``distances_to(query, candidates)``, built on the
+helpers here, which are compiled with Numba:
 
 - ``band_cells(n, window)``: the (i, j) frame pairs DTW can visit, in the order the
-  per-pair loop visits them. Frame costs only need computing for these cells
-  (about 2,600 of the 15,625 for n = 125, window = 10).
-- ``banded_dtw(cost, n, window)``: the same recursion as the per-pair loop, run once
-  per cell for every candidate together (numpy, float64).
+  per-pair loop visits them (about 2,600 of the 15,625 for n = 125, window = 10).
+- ``banded_dtw(cost, n, window)``: the DTW recursion over precomputed band costs.
+- ``grouped_cost_dtw(query, candidates, terms, window, ...)``: computes each band cell's
+  frame cost from per-frame features (``CostTerm``) and runs the recursion in the same
+  pass, so no (cells x candidates) cost array is built. The three distances use this.
+  Candidates sit in the innermost array axis, (n, F, B), so each step works on all of a
+  batch's candidates at once (SIMD), keeping only two rows of the DTW table.
 
-The arithmetic per value is unchanged (same additions, same minimum), so the result
-equals the per-pair DTW exactly, not just approximately; the tests check equality.
+Exactness: the arithmetic per value is the same as the per-pair code (same operations
+in the same order, float64, Numba's ``fastmath`` off), so results equal the per-pair
+distances exactly, not just approximately; the tests check equality. In particular:
+
+- A group's squared differences are summed left to right and then divided by the group
+  size, which is what numpy's ``mean`` over 2-4 values does; ``norm`` is the same sum
+  without the division.
+- The minimum of the three predecessors is taken with comparisons, not ``np.minimum``.
+  The two agree except on NaN, so a candidate with any NaN frame cost scores NaN, as
+  ``np.minimum`` makes it (a NaN anywhere in the band reaches the final cell).
+
+The compiled kernels are cached on disk (``cache=True``), so only the first run on a
+machine pays the compile time (a few seconds).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from functools import cache
+from typing import Literal
 
+import numba
 import numpy as np
 from numpy.typing import NDArray
 
 # Candidates scored per batch. Each candidate's score is independent, so chunking changes
-# no value; it caps memory per call (band cells x chunk x features) at about 100 MB.
+# no value; it caps the memory of the stacked candidate features per call.
 CANDIDATE_CHUNK = 256
+
+TermKind = Literal["rms", "norm", "rms_if_defined"]
+_KIND_CODES: dict[TermKind, int] = {"rms": 0, "norm": 1, "rms_if_defined": 2}
+
+
+@dataclass(frozen=True)
+class CostTerm:
+    """One weighted term of a frame cost, over some feature columns.
+
+    For frames i of the query and j of a candidate, with d the differences on ``columns``:
+
+    - ``"rms"``: ``sqrt(mean(d**2))``.
+    - ``"norm"``: ``sqrt(sum(d**2))``, the Euclidean distance.
+    - ``"rms_if_defined"``: as ``"rms"``, but where it is NaN (a feature is undefined in
+      either frame) the term adds neither cost nor weight for that frame pair.
+
+    The frame cost is ``sum(weight * term) / sum(weight)`` over the terms (plus the
+    optional flag-mismatch term of ``grouped_cost_dtw``), accumulated in the order given.
+    """
+
+    columns: tuple[int, ...]
+    weight: float
+    kind: TermKind = "rms"
+
+    def __post_init__(self) -> None:
+        if not self.columns:
+            raise ValueError("a cost term needs at least one column")
+        if self.kind not in _KIND_CODES:
+            raise ValueError(f"unknown cost term kind {self.kind!r}")
 
 
 @cache
@@ -49,18 +96,208 @@ def banded_dtw(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.flo
     ``multi_agent._dtw`` / ``ball_dtw.dtw_distance`` would for each candidate.
     """
 
-    rows, cols = band_cells(n, window)
+    rows, _ = band_cells(n, window)
     if cost.ndim != 2 or cost.shape[0] != len(rows):
         raise ValueError(f"expected cost shape ({len(rows)}, B), got {cost.shape}")
-    batch = cost.shape[1]
-    acc = np.full((n + 1, n + 1, batch), np.inf)
+    # One contiguous row of band costs per candidate, so the kernel reads them in order.
+    per_candidate = np.ascontiguousarray(cost.T, dtype=np.float64)
+    return _banded_dtw_kernel(per_candidate, n, window)
+
+
+def grouped_cost_dtw(
+    query: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    terms: Sequence[CostTerm],
+    window: int,
+    query_flags: NDArray[np.bool_] | None = None,
+    candidate_flags: NDArray[np.bool_] | None = None,
+    flag_weight: float = 0.0,
+) -> NDArray[np.float64]:
+    """Normalised banded DTW of ``query`` (n, F) against each of B candidates.
+
+    ``candidates`` has shape (n, F, B): candidate b's features are ``candidates[:, :, b]``
+    (``np.stack(features, axis=-1)`` builds it). Frame costs come from ``terms`` (see
+    ``CostTerm``). If flags are given (``query_flags`` (n,), ``candidate_flags`` (n, B)), a
+    last term adds ``flag_weight`` to the cost where the two frames' flags differ, and
+    ``flag_weight`` to the weight everywhere. Returns (B,) scores ``C / n``.
+    """
+
+    if query.ndim != 2 or candidates.ndim != 3 or candidates.shape[:2] != query.shape:
+        raise ValueError(
+            f"expected query (n, F) and candidates (n, F, B), got {query.shape} and "
+            f"{candidates.shape}"
+        )
+    if not terms:
+        raise ValueError("need at least one cost term")
+    n, features = query.shape
+    batch = candidates.shape[2]
+    band_cells(n, window)  # validates n and window
+    columns = [c for term in terms for c in term.columns]
+    if min(columns) < 0 or max(columns) >= features:
+        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
+    starts = np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64)
+
+    has_flags = query_flags is not None
+    if has_flags != (candidate_flags is not None):
+        raise ValueError("give both query_flags and candidate_flags, or neither")
+    if query_flags is None or candidate_flags is None:
+        qf = np.zeros(n, dtype=np.bool_)
+        cf = np.zeros((n, batch), dtype=np.bool_)
+    else:
+        qf, cf = np.asarray(query_flags, dtype=np.bool_), np.asarray(candidate_flags, np.bool_)
+        if qf.shape != (n,) or cf.shape != (n, batch):
+            raise ValueError(f"expected flags ({n},) and ({n}, {batch})")
+
+    return _grouped_cost_dtw_kernel(
+        np.ascontiguousarray(query, dtype=np.float64),
+        np.ascontiguousarray(candidates, dtype=np.float64),
+        np.array(columns, dtype=np.int64),
+        starts,
+        np.array([float(term.weight) for term in terms], dtype=np.float64),
+        np.array([_KIND_CODES[term.kind] for term in terms], dtype=np.int64),
+        np.ascontiguousarray(qf),
+        np.ascontiguousarray(cf),
+        float(flag_weight),
+        has_flags,
+        window,
+    )
+
+
+@numba.njit(cache=True)
+def _banded_dtw_kernel(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.float64]:
+    """The DTW recursion for each candidate in turn; ``cost`` is (B, cells)."""
+
+    batch = cost.shape[0]
+    result = np.empty(batch)
+    acc = np.full((n + 1, n + 1), np.inf)  # cells outside the band stay inf
     acc[0, 0] = 0.0
-    for c, (i0, j0) in enumerate(zip(rows.tolist(), cols.tolist(), strict=True)):
-        i, j = i0 + 1, j0 + 1
-        best = np.minimum(np.minimum(acc[i - 1, j], acc[i, j - 1]), acc[i - 1, j - 1])
-        acc[i, j] = cost[c] + best
-    result: NDArray[np.float64] = acc[n, n] / n
+    for b in range(batch):
+        has_nan = False
+        c = 0
+        for i in range(1, n + 1):
+            for j in range(max(1, i - window), min(n, i + window) + 1):
+                value = cost[b, c]
+                c += 1
+                if np.isnan(value):
+                    has_nan = True
+                acc[i, j] = value + _min3(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
+        result[b] = np.nan if has_nan else acc[n, n] / n
     return result
+
+
+@numba.njit(cache=True)
+def _grouped_cost_dtw_kernel(
+    query: NDArray[np.float64],
+    candidates: NDArray[np.float64],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    query_flags: NDArray[np.bool_],
+    candidate_flags: NDArray[np.bool_],
+    flag_weight: float,
+    has_flags: bool,
+    window: int,
+) -> NDArray[np.float64]:
+    """Frame costs (see ``CostTerm``) and the DTW recursion, for all candidates together.
+
+    ``candidates`` is (n, F, B) and ``candidate_flags`` (n, B). ``prev`` and ``cur`` hold
+    rows i - 1 and i of the DTW table, one column per candidate. Every inner loop runs over
+    candidates, with the same operations per candidate as the per-pair code.
+    """
+
+    n, batch = candidates.shape[0], candidates.shape[2]
+    prev = np.full((n + 1, batch), np.inf)
+    cur = np.full((n + 1, batch), np.inf)
+    prev[0, :] = 0.0
+    total = np.empty(batch)
+    weight = np.empty(batch)
+    squares = np.empty(batch)
+    has_nan = np.zeros(batch, dtype=np.bool_)
+    for i in range(1, n + 1):
+        cur[:, :] = np.inf
+        for j in range(max(1, i - window), min(n, i + window) + 1):
+            _frame_costs(
+                query[i - 1],
+                candidates[j - 1],
+                columns,
+                starts,
+                weights,
+                kinds,
+                total,
+                weight,
+                squares,
+            )
+            if has_flags:
+                q_flag = query_flags[i - 1]
+                flags = candidate_flags[j - 1]
+                for b in range(batch):
+                    total[b] += flag_weight * (1.0 if q_flag != flags[b] else 0.0)
+                    weight[b] += flag_weight
+            for b in range(batch):
+                value = total[b] / weight[b]
+                if value != value:
+                    has_nan[b] = True
+                cur[j, b] = value + _min3(prev[j, b], cur[j - 1, b], prev[j - 1, b])
+        prev, cur = cur, prev
+    result: NDArray[np.float64] = prev[n] / n
+    for b in range(batch):
+        if has_nan[b]:
+            result[b] = np.nan
+    return result
+
+
+@numba.njit(cache=True)
+def _frame_costs(
+    query_frame: NDArray[np.float64],
+    candidate_frames: NDArray[np.float64],
+    columns: NDArray[np.int64],
+    starts: NDArray[np.int64],
+    weights: NDArray[np.float64],
+    kinds: NDArray[np.int64],
+    total: NDArray[np.float64],
+    weight: NDArray[np.float64],
+    squares: NDArray[np.float64],
+) -> None:
+    """Weighted cost terms of one frame pair, for every candidate, into ``total``/``weight``.
+
+    ``query_frame`` is (F,), ``candidate_frames`` (F, B); ``squares`` is scratch space.
+    """
+
+    total[:] = 0.0
+    weight[:] = 0.0
+    for g in range(weights.shape[0]):
+        squares[:] = 0.0
+        for t in range(starts[g], starts[g + 1]):
+            q = query_frame[columns[t]]
+            row = candidate_frames[columns[t]]
+            for b in range(row.shape[0]):
+                d = q - row[b]
+                squares[b] += d * d
+        w = weights[g]
+        size = starts[g + 1] - starts[g]
+        if kinds[g] == 1:  # norm
+            for b in range(squares.shape[0]):
+                total[b] += w * np.sqrt(squares[b])
+                weight[b] += w
+        elif kinds[g] == 0:  # rms
+            for b in range(squares.shape[0]):
+                total[b] += w * np.sqrt(squares[b] / size)
+                weight[b] += w
+        else:  # rms_if_defined: adding 0.0 leaves total and weight unchanged
+            for b in range(squares.shape[0]):
+                term = np.sqrt(squares[b] / size)
+                defined = term == term
+                total[b] += w * term if defined else 0.0
+                weight[b] += w if defined else 0.0
+
+
+@numba.njit(cache=True)
+def _min3(a: float, b: float, c: float) -> float:
+    """min(a, b, c) for non-NaN values (NaN costs are handled by the callers)."""
+
+    m = min(a, b)
+    return min(m, c)
 
 
 def in_chunks[T](
