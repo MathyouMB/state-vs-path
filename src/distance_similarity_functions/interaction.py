@@ -15,21 +15,20 @@ from dataclasses import dataclass, field, fields
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import DEFAULT_WINDOW_FRAMES
-from distance_similarity_functions.multi_agent import (
-    AWAY,
+from soccer_situation_domain.match import AWAY, HOME
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+
+from .ball_dtw import DEFAULT_WINDOW_FRAMES
+from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .multi_agent import (
     FEATURES,
-    HOME,
     FeatureWeights,
     dtw_from_cost_matrix,
     normalize_features,
     observed_players,
     team_shape_features,
 )
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
-
-from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 from .weighted_mean_bounds import (
     VariableWeightEnvelope,
     variable_weight_envelope,
