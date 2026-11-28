@@ -23,8 +23,10 @@ from .ball_dtw import DEFAULT_WINDOW_FRAMES
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
 from .multi_agent import (
     FEATURES,
+    SHAPE_GROUPS,
     FeatureWeights,
     dtw_from_cost_matrix,
+    group_columns,
     normalize_features,
     observed_players,
     team_shape_features,
@@ -156,15 +158,7 @@ def interaction_features(
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
 
 
-def _group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
-    groups: dict[str, list[int]] = {}
-    for i, group in enumerate(groups_in_order):
-        groups.setdefault(group, []).append(i)
-    return groups
-
-
-SHAPE_GROUPS = _group_columns([group for _, group in FEATURES.values()])
-INTERACTION_GROUPS = _group_columns(list(INTERACTION_FEATURES.values()))
+INTERACTION_GROUPS = group_columns(list(INTERACTION_FEATURES.values()))
 
 
 def _rms(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:

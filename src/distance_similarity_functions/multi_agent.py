@@ -49,6 +49,18 @@ FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array([scale for scale, _ in FEATURES.values()])
 
 
+def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
+    """Each group's column indices, groups in order of first appearance."""
+
+    groups: dict[str, list[int]] = {}
+    for i, group in enumerate(groups_in_order):
+        groups.setdefault(group, []).append(i)
+    return groups
+
+
+SHAPE_GROUPS = group_columns([group for _, group in FEATURES.values()])
+
+
 class MissingPlayerObservationError(ValueError):
     """Player tracking is below the minimum completeness documented above."""
 
@@ -153,14 +165,12 @@ def _frame_costs(
 ) -> NDArray[np.float64]:
     """(n, n) weighted mean over groups of per-group RMS differences."""
 
-    groups = [g for _, g in FEATURES.values()]
     total = np.zeros((len(a), len(b)))
     weight_sum = 0.0
-    for name in dict.fromkeys(groups):
+    for name, cols in SHAPE_GROUPS.items():
         w = getattr(weights, name)
         if w == 0:
             continue
-        cols = [i for i, g in enumerate(groups) if g == name]
         diff = a[:, None, cols] - b[None, :, cols]
         total += w * np.sqrt((diff**2).mean(axis=-1))
         weight_sum += w
@@ -265,10 +275,9 @@ class MultiAgentDistance:
     def _cost_terms(self) -> list[CostTerm]:
         """The frame cost's groups, in the order and with the arithmetic of _frame_costs."""
 
-        groups = [g for _, g in FEATURES.values()]
         return [
-            CostTerm(tuple(i for i, g in enumerate(groups) if g == name), w)
-            for name in dict.fromkeys(groups)
+            CostTerm(tuple(cols), w)
+            for name, cols in SHAPE_GROUPS.items()
             if (w := getattr(self.weights, name)) != 0
         ]
 
