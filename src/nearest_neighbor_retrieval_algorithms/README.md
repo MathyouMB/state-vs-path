@@ -24,3 +24,8 @@ Ways to find the `k` situations in a corpus closest to a query, using any
 
 If the distance has `distances_to` (`distance_similarity_functions.base.BatchDistanceFunction`),
 `BruteForceRetriever` scores all candidates in one batched call; the results are the same.
+
+`augmentation.py`: synthetic variants of real situations (mirror, time warp, player
+permutation, jitter) and `augmented_corpus`, which yields the real situations then
+seeded random variants up to a given size. **For speed benchmarks only, never for
+quality claims (D15).** Variants keep their source's match and get ids containing `+aug`.

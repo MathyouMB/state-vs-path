@@ -312,6 +312,27 @@ decisions at the end of the log, and move an open question into the log once it 
   - **P4-a first when they compete.** If a P4-b change would delay or risk a P4-a deliverable,
     it waits.
 
+### D15. Augmented and synthetic situations are for speed benchmarks only
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew asked for the P4-b index, augmentation and benchmark; the rule
+  itself is the research program's (P4-b: "synthetics for performance benchmarking only,
+  never for quality claims").
+- **Decision:** situations made by `nearest_neighbor_retrieval_algorithms.augmentation`
+  (mirror, time warp, player permutation, jitter), and any later synthetic data such as
+  Google Research Football, are used only to measure speed and pruning at 10^5-10^6
+  segments. They never enter an evaluation corpus, and no quality result (Brier score,
+  log-loss, comparisons) is computed on them.
+- **How it is kept apart:** augmented ids contain `+aug` (`is_augmented`), and only the
+  benchmark builds augmented corpora; `stratalign evaluate` reads the prepared corpus only.
+- **Known limitation, to report with any benchmark:** a variant is close to its source.
+  On the real corpus the median `multi_agent` distance from a situation to one of its
+  variants is about a third of the distance to its nearest real neighbour from another
+  match (0.013 against 0.036; for `ball`, 3.2 against 3.3). An augmented corpus is
+  therefore denser than real data of the same size, which probably makes pruning
+  easier. Variants keep their source's match, so excluding a query's match excludes
+  them too.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
