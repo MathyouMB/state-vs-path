@@ -1,8 +1,8 @@
 """A learned-embedding retrieval baseline in the style of play2vec (Wang et al., KDD 2019).
 
 Each situation becomes a fixed-length play vector in three stages: segments to tokens
-(``play2vec_tokens``), token embeddings (``play2vec_skipgram``) and a denoising GRU
-encoder-decoder (``play2vec_sequence``). The distance is the Euclidean distance between play
+(``tokens``), token embeddings (``skipgram``) and a denoising GRU
+encoder-decoder (``sequence``). The distance is the Euclidean distance between play
 vectors. It is fitted on data, so evaluation refits it per held-out match.
 
 Stages, differences from the paper and leakage: ``docs/methods/play2vec.md``.
@@ -18,9 +18,9 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.situation import Situation
 
-from .play2vec_sequence import SequenceAutoencoder, train_autoencoder
-from .play2vec_skipgram import train_skipgram
-from .play2vec_tokens import Key, SegmentTokenizer, segment_features
+from .sequence import SequenceAutoencoder, train_autoencoder
+from .skipgram import train_skipgram
+from .tokens import Key, SegmentTokenizer, segment_features
 
 
 @dataclass(frozen=True)

@@ -1,18 +1,18 @@
 # play2vec baseline
 
-Code: `src/distance_similarity_functions/play2vec.py` (`Play2VecDistance`).
+Code: `src/distance_similarity_functions/play2vec/` (`Play2VecDistance` in `model.py`).
 
 play2vec retrieves sports plays by learning a fixed-length vector for each play and
 comparing plays by the Euclidean distance between their vectors. This module follows
 its three stages, re-implemented in numpy for our 5 s situations:
 
-1. **Segments to tokens** (`play2vec_tokens`): cut the situation into short segments
+1. **Segments to tokens** (`play2vec/tokens`): cut the situation into short segments
    (`segment_frames`, default 5 frames = 0.2 s) and map each to one of
    `vocabulary_size` tokens by k-means over permutation-invariant segment features
    (ball position and movement, each team's pitch-cell occupancy and centroid movement).
-2. **Token embeddings** (`play2vec_skipgram`): skip-gram with negative sampling over
+2. **Token embeddings** (`play2vec/skipgram`): skip-gram with negative sampling over
    the token sequences, so tokens that occur in similar contexts get similar vectors.
-3. **Play vector** (`play2vec_sequence`): a denoising GRU encoder-decoder over the
+3. **Play vector** (`play2vec/sequence`): a denoising GRU encoder-decoder over the
    embedded sequence; the encoder's final state is the play vector.
 
 The distance between two situations is the Euclidean distance between their play

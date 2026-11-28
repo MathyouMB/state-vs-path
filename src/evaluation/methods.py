@@ -22,7 +22,7 @@ from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
-from distance_similarity_functions.play2vec import (
+from distance_similarity_functions.play2vec.model import (
     Play2VecConfig,
     Play2VecFitter,
     precompute_features,
