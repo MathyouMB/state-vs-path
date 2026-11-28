@@ -488,6 +488,18 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not decided yet:** the `situation_corpus` layer (the other half of the proposal's
   section 4).
 
+### D26. `src/README.md` diagrams the packages and entry points, and is kept current
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `src/README.md` shows, in Mermaid, how the packages depend on each other
+  and what each entry point calls: `stratalign prepare`, loading the prepared corpus
+  (`load_corpus`), the CLI subcommands (`evaluate`, `search`/`figure`, `benchmark`) and
+  the live browser. `AGENTS.md` requires the diagrams to be updated in the same PR as any
+  change to packages, modules, cross-package imports or entry-point calls.
+- **Why:** after the module rebalance (D23 to D25), a reader needs one page that shows how
+  the pieces fit together.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
