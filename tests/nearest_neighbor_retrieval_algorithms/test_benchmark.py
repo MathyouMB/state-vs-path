@@ -48,16 +48,18 @@ def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
     situations, teams = real_situations()
     config = BenchmarkConfig(method=method, sizes=(30, 200), queries=6, k=5, verify=3)
     messages: list[str] = []
+    columns = {"ball": 2, "multi_agent": 13, "interaction": 17}[method]
+
     result = run_benchmark(situations, teams, config, on_progress=messages.append)
-    assert [r.size for r in result.sizes] == [30, 200]
     small, large = result.sizes
+
+    assert [r.size for r in result.sizes] == [30, 200]
     assert (small.real, small.augmented) == (30, 0)
     assert (large.real, large.augmented) == (40, 160)
     for r in result.sizes:
         assert r.verified == 3 and r.verified_identical
         assert r.latency_ms_median > 0 and r.latency_ms_p95 <= r.latency_ms_max
         assert 0.0 <= r.pruned_fraction_min <= r.pruned_fraction_median <= 1.0
-        columns = {"ball": 2, "multi_agent": 13, "interaction": 17}[method]
         assert r.index_bytes == r.size * N * columns * 8
     assert any("verifying" in m for m in messages)
     assert "identical" in format_results(result)
@@ -67,12 +69,14 @@ def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
 def test_results_are_written_with_the_hardware(tmp_path: Path) -> None:
     situations, teams = real_situations(10)
     result = run_benchmark(situations, teams, BenchmarkConfig("ball", (10, 25), 2, 3, 1))
+
     written = write_benchmark(result, tmp_path / "out")
-    assert [p.name for p in written] == ["results.csv", "run.json"]
     with written[0].open() as handle:
         rows = list(csv.DictReader(handle))
-    assert [int(r["size"]) for r in rows] == [10, 25]
     record = json.loads(written[1].read_text())
+
+    assert [p.name for p in written] == ["results.csv", "run.json"]
+    assert [int(r["size"]) for r in rows] == [10, 25]
     assert record["config"]["method"] == "ball"
     assert record["hardware"]["threads_per_query"] == 1
     assert "D15" in record["note"]
@@ -80,13 +84,25 @@ def test_results_are_written_with_the_hardware(tmp_path: Path) -> None:
 
 def test_hardware_info_names_the_machine() -> None:
     info = hardware_info()
+
     assert info["cpu"] and info["cores"] >= 1 and info["numba"]
 
 
-def test_distances_by_name() -> None:
-    assert isinstance(benchmark_distance("ball", {}), BallDTWDistance)
-    assert isinstance(benchmark_distance("multi_agent", {}), MultiAgentDistance)
-    assert isinstance(benchmark_distance("interaction", {}), InteractionAwareDistance)
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("ball", BallDTWDistance),
+        ("multi_agent", MultiAgentDistance),
+        ("interaction", InteractionAwareDistance),
+    ],
+)
+def test_distances_by_name(name: str, kind: type) -> None:
+    distance = benchmark_distance(name, {})
+
+    assert isinstance(distance, kind)
+
+
+def test_an_unknown_distance_name_is_rejected() -> None:
     with pytest.raises(ValueError, match="unknown method"):
         benchmark_distance("play2vec", {})
 
@@ -111,6 +127,8 @@ def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None
 def test_the_thread_count_is_recorded_and_changes_no_result() -> None:
     situations, teams = real_situations(12)
     config = BenchmarkConfig("ball", (12, 30), 3, 3, 2, threads=2)
+
     result = run_benchmark(situations, teams, config)
+
     assert result.hardware["threads_per_query"] == 2
     assert all(r.verified_identical for r in result.sizes)
