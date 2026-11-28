@@ -23,7 +23,6 @@ the hardware and a per-size summary. ``--output-dir`` writes into one exact fold
 from __future__ import annotations
 
 import argparse
-import shlex
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +36,6 @@ from evaluation.folders import (
     INTERRUPTED,
     finish_record,
     git_state,
-    new_evaluation_dir,
     start_record,
     write_record,
 )
@@ -52,6 +50,7 @@ from nearest_neighbor_retrieval_algorithms.benchmark import (
 )
 
 from .prepare import DEFAULT_CORPUS_DIR
+from .run_folders import command_line, output_folder
 
 DEFAULT_RUNS_DIR = Path("outputs") / "benchmarks"
 
@@ -158,13 +157,6 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
     )
 
 
-def _output_folder(args: argparse.Namespace) -> Path:
-    if args.output_dir is not None:
-        args.output_dir.mkdir(parents=True, exist_ok=True)
-        return Path(args.output_dir)
-    return new_evaluation_dir(args.runs_dir, args.name)
-
-
 def summary(result: BenchmarkResult) -> list[dict[str, Any]]:
     """Per size, the headline numbers, for ``benchmark.json``."""
 
@@ -188,11 +180,11 @@ def run(args: argparse.Namespace) -> int:
     corpus = load_corpus(args.corpus, args.datasets)
     print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
 
-    folder = _output_folder(args)
+    folder = output_folder(args)
     record = start_record(
         folder,
         name=args.name,
-        command=shlex.join(["stratalign", *getattr(args, "argv", ["benchmark"])]),
+        command=command_line(args, "benchmark"),
         corpus_dir=args.corpus,
         datasets=args.datasets,
         config=config,
