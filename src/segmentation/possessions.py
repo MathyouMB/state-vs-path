@@ -1,4 +1,4 @@
-"""Rule-based possession segmentation and 5 s situation extraction for a loaded Match.
+"""Rule-based possession segmentation of a loaded Match.
 
 Possession rules
 ----------------
@@ -31,26 +31,14 @@ Limitations
 - Metrica has no ball-in-play flag. Dead-ball time before a restart is excluded only
   because possessions start at the restart event.
 - Event frames are annotated, so boundaries are accurate to the annotation (a few frames).
-
-Situations
-----------
-Each eligible possession yields one observation prefix: its first ``prefix_seconds`` of
-tracking at the native rate. The rest of the possession is returned separately as the
-continuation, so the Situation never contains future observations.
-
-By default a prefix with any missing ball observation is rejected (see
-MAX_MISSING_BALL_FRACTION); the thresholds are parameters of extract_situations.
 """
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass, field
-
-import numpy as np
+from dataclasses import dataclass
 
 from soccer_situation_domain.match import EventType, Match, MatchEvent
-from soccer_situation_domain.situation import Possession, Situation
+from soccer_situation_domain.situation import Possession
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 OPENING_TYPES = frozenset({EventType.SET_PIECE, EventType.RECOVERY})
@@ -66,12 +54,6 @@ UNMARKED_TURNOVER = "unmarked_turnover"
 
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
 
-PREFIX_SECONDS = 5.0
-# Prototype default: any missing ball frame rejects the prefix, because BallDTWDistance
-# rejects NaN rather than interpolating. Loosen these once gaps are handled downstream.
-MAX_MISSING_BALL_FRACTION = 0.0
-MAX_BALL_GAP_SECONDS = 0.0
-
 
 @dataclass(frozen=True)
 class PossessionSegment:
@@ -83,23 +65,6 @@ class PossessionSegment:
     events: tuple[MatchEvent, ...]
     start_reason: str  # "SET PIECE" | "RECOVERY" | "inferred"
     end_reason: str  # closing event type | "unmarked_turnover" | "next_restart" | "period_end"
-
-
-@dataclass(frozen=True)
-class SituationWindow:
-    """An observation prefix (the Situation) and what followed it in the same possession."""
-
-    situation: Situation
-    continuation: TrackingSequence
-    segment: PossessionSegment
-    prefix_start_frame: int
-    prefix_end_frame: int  # inclusive
-
-
-@dataclass(frozen=True)
-class SituationExtraction:
-    windows: tuple[SituationWindow, ...]
-    rejections: Counter[str] = field(default_factory=Counter)
 
 
 def slice_tracking(seq: TrackingSequence, start: int, stop: int) -> TrackingSequence:
@@ -220,76 +185,3 @@ def segment_possessions(match: Match) -> list[PossessionSegment]:
                 )
             )
     return segments
-
-
-def _longest_run(mask: np.ndarray) -> int:
-    longest = run = 0
-    for value in mask:
-        run = run + 1 if value else 0
-        longest = max(longest, run)
-    return longest
-
-
-def ball_rejection(
-    ball: np.ndarray,
-    max_missing_fraction: float = MAX_MISSING_BALL_FRACTION,
-    max_gap_frames: int = round(MAX_BALL_GAP_SECONDS / FRAME_SECONDS),
-) -> str | None:
-    """Why a prefix's ball track is unusable, or None if it is usable."""
-
-    missing = np.isnan(ball[:, 0])
-    if missing[-1]:
-        return "ball_missing_at_prefix_end"
-    if missing.mean() > max_missing_fraction:
-        return "ball_missing_fraction"
-    if _longest_run(missing) > max_gap_frames:
-        return "ball_gap_too_long"
-    return None
-
-
-def situation_id(possession_id: str, prefix_seconds: float = PREFIX_SECONDS) -> str:
-    """The ID ``extract_situations`` gives the situation cut from a possession."""
-
-    return f"{possession_id}-prefix{prefix_seconds:g}s"
-
-
-def extract_situations(
-    segments: list[PossessionSegment],
-    prefix_seconds: float = PREFIX_SECONDS,
-    max_missing_ball_fraction: float = MAX_MISSING_BALL_FRACTION,
-    max_ball_gap_seconds: float = MAX_BALL_GAP_SECONDS,
-) -> SituationExtraction:
-    """One observation prefix per eligible possession; every other possession gets a reason."""
-
-    prefix_frames = round(prefix_seconds / FRAME_SECONDS)
-    max_gap_frames = round(max_ball_gap_seconds / FRAME_SECONDS)
-    windows: list[SituationWindow] = []
-    rejections: Counter[str] = Counter()
-
-    for segment in segments:
-        possession = segment.possession
-        tracking = possession.tracking
-        if len(tracking.timestamps) < prefix_frames:
-            rejections["too_short"] += 1
-            continue
-        prefix = slice_tracking(tracking, 0, prefix_frames)
-        reason = ball_rejection(prefix.ball, max_missing_ball_fraction, max_gap_frames)
-        if reason:
-            rejections[reason] += 1
-            continue
-
-        windows.append(
-            SituationWindow(
-                situation=Situation(
-                    id=situation_id(possession.id, prefix_seconds),
-                    match_id=possession.match_id,
-                    period=possession.period,
-                    tracking=prefix,
-                ),
-                continuation=slice_tracking(tracking, prefix_frames, len(tracking.timestamps)),
-                segment=segment,
-                prefix_start_frame=segment.start_frame,
-                prefix_end_frame=segment.start_frame + prefix_frames - 1,
-            )
-        )
-    return SituationExtraction(windows=tuple(windows), rejections=rejections)

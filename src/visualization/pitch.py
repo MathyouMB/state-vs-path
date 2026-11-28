@@ -17,7 +17,7 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
 
-from segmentation.possessions import SituationWindow
+from segmentation.situations import SituationWindow
 from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 
 MARGIN = 4.0

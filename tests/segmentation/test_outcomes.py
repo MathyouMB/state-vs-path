@@ -12,12 +12,8 @@ from segmentation.outcomes import (
     possession_end,
     reaches_final_third,
 )
-from segmentation.possessions import (
-    PossessionSegment,
-    SituationWindow,
-    extract_situations,
-    segment_possessions,
-)
+from segmentation.possessions import PossessionSegment, segment_possessions
+from segmentation.situations import SituationWindow, extract_situations
 from soccer_situation_domain.events import NextAction, PossessionEnd
 from soccer_situation_domain.match import EventType, MatchEvent
 from soccer_situation_domain.situation import Possession, Situation

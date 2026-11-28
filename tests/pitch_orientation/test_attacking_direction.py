@@ -12,7 +12,8 @@ from pitch_orientation.attacking_direction import (
     normalize_window,
     orient_tracking,
 )
-from segmentation.possessions import PossessionSegment, SituationWindow
+from segmentation.possessions import PossessionSegment
+from segmentation.situations import SituationWindow
 from soccer_situation_domain.situation import Possession, Situation
 from soccer_situation_domain.tracking import TrackingSequence
 

@@ -16,7 +16,8 @@ from distance_similarity_functions.multi_agent import (
     MultiAgentDistance,
 )
 from pitch_orientation.attacking_direction import normalize_window
-from segmentation.possessions import PossessionSegment, SituationWindow
+from segmentation.possessions import PossessionSegment
+from segmentation.situations import SituationWindow
 from soccer_situation_domain.situation import Possession, Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -397,7 +398,8 @@ def test_invalid_weights_rejected() -> None:
 def test_real_situations_have_finite_distances() -> None:
     from dataset_loaders.sources.metrica import load_match
     from pitch_orientation.attacking_direction import infer_attacking_directions
-    from segmentation.possessions import extract_situations, segment_possessions
+    from segmentation.possessions import segment_possessions
+    from segmentation.situations import extract_situations
 
     match = load_match(REAL_GAMES / "Sample_Game_1")
     directions = infer_attacking_directions(match.tracking)
