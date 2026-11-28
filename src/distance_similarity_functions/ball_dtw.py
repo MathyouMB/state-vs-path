@@ -110,8 +110,13 @@ class BallDTWDistance:
         terms = self.cost_terms(versions[0].shape[1])
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            xs = self._stacked(query, batch)[1]
-            return nearer([grouped_cost_dtw(xq, xs, terms, self.window) for xq in versions])
+            candidate_features = self._stacked(query, batch)[1]
+            return nearer(
+                [
+                    grouped_cost_dtw(version, candidate_features, terms, self.window)
+                    for version in versions
+                ]
+            )
 
         return in_chunks(chunk, candidates)
 
@@ -123,15 +128,17 @@ class BallDTWDistance:
         if not candidates:
             return self._empty(query)
         versions = query_versions(self.frame_features(query), self.mirror_columns)
-        envelopes = [query_envelope(xq, self.window) for xq in versions]
+        envelopes = [query_envelope(version, self.window) for version in versions]
         terms = self.cost_terms(versions[0].shape[1])
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            xs = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)[1]
             return nearer(
                 [
-                    grouped_cost_lower_bounds(xq, xs, terms, self.window, envelope)
-                    for xq, envelope in zip(versions, envelopes, strict=True)
+                    grouped_cost_lower_bounds(
+                        version, candidate_features, terms, self.window, envelope
+                    )
+                    for version, envelope in zip(versions, envelopes, strict=True)
                 ]
             )
 
@@ -158,13 +165,14 @@ class BallDTWDistance:
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The validated query (n, 2+) and candidates stacked as (n, 2+, B)."""
 
-        xq = _validate(query.tracking.ball, "a")
+        query_ball = _validate(query.tracking.ball, "a")
         stacked = []
         for candidate in candidates:
-            xc = _validate(candidate.tracking.ball, "b")
-            if len(xc) != len(xq):
+            candidate_ball = _validate(candidate.tracking.ball, "b")
+            if len(candidate_ball) != len(query_ball):
                 raise ValueError(
-                    f"trajectories must have equal length, got {len(xq)} and {len(xc)}"
+                    "trajectories must have equal length, "
+                    f"got {len(query_ball)} and {len(candidate_ball)}"
                 )
-            stacked.append(xc)
-        return xq, np.stack(stacked, axis=-1)
+            stacked.append(candidate_ball)
+        return query_ball, np.stack(stacked, axis=-1)
