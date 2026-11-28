@@ -29,9 +29,13 @@ def situation_key(situation: Situation) -> tuple[str, str]:
     return (situation.match_id, situation.id)
 
 
+def check_positive_integer(name: str, value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} must be a positive integer, got {value!r}")
+
+
 def check_k(k: int) -> None:
-    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
-        raise ValueError(f"k must be a positive integer, got {k!r}")
+    check_positive_integer("k", k)
 
 
 def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situation]:

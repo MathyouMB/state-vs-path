@@ -34,6 +34,7 @@ from .base import SearchResult
 from .brute_force import (
     BruteForceRetriever,
     check_k,
+    check_positive_integer,
     checked_distance,
     nearest,
     other_candidates,
@@ -62,8 +63,7 @@ class CascadeRetriever:
     batch: int = DEFAULT_BATCH
 
     def __post_init__(self) -> None:
-        if isinstance(self.batch, bool) or not isinstance(self.batch, int) or self.batch < 1:
-            raise ValueError(f"batch must be a positive integer, got {self.batch!r}")
+        check_positive_integer("batch", self.batch)
 
     def search(
         self,

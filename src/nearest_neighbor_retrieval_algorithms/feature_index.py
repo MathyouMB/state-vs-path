@@ -30,7 +30,7 @@ from distance_similarity_functions.weighted_mean_bounds import (
 )
 from soccer_situation_domain.situation import Situation
 
-from .brute_force import check_k, situation_key
+from .brute_force import check_k, check_positive_integer, situation_key
 
 Key = tuple[str, str]  # (match_id, situation id)
 
@@ -76,8 +76,7 @@ class FeatureIndex:
             raise ValueError(f"expected float64 features (n, F, {len(keys)}), got {features.shape}")
         if len(set(keys)) != len(keys):
             raise ValueError("duplicate situation keys in the index")
-        if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1:
-            raise ValueError(f"batch must be a positive integer, got {batch!r}")
+        check_positive_integer("batch", batch)
         check_threads(threads)
         flagged = isinstance(distance, FlaggedGroupedCostDistance)
         if flagged != (flags is not None):
