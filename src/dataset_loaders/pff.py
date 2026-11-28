@@ -81,9 +81,6 @@ _ON_BALL = frozenset(
 _cache: MatchCache[Match] = MatchCache()
 
 
-# --- files ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class _Files:
     metadata: Path
@@ -117,9 +114,6 @@ def list_matches(pff_dir: Path) -> list[str]:
     )
 
 
-# --- resampling to 25 Hz ---------------------------------------------------------------
-
-
 def resample(
     times: NDArray[np.float64], values: NDArray[np.float64], source_hz: float
 ) -> tuple[NDArray[np.int64], NDArray[np.float64]]:
@@ -147,9 +141,6 @@ def resample(
     out = np.where(w == 0, values[lo], np.where(w == 1, values[hi], out))
     out[span > 1.5 / source_hz] = np.nan
     return frames, out
-
-
-# --- tracking ------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -229,9 +220,6 @@ def _load_tracking(files: _Files) -> _Tracking:
         frames[period] = k
     side_of_player = {pid: side for pid, (side, _) in slot.items()}
     return _Tracking(tracking, frames, side_of_player)
-
-
-# --- events --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -335,9 +323,6 @@ def _convert_events(
                 )
             )
     return tuple(converted)
-
-
-# --- public entry point --------------------------------------------------------------
 
 
 def load_match(pff_dir: Path, match_id: str) -> Match:

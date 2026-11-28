@@ -96,9 +96,6 @@ def verdict(interval: BootstrapInterval) -> str:
     return "no clear difference"
 
 
-# --- files ---------------------------------------------------------------------------------
-
-
 def write_scores_csv(path: Path, results: Mapping[str, Mapping[int, Mapping[str, Scored]]]) -> None:
     """Mean Brier score and log-loss per target, method and k (k blank for the base rate)."""
 
@@ -135,9 +132,6 @@ def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison
                         c.interval.high,
                     ]
                 )
-
-
-# --- text ----------------------------------------------------------------------------------
 
 
 def format_table(target: Target, by_k: Mapping[int, Mapping[str, Scored]], primary_k: int) -> str:

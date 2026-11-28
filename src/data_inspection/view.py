@@ -62,9 +62,6 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 
 
-# --- styling -----------------------------------------------------------------
-
-
 def _use_color() -> bool:
     return sys.stdout.isatty() and "NO_COLOR" not in os.environ
 
@@ -85,9 +82,6 @@ def width() -> int:
     """Usable output width: the terminal width, capped for readability."""
 
     return min(shutil.get_terminal_size((MAX_WIDTH, 24)).columns, MAX_WIDTH)
-
-
-# --- status ------------------------------------------------------------------
 
 
 def status_kind(status: str) -> str:
@@ -111,9 +105,6 @@ _BADGES = {
 def status_badge(status: str) -> str:
     text, color = _BADGES[status_kind(status)]
     return style(text, "bold", color)
-
-
-# --- building blocks ---------------------------------------------------------
 
 
 def header(title: str, status: str) -> str:
@@ -174,9 +165,6 @@ def pretty_block(value: object) -> str:
 
     body = pformat(value, width=width() - len(INDENT), sort_dicts=False)
     return "\n".join(style(INDENT + line, "dim") for line in body.splitlines())
-
-
-# --- public renderers --------------------------------------------------------
 
 
 def format_result(result: InspectionResult) -> str:

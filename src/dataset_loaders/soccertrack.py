@@ -86,9 +86,6 @@ CONTESTS = {"DRIVE", "PLAYER SUCCESSFUL TACKLE", "BALL PLAYER BLOCK", "HEADER"}
 _cache: MatchCache[Match] = MatchCache()
 
 
-# --- files ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class _Files:
     gsr: dict[int, Path]
@@ -117,9 +114,6 @@ def list_matches(root: Path) -> list[str]:
         return []
     ids = (p.name for p in gsr.iterdir() if p.is_dir())
     return sorted(i for i in ids if all(p.is_file() for p in _match_files(Path(root), i).all()))
-
-
-# --- metadata --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -158,9 +152,6 @@ def _read_roster(path: Path) -> _Roster:
         value = float(start) / 1000 if start not in (None, "nan") else math.nan
         starts[number] = value if math.isfinite(value) else (number - 1) * NOMINAL_HALF_S
     return _Roster(tuple(ids[HOME]), tuple(ids[AWAY]), side_of_player, starts)
-
-
-# --- tracking ------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -229,9 +220,6 @@ def _read_ball(path: Path, n: int) -> NDArray[np.float64]:
     ball[frames - 1, 0] = x
     ball[frames - 1, 1] = -y
     return ball
-
-
-# --- events --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -303,9 +291,6 @@ def _convert_events(
                 )
             )
     return tuple(converted)
-
-
-# --- public entry point --------------------------------------------------------------
 
 
 def load_match(root: Path, match_id: str) -> Match:
