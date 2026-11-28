@@ -29,8 +29,8 @@ swapped and compared.
   evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
   features computed once by `precompute_features`). It has `distances_to`, so
   retrieval scores all candidates in one vectorised step. Defaults in
-  `Play2VecConfig` are untuned. Differences from the paper are listed in the
-  module docstring.
+  `Play2VecConfig` are untuned. Differences from the paper are listed in
+  `docs/methods/play2vec.md`.
 
 Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
 each situation's features once, keyed by `(match_id, situation id)`. It is off by
