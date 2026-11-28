@@ -29,7 +29,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from corpus_browser.corpus import UnknownMatchError
 
-from evaluation.precedent_search.search import DEFAULT_K
+from precedent_search.search import DEFAULT_K
 
 from .live import LiveBrowser, NotReadyError, UnknownSituationError
 

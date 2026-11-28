@@ -58,7 +58,7 @@ To add a subcommand, write a module with `add_parser(commands)` that registers i
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.
 - `search.py`: `stratalign search`. The precedents and forecasts of one moment of a match:
   the possession in progress at `--at MM:SS` of `--period`, up to that moment (at most its
-  first 5 s), searched under each distance with `evaluation.precedent_search`, the same
+  first 5 s), searched under each distance with `precedent_search`, the same
   interface as the live browser. Options: `--match` (and `--dataset` if the ID is
   ambiguous), `--period` (1), `--at`, `--possessions` (list the period's possessions
   instead), `--methods` (all three), `--k` (20), `--include-own-match`, `--json` (the live

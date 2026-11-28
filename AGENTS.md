@@ -42,6 +42,7 @@ Packages live in `src/` and may only import downward (enforced by import-linter)
 
 ```
 cli                            <- the `stratalign` command: arguments and output only
+precedent_search               <- the live search (P4-c) over the evaluation corpus
 evaluation
 visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms
 segmentation  | distance_similarity_functions

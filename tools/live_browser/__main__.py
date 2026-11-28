@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from dataset_loaders.sources.registry import DATASETS
-from evaluation.precedent_search.search import SEARCH_METHODS
+from precedent_search.search import SEARCH_METHODS
 
 from .live import LiveBrowser
 from .server import make_server

@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 from live_browser.live import LiveBrowser, NotReadyError, UnknownSituationError
 
-from evaluation.precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
-from evaluation.precedent_search.serialise import result_dict
+from precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
+from precedent_search.serialise import result_dict
 
 
 def test_before_indexing_playback_works(corpus_dir: Path) -> None:
