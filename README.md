@@ -90,6 +90,16 @@ Interactive tools for working with the data live in `tools/`, one package each.
   uv run python -m evaluation_browser --open   # serves outputs/evaluations/ at http://127.0.0.1:8766/
   ```
 
+- [`tools/benchmark_browser`](tools/benchmark_browser/README.md): a local web page for
+  reading the results of `stratalign benchmark`: every benchmark in `outputs/benchmarks/`,
+  newest first, with query latency by corpus size against the 1 s target, where the time
+  goes, pruning, every size in a table, and each benchmark's record and hardware; any two
+  benchmarks can be overlaid.
+
+  ```bash
+  uv run python -m benchmark_browser --open    # serves outputs/benchmarks/ at http://127.0.0.1:8767/
+  ```
+
 ## Development
 
 ```bash
