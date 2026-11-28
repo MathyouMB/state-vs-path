@@ -65,9 +65,12 @@ each term's envelope-gap bound and the smallest weighted mean over every set of 
 that could be active (optional terms added in increasing order while below the mean).
 `interaction` exposes it as `lower_bounds_to`. On the full corpus it prunes about 91% of
 candidates (82% with the carrier term on), against 96% for `multi_agent`: undefined
-frames make it looser.
+frames make it looser. Like `lower_bounds`, it takes `threads` (identical results for any
+count); it costs about 6 us per candidate on one thread, roughly 7x the plain bound.
 
-`base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball` and
-`multi_agent`) describes a distance as `grouped_cost_dtw` over per-frame features, so an
-index (`nearest_neighbor_retrieval_algorithms.feature_index`) can compute every
-situation's features once.
+`base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball`,
+`multi_agent` and `interaction`) describes a distance as `grouped_cost_dtw` over
+per-frame features, so an index (`nearest_neighbor_retrieval_algorithms.feature_index`)
+can compute every situation's features once. `base.FlaggedGroupedCostDistance` adds a
+per-frame flag compared by the cost (`frame_features_and_flags` and `flag_weight`):
+`interaction`'s ball-carrier status.

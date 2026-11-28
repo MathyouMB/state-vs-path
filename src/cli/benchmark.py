@@ -2,6 +2,7 @@
 
     stratalign benchmark                                   # multi_agent at 10^4, 10^5, 10^6
     stratalign benchmark --method ball --sizes 10000 100000
+    stratalign benchmark --method interaction --threads 12
     stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed

@@ -38,6 +38,7 @@ import numpy as np
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
+from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.lower_bounds import check_threads
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from soccer_situation_domain.situation import Situation
@@ -46,7 +47,7 @@ from .augmentation import augmented_corpus
 from .feature_index import FeatureIndex
 
 Key = tuple[str, str]
-METHOD_NAMES = ("ball", "multi_agent")
+METHOD_NAMES = ("ball", "multi_agent", "interaction")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
 
 
@@ -57,6 +58,8 @@ def benchmark_distance(method: str, teams: Mapping[Key, str]) -> GroupedCostDist
         return BallDTWDistance()
     if method == "multi_agent":
         return MultiAgentDistance(teams)
+    if method == "interaction":
+        return InteractionAwareDistance(teams)
     raise ValueError(f"unknown method {method!r}; choose from {list(METHOD_NAMES)}")
 
 
