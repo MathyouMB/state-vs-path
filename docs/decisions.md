@@ -516,6 +516,17 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not decided:** whether play2vec becomes optional (the professor's other suggestion), and
   whether the classifier's settings are tuned, which would need an inner split on training
   matches.
+### D27. `src/README.md` diagrams the packages and entry points, and is kept current
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `src/README.md` shows, in Mermaid, how the packages depend on each other
+  and what each entry point calls: `stratalign prepare`, loading the prepared corpus
+  (`load_corpus`), the CLI subcommands (`evaluate`, `search`/`figure`, `benchmark`) and
+  the live browser. `AGENTS.md` requires the diagrams to be updated in the same PR as any
+  change to packages, modules, cross-package imports or entry-point calls.
+- **Why:** after the module rebalance (D23 to D25), a reader needs one page that shows how
+  the pieces fit together.
 
 ### D28. The corpus browser is folded into the live browser
 

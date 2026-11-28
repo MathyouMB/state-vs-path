@@ -52,6 +52,12 @@ soccer_situation_domain        <- depends on nothing in the project
 
 If a change seems to need an upward import, move the shared piece down a layer instead.
 
+[`src/README.md`](src/README.md) draws this as Mermaid diagrams: the package dependencies,
+and a sequence diagram for each entry point (`stratalign prepare`, loading the prepared
+corpus, the CLI subcommands, the live browser). **Keep them current:** when you add, move,
+rename or remove a package or module, change what imports what between packages, or change
+what an entry point calls, update the diagrams in the same PR.
+
 ## Readable code
 
 The code is a research artifact: a reader should be able to follow it without comments
