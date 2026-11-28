@@ -122,13 +122,18 @@ def _lower_bounds_kernel(
     weights: NDArray[np.float64],
     kinds: NDArray[np.int64],
 ) -> NDArray[np.float64]:
-    """sum_j frame_bound(j) / n per candidate; candidates (n, F, B), envelopes (n, F)."""
+    """sum_j frame_bound(j) / n per candidate; candidates (n, F, B), envelopes (n, F).
+
+    The inner loops are branch-free so they vectorise across candidates: the gap is
+    ``max(v - hi, lo - v, 0)`` (equal to the case analysis in the module docstring) and
+    ``nans`` accumulates ``v - v``, which is 0 unless v is NaN.
+    """
 
     n, batch = candidates.shape[0], candidates.shape[2]
     sums = np.zeros(batch)
     total = np.empty(batch)
     squares = np.empty(batch)
-    has_nan = np.zeros(batch, dtype=np.bool_)
+    nans = np.zeros(batch)
     for j in range(n):
         total[:] = 0.0
         weight = 0.0
@@ -140,10 +145,11 @@ def _lower_bounds_kernel(
                 row = candidates[j, columns[t]]
                 for b in range(batch):
                     v = row[b]
-                    if v != v:
-                        has_nan[b] = True
-                    gap = v - hi if v > hi else (lo - v if v < lo else 0.0)
+                    above = v - hi
+                    below = lo - v
+                    gap = max(above, below, 0.0)  # NaN is caught by nans below
                     squares[b] += gap * gap
+                    nans[b] += v - v
             w = weights[g]
             size = starts[g + 1] - starts[g]
             if kinds[g] == 1:  # norm
@@ -157,6 +163,6 @@ def _lower_bounds_kernel(
             sums[b] += total[b] / weight
     result: NDArray[np.float64] = sums / n
     for b in range(batch):
-        if has_nan[b]:
+        if nans[b] != 0.0:  # NaN != 0
             result[b] = -np.inf
     return result

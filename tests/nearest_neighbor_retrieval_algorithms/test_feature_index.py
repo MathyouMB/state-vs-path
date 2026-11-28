@@ -140,3 +140,14 @@ def test_excluding_everything_returns_nothing() -> None:
     index = FeatureIndex.build(BallDTWDistance(), corpus)
     assert index.search(corpus[0], 3, exclude_match="m1") == []
     assert len(index) == len(corpus)
+
+
+def test_exhaustive_search_equals_search() -> None:
+    corpus = ball_corpus(200)
+    index = FeatureIndex.build(BallDTWDistance(), corpus, batch=16)
+    for query in corpus[:5]:
+        expected = brute(query, corpus, BallDTWDistance(), 7, query.match_id)
+        assert index.exhaustive_search(query, 7, query.match_id) == expected
+        assert index.search(query, 7, query.match_id) == expected
+    with pytest.raises(ValueError, match="k must be"):
+        index.exhaustive_search(corpus[0], 0)
