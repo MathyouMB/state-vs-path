@@ -16,7 +16,9 @@ from soccer_situation_domain.tracking import TrackingSequence
 
 def test_defaults_are_the_benchmark_defaults() -> None:
     args = build_parser().parse_args(["benchmark"])
-    assert cli_benchmark.to_config(args) == BenchmarkConfig()
+    config = cli_benchmark.to_config(args)
+
+    assert config == BenchmarkConfig()
     assert args.datasets == ["metrica", "idsse", "pff", "soccertrack"]
     assert args.runs_dir == Path("outputs") / "benchmarks"
     assert args.output_dir is None and args.name is None
@@ -41,9 +43,18 @@ def test_options_reach_the_config() -> None:
             "7",
         ]
     )
-    assert cli_benchmark.to_config(args) == BenchmarkConfig("ball", (100, 1000), 5, 3, 1, 7)
-    threaded = build_parser().parse_args(["benchmark", "--threads", "2"])
-    assert cli_benchmark.to_config(threaded).threads == 2
+
+    config = cli_benchmark.to_config(args)
+
+    assert config == BenchmarkConfig("ball", (100, 1000), 5, 3, 1, 7)
+
+
+def test_threads_reach_the_config() -> None:
+    args = build_parser().parse_args(["benchmark", "--threads", "2"])
+
+    config = cli_benchmark.to_config(args)
+
+    assert config.threads == 2
 
 
 def synthetic_corpus() -> EvaluationCorpus:
@@ -86,14 +97,18 @@ def test_each_benchmark_gets_a_timestamped_folder_with_its_record(
 ) -> None:
     monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
     argv = [*SMALL_RUN, "--runs-dir", str(tmp_path), "--name", "Smoke Test"]
-    assert main(argv) == 0
-    assert main(argv) == 0  # a second run never overwrites the first
+
+    first_exit = main(argv)
+    second_exit = main(argv)  # a second run never overwrites the first
+    out = capsys.readouterr().out
     folders = sorted(tmp_path.iterdir())
+    folder = folders[0]
+    record = json.loads((folder / "benchmark.json").read_text())
+
+    assert (first_exit, second_exit) == (0, 0)
     assert len(folders) == 2
     assert all(f.name.endswith(("_smoke-test", "_smoke-test-2")) for f in folders)
-    folder = folders[0]
     assert sorted(p.name for p in folder.iterdir()) == ["benchmark.json", "results.csv", "run.json"]
-    record = json.loads((folder / "benchmark.json").read_text())
     assert record["status"] == "complete" and record["error"] is None
     assert record["id"] == folder.name and record["name"] == "Smoke Test"
     assert record["method"] == "ball"
@@ -103,7 +118,6 @@ def test_each_benchmark_gets_a_timestamped_folder_with_its_record(
     assert record["hardware"]["threads_per_query"] == 1
     assert [r["size"] for r in record["results"]] == [12, 40]
     assert all(r["verified_identical"] for r in record["results"])
-    out = capsys.readouterr().out
     assert "2/2 identical" in out and "one thread" in out
 
 
@@ -111,7 +125,10 @@ def test_output_dir_writes_into_one_exact_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
-    assert main([*SMALL_RUN, "--output-dir", str(tmp_path / "here")]) == 0
+
+    exit_code = main([*SMALL_RUN, "--output-dir", str(tmp_path / "here")])
+
+    assert exit_code == 0
     assert (tmp_path / "here" / "results.csv").exists()
     assert (tmp_path / "here" / "benchmark.json").exists()
 
@@ -125,8 +142,10 @@ def test_a_failed_benchmark_is_recorded_as_failed(
         raise RuntimeError("out of memory")
 
     monkeypatch.setattr(cli_benchmark, "run_benchmark", broken)
+
     with pytest.raises(RuntimeError):
         main([*SMALL_RUN, "--output-dir", str(tmp_path)])
+
     record = json.loads((tmp_path / "benchmark.json").read_text())
     assert record["status"] == "failed"
     assert record["error"] == "RuntimeError: out of memory"
@@ -137,5 +156,6 @@ def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.Monke
         raise AssertionError("loaded the corpus")
 
     monkeypatch.setattr(cli_benchmark, "load_corpus", fail)
+
     with pytest.raises(ValueError, match="verify"):
         main(["benchmark", "--queries", "1", "--verify", "2"])
