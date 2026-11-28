@@ -40,19 +40,27 @@ def lockstep(a: np.ndarray, b: np.ndarray) -> float:
 
 def test_identical_trajectories_have_zero_distance() -> None:
     ball = straight_run()
-    assert BallDTWDistance()(situation(ball), situation(ball.copy())) == 0.0
+
+    distance = BallDTWDistance()(situation(ball), situation(ball.copy()))
+
+    assert distance == 0.0
 
 
 def test_stationary_ball_shifted_by_d_metres_scores_d() -> None:
     a = np.tile([10.0, 5.0], (N, 1))
     b = a + np.array([3.0, 4.0])  # 5 m away
-    assert dtw_distance(a, b) == pytest.approx(5.0)
+
+    distance = dtw_distance(a, b)
+
+    assert distance == pytest.approx(5.0)
 
 
 def test_spatially_shifted_trajectory_scores_positive_and_grows_with_shift() -> None:
     a = straight_run()
+
     near = dtw_distance(a, a + np.array([0.0, 2.0]))
     far = dtw_distance(a, a + np.array([0.0, 8.0]))
+
     assert near == pytest.approx(2.0)  # perpendicular shift: no alignment can do better
     assert far == pytest.approx(8.0)
     assert 0 < near < far
@@ -66,7 +74,11 @@ def test_distance_is_symmetric() -> None:
     a = np.cumsum(rng.normal(size=(N, 2)), axis=0)
     b = np.cumsum(rng.normal(size=(N, 2)), axis=0)
     metric = BallDTWDistance(window=10)
-    assert metric(situation(a), situation(b)) == pytest.approx(metric(situation(b), situation(a)))
+
+    forward = metric(situation(a), situation(b))
+    backward = metric(situation(b), situation(a))
+
+    assert forward == pytest.approx(backward)
 
 
 # --- temporal distortion -----------------------------------------------------------------
@@ -76,7 +88,10 @@ def test_delay_within_window_costs_less_than_lockstep() -> None:
     a = straight_run()
     delay = 5
     b = np.vstack([np.repeat(a[:1], delay, axis=0), a[:-delay]])  # same path, 0.2 s late
-    assert dtw_distance(a, b, window=10) < 0.5 * lockstep(a, b)
+
+    distance = dtw_distance(a, b, window=10)
+
+    assert distance < 0.5 * lockstep(a, b)
 
 
 def test_local_speed_change_is_absorbed_by_warping() -> None:
@@ -85,23 +100,31 @@ def test_local_speed_change_is_absorbed_by_warping() -> None:
     warped_t = t**1.15
     a = np.column_stack([t * 50, np.sin(t * 3) * 10])
     b = np.column_stack([warped_t * 50, np.sin(warped_t * 3) * 10])
-    assert dtw_distance(a, b, window=10) < 0.5 * lockstep(a, b)
+
+    distance = dtw_distance(a, b, window=10)
+
+    assert distance < 0.5 * lockstep(a, b)
 
 
 def test_window_zero_is_lockstep_and_wider_window_never_costs_more() -> None:
     rng = np.random.default_rng(1)
     a = np.cumsum(rng.normal(size=(N, 2)), axis=0)
     b = np.cumsum(rng.normal(size=(N, 2)), axis=0)
-    assert dtw_distance(a, b, window=0) == pytest.approx(lockstep(a, b))
+
     costs = [dtw_distance(a, b, window=w) for w in (0, 2, 5, 10, 25, N)]
+
+    assert costs[0] == pytest.approx(lockstep(a, b))
     assert all(later <= earlier + 1e-12 for earlier, later in pairwise(costs))
 
 
 def test_result_is_finite_and_non_negative() -> None:
     rng = np.random.default_rng(2)
+
     for _ in range(5):
         a, b = rng.uniform(-50, 50, size=(2, N, 2))
+
         value = dtw_distance(a, b)
+
         assert np.isfinite(value) and value >= 0
 
 
@@ -113,6 +136,7 @@ def test_missing_ball_observation_is_rejected(frame: int) -> None:
     a = straight_run()
     b = straight_run()
     b[frame] = np.nan
+
     with pytest.raises(MissingBallObservationError, match="1 frame"):
         BallDTWDistance()(situation(a), situation(b))
 
@@ -142,6 +166,7 @@ def test_malformed_trajectory_is_rejected(bad: np.ndarray) -> None:
 def test_infinite_values_are_rejected() -> None:
     a = straight_run()
     a[3, 0] = np.inf
+
     with pytest.raises(ValueError, match="infinite"):
         dtw_distance(a, straight_run())
 
@@ -150,6 +175,7 @@ def test_infinite_values_are_rejected() -> None:
 def test_invalid_window_is_rejected(window) -> None:
     with pytest.raises(ValueError, match="window"):
         BallDTWDistance(window=window)
+
     with pytest.raises(ValueError, match="window"):
         dtw_distance(straight_run(), straight_run(), window=window)
 
@@ -157,7 +183,10 @@ def test_invalid_window_is_rejected(window) -> None:
 def test_extra_columns_such_as_height_are_ignored() -> None:
     a = straight_run()
     with_z = np.column_stack([a, np.full(N, 9.0)])
-    assert dtw_distance(a, with_z) == 0.0
+
+    distance = dtw_distance(a, with_z)
+
+    assert distance == 0.0
 
 
 # --- protocol ------------------------------------------------------------------------------
@@ -165,4 +194,7 @@ def test_extra_columns_such_as_height_are_ignored() -> None:
 
 def test_satisfies_distance_function_protocol() -> None:
     metric: DistanceFunction = BallDTWDistance()
-    assert metric(situation(straight_run()), situation(straight_run())) == 0.0
+
+    distance = metric(situation(straight_run()), situation(straight_run()))
+
+    assert distance == 0.0
