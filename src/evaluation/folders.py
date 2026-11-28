@@ -66,6 +66,8 @@ BENCHMARK_FILE = "benchmark.json"
 ALL_RUN_ID = "all"
 TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
 VERSIONED_PACKAGES = ("stratalign2", "numpy", "numba", "kloppy")
+MAX_FOLDER_ATTEMPTS = 999
+GIT_TIMEOUT_SECONDS = 10
 
 RUNNING, COMPLETE, FAILED, INTERRUPTED = "running", "complete", "failed", "interrupted"
 
@@ -90,7 +92,7 @@ def new_evaluation_dir(parent: Path, name: str | None = None, now: datetime | No
         stem = f"{stem}_{slug(name)}"
     parent = Path(parent)
     parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(1, 1000):
+    for attempt in range(1, MAX_FOLDER_ATTEMPTS + 1):
         folder = parent / (stem if attempt == 1 else f"{stem}-{attempt}")
         try:
             folder.mkdir()
@@ -111,7 +113,7 @@ def _git(args: Sequence[str], cwd: Path) -> str | None:
             capture_output=True,
             text=True,
             check=True,
-            timeout=10,
+            timeout=GIT_TIMEOUT_SECONDS,
             env=env,
         )
     except (OSError, subprocess.SubprocessError):

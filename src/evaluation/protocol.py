@@ -39,6 +39,9 @@ from .prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distributio
 Key = tuple[str, str]  # (match_id, situation_id)
 Rankings = dict[Key, tuple[Key, ...]]  # nearest first; other matches only
 
+# Queries are sent to workers in batches, several per worker so that the load evens out.
+BATCHES_PER_WORKER = 8
+
 
 def key_of(situation: Situation) -> Key:
     return (situation.match_id, situation.id)
@@ -133,7 +136,7 @@ def cross_match_rankings(
             if progress is not None:
                 progress(len(ranked), len(situations))
     else:
-        chunk = max(1, len(situations) // (workers * 8))
+        chunk = max(1, len(situations) // (workers * BATCHES_PER_WORKER))
         batches = [
             range(s, min(s + chunk, len(situations))) for s in range(0, len(situations), chunk)
         ]
