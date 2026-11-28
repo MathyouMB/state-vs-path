@@ -3,9 +3,13 @@
     GET /                                    the page (static/index.html)
     GET /static/<file>                       the page's scripts and styles
     GET /logo.svg                            the project logo (assets/logo.svg)
+    GET /api/evaluations                     every evaluation, newest first, with its runs
     GET /api/runs                            [{"id", "label", "datasets", "matches", "situations"}]
     GET /api/runs/<run_id>                   one run's files as JSON (results.Results.run)
     GET /api/runs/<run_id>/calibration.png   the run's reliability diagrams
+
+A run ID may contain ``/`` (``<evaluation>/<run>``); the page sends it URL-encoded as one
+path segment (``%2F``), which is decoded after the path is split.
 
 It is meant for one person on their own machine, so it binds to 127.0.0.1 by default.
 """
@@ -74,6 +78,8 @@ class ResultsRequestHandler(BaseHTTPRequestHandler):
                 self._static(name)
             case ["logo.svg"]:
                 self._file(LOGO)
+            case ["api", "evaluations"]:
+                self._json(self.results.evaluation_listing())
             case ["api", "runs"]:
                 self._json(self.results.listing())
             case ["api", "runs", run_id]:
