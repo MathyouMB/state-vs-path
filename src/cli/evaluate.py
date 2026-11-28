@@ -34,7 +34,7 @@ from typing import Any
 
 from dataset_loaders.registry import DATASETS
 from evaluation.corpus import EvaluationCorpus, load_corpus
-from evaluation.methods import METHODS
+from evaluation.methods import BRUTE, METHODS, RETRIEVERS
 from evaluation.report import format_comparisons, format_table
 from evaluation.run import (
     K_GRID,
@@ -145,6 +145,15 @@ def add_parser(commands: Any) -> None:
         default=DEFAULT_WORKERS,
         help=f"processes for ranking; results are identical (default: {DEFAULT_WORKERS})",
     )
+    speed.add_argument(
+        "--retriever",
+        choices=list(RETRIEVERS),
+        default=BRUTE,
+        help=(
+            "how neighbours are found; results are identical: 'cascade' skips candidates "
+            "a lower bound rules out (ball, multi_agent) (default: brute)"
+        ),
+    )
     parser.set_defaults(run=run, resolve=resolve, parser=parser)
 
 
@@ -188,6 +197,7 @@ def to_config(args: argparse.Namespace) -> EvaluationConfig:
         bootstrap_resamples=args.bootstrap_resamples,
         seed=args.seed,
         workers=args.workers,
+        retriever=args.retriever,
     )
 
 

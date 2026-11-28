@@ -29,6 +29,8 @@ A whole run is built from these, one module per step:
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
   for play2vec. `ABLATIONS` maps each interaction ablation to `interaction`.
+  `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
+  both give identical rankings.
 - `report.py`: scores, the planned comparisons (against the base rate, against
   ball-only, and each ablation against the full interaction distance), the CSV files
   and the text tables.

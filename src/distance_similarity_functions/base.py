@@ -28,3 +28,23 @@ class BatchDistanceFunction(Protocol):
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]: ...
+
+
+@runtime_checkable
+class LowerBoundedDistance(Protocol):
+    """A batch distance that can also bound its distances from below, cheaply.
+
+    ``lower_bounds_to(query, candidates)[i] <= distances_to(query, candidates)[i]`` for
+    every candidate; a bound of -inf means "no information". Retrievers use it to skip
+    candidates that cannot be among the nearest, without changing the result.
+    """
+
+    def __call__(self, a: Situation, b: Situation) -> float: ...
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]: ...
+
+    def lower_bounds_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]: ...

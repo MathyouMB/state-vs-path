@@ -1,0 +1,156 @@
+import numpy as np
+import pytest
+
+from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
+from distance_similarity_functions.base import LowerBoundedDistance
+from distance_similarity_functions.interaction import InteractionAwareDistance
+from distance_similarity_functions.lower_bounds import (
+    SAFETY_FACTOR,
+    grouped_cost_lower_bounds,
+    query_envelope,
+)
+from distance_similarity_functions.multi_agent import FeatureWeights, MultiAgentDistance
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+TERMS = [CostTerm((0, 1, 2), 0.5), CostTerm((3, 4), 2.0, "norm"), CostTerm((5,), 1.0)]
+
+
+def test_envelope_is_the_min_and_max_over_the_window() -> None:
+    query = np.array([[0.0, 5.0], [3.0, 1.0], [-1.0, 2.0], [4.0, 0.0]])
+    lower, upper = query_envelope(query, 1)
+    np.testing.assert_array_equal(lower, [[0, 1], [-1, 1], [-1, 0], [-1, 0]])
+    np.testing.assert_array_equal(upper, [[3, 5], [3, 5], [4, 2], [4, 2]])
+    lower0, upper0 = query_envelope(query, 0)
+    np.testing.assert_array_equal(lower0, query)
+    np.testing.assert_array_equal(upper0, query)
+
+
+@pytest.mark.parametrize("window", [0, 1, 3, 30])
+@pytest.mark.parametrize("scale", [1e-3, 1.0, 1e3])
+def test_bound_never_exceeds_the_distance(window: int, scale: float) -> None:
+    rng = np.random.default_rng(window)
+    n, features, batch = 20, 6, 200
+    query = rng.normal(scale=scale, size=(n, features))
+    # Candidates from near-copies of the query (tight bounds) to unrelated series.
+    noise = rng.normal(size=(n, features, batch)) * np.geomspace(1e-6, 1.0, batch) * scale
+    candidates = query[:, :, None] + noise
+    candidates[..., -50:] = rng.normal(scale=scale, size=(n, features, 50))
+    bounds = grouped_cost_lower_bounds(query, candidates, TERMS, window)
+    exact = grouped_cost_dtw(query, candidates, TERMS, window)
+    assert (bounds <= exact).all()
+    assert (bounds >= 0).all()
+    assert (bounds[-50:] < exact[-50:]).all()  # far candidates: a real gap, not equality
+
+
+def test_bound_is_zero_for_a_copy_of_the_query_and_positive_when_out_of_envelope() -> None:
+    query = np.arange(12.0).reshape(6, 2)
+    candidates = np.stack([query, query + 100.0], axis=-1)
+    bounds = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 0)
+    assert bounds[0] == 0.0
+    assert bounds[1] == pytest.approx(100.0 * SAFETY_FACTOR, rel=1e-12)
+    # A wider window widens the envelope: frames step 2 apart, so the gap shrinks to 98
+    # in every frame but the last.
+    wide = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 1)
+    assert wide[1] == pytest.approx((5 * 98 + 100) / 6 * SAFETY_FACTOR, rel=1e-12)
+
+
+def test_bound_with_a_precomputed_envelope_is_the_same() -> None:
+    rng = np.random.default_rng(1)
+    query, candidates = rng.normal(size=(9, 6)), rng.normal(size=(9, 6, 5))
+    envelope = query_envelope(query, 2)
+    np.testing.assert_array_equal(
+        grouped_cost_lower_bounds(query, candidates, TERMS, 2, envelope),
+        grouped_cost_lower_bounds(query, candidates, TERMS, 2),
+    )
+    with pytest.raises(ValueError, match="envelope"):
+        grouped_cost_lower_bounds(query, candidates, TERMS, 2, query_envelope(query[:4], 2))
+
+
+def test_a_candidate_with_nan_features_is_never_pruned() -> None:
+    query = np.zeros((5, 2))
+    candidates = np.zeros((5, 2, 2))
+    candidates[2, 1, 1] = np.nan
+    bounds = grouped_cost_lower_bounds(query, candidates, [CostTerm((0, 1), 1.0)], 1)
+    assert bounds[0] == 0.0
+    assert bounds[1] == -np.inf
+
+
+def test_bounds_reject_what_they_cannot_bound_and_bad_inputs() -> None:
+    query, candidates = np.zeros((5, 2)), np.zeros((5, 2, 3))
+    with pytest.raises(ValueError, match="rms_if_defined"):
+        grouped_cost_lower_bounds(query, candidates, [CostTerm((0,), 1.0, "rms_if_defined")], 1)
+    with pytest.raises(ValueError, match="candidates"):
+        grouped_cost_lower_bounds(query, np.zeros((3, 5, 2)), [CostTerm((0,), 1.0)], 1)
+    with pytest.raises(ValueError, match="at least one cost term"):
+        grouped_cost_lower_bounds(query, candidates, [], 1)
+    with pytest.raises(ValueError, match="columns must lie"):
+        grouped_cost_lower_bounds(query, candidates, [CostTerm((2,), 1.0)], 1)
+    with pytest.raises(ValueError, match="window"):
+        query_envelope(query, -1)
+
+
+# --- the distances' lower_bounds_to ---------------------------------------------------------
+
+
+def ball_situation(sid: str, ball: np.ndarray) -> Situation:
+    n = len(ball)
+    tracking = TrackingSequence(
+        timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+        ball=ball,
+        home_players=np.zeros((n, 1, 2)),
+        away_players=np.zeros((n, 1, 2)),
+    )
+    return Situation(sid, "M", 1, tracking)
+
+
+def players(rng: np.random.Generator, keeper_x: float, n: int) -> np.ndarray:
+    outfield = rng.uniform(-25, 25, (10, 2)) + np.cumsum(rng.normal(0, 0.3, (n, 10, 2)), axis=0)
+    return np.concatenate([np.tile([keeper_x, 0.0], (n, 1, 1)), outfield], axis=1)
+
+
+def team_situation(sid: str, seed: int, n: int = 25) -> Situation:
+    rng = np.random.default_rng(seed)
+    tracking = TrackingSequence(
+        timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+        ball=np.cumsum(rng.normal(0, 1.0, (n, 2)), axis=0),
+        home_players=players(rng, -48.0, n),
+        away_players=players(rng, 48.0, n),
+    )
+    return Situation(sid, "M", 1, tracking)
+
+
+def test_ball_lower_bounds_to_never_exceed_distances_to() -> None:
+    rng = np.random.default_rng(0)
+    query = ball_situation("q", np.cumsum(rng.normal(0, 1, (30, 2)), axis=0))
+    candidates = [
+        ball_situation(f"c{i}", np.cumsum(rng.normal(0, 1, (30, 2)), axis=0)) for i in range(300)
+    ]
+    for fn in (BallDTWDistance(), BallDTWDistance(window=0), BallDTWDistance(window=4)):
+        assert isinstance(fn, LowerBoundedDistance)
+        bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
+        assert bounds.shape == (300,)
+        assert (bounds <= exact).all()
+        assert fn.lower_bounds_to(query, []).shape == (0,)
+
+
+def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
+    sids = [f"s{i}" for i in range(40)]
+    situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
+    teams = {("M", sid): "Home" for sid in sids}
+    query, candidates = situations[0], situations[1:]
+    for fn in (
+        MultiAgentDistance(teams),
+        MultiAgentDistance(teams, window=1),
+        MultiAgentDistance(teams, weights=FeatureWeights(ball=0.0, extent=3.0)),
+    ):
+        assert isinstance(fn, LowerBoundedDistance)
+        bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
+        assert (bounds <= exact).all()
+        assert (bounds > 0).any()
+        assert fn.lower_bounds_to(query, []).shape == (0,)
+
+
+def test_the_interaction_distance_has_no_bound() -> None:
+    assert not isinstance(InteractionAwareDistance({}), LowerBoundedDistance)

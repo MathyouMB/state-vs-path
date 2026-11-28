@@ -82,6 +82,7 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .lower_bounds import grouped_cost_lower_bounds, query_envelope
 
 MIN_PLAYERS_PER_TEAM = 7
 
@@ -293,27 +294,51 @@ class MultiAgentDistance:
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
-        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            fq, fs = self._stacked(query, batch)
+            return grouped_cost_dtw(fq, fs, self._cost_terms(), self.window)
 
-    def _distances_chunk(
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
-        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+        """Per candidate, a value never larger than its distance (``lower_bounds``)."""
+
+        envelope: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            fq, fs = self._stacked(query, batch)
+            if not envelope:  # depends only on the query: compute it once
+                envelope.append(query_envelope(fq, self.window))
+            return grouped_cost_lower_bounds(fq, fs, self._cost_terms(), self.window, envelope[0])
+
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    def _cost_terms(self) -> list[CostTerm]:
+        """The frame cost's groups, in the order and with the arithmetic of _frame_costs."""
+
+        groups = [g for _, g in FEATURES.values()]
+        return [
+            CostTerm(tuple(i for i, g in enumerate(groups) if g == name), w)
+            for name in dict.fromkeys(groups)
+            if (w := getattr(self.weights, name)) != 0
+        ]
+
+    def _empty(self, query: Situation) -> NDArray[np.float64]:
+        self.features(query)
+        return np.empty(0)
+
+    def _stacked(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """The query's features (n, F) and the candidates' stacked as (n, F, B)."""
 
         fq = self.features(query)
-        if not candidates:
-            return np.empty(0)
         stacked = []
         for candidate in candidates:
             fc = self.features(candidate)
             if len(fc) != len(fq):
                 raise ValueError(f"situations must have equal length, got {len(fq)} and {len(fc)}")
             stacked.append(fc)
-        fs = np.stack(stacked, axis=-1)  # (n, F, B)
-        groups = [g for _, g in FEATURES.values()]
-        terms = [  # same groups, order and arithmetic as _frame_costs
-            CostTerm(tuple(i for i, g in enumerate(groups) if g == name), w)
-            for name in dict.fromkeys(groups)
-            if (w := getattr(self.weights, name)) != 0
-        ]
-        return grouped_cost_dtw(fq, fs, terms, self.window)
+        return fq, np.stack(stacked, axis=-1)
