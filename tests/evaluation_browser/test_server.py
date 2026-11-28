@@ -96,7 +96,7 @@ def test_main_defaults_and_an_empty_folder(
 ) -> None:
     args = build_parser().parse_args([])
     assert (args.results, args.host, args.port) == (
-        Path("outputs") / "evaluation",
+        Path("outputs") / "evaluations",
         "127.0.0.1",
         8766,
     )
