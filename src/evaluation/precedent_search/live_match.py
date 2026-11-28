@@ -14,15 +14,8 @@ from pitch_orientation.attacking_direction import (
     normalize_window,
     orient_tracking,
 )
-from segmentation.possessions import (
-    PREFIX_SECONDS,
-    PossessionSegment,
-    SituationWindow,
-    ball_rejection,
-    segment_possessions,
-    situation_id,
-    slice_tracking,
-)
+from segmentation.possessions import PossessionSegment, segment_possessions, slice_tracking
+from segmentation.situations import PREFIX_SECONDS, SituationWindow, ball_rejection, situation_id
 from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS

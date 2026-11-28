@@ -44,7 +44,8 @@ from soccer_situation_domain.events import (
 from soccer_situation_domain.match import EventType
 from soccer_situation_domain.pitch import FINAL_THIRD_X_M
 
-from .possessions import CLOSING_REASONS, UNMARKED_TURNOVER, SituationWindow
+from .possessions import CLOSING_REASONS, UNMARKED_TURNOVER
+from .situations import SituationWindow
 
 NEXT_ACTIONS: dict[EventType, NextAction] = {
     EventType.PASS: NextAction.PASS,

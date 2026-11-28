@@ -27,7 +27,7 @@ from corpus_browser.corpus import Corpus
 from evaluation.precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
 from evaluation.precedent_search.search import DEFAULT_K, SEARCH_METHODS, PrecedentSearch
 from evaluation.precedent_search.serialise import outcome_dict, query_dict, result_dict
-from segmentation.possessions import situation_id
+from segmentation.situations import situation_id
 
 MAX_K = 100
 

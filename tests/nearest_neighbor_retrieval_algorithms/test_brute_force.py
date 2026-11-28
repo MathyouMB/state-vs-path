@@ -180,7 +180,8 @@ def test_satisfies_retriever_and_distance_protocols() -> None:
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     from dataset_loaders.sources.metrica import load_match
-    from segmentation.possessions import extract_situations, segment_possessions
+    from segmentation.possessions import segment_possessions
+    from segmentation.situations import extract_situations
 
     def situations(game: str) -> list[Situation]:
         match = load_match(REAL_GAMES / game)

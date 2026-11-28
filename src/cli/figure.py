@@ -21,7 +21,7 @@ from typing import Any
 
 from evaluation.precedent_search.live_match import LiveMatch, LiveQuery
 from evaluation.precedent_search.search import MethodSearch, PrecedentSearch
-from segmentation.possessions import SituationWindow
+from segmentation.situations import SituationWindow
 from visualization.pitch import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 
 from .search import add_moment_arguments, clock, find_match

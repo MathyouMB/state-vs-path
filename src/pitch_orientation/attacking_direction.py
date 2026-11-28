@@ -42,7 +42,7 @@ from dataclasses import replace
 import numpy as np
 from numpy.typing import NDArray
 
-from segmentation.possessions import SituationWindow
+from segmentation.situations import SituationWindow
 from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.tracking import TrackingSequence
 
