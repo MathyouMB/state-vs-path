@@ -96,25 +96,32 @@ def first_possession(live: LiveMatch) -> tuple[int, int]:
 def test_the_query_grows_with_the_possession_then_stops_at_5_s(matches: list[Match]) -> None:
     live = LiveMatch(matches[0])
     start, end = first_possession(live)
+
     early = live.query_at(1, start + MIN_PREFIX_FRAMES - 2)
+    growing = live.query_at(1, start + 59)
+    later = live.query_at(1, end)
+
     assert isinstance(early, NoQuery) and "waiting for 1 s" in early.reason
     assert early.start_row == start and early.frames == MIN_PREFIX_FRAMES - 1
-
-    growing = live.query_at(1, start + 59)
     assert isinstance(growing, LiveQuery)
     assert (growing.frames, growing.complete, growing.start_row) == (60, False, start)
     assert len(growing.situation.tracking.timestamps) == 60
-
-    later = live.query_at(1, end)
     assert isinstance(later, LiveQuery) and later.frames == PREFIX_FRAMES and later.complete
 
 
 def test_between_possessions_there_is_no_query(matches: list[Match]) -> None:
     live = LiveMatch(matches[0])
     _, end = first_possession(live)
+
     gap = live.query_at(1, end + 1)  # the ball is out before the next possession
+
     assert isinstance(gap, NoQuery) and gap.reason.startswith("no possession")
     assert gap.possession_id is None
+
+
+def test_an_unknown_period_is_an_error(matches: list[Match]) -> None:
+    live = LiveMatch(matches[0])
+
     with pytest.raises(KeyError):
         live.query_at(2, 0)
 
@@ -124,6 +131,7 @@ def test_a_complete_query_is_the_corpus_situation_itself(
 ) -> None:
     # Cut, oriented and keyed exactly as the evaluation corpus cut it.
     live = LiveMatch(matches[1])
+
     for start, _, _ in live.possessions(1)[:6]:
         query = live.query_at(1, start + PREFIX_FRAMES + 30)
         assert isinstance(query, LiveQuery)
@@ -131,6 +139,7 @@ def test_a_complete_query_is_the_corpus_situation_itself(
             continue
         stored = search.situation(query.corpus_key).tracking
         mine = query.situation.tracking
+
         for a, b in [(mine.ball, stored.ball), (mine.home_players, stored.home_players)]:
             np.testing.assert_array_equal(a, b)
         assert search.corpus.start_rows[query.corpus_key] == start
@@ -157,9 +166,6 @@ def test_search_equals_brute_force_over_other_matches(
     query = live.query_at(1, start + offset)
     assert isinstance(query, LiveQuery)
     k = 5
-    results = search.search(query, k=k)
-    assert [r.method for r in results] == list(SEARCH_METHODS)
-
     others = [cut(s, query.frames) for s in corpus.situations if s.match_id != "m2"]
     teams = {**corpus.teams, key_of(query.situation): query.team}
     distances: dict[str, DistanceFunction] = {
@@ -167,6 +173,10 @@ def test_search_equals_brute_force_over_other_matches(
         "multi_agent": MultiAgentDistance(teams),
         "interaction": InteractionAwareDistance(teams),
     }
+
+    results = search.search(query, k=k)
+
+    assert [r.method for r in results] == list(SEARCH_METHODS)
     for result in results:
         assert result.error is None and result.frames == query.frames
         distance = distances[result.method]
@@ -192,22 +202,36 @@ def test_the_own_match_can_be_included(matches: list[Match], search: PrecedentSe
     start, _, _ = live.possessions(1)[2]
     query = live.query_at(1, start + PREFIX_FRAMES)
     assert isinstance(query, LiveQuery)
+
     found = search.search(query, k=3, methods=["ball"], exclude_own_match=False)[0]
+
     # the possession's own corpus situation is identical to the query: distance 0
     if search.outcome(query.corpus_key) is not None:
         assert found.precedents[0].key == query.corpus_key
         assert found.precedents[0].distance == 0.0
 
 
-def test_bad_methods_are_rejected(corpus: EvaluationCorpus, search: PrecedentSearch) -> None:
+def test_bad_methods_are_rejected(corpus: EvaluationCorpus) -> None:
     with pytest.raises(ValueError, match="unknown methods"):
         PrecedentSearch(corpus, ["play2vec"])
+
     with pytest.raises(ValueError, match="at least one"):
         PrecedentSearch(corpus, [])
+
+
+def test_a_method_that_was_not_indexed_cannot_be_searched(corpus: EvaluationCorpus) -> None:
     only_ball = PrecedentSearch(corpus, ["ball"])
     live = LiveMatch(synthetic_match("m9", seed=9))
     query = live.query_at(1, live.possessions(1)[1][0] + 50)
     assert isinstance(query, LiveQuery)
+
     with pytest.raises(ValueError, match="not indexed"):
         only_ball.search(query, methods=["interaction"])
-    assert len(search) == len(corpus.situations)
+
+
+def test_the_search_indexes_every_corpus_situation(
+    corpus: EvaluationCorpus, search: PrecedentSearch
+) -> None:
+    size = len(search)
+
+    assert size == len(corpus.situations)
