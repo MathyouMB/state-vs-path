@@ -17,8 +17,10 @@ Ways to find the `k` situations in a corpus closest to a query, using any
 - `feature_index.py`: `FeatureIndex`, built once over a corpus. It stores every
   situation's features (for a `GroupedCostDistance`: `ball`, `multi_agent` or
   `interaction`, whose per-frame carrier flags are stored too) in one array, so a query
-  only computes its own features. `interaction` is bounded with
-  `weighted_mean_bounds`, the others with `lower_bounds`. `search(query, k, exclude_match)`
+  only computes its own features. `interaction` is bounded in two stages: the cheap
+  `always_active_lower_bounds` for every candidate, then the exact variable-weight bound
+  only for those it keeps; the others use `lower_bounds`. With `threads`, bounding,
+  gathering the candidates to score and the exact scores all run on that many threads. `search(query, k, exclude_match)`
   is exact, like the cascade: it returns the same neighbours, distances and order as
   brute force over the corpus without the query and the excluded match. It can be built
   from a generator (`size=`) without keeping the situations, for corpora of 10^5-10^6

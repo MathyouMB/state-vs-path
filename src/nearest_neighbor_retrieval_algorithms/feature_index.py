@@ -12,7 +12,10 @@ the query and the excluded match. It uses the distance's lower bound
 (``distance_similarity_functions.lower_bounds``, or ``weighted_mean_bounds``; see Flags)
 to avoid scoring most of them:
 
-1. Bound every stored situation from below (one pass over the stored features).
+1. Bound every stored situation from below (one pass over the stored features). For a
+   variable-weight distance (``interaction``) this first bound is the cheap
+   ``always_active_lower_bounds``, and after step 2 the exact variable-weight bound is
+   computed only for the situations it could not rule out.
 2. Score the ``2k`` situations with the smallest bounds exactly; the k-th smallest
    distance so far is a threshold.
 3. Score, in increasing order of bound and in batches, only the situations whose bound
@@ -47,13 +50,17 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+import numba
 import numpy as np
 from numpy.typing import NDArray
 
 from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
 from distance_similarity_functions.base import FlaggedGroupedCostDistance, GroupedCostDistance
 from distance_similarity_functions.lower_bounds import check_threads, grouped_cost_lower_bounds
-from distance_similarity_functions.weighted_mean_bounds import variable_weight_lower_bounds
+from distance_similarity_functions.weighted_mean_bounds import (
+    always_active_lower_bounds,
+    variable_weight_lower_bounds,
+)
 from soccer_situation_domain.situation import Situation
 
 from .brute_force import check_k, situation_key
@@ -76,6 +83,7 @@ class IndexSearchStats:
     scored: int  # candidates whose exact distance was computed
     bound_seconds: float  # step 1
     refine_seconds: float  # steps 2-3
+    second_stage: int = 0  # candidates also given the exact variable-weight bound
 
     @property
     def pruned_fraction(self) -> float:
@@ -214,7 +222,7 @@ class FeatureIndex:
         if len(candidates) == 0:
             return [], IndexSearchStats(0, 0, time.perf_counter() - start, 0.0)
 
-        bounds = self._bounds(q, qf)[candidates]
+        bounds = self._bounds(q)[candidates]
         bounded = time.perf_counter()
 
         scored_rows: list[NDArray[np.int64]] = []
@@ -228,6 +236,16 @@ class FeatureIndex:
         done = np.zeros(len(candidates), dtype=np.bool_)
         done[initial] = True
         remaining = np.flatnonzero(~done & (bounds <= threshold))
+        second_stage = 0
+        second_seconds = 0.0
+        if self.variable_weights and len(remaining):
+            # The first bound was the cheap one; give what it kept the exact one too.
+            t = time.perf_counter()
+            tighter = self._variable_bounds(q, qf, candidates[remaining])
+            bounds[remaining] = np.maximum(bounds[remaining], tighter)  # both are bounds
+            second_stage = len(remaining)
+            second_seconds = time.perf_counter() - t
+            remaining = remaining[bounds[remaining] <= threshold]
         remaining = remaining[np.argsort(bounds[remaining], kind="stable")]
         for begin in range(0, len(remaining), self.batch):
             chunk = remaining[begin : begin + self.batch]
@@ -242,8 +260,9 @@ class FeatureIndex:
         stats = IndexSearchStats(
             candidates=len(candidates),
             scored=len(rows),
-            bound_seconds=bounded - start,
-            refine_seconds=time.perf_counter() - bounded,
+            bound_seconds=bounded - start + second_seconds,
+            refine_seconds=time.perf_counter() - bounded - second_seconds,
+            second_stage=second_stage,
         )
         return hits, stats
 
@@ -284,23 +303,44 @@ class FeatureIndex:
             allowed[own] = False
         return q, qf, np.flatnonzero(allowed)
 
-    def _bounds(self, q: NDArray[np.float64], qf: NDArray[np.bool_] | None) -> NDArray[np.float64]:
-        """A lower bound on the distance from the query to every stored situation."""
+    def _bounds(self, q: NDArray[np.float64]) -> NDArray[np.float64]:
+        """A lower bound on the distance from the query to every stored situation.
+
+        For a variable-weight distance this is the cheap always-active bound; the search
+        then gives the exact variable-weight bound (``_variable_bounds``) only to what it
+        keeps.
+        """
 
         window = self.distance.window
         if not self.variable_weights:
             return grouped_cost_lower_bounds(
                 q, self.features, self.terms, window, threads=self.threads
             )
-        return variable_weight_lower_bounds(
+        return always_active_lower_bounds(
             q,
             self.features,
             self.terms,
             window,
+            flag_weight=self.flag_weight,
+            has_flags=self.flags is not None,
+            threads=self.threads,
+        )
+
+    def _variable_bounds(
+        self, q: NDArray[np.float64], qf: NDArray[np.bool_] | None, rows: NDArray[np.int64]
+    ) -> NDArray[np.float64]:
+        """``weighted_mean_bounds.variable_weight_lower_bounds`` for the stored ``rows``."""
+
+        return variable_weight_lower_bounds(
+            q,
+            self.features,
+            self.terms,
+            self.distance.window,
             query_flags=qf,
             candidate_flags=self.flags,
             flag_weight=self.flag_weight,
             threads=self.threads,
+            rows=rows,
         )
 
     def _nearest(
@@ -323,19 +363,25 @@ class FeatureIndex:
     ) -> None:
         for begin in range(0, len(rows), self.batch):
             chunk = rows[begin : begin + self.batch]
+            gathered = (
+                self.features[:, :, chunk]
+                if self.threads == 1
+                else _gather_parallel(self.features, np.ascontiguousarray(chunk, np.int64))
+            )
             if qf is None or self.flags is None:
                 values = grouped_cost_dtw(
-                    q, self.features[:, :, chunk], self.terms, self.distance.window
+                    q, gathered, self.terms, self.distance.window, threads=self.threads
                 )
             else:
                 values = grouped_cost_dtw(
                     q,
-                    self.features[:, :, chunk],
+                    gathered,
                     self.terms,
                     self.distance.window,
                     query_flags=qf,
                     candidate_flags=self.flags[:, chunk],
                     flag_weight=self.flag_weight,
+                    threads=self.threads,
                 )
             bad = ~np.isfinite(values) | (values < 0)
             if bad.any():
@@ -350,3 +396,21 @@ def _kth(values: list[NDArray[np.float64]], k: int) -> float:
 
     flat = np.concatenate(values)
     return float(np.partition(flat, k - 1)[k - 1]) if len(flat) >= k else float("inf")
+
+
+@numba.njit(cache=True, parallel=True)
+def _gather_parallel(features: NDArray[np.float64], rows: NDArray[np.int64]) -> NDArray[np.float64]:
+    """``features[:, :, rows]``, copied on several threads.
+
+    A stored situation's values are a whole index-width apart in memory, so gathering one
+    misses the cache for almost every value; threads overlap those misses.
+    """
+
+    n, width = features.shape[0], features.shape[1]
+    out = np.empty((n, width, len(rows)))
+    for p in numba.prange(len(rows)):
+        r = rows[p]
+        for j in range(n):
+            for f in range(width):
+                out[j, f, p] = features[j, f, r]
+    return out
