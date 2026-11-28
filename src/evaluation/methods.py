@@ -129,8 +129,8 @@ METHODS: dict[str, Method] = {
 
 # How each query's neighbours are found. Both give identical rankings (the cascade is
 # exact: it only skips candidates its lower bound proves cannot be among the nearest);
-# the cascade is faster for distances with a bound (ball, multi_agent) and falls back to
-# brute force for the others.
+# the cascade is faster for distances with a bound (ball, multi_agent, interaction and its
+# ablations) and falls back to brute force for the others (play2vec).
 BRUTE = "brute"
 RETRIEVERS: dict[str, Callable[[], Retriever]] = {
     BRUTE: BruteForceRetriever,

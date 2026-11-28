@@ -1,0 +1,178 @@
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+
+from distance_similarity_functions.banded_dtw import CostTerm, grouped_cost_dtw
+from distance_similarity_functions.base import LowerBoundedDistance
+from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
+from distance_similarity_functions.lower_bounds import SAFETY_FACTOR, grouped_cost_lower_bounds
+from distance_similarity_functions.weighted_mean_bounds import (
+    variable_weight_envelope,
+    variable_weight_lower_bounds,
+)
+from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.tracking import TrackingSequence
+
+# Two always-active groups, then two that count only where both frames define them.
+TERMS = [
+    CostTerm((0, 1), 1.0),
+    CostTerm((2,), 0.5, "norm"),
+    CostTerm((3,), 2.0, "rms_if_defined"),
+    CostTerm((4, 5), 1.0, "rms_if_defined"),
+]
+
+
+def random_case(
+    seed: int, n: int = 16, batch: int = 120, undefined: float = 0.3
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.bool_], NDArray[np.bool_]]:
+    rng = np.random.default_rng(seed)
+    query = rng.normal(size=(n, 6))
+    # candidates from near-copies of the query to unrelated series
+    noise = rng.normal(size=(n, 6, batch)) * np.geomspace(1e-4, 2.0, batch)
+    candidates = query[:, :, None] + noise
+    candidates[..., -30:] += 5.0  # the last 30 are far from the query
+    for array in (query[..., None], candidates):  # undefined optional columns, frame by frame
+        for cols in ([3], [4, 5]):
+            mask = rng.random((n, array.shape[2])) < undefined
+            for c in cols:
+                array[:, c, :][mask] = np.nan
+    return query, candidates, rng.random(n) < 0.5, rng.random((n, batch)) < 0.5
+
+
+@pytest.mark.parametrize("window", [0, 2, 40])
+@pytest.mark.parametrize("flag_weight", [0.0, 1.5])
+@pytest.mark.parametrize("undefined", [0.0, 0.4, 1.0])
+def test_bound_never_exceeds_the_distance(
+    window: int, flag_weight: float, undefined: float
+) -> None:
+    query, candidates, qf, cf = random_case(window + int(10 * undefined), undefined=undefined)
+    args = (query, candidates, TERMS, window)
+    kwargs = {"query_flags": qf, "candidate_flags": cf, "flag_weight": flag_weight}
+    bounds = variable_weight_lower_bounds(*args, **kwargs)
+    exact = grouped_cost_dtw(*args, **kwargs)
+    assert (bounds <= exact).all()
+    assert (bounds >= 0).all()
+    assert (bounds[-30:] > 0.2 * exact[-30:]).all()  # far candidates: not a trivial bound
+
+
+def test_without_optional_terms_or_flags_it_is_the_plain_bound() -> None:
+    query, candidates, _, _ = random_case(3, undefined=0.0)
+    plain = TERMS[:2]
+    np.testing.assert_allclose(
+        variable_weight_lower_bounds(query, candidates, plain, 2),
+        grouped_cost_lower_bounds(query, candidates, plain, 2),
+        rtol=1e-12,
+    )
+
+
+def test_a_copy_of_the_query_is_bounded_by_zero_and_nan_shape_is_never_pruned() -> None:
+    query, _, qf, _ = random_case(4, undefined=0.3)
+    candidates = np.stack([query, query], axis=-1)
+    candidates[5, 0, 1] = np.nan  # an always-active column: never prune
+    flags = np.stack([qf, qf], axis=-1)
+    bounds = variable_weight_lower_bounds(
+        query, candidates, TERMS, 2, query_flags=qf, candidate_flags=flags, flag_weight=1.0
+    )
+    assert bounds[0] == 0.0
+    assert bounds[1] == -np.inf
+
+
+def test_an_opposite_carrier_flag_is_counted_and_optional_terms_can_dilute_it() -> None:
+    n = 6
+    query = np.zeros((n, 6))
+    candidates = np.zeros((n, 6, 1))
+    qf, cf = np.ones(n, bool), np.zeros((n, 1), bool)  # every candidate frame differs
+    shape_only = [CostTerm((0, 1), 1.0), CostTerm((2,), 1.0, "norm")]
+    bound = variable_weight_lower_bounds(
+        query, candidates, shape_only, 1, query_flags=qf, candidate_flags=cf, flag_weight=2.0
+    )
+    assert bound[0] == pytest.approx(2.0 / 4.0 * SAFETY_FACTOR)  # flag cost 2 over weight 4
+    # A zero-valued optional term, defined in both, may be active and lowers the mean.
+    diluted = variable_weight_lower_bounds(
+        query, candidates, TERMS, 1, query_flags=qf, candidate_flags=cf, flag_weight=2.0
+    )
+    assert diluted[0] == pytest.approx(2.0 / (1.0 + 0.5 + 2.0 + 2.0 + 1.0) * SAFETY_FACTOR)
+
+
+def test_a_term_undefined_everywhere_changes_nothing() -> None:
+    query, candidates, _, _ = random_case(5, undefined=0.0)
+    query[:, 3] = np.nan
+    without = [TERMS[0], TERMS[1], TERMS[3]]
+    np.testing.assert_array_equal(
+        variable_weight_lower_bounds(query, candidates, TERMS, 2),
+        variable_weight_lower_bounds(query, candidates, without, 2),
+    )
+
+
+def test_a_precomputed_envelope_gives_the_same_bounds() -> None:
+    query, candidates, qf, cf = random_case(6)
+    envelope = variable_weight_envelope(query, TERMS, 3, qf)
+    kwargs = {"query_flags": qf, "candidate_flags": cf, "flag_weight": 1.0}
+    np.testing.assert_array_equal(
+        variable_weight_lower_bounds(query, candidates, TERMS, 3, envelope=envelope, **kwargs),
+        variable_weight_lower_bounds(query, candidates, TERMS, 3, **kwargs),
+    )
+    with pytest.raises(ValueError, match="envelope"):
+        variable_weight_lower_bounds(query, candidates, TERMS[:2], 3, envelope=envelope, **kwargs)
+
+
+def test_bad_inputs_are_rejected() -> None:
+    query, candidates, qf, cf = random_case(7)
+    with pytest.raises(ValueError, match="candidates"):
+        variable_weight_lower_bounds(query, candidates[:3], TERMS, 1)
+    with pytest.raises(ValueError, match="at least one"):
+        variable_weight_lower_bounds(query, candidates, [], 1)
+    with pytest.raises(ValueError, match="columns must lie"):
+        variable_weight_lower_bounds(query, candidates, [CostTerm((9,), 1.0)], 1)
+    with pytest.raises(ValueError, match="or neither"):
+        variable_weight_lower_bounds(query, candidates, TERMS, 1, query_flags=qf)
+    with pytest.raises(ValueError, match="candidate flags"):
+        variable_weight_lower_bounds(
+            query, candidates, TERMS, 1, query_flags=qf, candidate_flags=cf[:, :2]
+        )
+    with pytest.raises(ValueError, match="window"):
+        variable_weight_envelope(query, TERMS, -1)
+
+
+# --- the interaction distance's lower_bounds_to ---------------------------------------------
+
+
+def players(rng: np.random.Generator, keeper_x: float, n: int) -> NDArray[np.float64]:
+    outfield = rng.uniform(-25, 25, (10, 2)) + np.cumsum(rng.normal(0, 0.3, (n, 10, 2)), axis=0)
+    return np.concatenate([np.tile([keeper_x, 0.0], (n, 1, 1)), outfield], axis=1)
+
+
+def team_situation(sid: str, seed: int, n: int = 25) -> Situation:
+    """The ball follows one attacker for part of the situation (interactions defined there)
+    and is loose, far from everyone, for the rest (undefined)."""
+
+    rng = np.random.default_rng(seed)
+    home, away = players(rng, -48.0, n), players(rng, 48.0, n)
+    ball = home[:, 3] + rng.normal(0, 0.5, (n, 2))
+    loose = rng.random(n) < 0.4
+    ball[loose] = [60.0, 40.0]
+    tracking = TrackingSequence(
+        timestamps=np.asarray(np.arange(n) * 0.04, dtype=np.float64),
+        ball=ball,
+        home_players=home,
+        away_players=away,
+    )
+    return Situation(sid, "M", 1, tracking)
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [InteractionWeights(), InteractionWeights(carrier_status=1.0), InteractionWeights(support=0.0)],
+)
+def test_interaction_lower_bounds_to_never_exceed_distances_to(weights: InteractionWeights) -> None:
+    sids = [f"s{i}" for i in range(40)]
+    situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
+    teams = {("M", sid): "Home" for sid in sids}
+    fn = InteractionAwareDistance(teams, window=3, interaction_weights=weights)
+    assert isinstance(fn, LowerBoundedDistance)
+    query, candidates = situations[0], situations[1:]
+    assert np.isnan(fn.representation(query).interaction).any()  # the test covers undefined
+    bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
+    assert (bounds <= exact).all()
+    assert (bounds > 0).any()
+    assert fn.lower_bounds_to(query, []).shape == (0,)

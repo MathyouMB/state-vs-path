@@ -55,8 +55,17 @@ the min/max envelope of the query frames it can be aligned with). `ball` and
 `multi_agent` expose it as `lower_bounds_to(query, candidates)`
 (`base.LowerBoundedDistance`); retrievers use it to skip candidates that cannot be among
 the nearest. The bound is exact in floating point up to a 1e-9 relative safety margin, and is
-tested never to exceed the distance. `interaction` has no bound yet: its undefined
-interaction terms change the weights frame by frame, which the bound does not cover.
+tested never to exceed the distance.
+
+`weighted_mean_bounds.py`: `variable_weight_lower_bounds` does the same for frame costs
+whose terms switch on and off, as the interaction distance's do: an interaction group
+counts only where both frames define it, and the carrier-flag term adds its weight when
+flags differ. The frame cost is a weighted mean over the active terms, so the bound takes
+each term's envelope-gap bound and the smallest weighted mean over every set of terms
+that could be active (optional terms added in increasing order while below the mean).
+`interaction` exposes it as `lower_bounds_to`. On the full corpus it prunes about 91% of
+candidates (82% with the carrier term on), against 96% for `multi_agent`: undefined
+frames make it looser.
 
 `base.GroupedCostDistance` (`frame_features` and `cost_terms`, implemented by `ball` and
 `multi_agent`) describes a distance as `grouped_cost_dtw` over per-frame features, so an

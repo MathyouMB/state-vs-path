@@ -29,8 +29,8 @@ order, so the result is scaled down by ``SAFETY_FACTOR`` (1 - 1e-9), far more th
 rounding of a few hundred additions (about 1e-14 relative).
 
 Only ``"rms"`` and ``"norm"`` terms are supported. An ``"rms_if_defined"`` term changes
-the weights frame by frame, so the weighted mean is no longer monotone in the gaps; the
-interaction distance therefore has no bound yet.
+the weights frame by frame, so the weighted mean is no longer monotone in the gaps; such
+frame costs (the interaction distance's) are bounded by ``weighted_mean_bounds`` instead.
 
 A candidate whose features contain NaN gets a bound of -inf, so a retriever always
 scores it exactly (and sees the same result or error as brute force).

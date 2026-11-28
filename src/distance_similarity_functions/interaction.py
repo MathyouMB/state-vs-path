@@ -112,6 +112,11 @@ from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .weighted_mean_bounds import (
+    VariableWeightEnvelope,
+    variable_weight_envelope,
+    variable_weight_lower_bounds,
+)
 
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
 DEFAULT_VELOCITY_LAG_FRAMES = 5  # 0.2 s at 25 Hz
@@ -348,16 +353,67 @@ class InteractionAwareDistance:
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
-        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            stacked = self._stacked(query, batch)
+            return grouped_cost_dtw(
+                stacked.query,
+                stacked.candidates,
+                self._cost_terms(stacked.n_shape),
+                self.window,
+                query_flags=stacked.query_flags,
+                candidate_flags=stacked.candidate_flags,
+                flag_weight=self.interaction_weights.carrier_status,
+            )
 
-    def _distances_chunk(
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
-        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+        """Per candidate, a value never larger than its distance (``weighted_mean_bounds``)."""
+
+        envelope: list[VariableWeightEnvelope] = []
+
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            stacked = self._stacked(query, batch)
+            terms = self._cost_terms(stacked.n_shape)
+            if not envelope:  # depends only on the query: compute it once
+                envelope.append(
+                    variable_weight_envelope(stacked.query, terms, self.window, stacked.query_flags)
+                )
+            return variable_weight_lower_bounds(
+                stacked.query,
+                stacked.candidates,
+                terms,
+                self.window,
+                query_flags=stacked.query_flags,
+                candidate_flags=stacked.candidate_flags,
+                flag_weight=self.interaction_weights.carrier_status,
+                envelope=envelope[0],
+            )
+
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    def _cost_terms(self, n_shape: int) -> list[CostTerm]:
+        """The frame cost's terms, in the order and with the arithmetic of frame_costs."""
+
+        return [
+            CostTerm(tuple(cols), getattr(self.shape_weights, group))
+            for group, cols in SHAPE_GROUPS.items()
+        ] + [
+            CostTerm(tuple(n_shape + c for c in cols), w, "rms_if_defined")
+            for group, cols in INTERACTION_GROUPS.items()
+            if (w := getattr(self.interaction_weights, group)) != 0
+        ]
+
+    def _empty(self, query: Situation) -> NDArray[np.float64]:
+        self.representation(query)
+        return np.empty(0)
+
+    def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> _Stacked:
+        """The query's and candidates' features and carrier flags, stacked for the kernels."""
 
         rq = self.representation(query)
-        if not candidates:
-            return np.empty(0)
         reps = []
         for candidate in candidates:
             rc = self.representation(candidate)
@@ -367,25 +423,21 @@ class InteractionAwareDistance:
                 )
             reps.append(rc)
         # Shape and interaction features side by side: columns [0, S) and [S, S + 4).
-        n_shape = rq.shape.shape[1]
-        query_features = np.concatenate([rq.shape, rq.interaction], axis=1)
-        candidate_features = np.stack(  # (n, S + 4, B)
-            [np.concatenate([r.shape, r.interaction], axis=1) for r in reps], axis=-1
-        )
-        terms = [  # same terms, order and arithmetic as frame_costs
-            CostTerm(tuple(cols), getattr(self.shape_weights, group))
-            for group, cols in SHAPE_GROUPS.items()
-        ] + [
-            CostTerm(tuple(n_shape + c for c in cols), w, "rms_if_defined")
-            for group, cols in INTERACTION_GROUPS.items()
-            if (w := getattr(self.interaction_weights, group)) != 0
-        ]
-        return grouped_cost_dtw(
-            query_features,
-            candidate_features,
-            terms,
-            self.window,
+        return _Stacked(
+            query=np.concatenate([rq.shape, rq.interaction], axis=1),
+            candidates=np.stack(  # (n, S + 4, B)
+                [np.concatenate([r.shape, r.interaction], axis=1) for r in reps], axis=-1
+            ),
             query_flags=rq.assigned,
             candidate_flags=np.stack([r.assigned for r in reps], axis=-1),
-            flag_weight=self.interaction_weights.carrier_status,
+            n_shape=rq.shape.shape[1],
         )
+
+
+@dataclass(frozen=True)
+class _Stacked:
+    query: NDArray[np.float64]  # (n, F)
+    candidates: NDArray[np.float64]  # (n, F, B)
+    query_flags: NDArray[np.bool_]  # (n,)
+    candidate_flags: NDArray[np.bool_]  # (n, B)
+    n_shape: int  # columns [0, n_shape) are shape features, the rest interaction
