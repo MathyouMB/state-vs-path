@@ -29,21 +29,27 @@ SOURCE_HZ = 29.97
 
 def test_resample_grid_is_25hz_on_the_same_clock() -> None:
     times = np.arange(0, 31) / SOURCE_HZ  # just over 1 s of 29.97 Hz frames
+
     frames, _ = resample(times, np.zeros((31, 2)), SOURCE_HZ)
+
     np.testing.assert_array_equal(frames, np.arange(0, 26))  # 0 .. 1.0 s at 25 Hz
 
 
 def test_resample_interpolates_linearly() -> None:
     times = np.arange(0, 31) / SOURCE_HZ
     values = np.column_stack([times * 10.0, -times * 4.0])  # positions moving at constant speed
+
     frames, out = resample(times, values, SOURCE_HZ)
+
     np.testing.assert_allclose(out, np.column_stack([frames / 25 * 10.0, -frames / 25 * 4.0]))
 
 
 def test_resample_keeps_extra_axes() -> None:
     times = np.arange(0, 31) / SOURCE_HZ
     players = np.repeat(np.arange(6.0).reshape(1, 3, 2), 31, axis=0)  # (T, 3 players, 2)
+
     _, out = resample(times, players, SOURCE_HZ)
+
     assert out.shape == (26, 3, 2)
     np.testing.assert_allclose(out[5], players[0])
 
@@ -52,16 +58,20 @@ def test_resample_propagates_missing_neighbours() -> None:
     times = np.arange(0, 31) / SOURCE_HZ
     values = np.ones((31, 2))
     values[12] = NAN  # source frame 12 is at 0.400 s, between output frames 10 and 11
+
     _, out = resample(times, values, SOURCE_HZ)
     missing = np.flatnonzero(np.isnan(out[:, 0]))
+
     assert set(missing) <= {9, 10, 11} and len(missing) >= 1
     assert not np.isnan(out[[0, 5, 20, 25]]).any()
 
 
 def test_resample_marks_gaps_in_the_source_as_missing() -> None:
     times = np.concatenate([np.arange(0, 10), np.arange(20, 31)]) / SOURCE_HZ  # 10 frames lost
+
     frames, out = resample(times, np.ones((len(times), 2)), SOURCE_HZ)
     gap = (frames / 25 > 9 / SOURCE_HZ) & (frames / 25 < 20 / SOURCE_HZ)
+
     assert np.isnan(out[gap]).all()
     assert not np.isnan(out[~gap]).any()
 
@@ -104,7 +114,9 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
         set_piece="T",
         possession={"possessionEventType": "PA", "passOutcomeType": "C", "receiverPlayerId": 2},
     )
+
     records = _translate(event, None, SIDES)
+
     assert [(r.type.value, r.team) for r in records] == [
         ("SET PIECE", "Home"),
         ("PASS", "Home"),
@@ -114,33 +126,46 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
 @pytest.mark.parametrize("outcome", ["D", "B"])
 def test_defended_or_blocked_pass_is_ball_lost(outcome: str) -> None:
     event = _event(possession={"possessionEventType": "PA", "passOutcomeType": outcome})
-    assert [r.type.value for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
+
+    records = _translate(event, "Home", SIDES)
+
+    assert [r.type.value for r in records] == ["BALL LOST"]
 
 
 def test_cross_outcome_is_read_from_its_own_field() -> None:
     event = _event(possession={"possessionEventType": "CR", "crossOutcomeType": "D"})
-    assert [r.type.value for r in _translate(event, "Home", SIDES)] == ["BALL LOST"]
+
+    records = _translate(event, "Home", SIDES)
+
+    assert [r.type.value for r in records] == ["BALL LOST"]
 
 
 def test_shot() -> None:
     event = _event(possession={"possessionEventType": "SH", "shotOutcomeType": "G"})
-    assert [r.type.value for r in _translate(event, "Home", SIDES)] == ["SHOT"]
+
+    records = _translate(event, "Home", SIDES)
+
+    assert [r.type.value for r in records] == ["SHOT"]
 
 
 def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
     out = _event(kind="OUT", home=None, player=None, set_piece=None, out_type="T")
-    assert [(r.type.value, r.team) for r in _translate(out, "Away", SIDES)] == [
-        ("BALL OUT", "Away")
-    ]
-    assert _translate(out, None, SIDES) == []
+
+    records = _translate(out, "Away", SIDES)
+    without_a_team = _translate(out, None, SIDES)
+
+    assert [(r.type.value, r.team) for r in records] == [("BALL OUT", "Away")]
+    assert without_a_team == []
 
 
 def test_touch_by_the_other_team_is_a_recovery() -> None:
     touch = _event(home=False, player=9, possession={"possessionEventType": "IT"})
-    assert [(r.type.value, r.team) for r in _translate(touch, "Home", SIDES)] == [
-        ("RECOVERY", "Away")
-    ]
-    assert _translate(touch, "Away", SIDES) == []  # same team keeps the ball
+
+    from_the_other_team = _translate(touch, "Home", SIDES)
+    from_the_same_team = _translate(touch, "Away", SIDES)
+
+    assert [(r.type.value, r.team) for r in from_the_other_team] == [("RECOVERY", "Away")]
+    assert from_the_same_team == []  # same team keeps the ball
 
 
 def test_foul_is_credited_to_the_fouled_players_team() -> None:
@@ -150,13 +175,19 @@ def test_foul_is_credited_to_the_fouled_players_team() -> None:
         possession={"possessionEventType": "IT"},
         fouls={"foulType": "I", "victimPlayerId": 1, "finalCulpritPlayerId": 9},
     )
+
     records = _translate(fouled, "Home", SIDES)
+
     assert [(r.type.value, r.team) for r in records] == [("FAULT RECEIVED", "Home")]
 
 
 def test_substitutions_and_period_ends_are_dropped() -> None:
-    assert _translate(_event(kind="SUB", set_piece=None), "Home", SIDES) == []
-    assert _translate(_event(kind="END", home=None, set_piece=None), "Home", SIDES) == []
+    substitution = _event(kind="SUB", set_piece=None)
+    period_end = _event(kind="END", home=None, set_piece=None)
+
+    records = _translate(substitution, "Home", SIDES) + _translate(period_end, "Home", SIDES)
+
+    assert records == []
 
 
 # --- files ----------------------------------------------------------------------------
@@ -173,7 +204,10 @@ def test_list_matches_needs_all_four_files(tmp_path: Path) -> None:
         (tmp_path / sub / f"100{suffix}").touch()
         if sub != "Event Data":
             (tmp_path / sub / f"200{suffix}").touch()  # 200 has no event file
-    assert list_matches(tmp_path) == ["100"]
+
+    matches = list_matches(tmp_path)
+
+    assert matches == ["100"]
 
 
 def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
@@ -187,6 +221,7 @@ def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
 @real_data
 def test_31_matches_have_tracking_and_events() -> None:
     ids = list_matches(PFF_DIR)
+
     assert len(ids) == 31
     assert "10503" not in ids and "10508" not in ids  # tracking but no event file
 
@@ -194,6 +229,9 @@ def test_31_matches_have_tracking_and_events() -> None:
 @real_data
 def test_loads_real_match_at_25hz() -> None:
     match = load_match(PFF_DIR, MATCH)
+    again = load_match(PFF_DIR, MATCH)
+
+    assert again is match  # cached
     assert match.match_id == MATCH
     assert sorted(match.tracking) == [1, 2]
     for period, seq in match.tracking.items():
@@ -204,14 +242,12 @@ def test_loads_real_match_at_25hz() -> None:
         assert np.nanmax(np.abs(seq.home_players[..., 1])) < 40
         missing_ball = np.isnan(seq.ball[:, 0]).mean()
         assert 0.1 < missing_ball < 0.6  # the raw ball is absent in about a third of frames
-    assert load_match(PFF_DIR, MATCH) is match  # cached
 
 
 @real_data
 def test_ball_is_the_raw_track_not_the_event_smoothed_one() -> None:
     """Rebuild the start of period 1 from the raw file, both ways, and compare."""
 
-    match = load_match(PFF_DIR, MATCH)
     numbers, raw, smoothed = [], [], []
     seen: set[int] = set()
     with bz2.open(PFF_DIR / "Tracking Data" / f"{MATCH}.jsonl.bz2", "rt") as handle:
@@ -225,12 +261,15 @@ def test_ball_is_the_raw_track_not_the_event_smoothed_one() -> None:
             raw.append((balls[0]["x"], balls[0]["y"]) if len(balls) == 1 else (NAN, NAN))
             smoothed.append((sb["x"], sb["y"]) if sb and sb.get("x") is not None else (NAN, NAN))
     times = np.array(numbers) / SOURCE_HZ
+
+    match = load_match(PFF_DIR, MATCH)
     frames, from_raw = resample(times, np.array(raw, dtype=float), SOURCE_HZ)
     _, from_smoothed = resample(times, np.array(smoothed, dtype=float), SOURCE_HZ)
     rows = frames[1:-1] - match.frames[1][0]  # skip the edges of the partial read
     loaded = match.tracking[1].ball[rows]
-    np.testing.assert_allclose(loaded, from_raw[1:-1])
     both = ~np.isnan(loaded[:, 0]) & ~np.isnan(from_smoothed[1:-1, 0])
+
+    np.testing.assert_allclose(loaded, from_raw[1:-1])
     assert both.any()
     assert not np.allclose(loaded[both], from_smoothed[1:-1][both])
 
@@ -239,6 +278,8 @@ def test_ball_is_the_raw_track_not_the_event_smoothed_one() -> None:
 def test_events_use_the_metrica_vocabulary() -> None:
     match = load_match(PFF_DIR, MATCH)
     counts = Counter(e.type.value for e in match.events)
+    order = [(e.period, e.start_frame) for e in match.events]
+
     assert set(counts) <= {
         "SET PIECE",
         "PASS",
@@ -251,7 +292,6 @@ def test_events_use_the_metrica_vocabulary() -> None:
     }
     assert counts["PASS"] > 500 and counts["SHOT"] > 10 and counts["SET PIECE"] > 50
     assert all(e.team in ("Home", "Away") for e in match.events)
-    order = [(e.period, e.start_frame) for e in match.events]
     assert order == sorted(order)
     for e in match.events:
         frames = match.frames[e.period]
@@ -261,10 +301,12 @@ def test_events_use_the_metrica_vocabulary() -> None:
 @real_data
 def test_segments_into_situations_like_metrica() -> None:
     match = load_match(PFF_DIR, MATCH)
+
     segments = segment_possessions(match)
     extraction = extract_situations(segments)
+    directions = infer_attacking_directions(match.tracking)
+
     assert len(segments) > 250
     assert len(extraction.windows) > 50
-    directions = infer_attacking_directions(match.tracking)
     assert directions[(1, "Home")] == -directions[(1, "Away")]
     assert directions[(1, "Home")] == -directions[(2, "Home")]
