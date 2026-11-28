@@ -30,9 +30,7 @@ from distance_similarity_functions.weighted_mean_bounds import (
 )
 from soccer_situation_domain.situation import Situation
 
-from .brute_force import check_k, check_positive_integer, situation_key
-
-Key = tuple[str, str]  # (match_id, situation id)
+from .brute_force import Key, check_k, check_positive_integer, situation_key
 
 DEFAULT_BATCH = 256  # situations scored exactly per kernel call
 _BUILD_BLOCK = 4096  # situations featurised before each copy into the index
