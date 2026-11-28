@@ -1,4 +1,6 @@
 import argparse
+import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -25,7 +27,8 @@ def test_defaults_match_the_protocol_and_cover_everything() -> None:
     assert cli_evaluate.to_config(args) == EvaluationConfig(workers=args.workers)
     assert args.datasets == ["metrica", "idsse", "pff", "soccertrack"]
     assert args.corpus == Path("outputs") / "corpus"
-    assert args.output_dir == Path("outputs") / "evaluation"
+    assert args.runs_dir == Path("outputs") / "evaluations"  # a new timestamped folder each time
+    assert (args.output_dir, args.name) == (None, None)
 
 
 def test_options_reach_the_config() -> None:
@@ -131,6 +134,60 @@ def test_evaluate_runs_with_and_without_soccertrack(
     out = capsys.readouterr().out
     assert "24 situations from 3 matches" in out
     assert "without soccertrack: 16 situations from 2 matches" in out
+    record = json.loads((tmp_path / "evaluation.json").read_text())
+    assert record["status"] == "complete"
+    assert [r["id"] for r in record["runs"]] == ["all", "without_soccertrack"]
+
+
+QUICK = [
+    "--methods",
+    "ball",
+    "--k",
+    "3",
+    "--k-grid",
+    "3",
+    "--max-neighbours",
+    "6",
+    "--workers",
+    "1",
+]
+
+
+def test_each_evaluation_gets_a_new_timestamped_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
+    runs = tmp_path / "evaluations"
+    assert main(["evaluate", *QUICK, "--runs-dir", str(runs), "--name", "First try"]) == 0
+    assert main(["evaluate", *QUICK, "--runs-dir", str(runs)]) == 0
+    folders = sorted(p.name for p in runs.iterdir())
+    assert len(folders) == 2
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d.*", name) for name in folders)
+    named = next(runs / f for f in folders if f.endswith("_first-try"))
+    record = json.loads((named / "evaluation.json").read_text())
+    assert (record["name"], record["status"], record["id"]) == ("First try", "complete", named.name)
+    assert record["command"].startswith("stratalign evaluate --methods ball")
+    assert record["datasets"] == ["metrica", "idsse", "pff", "soccertrack"]
+    assert record["duration_seconds"] >= 0
+    assert (named / "scores.csv").is_file()
+    assert (named / "without_soccertrack" / "run.json").is_file()
+
+
+def test_a_failed_evaluation_is_recorded_as_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("ranking broke")
+
+    monkeypatch.setattr(cli_evaluate, "evaluate", broken)
+    with pytest.raises(RuntimeError, match="ranking broke"):
+        main(["evaluate", *QUICK, "--output-dir", str(tmp_path)])
+    record = json.loads((tmp_path / "evaluation.json").read_text())
+    assert record["status"] == "failed"
+    assert record["error"] == "RuntimeError: ranking broke"
+    assert record["finished_at"] is not None
 
 
 def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.MonkeyPatch) -> None:

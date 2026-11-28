@@ -33,11 +33,15 @@ def test_a_subfolder_named_like_the_top_run_is_skipped(
     assert [r.path for r in Results(tmp_path).runs()] == [tmp_path]
 
 
-def test_subfolder_runs_are_found_without_a_top_run(
+def test_a_folder_without_its_own_results_is_a_folder_of_evaluations(
     tmp_path: Path, write_run: Callable[[Path], None]
 ) -> None:
+    # No scores.csv or evaluation.json at the top: each result folder inside is an
+    # evaluation of its own, and its run IDs say which.
     write_run(tmp_path / "without_pff")
-    assert [r.run_id for r in Results(tmp_path).runs()] == ["without_pff"]
+    results = Results(tmp_path)
+    assert not results.single
+    assert [r.run_id for r in results.runs()] == ["without_pff/all"]
 
 
 @pytest.mark.parametrize(
