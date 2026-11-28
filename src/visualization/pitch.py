@@ -25,6 +25,20 @@ MARGIN = 4.0
 X_LIMITS = (-PITCH_LENGTH / 2 - MARGIN, PITCH_LENGTH / 2 + MARGIN)
 Y_LIMITS = (-PITCH_WIDTH / 2 - MARGIN, PITCH_WIDTH / 2 + MARGIN)
 
+# Markings in metres, from the IFAB Laws of the Game (Law 1).
+CENTRE_CIRCLE_RADIUS = 9.15
+PENALTY_AREA_DEPTH = 16.5
+PENALTY_AREA_WIDTH = 40.32
+GOAL_AREA_DEPTH = 5.5
+GOAL_AREA_WIDTH = 18.32
+GOAL_DEPTH = 2.0  # how far behind the goal line the goal is drawn; the Laws set none
+GOAL_WIDTH = 7.32
+PENALTY_SPOT_DISTANCE = 11.0
+PENALTY_ARC_RADIUS = 9.15
+PENALTY_ARC_HALF_ANGLE_DEGREES = 53  # where the arc meets the penalty area's edge
+
+MAX_NEIGHBOURS_PER_ROW = 3
+
 PITCH_COLOUR = "#f4f7f2"
 LINE_COLOUR = "#9aa59a"
 OBSERVED_COLOUR = "#1f5fbf"  # observed 5 s prefix (used for similarity)
@@ -44,23 +58,39 @@ class PanelSpec:
 def draw_pitch(ax: Axes) -> None:
     """Draw pitch markings and fix limits/aspect so every panel is identical."""
 
-    half_l, half_w = PITCH_LENGTH / 2, PITCH_WIDTH / 2
+    half_length, half_width = PITCH_LENGTH / 2, PITCH_WIDTH / 2
     style: dict[str, Any] = {"color": LINE_COLOUR, "linewidth": 1.0, "fill": False, "zorder": 1}
     ax.set_facecolor(PITCH_COLOUR)
-    ax.add_patch(Rectangle((-half_l, -half_w), PITCH_LENGTH, PITCH_WIDTH, **style))
-    ax.plot([0, 0], [-half_w, half_w], color=LINE_COLOUR, linewidth=1.0, zorder=1)
-    ax.add_patch(Circle((0, 0), 9.15, **style))
+    ax.add_patch(Rectangle((-half_length, -half_width), PITCH_LENGTH, PITCH_WIDTH, **style))
+    ax.plot([0, 0], [-half_width, half_width], color=LINE_COLOUR, linewidth=1.0, zorder=1)
+    ax.add_patch(Circle((0, 0), CENTRE_CIRCLE_RADIUS, **style))
     for side in (-1, 1):
-        goal_line = side * half_l
-        box_x = goal_line - side * 16.5
-        six_x = goal_line - side * 5.5
-        ax.add_patch(Rectangle((min(goal_line, box_x), -20.16), 16.5, 40.32, **style))
-        ax.add_patch(Rectangle((min(goal_line, six_x), -9.16), 5.5, 18.32, **style))
-        ax.add_patch(Rectangle((min(goal_line, goal_line + side * 2), -3.66), 2, 7.32, **style))
-        spot_x = goal_line - side * 11
+        goal_line = side * half_length
+        for depth, width in (
+            (PENALTY_AREA_DEPTH, PENALTY_AREA_WIDTH),
+            (GOAL_AREA_DEPTH, GOAL_AREA_WIDTH),
+        ):
+            inner_x = goal_line - side * depth
+            ax.add_patch(Rectangle((min(goal_line, inner_x), -width / 2), depth, width, **style))
+        goal_back_x = goal_line + side * GOAL_DEPTH
+        ax.add_patch(
+            Rectangle(
+                (min(goal_line, goal_back_x), -GOAL_WIDTH / 2), GOAL_DEPTH, GOAL_WIDTH, **style
+            )
+        )
+        spot_x = goal_line - side * PENALTY_SPOT_DISTANCE
         ax.plot(spot_x, 0, marker="o", markersize=1.5, color=LINE_COLOUR, zorder=1)
-        theta = 0 if side < 0 else 180
-        ax.add_patch(Arc((spot_x, 0), 18.3, 18.3, theta1=theta - 53, theta2=theta + 53, **style))
+        facing_centre = 0 if side < 0 else 180
+        ax.add_patch(
+            Arc(
+                (spot_x, 0),
+                2 * PENALTY_ARC_RADIUS,
+                2 * PENALTY_ARC_RADIUS,
+                theta1=facing_centre - PENALTY_ARC_HALF_ANGLE_DEGREES,
+                theta2=facing_centre + PENALTY_ARC_HALF_ANGLE_DEGREES,
+                **style,
+            )
+        )
     ax.set_xlim(*X_LIMITS)
     ax.set_ylim(*Y_LIMITS)
     ax.set_aspect("equal")
@@ -76,10 +106,10 @@ def plot_window(ax: Axes, window: SituationWindow) -> None:
     observed = window.situation.tracking.ball[:, :2]
     future = window.continuation.ball[:, :2]
 
-    last = window.situation.tracking
+    tracking = window.situation.tracking
     for players, colour in (
-        (last.home_players[-1], HOME_COLOUR),
-        (last.away_players[-1], AWAY_COLOUR),
+        (tracking.home_players[-1], HOME_COLOUR),
+        (tracking.away_players[-1], AWAY_COLOUR),
     ):
         on_pitch = players[~np.isnan(players).any(axis=1)]
         ax.scatter(
@@ -121,8 +151,8 @@ def panel_title(spec: PanelSpec) -> str:
 
 
 def _frame_seconds(window: SituationWindow) -> float:
-    t = window.situation.tracking.timestamps
-    return float(np.median(np.diff(t))) if len(t) > 1 else 0.0
+    timestamps = window.situation.tracking.timestamps
+    return float(np.median(np.diff(timestamps))) if len(timestamps) > 1 else 0.0
 
 
 def _legend_handles() -> list[Line2D]:
@@ -205,11 +235,11 @@ def comparison_figure(
 
     if not rows:
         raise ValueError("need at least one method row")
-    if any(len(neighbours) > 3 for _, neighbours in rows):
-        raise ValueError("at most 3 neighbours per method row")
+    if any(len(neighbours) > MAX_NEIGHBOURS_PER_ROW for _, neighbours in rows):
+        raise ValueError(f"at most {MAX_NEIGHBOURS_PER_ROW} neighbours per method row")
     n_rows = len(rows)
     fig = Figure(figsize=(21, 4.6 * n_rows + 1.2), layout="constrained")
-    grid = fig.add_gridspec(n_rows, 4)
+    grid = fig.add_gridspec(n_rows, 1 + MAX_NEIGHBOURS_PER_ROW)
 
     query_ax = fig.add_subplot(grid[:, 0])
     draw_pitch(query_ax)
@@ -217,7 +247,7 @@ def comparison_figure(
     query_ax.set_title(panel_title(query), fontsize=9.5, loc="left")
 
     for row, (method, neighbours) in enumerate(rows):
-        for col in range(3):
+        for col in range(MAX_NEIGHBOURS_PER_ROW):
             ax = fig.add_subplot(grid[row, col + 1])
             if col >= len(neighbours):
                 ax.set_visible(False)
