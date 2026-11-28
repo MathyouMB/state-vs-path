@@ -52,6 +52,22 @@ soccer_situation_domain        <- depends on nothing in the project
 `data_inspection` is standalone: standard library only, no project imports, no numpy/matplotlib.
 If a change seems to need an upward import, move the shared piece down a layer instead.
 
+## Readable code
+
+The code is a research artifact: a reader should be able to follow it without comments
+(see `docs/decisions.md`, D18).
+
+- Name things after the method's own terms: `carrier`, `opponent_distances`, `lagged_frame`, not
+  `c`, `opp`, `s`. Short names are fine only for loop indices over a few lines and maths symbols
+  the docs define.
+- No magic numbers or indices. Name a column (`values[:, PRESSURE]`), and derive a constant from
+  its meaning (`round(0.2 / FRAME_SECONDS)`, not `5  # 0.2 s at 25 Hz`).
+- Use types for closed sets of values (`Literal`, `Enum`), not `str` plus a comment.
+- A docstring says what a thing is or returns, in a sentence or two. Why it was designed that way
+  (scales, thresholds, earlier versions, diagnostic numbers) goes in `docs/methods/<method>.md`.
+- A helper used by another module is public; never import a `_private` name across modules.
+- Comments are for what the code cannot say: a source's quirk, a reference, a non-obvious why.
+
 ## Code standards
 
 - Python 3.13+. Fully type-annotate everything in `src/` (mypy enforces it).
