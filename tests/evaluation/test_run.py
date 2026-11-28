@@ -86,6 +86,7 @@ def test_primary_k_joins_the_grid() -> None:
         (lambda: EvaluationConfig(k_grid=(0, 5)), "k must be"),
         (lambda: EvaluationConfig(max_neighbours=40), "must exceed"),
         (lambda: EvaluationConfig(workers=0), ">= 1"),
+        (lambda: EvaluationConfig(retriever="kd_tree"), "unknown retriever"),
     ],
 )
 def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], message: str) -> None:
@@ -174,6 +175,16 @@ def test_evaluate_is_deterministic() -> None:
             a.targets[name].by_k[3][BALL].brier, b.targets[name].by_k[3][BALL].brier
         )
         assert a.targets[name].comparisons == b.targets[name].comparisons
+
+
+def test_the_cascade_retriever_gives_identical_results() -> None:
+    brute = evaluate(corpus(), SMALL)
+    cascade = evaluate(corpus(), EvaluationConfig(**{**SMALL.__dict__, "retriever": "cascade"}))
+    for name in TARGET_NAMES:
+        np.testing.assert_array_equal(
+            brute.targets[name].by_k[3][BALL].brier, cascade.targets[name].by_k[3][BALL].brier
+        )
+        assert brute.targets[name].comparisons == cascade.targets[name].comparisons
 
 
 def test_one_match_cannot_be_evaluated() -> None:

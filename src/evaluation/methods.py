@@ -27,7 +27,9 @@ from distance_similarity_functions.play2vec import (
     Play2VecFitter,
     precompute_features,
 )
+from nearest_neighbor_retrieval_algorithms.base import Retriever
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
+from nearest_neighbor_retrieval_algorithms.cascade import CascadeRetriever
 
 from .corpus import EvaluationCorpus
 from .protocol import Fit, Key, Rankings, cross_match_rankings, per_fold_rankings
@@ -60,15 +62,22 @@ class Method:
         max_neighbours: int,
         workers: int = 1,
         progress: Progress | None = None,
+        retriever: Retriever | None = None,
     ) -> Rankings:
-        """Each situation's nearest situations from other matches under this method."""
+        """Each situation's nearest situations from other matches under this method.
+
+        ``retriever`` defaults to brute force. Every retriever in ``RETRIEVERS`` gives
+        identical rankings; they differ only in speed.
+        """
+
+        retriever = BruteForceRetriever() if retriever is None else retriever
 
         situations = list(corpus.situations)
         if self.fit is not None:
             return per_fold_rankings(
                 situations,
                 self.fit(corpus),
-                BruteForceRetriever(),
+                retriever,
                 max_neighbours,
                 progress=progress,
                 workers=workers,
@@ -77,7 +86,7 @@ class Method:
         return cross_match_rankings(
             situations,
             self.distance(corpus.teams),
-            BruteForceRetriever(),
+            retriever,
             max_neighbours,
             progress=progress,
             workers=workers,
@@ -116,6 +125,16 @@ METHODS: dict[str, Method] = {
         ),
         Method("play2vec", fit=_play2vec),
     )
+}
+
+# How each query's neighbours are found. Both give identical rankings (the cascade is
+# exact: it only skips candidates its lower bound proves cannot be among the nearest);
+# the cascade is faster for distances with a bound (ball, multi_agent) and falls back to
+# brute force for the others.
+BRUTE = "brute"
+RETRIEVERS: dict[str, Callable[[], Retriever]] = {
+    BRUTE: BruteForceRetriever,
+    "cascade": CascadeRetriever,
 }
 
 # Each ablation is compared against the full interaction distance (D6).

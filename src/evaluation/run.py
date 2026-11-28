@@ -6,7 +6,8 @@
         write_result(result, output_dir / label)
 
 ``runs_required`` applies D8: when SoccerTrack is in the corpus, every result is also
-produced without it. Everything here is deterministic; ``workers`` only changes speed.
+produced without it. Everything here is deterministic; ``workers`` and ``retriever`` only
+change speed.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from typing import Any
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .corpus import EvaluationCorpus
-from .methods import METHODS
+from .methods import BRUTE, METHODS, RETRIEVERS
 from .prediction import DEFAULT_PRIOR_STRENGTH
 from .protocol import Rankings, Target, key_of
 from .report import (
@@ -56,6 +57,7 @@ class EvaluationConfig:
     bootstrap_resamples: int = 2000
     seed: int = 0
     workers: int = 1
+    retriever: str = BRUTE
 
     def __post_init__(self) -> None:
         unknown = [m for m in self.methods if m not in METHODS]
@@ -72,6 +74,10 @@ class EvaluationConfig:
             raise ValueError(
                 f"max_neighbours ({self.max_neighbours}) must exceed the largest k "
                 f"({max(self.all_k)}), to leave room for neighbours with no label"
+            )
+        if self.retriever not in RETRIEVERS:
+            raise ValueError(
+                f"unknown retriever {self.retriever!r}; choose from {list(RETRIEVERS)}"
             )
         if self.workers < 1 or self.bootstrap_resamples < 1:
             raise ValueError("workers and bootstrap_resamples must be >= 1")
@@ -126,7 +132,13 @@ def rank_all(
                 on_progress(name, done, total)
 
         start = time.perf_counter()
-        rankings[name] = METHODS[name].rank(corpus, config.max_neighbours, config.workers, progress)
+        rankings[name] = METHODS[name].rank(
+            corpus,
+            config.max_neighbours,
+            config.workers,
+            progress,
+            RETRIEVERS[config.retriever](),
+        )
         seconds[name] = time.perf_counter() - start
     return rankings, seconds
 

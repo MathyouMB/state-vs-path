@@ -29,6 +29,43 @@ def situation_key(situation: Situation) -> tuple[str, str]:
     return (situation.match_id, situation.id)
 
 
+def check_k(k: int) -> None:
+    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        raise ValueError(f"k must be a positive integer, got {k!r}")
+
+
+def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situation]:
+    """The corpus without the query, rejecting duplicate identities."""
+
+    query_key = situation_key(query)
+    seen: set[tuple[str, str]] = set()
+    candidates: list[Situation] = []
+    for candidate in corpus:
+        key = situation_key(candidate)
+        if key in seen:
+            raise ValueError(f"duplicate situation in corpus: {key}")
+        seen.add(key)
+        if key != query_key:
+            candidates.append(candidate)
+    return candidates
+
+
+def checked_distance(value: float, candidate: Situation) -> float:
+    if not math.isfinite(value) or value < 0:
+        key = situation_key(candidate)
+        raise ValueError(f"distance to {key} is {value}; expected finite and >= 0")
+    return value
+
+
+def nearest(
+    scored: Sequence[tuple[float, tuple[str, str], Situation]], k: int
+) -> list[SearchResult]:
+    """The k best (distance, key, situation) entries: ascending distance, ties by key."""
+
+    ordered = sorted(scored, key=lambda item: (item[0], item[1]))
+    return [SearchResult(situation=s, distance=d) for d, _, s in ordered[:k]]
+
+
 class BruteForceRetriever:
     """Retriever: computes the distance to every candidate and keeps the k smallest."""
 
@@ -39,31 +76,14 @@ class BruteForceRetriever:
         distance: DistanceFunction,
         k: int,
     ) -> list[SearchResult]:
-        if isinstance(k, bool) or not isinstance(k, int) or k < 1:
-            raise ValueError(f"k must be a positive integer, got {k!r}")
-
-        query_key = situation_key(query)
-        seen: set[tuple[str, str]] = set()
-        candidates: list[Situation] = []
-        for candidate in corpus:
-            key = situation_key(candidate)
-            if key in seen:
-                raise ValueError(f"duplicate situation in corpus: {key}")
-            seen.add(key)
-            if key != query_key:
-                candidates.append(candidate)
-
+        check_k(k)
+        candidates = other_candidates(query, corpus)
         if isinstance(distance, BatchDistanceFunction):
             values = [float(v) for v in distance.distances_to(query, candidates)]
         else:
             values = [float(distance(query, c)) for c in candidates]
-
-        scored: list[tuple[float, tuple[str, str], Situation]] = []
-        for value, candidate in zip(values, candidates, strict=True):
-            key = situation_key(candidate)
-            if not math.isfinite(value) or value < 0:
-                raise ValueError(f"distance to {key} is {value}; expected finite and >= 0")
-            scored.append((value, key, candidate))
-
-        scored.sort(key=lambda item: (item[0], item[1]))
-        return [SearchResult(situation=s, distance=d) for d, _, s in scored[:k]]
+        scored = [
+            (checked_distance(value, c), situation_key(c), c)
+            for value, c in zip(values, candidates, strict=True)
+        ]
+        return nearest(scored, k)

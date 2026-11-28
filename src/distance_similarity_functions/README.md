@@ -48,3 +48,12 @@ together. `ball`, `multi_agent` and `interaction` describe their frame costs as 
 terms and call it. `base.BatchDistanceFunction` describes the method;
 `BruteForceRetriever` uses it when a distance has it. The compiled code is cached on
 disk, so only the first run on a machine compiles it (a few seconds).
+
+`lower_bounds.py`: `grouped_cost_lower_bounds` bounds `grouped_cost_dtw` from below
+(LB_Keogh generalised to weighted groups of features: each candidate frame's distance to
+the min/max envelope of the query frames it can be aligned with). `ball` and
+`multi_agent` expose it as `lower_bounds_to(query, candidates)`
+(`base.LowerBoundedDistance`); retrievers use it to skip candidates that cannot be among
+the nearest. It is exact in floating point up to a 1e-9 relative safety margin, and is
+tested never to exceed the distance. `interaction` has no bound yet: its undefined
+interaction terms change the weights frame by frame, which the bound does not cover.

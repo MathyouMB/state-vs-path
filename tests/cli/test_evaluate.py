@@ -46,9 +46,12 @@ def test_options_reach_the_config() -> None:
             "3",
             "--workers",
             "2",
+            "--retriever",
+            "cascade",
         ]
     )
     config = cli_evaluate.to_config(args)
+    assert config.retriever == "cascade"
     assert config.methods == ("ball", "play2vec")
     assert config.targets == ("final_third",)
     assert (config.k, config.k_grid, config.seed, config.workers) == (10, (5, 10), 3, 2)

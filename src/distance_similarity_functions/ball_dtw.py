@@ -28,6 +28,7 @@ from numpy.typing import NDArray
 from soccer_situation_domain.situation import Situation
 
 from .banded_dtw import CostTerm, grouped_cost_dtw, in_chunks
+from .lower_bounds import grouped_cost_lower_bounds, query_envelope
 
 DEFAULT_WINDOW_FRAMES = 10  # 0.4 s at 25 Hz
 
@@ -90,16 +91,45 @@ class BallDTWDistance:
     ) -> NDArray[np.float64]:
         """``[self(query, c) for c in candidates]`` in batched passes (identical values)."""
 
-        return in_chunks(lambda chunk: self._distances_chunk(query, chunk), candidates)
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            xq, xs = self._stacked(query, batch)
+            return grouped_cost_dtw(xq, xs, self._cost_terms(xq), self.window)
 
-    def _distances_chunk(
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    def lower_bounds_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
-        """``[self(query, c) for c in candidates]`` in one batched pass (identical values)."""
+        """Per candidate, a value never larger than its distance (``lower_bounds``)."""
+
+        envelope: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            xq, xs = self._stacked(query, batch)
+            if not envelope:  # depends only on the query: compute it once
+                envelope.append(query_envelope(xq, self.window))
+            return grouped_cost_lower_bounds(xq, xs, self._cost_terms(xq), self.window, envelope[0])
+
+        return in_chunks(chunk, candidates) if candidates else self._empty(query)
+
+    @staticmethod
+    def _cost_terms(xq: NDArray[np.float64]) -> list[CostTerm]:
+        """The frame cost: the Euclidean distance between the two ball positions."""
+
+        return [CostTerm(tuple(range(xq.shape[1])), 1.0, "norm")]
+
+    @staticmethod
+    def _empty(query: Situation) -> NDArray[np.float64]:
+        _validate(query.tracking.ball, "a")
+        return np.empty(0)
+
+    @staticmethod
+    def _stacked(
+        query: Situation, candidates: Sequence[Situation]
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """The validated query (n, 2+) and candidates stacked as (n, 2+, B)."""
 
         xq = _validate(query.tracking.ball, "a")
-        if not candidates:
-            return np.empty(0)
         stacked = []
         for candidate in candidates:
             xc = _validate(candidate.tracking.ball, "b")
@@ -108,7 +138,4 @@ class BallDTWDistance:
                     f"trajectories must have equal length, got {len(xq)} and {len(xc)}"
                 )
             stacked.append(xc)
-        xs = np.stack(stacked, axis=-1)  # (n, 2+, B)
-        # The frame cost is the Euclidean distance between the two ball positions.
-        euclidean = CostTerm(tuple(range(xq.shape[1])), 1.0, "norm")
-        return grouped_cost_dtw(xq, xs, [euclidean], self.window)
+        return xq, np.stack(stacked, axis=-1)
