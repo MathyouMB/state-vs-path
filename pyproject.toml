@@ -27,6 +27,7 @@ packages = [
     "src/pitch_orientation",
     "src/evaluation",
     "src/cli",
+    "tools/corpus_browser",
 ]
 
 [tool.ruff]
