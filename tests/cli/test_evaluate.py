@@ -10,10 +10,9 @@ import pytest
 from cli import evaluate as cli_evaluate
 from cli.main import build_parser, main
 from evaluation.corpus import EvaluationCorpus
-from evaluation.protocol import key_of
 from evaluation.run import EvaluationConfig
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 
@@ -98,7 +97,7 @@ def synthetic_corpus() -> EvaluationCorpus:
             seq = TrackingSequence(np.zeros(6), ball, np.zeros((6, 1, 2)), np.zeros((6, 1, 2)))
             situations.append(Situation(f"{match}{i}", match, 1, seq))
     outcomes = {
-        key_of(s): SituationOutcome(
+        situation_key(s): SituationOutcome(
             list(NextAction)[i % 4], list(PossessionEnd)[i % 4], bool(i % 2)
         )
         for i, s in enumerate(situations)
@@ -106,7 +105,7 @@ def synthetic_corpus() -> EvaluationCorpus:
     return EvaluationCorpus(
         tuple(situations),
         outcomes,
-        {key_of(s): "Home" for s in situations},
+        {situation_key(s): "Home" for s in situations},
         {"A": "metrica", "B": "soccertrack", "C": "idsse"},
         {m: Counter() for m in "ABC"},
     )

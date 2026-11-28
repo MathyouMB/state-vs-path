@@ -7,17 +7,15 @@ from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
 from evaluation.forecasting.prediction import base_rate
 from evaluation.protocol import (
-    Key,
     Target,
     base_rate_forecasts,
     cross_match_rankings,
     held_out_base_rate,
-    key_of,
     per_fold_rankings,
     precedent_forecasts,
 )
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 
@@ -46,7 +44,7 @@ SITUATIONS = [
 ]
 
 
-def rankings(max_neighbours: int = 10) -> dict[Key, tuple[Key, ...]]:
+def rankings(max_neighbours: int = 10) -> dict[SituationKey, tuple[SituationKey, ...]]:
     return cross_match_rankings(SITUATIONS, ball_x_distance, BruteForceRetriever(), max_neighbours)
 
 
@@ -90,14 +88,14 @@ def test_a_single_match_cannot_be_evaluated() -> None:
 
 
 def target(labels: Mapping[str, int | None]) -> Target:
-    by_key = {key_of(s): labels[s.id] for s in SITUATIONS}
+    by_key = {situation_key(s): labels[s.id] for s in SITUATIONS}
     return Target(name="t", classes=("no", "yes"), labels=by_key)
 
 
 def test_base_rate_uses_only_other_matches() -> None:
     t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": 1})
 
-    forecasts = base_rate_forecasts(t, [key_of(s) for s in SITUATIONS])
+    forecasts = base_rate_forecasts(t, [situation_key(s) for s in SITUATIONS])
     row = forecasts.keys.index(("A", "a1"))
 
     # other matches: B (0, 0) and C (0, 1) -> counts (3, 1), add-one -> (4, 2) / 6
@@ -182,7 +180,7 @@ def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankin
 
     assert fitted_on == [{"B", "C"}, {"A", "C"}, {"A", "B"}]  # once per held-out match
     assert ranked == rankings()
-    assert list(ranked) == [key_of(s) for s in SITUATIONS]
+    assert list(ranked) == [situation_key(s) for s in SITUATIONS]
 
 
 def test_per_fold_rankings_report_progress() -> None:

@@ -16,11 +16,10 @@ from evaluation.precedent_search.live_match import (
     NoQuery,
 )
 from evaluation.precedent_search.search import SEARCH_METHODS, PrecedentSearch
-from evaluation.protocol import key_of
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 POSSESSION = 220  # frames per possession in the synthetic matches
@@ -198,7 +197,7 @@ def test_search_equals_brute_force_over_other_matches(
     assert isinstance(query, LiveQuery)
     k = 5
     others = [cut(s, query.frames) for s in corpus.situations if s.match_id != "m2"]
-    teams = {**corpus.teams, key_of(query.situation): query.team}
+    teams = {**corpus.teams, situation_key(query.situation): query.team}
     distances: dict[str, DistanceFunction] = {
         "ball": BallDTWDistance(),
         "multi_agent": MultiAgentDistance(teams),
@@ -212,7 +211,7 @@ def test_search_equals_brute_force_over_other_matches(
         assert result.error is None and result.frames == query.frames
         distance = distances[result.method]
         expected = BruteForceRetriever().search(query.situation, others, distance, k)
-        assert [p.key for p in result.precedents] == [key_of(e.situation) for e in expected]
+        assert [p.key for p in result.precedents] == [situation_key(e.situation) for e in expected]
         assert [p.distance for p in result.precedents] == [e.distance for e in expected]
         assert all(p.dataset == "metrica" and p.period == 1 for p in result.precedents)
         assert result.candidates == len(others)

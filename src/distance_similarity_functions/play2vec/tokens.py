@@ -29,16 +29,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
+from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.situation import Situation
 
-PITCH_LENGTH_M = 105.0
-PITCH_WIDTH_M = 68.0
 DISPLACEMENT_SCALE_M = 10.0
 GRID_X = 6
 GRID_Y = 4
 FEATURE_SIZE = 4 + 2 * GRID_X * GRID_Y + 4
-
-Key = tuple[str, str]  # (match_id, situation_id)
 
 
 class MissingSegmentObservationError(ValueError):

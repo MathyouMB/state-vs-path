@@ -7,10 +7,6 @@ events onto these classes; nothing here knows about any provider's event names.
 from dataclasses import dataclass
 from enum import Enum
 
-# The attacking third starts this far beyond halfway, in canonical coordinates where
-# the team in possession attacks toward +x on a 105 m pitch (105 / 6 = 17.5 m).
-FINAL_THIRD_X_M = 17.5
-
 
 class NextAction(Enum):
     """The possessing team's first action after the situation window."""

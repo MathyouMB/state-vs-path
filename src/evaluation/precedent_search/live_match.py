@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from evaluation.protocol import Key
 from pitch_orientation.attacking_direction import (
     infer_attacking_directions,
     normalize_window,
@@ -25,7 +24,7 @@ from segmentation.possessions import (
     slice_tracking,
 )
 from soccer_situation_domain.match import Match
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS
 
 PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
@@ -43,7 +42,7 @@ class LiveQuery:
     start_row: int  # the possession's first and last rows in the period
     end_row: int
     frames: int  # how much of it is in the query (up to PREFIX_FRAMES)
-    corpus_key: Key  # the key this possession's 5 s situation has in a corpus
+    corpus_key: SituationKey  # the key this possession's 5 s situation has in a corpus
 
     @property
     def complete(self) -> bool:

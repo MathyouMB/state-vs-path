@@ -29,9 +29,9 @@ from distance_similarity_functions.dtw.weighted_mean_bounds import (
     always_active_lower_bounds,
     variable_weight_lower_bounds,
 )
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
-from .brute_force import Key, check_k, check_positive_integer, situation_key
+from .brute_force import check_k, check_positive_integer
 
 DEFAULT_BATCH = 256  # situations scored exactly per kernel call
 _BUILD_BLOCK = 4096  # situations featurised before each copy into the index
@@ -39,7 +39,7 @@ _BUILD_BLOCK = 4096  # situations featurised before each copy into the index
 
 @dataclass(frozen=True)
 class IndexHit:
-    key: Key
+    key: SituationKey
     distance: float
 
 
@@ -63,7 +63,7 @@ class FeatureIndex:
         self,
         distance: GroupedCostDistance,
         features: NDArray[np.float64],
-        keys: Sequence[Key],
+        keys: Sequence[SituationKey],
         batch: int = DEFAULT_BATCH,
         threads: int = 1,
         flags: NDArray[np.bool_] | None = None,
@@ -91,7 +91,7 @@ class FeatureIndex:
             distance.flag_weight if isinstance(distance, FlaggedGroupedCostDistance) else 0.0
         )
         self.features = np.ascontiguousarray(features)
-        self.keys: tuple[Key, ...] = tuple(keys)
+        self.keys: tuple[SituationKey, ...] = tuple(keys)
         self.batch = batch
         self.terms: list[CostTerm] = distance.cost_terms(features.shape[1])
         self.variable_weights = self.flags is not None or any(
@@ -124,7 +124,7 @@ class FeatureIndex:
         assert count is not None
         if count < 1:
             raise ValueError("an index needs at least one situation")
-        keys: list[Key] = []
+        keys: list[SituationKey] = []
         features: NDArray[np.float64] | None = None
         flags: NDArray[np.bool_] | None = None
         flagged = isinstance(distance, FlaggedGroupedCostDistance)

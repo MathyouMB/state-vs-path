@@ -41,9 +41,8 @@ from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import check_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.brute_force import Key, situation_key
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .augmentation import augmented_corpus
 
@@ -51,7 +50,7 @@ METHOD_NAMES = ("ball", "multi_agent", "interaction")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
 
 
-def benchmark_distance(method: str, teams: Mapping[Key, str]) -> GroupedCostDistance:
+def benchmark_distance(method: str, teams: Mapping[SituationKey, str]) -> GroupedCostDistance:
     """The evaluation's distance by name (default window and weights), without caching."""
 
     if method == "ball":
@@ -140,7 +139,7 @@ def hardware_info(threads: int = 1) -> dict[str, Any]:
 
 def run_benchmark(
     situations: Sequence[Situation],
-    teams: Mapping[Key, str],
+    teams: Mapping[SituationKey, str],
     config: BenchmarkConfig,
     on_progress: Callable[[str], None] | None = None,
 ) -> BenchmarkResult:
@@ -156,7 +155,7 @@ def run_benchmark(
     rng = np.random.default_rng(config.seed)
     picks = rng.choice(len(situations), size=min(config.queries, len(situations)), replace=False)
     queries = [situations[int(i)] for i in picks]
-    all_teams: dict[Key, str] = dict(teams)  # grows with the augmented situations
+    all_teams: dict[SituationKey, str] = dict(teams)  # grows with the augmented situations
     distance = benchmark_distance(config.method, all_teams)
     result = BenchmarkResult(config, hardware_info(config.threads))
 

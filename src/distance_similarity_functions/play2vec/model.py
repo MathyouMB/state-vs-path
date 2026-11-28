@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain.situation import Situation, SituationKey
 
 from .sequence import SequenceAutoencoder, train_autoencoder
 from .skipgram import train_skipgram
-from .tokens import Key, SegmentTokenizer, segment_features
+from .tokens import SegmentTokenizer, segment_features
 
 
 @dataclass(frozen=True)
@@ -56,9 +56,9 @@ class Play2VecModel:
     def fit(
         cls,
         situations: Sequence[Situation],
-        possessing_teams: Mapping[Key, str],
+        possessing_teams: Mapping[SituationKey, str],
         config: Play2VecConfig | None = None,
-        features: Mapping[Key, NDArray[np.float64]] | None = None,
+        features: Mapping[SituationKey, NDArray[np.float64]] | None = None,
     ) -> Play2VecModel:
         """Fit on ``situations``. ``features`` optionally supplies precomputed
         ``segment_features`` (at ``config.segment_frames``) so folds need not recompute them."""
@@ -116,9 +116,9 @@ class Play2VecModel:
 
 def _features(
     situation: Situation,
-    possessing_teams: Mapping[Key, str],
+    possessing_teams: Mapping[SituationKey, str],
     segment_frames: int,
-    precomputed: Mapping[Key, NDArray[np.float64]] | None,
+    precomputed: Mapping[SituationKey, NDArray[np.float64]] | None,
 ) -> NDArray[np.float64]:
     key = (situation.match_id, situation.id)
     if precomputed is not None and key in precomputed:
@@ -143,9 +143,11 @@ class Play2VecDistance:
     """
 
     model: Play2VecModel
-    possessing_teams: Mapping[Key, str]
-    features: Mapping[Key, NDArray[np.float64]] | None = None
-    _cache: dict[Key, NDArray[np.float64]] = field(default_factory=dict, init=False, repr=False)
+    possessing_teams: Mapping[SituationKey, str]
+    features: Mapping[SituationKey, NDArray[np.float64]] | None = None
+    _cache: dict[SituationKey, NDArray[np.float64]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def vector(self, situation: Situation) -> NDArray[np.float64]:
         key = (situation.match_id, situation.id)
@@ -182,9 +184,9 @@ class Play2VecFitter:
     they are computed once for the whole evaluation rather than once per fold.
     """
 
-    possessing_teams: Mapping[Key, str]
+    possessing_teams: Mapping[SituationKey, str]
     config: Play2VecConfig = field(default_factory=Play2VecConfig)
-    features: Mapping[Key, NDArray[np.float64]] | None = None
+    features: Mapping[SituationKey, NDArray[np.float64]] | None = None
 
     def __call__(self, training: Sequence[Situation]) -> Play2VecDistance:
         model = Play2VecModel.fit(training, self.possessing_teams, self.config, self.features)
@@ -193,9 +195,9 @@ class Play2VecFitter:
 
 def precompute_features(
     situations: Sequence[Situation],
-    possessing_teams: Mapping[Key, str],
+    possessing_teams: Mapping[SituationKey, str],
     config: Play2VecConfig | None = None,
-) -> dict[Key, NDArray[np.float64]]:
+) -> dict[SituationKey, NDArray[np.float64]]:
     """Every situation's segment features, for ``Play2VecFitter(features=...)``."""
 
     frames = (config or Play2VecConfig()).segment_frames
@@ -207,7 +209,7 @@ def precompute_features(
 
 def fit_play2vec_distance(
     situations: Sequence[Situation],
-    possessing_teams: Mapping[Key, str],
+    possessing_teams: Mapping[SituationKey, str],
     config: Play2VecConfig | None = None,
 ) -> Play2VecDistance:
     """Fit a model on ``situations`` and return its distance."""

@@ -22,6 +22,8 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from soccer_situation_domain.situation import SituationKey
+
 from .forecasting.scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     BootstrapInterval,
@@ -30,7 +32,7 @@ from .forecasting.scoring import (
     paired_bootstrap,
 )
 from .methods import ABLATIONS, BALL
-from .protocol import Forecasts, Key, Rankings, Target, base_rate_forecasts, precedent_forecasts
+from .protocol import Forecasts, Rankings, Target, base_rate_forecasts, precedent_forecasts
 
 BASE = "base_rate"
 METRICS = ("brier", "log_loss")
@@ -63,7 +65,7 @@ def score(forecasts: Forecasts) -> Scored:
 def forecast_all(
     target: Target,
     rankings: Mapping[str, Rankings],
-    keys: Sequence[Key],
+    keys: Sequence[SituationKey],
     k: int,
     prior_strength: float,
 ) -> dict[str, Scored]:

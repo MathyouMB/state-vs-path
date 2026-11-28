@@ -18,3 +18,12 @@ class Situation:
     match_id: str
     period: int
     tracking: TrackingSequence
+
+
+SituationKey = tuple[str, str]  # (match_id, situation id)
+
+
+def situation_key(situation: Situation) -> SituationKey:
+    """A situation's key: its match and its id, which together are unique in a corpus."""
+
+    return (situation.match_id, situation.id)

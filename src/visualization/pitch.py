@@ -18,12 +18,11 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
 
 from segmentation.possessions import SituationWindow
+from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 
-PITCH_LENGTH = 105.0
-PITCH_WIDTH = 68.0
 MARGIN = 4.0
-X_LIMITS = (-PITCH_LENGTH / 2 - MARGIN, PITCH_LENGTH / 2 + MARGIN)
-Y_LIMITS = (-PITCH_WIDTH / 2 - MARGIN, PITCH_WIDTH / 2 + MARGIN)
+X_LIMITS = (-PITCH_LENGTH_M / 2 - MARGIN, PITCH_LENGTH_M / 2 + MARGIN)
+Y_LIMITS = (-PITCH_WIDTH_M / 2 - MARGIN, PITCH_WIDTH_M / 2 + MARGIN)
 
 # Markings in metres, from the IFAB Laws of the Game (Law 1).
 CENTRE_CIRCLE_RADIUS = 9.15
@@ -58,10 +57,10 @@ class PanelSpec:
 def draw_pitch(ax: Axes) -> None:
     """Draw pitch markings and fix limits/aspect so every panel is identical."""
 
-    half_length, half_width = PITCH_LENGTH / 2, PITCH_WIDTH / 2
+    half_length, half_width = PITCH_LENGTH_M / 2, PITCH_WIDTH_M / 2
     style: dict[str, Any] = {"color": LINE_COLOUR, "linewidth": 1.0, "fill": False, "zorder": 1}
     ax.set_facecolor(PITCH_COLOUR)
-    ax.add_patch(Rectangle((-half_length, -half_width), PITCH_LENGTH, PITCH_WIDTH, **style))
+    ax.add_patch(Rectangle((-half_length, -half_width), PITCH_LENGTH_M, PITCH_WIDTH_M, **style))
     ax.plot([0, 0], [-half_width, half_width], color=LINE_COLOUR, linewidth=1.0, zorder=1)
     ax.add_patch(Circle((0, 0), CENTRE_CIRCLE_RADIUS, **style))
     for side in (-1, 1):
