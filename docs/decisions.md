@@ -272,6 +272,22 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Import contract:** Matthew added `cli` to `[tool.importlinter]`, as a root package and as
   the top layer above `evaluation`, so no other package may import it.
 
+### D13. Tools live in `tools/`, one package each
+
+- **Date:** 2026-11-27
+- **Agreed by:** Matthew
+- **Decision:** interactive tools that are not part of the pipeline (starting with a web page
+  for browsing the prepared corpus and playing matches back) live in `tools/<name>/`, each its
+  own Python package, installed with the project (listed under
+  `[tool.hatch.build.targets.wheel] packages`) and run with `uv run python -m <name>`.
+- **First tool:** `tools/corpus_browser`, which reads the prepared corpus (D12) through
+  `dataset_loaders.prepared` and shows possessions from `segmentation`. It uses only the
+  standard library and the project's own dependencies: no web framework, no JavaScript build.
+- **Why:** a tool is a consumer of the library, like `cli`, but it is not an entry point of the
+  pipeline, and a web tool brings its own static files.
+- **Not yet decided:** `tools/` is outside `[tool.mypy] files` and the import contracts, which
+  agents may not edit. Whether to add it (and as which layer) is for Matthew.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

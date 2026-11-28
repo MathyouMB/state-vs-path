@@ -60,6 +60,17 @@ Later steps read the prepared corpus instead of the raw files.
 `stratalign evaluate` comes next. Until then the evaluation is
 `scripts/evaluate_retrieval.py`.
 
+## Tools
+
+Interactive tools for working with the data live in `tools/`, one package each.
+
+- [`tools/corpus_browser`](tools/corpus_browser/README.md): a local web page for browsing
+  the prepared corpus and playing a match back on a pitch.
+
+  ```bash
+  uv run python -m corpus_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8765/
+  ```
+
 ## Development
 
 ```bash
