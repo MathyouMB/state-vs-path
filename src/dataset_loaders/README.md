@@ -62,7 +62,5 @@ what the pipeline uses: team, type, period and start/end frame.
 - `_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-End-to-end demos, one per dataset, sharing `scripts/demo_retrievals/_compare.py`:
-`uv run python -B scripts/demo_retrievals/compare_idsse.py` (also `compare_pff.py`,
-`compare_soccertrack.py`). Each takes `--data-dir`, `--query-match`, `--corpus-match`,
-`--query-id` and `--list`.
+To see a loader's matches end to end, prepare them and draw a moment with
+`stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).

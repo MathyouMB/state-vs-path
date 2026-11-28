@@ -104,7 +104,8 @@ Interactive tools for working with the data live in `tools/`, one package each.
   it were live while the possession in progress is searched for precedents under every
   distance as it unfolds, with their outcome forecasts side by side; pause anywhere, pick
   any possession, preview a precedent and jump to it. The same search is on the command
-  line as `stratalign search` (D19).
+  line as `stratalign search` (D19), and `stratalign figure` saves a moment and its
+  precedents as a pitch figure (D21).
 
   ```bash
   uv run python -m live_browser --open         # serves outputs/corpus/ at http://127.0.0.1:8768/

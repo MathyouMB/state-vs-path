@@ -1,4 +1,3 @@
-import importlib.util
 from pathlib import Path
 
 import numpy as np
@@ -8,9 +7,6 @@ from segmentation.possessions import PossessionSegment, SituationWindow
 from soccer_situation_domain.situation import Possession, Situation
 from soccer_situation_domain.tracking import TrackingSequence
 from visualization.pitch import X_LIMITS, Y_LIMITS, PanelSpec, draw_pitch, retrieval_figure
-
-ROOT = Path(__file__).resolve().parents[2]
-REAL_GAMES = ROOT / "data/raw/metrica/data"
 
 
 def tracking(ball: np.ndarray) -> TrackingSequence:
@@ -119,57 +115,3 @@ def test_figure_saves_png(tmp_path: Path) -> None:
     retrieval_figure(PanelSpec(window("q"), "Query"), []).savefig(out)
 
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-
-
-# --- end to end ------------------------------------------------------------------------------
-
-
-def load_demo():
-    spec = importlib.util.spec_from_file_location(
-        "demo_retrieval", ROOT / "scripts/demo_retrieval.py"
-    )
-    demo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(demo)
-    return demo
-
-
-@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
-def test_demo_script_end_to_end(tmp_path: Path, capsys) -> None:
-    demo = load_demo()
-    out = tmp_path / "demo.png"
-
-    exit_code = demo.main(["--output", str(out)])
-    printed = capsys.readouterr().out
-    summary = demo.run(output=tmp_path / "again.png")  # reproducible
-    distances = [d for _, d in summary["neighbours"]]
-
-    assert exit_code == 0
-    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert "Query:  Sample_Game_1-" in printed
-    assert printed.count("Sample_Game_2-") == 3
-    assert str(out) in printed
-    assert summary["query"] in printed
-    assert [sid for sid, _ in summary["neighbours"]] == [
-        line.split()[1] for line in printed.splitlines() if line.strip().startswith("#")
-    ]
-    assert distances == sorted(distances)
-
-
-@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
-def test_demo_query_id_option(tmp_path: Path, capsys) -> None:
-    demo = load_demo()
-
-    chosen = "Sample_Game_1-P2-0210-prefix5s"
-
-    summary = demo.run(output=tmp_path / "q.png", query_id=chosen)
-
-    assert summary["query"] == chosen
-    assert len(summary["neighbours"]) == 3
-
-
-@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
-def test_demo_rejects_an_unknown_query_id(tmp_path: Path) -> None:
-    demo = load_demo()
-
-    with pytest.raises(SystemExit, match="not a valid"):
-        demo.run(output=tmp_path / "bad.png", query_id="Sample_Game_1-nope")

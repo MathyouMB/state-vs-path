@@ -417,6 +417,20 @@ decisions at the end of the log, and move an open question into the log once it 
   `simplify/*` branches). The guide is kept in `docs/` because agents may not edit `.claude/`. A
   Claude Code skill in `.claude/skills/` that points at this file is left to Matthew.
 
+### D21. Retrieval figures come from `stratalign figure`, not demo scripts
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `scripts/demo_retrieval.py`, `scripts/compare_retrieval.py` and
+  `scripts/demo_retrievals/` are deleted. They loaded raw data and rebuilt their own
+  segmentation. The pitch figure of a query and its precedents is now
+  `stratalign figure --match … --at …`: the same query and exact search as
+  `stratalign search` (D19), over the prepared corpus, drawn with
+  `visualization.pitch.comparison_figure` and saved under `outputs/figures/`.
+- **Why:** one pipeline for every retrieval result, so a figure can never show a different
+  query or corpus from the one the evaluation and the live browser use. The figure stays
+  available for the paper.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

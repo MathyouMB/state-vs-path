@@ -1,6 +1,3 @@
-import importlib.util
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -8,9 +5,6 @@ from segmentation.possessions import PossessionSegment, SituationWindow
 from soccer_situation_domain.situation import Possession, Situation
 from soccer_situation_domain.tracking import TrackingSequence
 from visualization.pitch import X_LIMITS, Y_LIMITS, PanelSpec, comparison_figure
-
-ROOT = Path(__file__).resolve().parents[2]
-REAL_GAMES = ROOT / "data/raw/metrica/data"
 
 
 def window(sid: str, n_prefix: int = 125, n_future: int = 50) -> SituationWindow:
@@ -40,15 +34,6 @@ def rows(methods=("Ball-only", "Multi-agent", "Interaction-aware"), k=3):
         )
         for m in methods
     ]
-
-
-def load_script():
-    spec = importlib.util.spec_from_file_location(
-        "compare_retrieval", ROOT / "scripts/compare_retrieval.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 # --- figure -----------------------------------------------------------------------------------
@@ -94,32 +79,3 @@ def test_bad_rows_are_rejected() -> None:
 
     with pytest.raises(ValueError, match="at least one"):
         comparison_figure(PanelSpec(window("q"), "Query"), [])
-
-
-# --- script ---------------------------------------------------------------------------------
-
-
-@pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
-def test_compare_script_end_to_end_and_deterministic(tmp_path: Path, capsys) -> None:
-    compare = load_script()
-    out = tmp_path / "compare.png"
-
-    exit_code = compare.main(["--output", str(out)])
-    printed = capsys.readouterr().out
-    again = compare.run(output=tmp_path / "again.png")
-    # Same query and corpus as the single-method demo; ball-only matches it exactly.
-    demo = compare.demo.run(output=tmp_path / "demo.png")
-
-    assert exit_code == 0
-    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert set(again["results"]) == set(compare.METHODS)
-    for method in compare.METHODS:
-        ids = [sid for sid, _ in again["results"][method]]
-        assert len(ids) == 3 and all(sid.startswith("Sample_Game_2-") for sid in ids)
-        assert all(sid in printed for sid in ids)
-        assert f"{method}  (" in printed  # timing line
-        distances = [d for _, d in again["results"][method]]
-        assert distances == sorted(distances)
-    assert again["query"] == demo["query"]
-    assert again["corpus_size"] == demo["corpus_size"]
-    assert again["results"]["Ball-only"] == demo["neighbours"]
