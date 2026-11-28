@@ -30,15 +30,15 @@ import numpy as np
 from distance_similarity_functions.base import DistanceFunction, LowerBoundedDistance
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
-from .base import SearchResult
-from .brute_force import (
-    BruteForceRetriever,
+from .base import (
+    SearchResult,
     check_k,
     check_positive_integer,
     checked_distance,
     nearest,
     other_candidates,
 )
+from .brute_force import BruteForceRetriever
 
 # Candidates scored exactly per batch (the batched distance kernels work best on a few
 # hundred at a time). Larger batches score a few more candidates than strictly needed.
