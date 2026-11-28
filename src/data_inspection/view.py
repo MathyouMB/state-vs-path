@@ -13,12 +13,15 @@ import sys
 import textwrap
 from pathlib import Path
 from pprint import pformat
+from typing import Literal
 
 from .inspection import InspectionResult
 
 MAX_WIDTH = 100
 LABEL_WIDTH = 22
 INDENT = "  "
+
+type StatusKind = Literal["ok", "partial", "error"]
 
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     (
@@ -84,8 +87,8 @@ def width() -> int:
     return min(shutil.get_terminal_size((MAX_WIDTH, 24)).columns, MAX_WIDTH)
 
 
-def status_kind(status: str) -> str:
-    """Classify a free-text status as 'ok', 'partial' or 'error'."""
+def status_kind(status: str) -> StatusKind:
+    """Classify a free-text status."""
 
     lowered = status.lower()
     if lowered.startswith("loaded"):
@@ -95,7 +98,7 @@ def status_kind(status: str) -> str:
     return "error"
 
 
-_BADGES = {
+_BADGES: dict[StatusKind, tuple[str, str]] = {
     "ok": ("✔ LOADED", "green"),
     "partial": ("◐ PARTIAL", "yellow"),
     "error": ("✘ PROBLEM", "red"),

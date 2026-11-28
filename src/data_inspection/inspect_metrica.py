@@ -10,6 +10,8 @@ from typing import Any
 from .inspection import InspectionResult
 from .view import format_result
 
+_LEADING_COLUMNS = 3  # Period, Frame, Time [s]
+
 
 def _number(value: str) -> int | float | None:
     if not value or value.lower() == "nan":
@@ -26,17 +28,17 @@ def _read_team(path: Path, limit: int = 3) -> tuple[str, list[str], list[dict[st
         next(rows)  # Human-readable column names.
         frames = [next(rows) for _ in range(limit)]
 
-    team = next((value for value in team_header[3:] if value), path.stem)
+    team = next((value for value in team_header[_LEADING_COLUMNS:] if value), path.stem)
     player_ids = [
         player_header[index]
-        for index in range(3, len(player_header) - 2, 2)
+        for index in range(_LEADING_COLUMNS, len(player_header) - 2, 2)
         if player_header[index]
     ]
     parsed: list[dict[str, Any]] = []
     for row in frames:
         players: dict[str, tuple[int | float | None, int | float | None]] = {}
         for offset, player_id in enumerate(player_ids):
-            column = 3 + 2 * offset
+            column = _LEADING_COLUMNS + 2 * offset
             players[player_id] = (_number(row[column]), _number(row[column + 1]))
         parsed.append(
             {

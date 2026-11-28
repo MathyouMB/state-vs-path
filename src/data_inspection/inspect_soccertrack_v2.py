@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import csv
 import json
+import math
 import mmap
 import struct
 import xml.etree.ElementTree as ET
@@ -16,6 +17,9 @@ from typing import Any
 
 from .inspection import InspectionResult
 from .view import format_result
+
+_FIRST_DECODE_WINDOW_BYTES = 64 * 1024
+_MAX_DECODE_WINDOW_BYTES = 16 * 1024 * 1024
 
 
 def _value_start(data: mmap.mmap, key: str) -> int:
@@ -33,7 +37,7 @@ def _decode_at(data: mmap.mmap, position: int) -> tuple[Any, int]:
     """Decode one JSON value without loading the multi-gigabyte document."""
 
     decoder = json.JSONDecoder()
-    window = 64 * 1024
+    window = _FIRST_DECODE_WINDOW_BYTES
     while True:
         end = min(len(data), position + window)
         text = data[position:end].decode("utf-8")
@@ -41,7 +45,7 @@ def _decode_at(data: mmap.mmap, position: int) -> tuple[Any, int]:
             value, consumed = decoder.raw_decode(text)
             return value, position + len(text[:consumed].encode("utf-8"))
         except json.JSONDecodeError:
-            if end == len(data) or window >= 16 * 1024 * 1024:
+            if end == len(data) or window >= _MAX_DECODE_WINDOW_BYTES:
                 raise
             window *= 2
 
@@ -112,28 +116,20 @@ def _read_npy_member(archive: zipfile.ZipFile, name: str) -> tuple[dict[str, Any
     return header, values
 
 
+_BALL_COLUMNS = ("frame", "x", "y", "status")
+
+
 def _ball_sample(path: Path) -> dict[str, Any]:
     with zipfile.ZipFile(path) as archive:
-        arrays = {
-            name: _read_npy_member(archive, f"{name}.npy")[1]
-            for name in ("frame", "x", "y", "status")
-        }
+        arrays = {name: _read_npy_member(archive, f"{name}.npy")[1] for name in _BALL_COLUMNS}
         y_flipped = _read_npy_member(archive, "y_flipped.npy")[1][0]
-    missing = sum(x != x or y != y for x, y in zip(arrays["x"], arrays["y"], strict=True))
+    missing = sum(
+        math.isnan(x) or math.isnan(y) for x, y in zip(arrays["x"], arrays["y"], strict=True)
+    )
     return {
         "rows": len(arrays["frame"]),
-        "first": {
-            "frame": arrays["frame"][0],
-            "x": arrays["x"][0],
-            "y": arrays["y"][0],
-            "status": arrays["status"][0],
-        },
-        "second": {
-            "frame": arrays["frame"][1],
-            "x": arrays["x"][1],
-            "y": arrays["y"][1],
-            "status": arrays["status"][1],
-        },
+        "first": {name: arrays[name][0] for name in _BALL_COLUMNS},
+        "second": {name: arrays[name][1] for name in _BALL_COLUMNS},
         "missing_xy": missing,
         "status_counts": dict(sorted(Counter(arrays["status"]).items())),
         "y_flipped": y_flipped,
@@ -230,7 +226,7 @@ def inspect(root: Path) -> InspectionResult:
 
     fps = float(info["frame_rate"])
     example = _summarize_frame(sampled_frames[0], metadata["players"])
-    ball_frame = ball["second"] if ball["first"]["x"] != ball["first"]["x"] else ball["first"]
+    ball_frame = ball["second"] if math.isnan(ball["first"]["x"]) else ball["first"]
     example["time_from_half_start_s"] = (example["frame"] - 1) / fps
     example["ball_example"] = ball_frame
 
