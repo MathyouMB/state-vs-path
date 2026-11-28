@@ -133,7 +133,7 @@ class FeatureWeights:
 # --- representation ---------------------------------------------------------------------
 
 
-def _observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
+def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
     """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
 
     xy = np.asarray(players, dtype=np.float64)[..., :2]
@@ -181,8 +181,8 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
             f"{int(np.isnan(ball).any(axis=1).sum())} frame(s) have missing ball positions"
         )
 
-    home = _observed_players(tracking.home_players, HOME)
-    away = _observed_players(tracking.away_players, AWAY)
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     att = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
     defs = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
@@ -234,7 +234,9 @@ def _frame_costs(
     return total / weight_sum
 
 
-def _dtw(cost: NDArray[np.float64], window: int) -> float:
+def dtw_from_cost_matrix(cost: NDArray[np.float64], window: int) -> float:
+    """Banded DTW over a precomputed (n, n) frame-cost matrix: total cost divided by n."""
+
     n = len(cost)
     acc = np.full((n + 1, n + 1), np.inf)
     acc[0, 0] = 0.0
@@ -287,7 +289,7 @@ class MultiAgentDistance:
         fa, fb = self.features(a), self.features(b)
         if len(fa) != len(fb):
             raise ValueError(f"situations must have equal length, got {len(fa)} and {len(fb)}")
-        return _dtw(_frame_costs(fa, fb, self.weights), self.window)
+        return dtw_from_cost_matrix(_frame_costs(fa, fb, self.weights), self.window)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]

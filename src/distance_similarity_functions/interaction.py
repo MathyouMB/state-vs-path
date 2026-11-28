@@ -103,9 +103,9 @@ from distance_similarity_functions.multi_agent import (
     FEATURES,
     HOME,
     FeatureWeights,
-    _dtw,
-    _observed_players,
+    dtw_from_cost_matrix,
     normalize_features,
+    observed_players,
     team_shape_features,
 )
 from soccer_situation_domain.situation import Situation
@@ -199,8 +199,8 @@ def interaction_features(
         raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
     team_shape_features(tracking, possessing_team)  # shared validation (ball, completeness)
 
-    home = _observed_players(tracking.home_players, HOME)
-    away = _observed_players(tracking.away_players, AWAY)
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
@@ -346,7 +346,7 @@ class InteractionAwareDistance:
             raise ValueError(
                 f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
             )
-        return _dtw(self.frame_costs(ra, rb), self.window)
+        return dtw_from_cost_matrix(self.frame_costs(ra, rb), self.window)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
