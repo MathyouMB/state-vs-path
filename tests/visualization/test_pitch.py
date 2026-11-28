@@ -136,7 +136,6 @@ def load_demo():
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_demo_script_end_to_end(tmp_path: Path, capsys) -> None:
     demo = load_demo()
-
     out = tmp_path / "demo.png"
 
     exit_code = demo.main(["--output", str(out)])
