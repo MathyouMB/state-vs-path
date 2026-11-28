@@ -1,7 +1,7 @@
-"""What the live browser serves: playback (from the corpus browser) and live precedent search.
+"""What the live browser serves: playback and live precedent search.
 
-Playback reuses ``corpus_browser.corpus``: the match list, a match's overview and its
-tracking in float32 chunks, with frames addressed by row index within a period.
+Playback is ``playback.Corpus``: the match list, a match's overview and its tracking in
+float32 chunks, with frames addressed by row index within a period.
 
 Search goes through ``precedent_search``, the same interface as
 ``stratalign search``. Indexing the corpus takes a few seconds (about 12 s for all four
@@ -22,12 +22,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from corpus_browser.corpus import Corpus
-
 from precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
 from precedent_search.search import DEFAULT_K, SEARCH_METHODS, PrecedentSearch
 from precedent_search.serialise import outcome_dict, query_dict, result_dict
 from segmentation.situations import situation_id
+
+from .playback import Corpus
 
 MAX_K = 100
 

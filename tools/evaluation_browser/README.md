@@ -14,9 +14,9 @@ uv run python -m evaluation_browser --results other/evaluations --port 9000
 ```
 
 Run it from the repository root, so the default `outputs/evaluations` is found. Like the
-corpus browser, it needs no dependencies beyond the project's own: a standard-library HTTP
-server and a plain HTML/JavaScript page, with no build step. Its default port (8766) is
-one above the corpus browser's, so both can run at once.
+live browser, it needs no dependencies beyond the project's own: a standard-library HTTP
+server and a plain HTML/JavaScript page, with no build step. Its default port (8766) differs
+from the other tools', so they can all run at once.
 
 ## Evaluations and runs
 
@@ -85,6 +85,6 @@ Tests are in `tests/evaluation_browser/`.
 
 ## Checks
 
-As for the corpus browser: `tools/` is linted and formatted by ruff, and its tests run with
+As for the other tools: `tools/` is linted and formatted by ruff, and its tests run with
 the suite, but it is **not** yet covered by mypy or the import contracts (D13). It passes
 `uv run mypy tools/evaluation_browser` when run by hand.

@@ -22,13 +22,24 @@
     </label>
     <nav id="match-list" aria-label="Matches"></nav>
     <div class="list-head">
-      <span>Possessions <b id="possession-count"></b></span>
+      <div id="list-tabs" class="segmented small" role="tablist" aria-label="What to list (E)">
+        <button data-list="possessions" role="tab" aria-selected="true">Possessions <b id="possession-count"></b></button>
+        <button data-list="events" role="tab" aria-selected="false">Events <b id="event-count"></b></button>
+      </div>
       <select id="possession-filter" aria-label="Which possessions to list">
         <option value="all">All</option>
         <option value="corpus">In corpus</option>
       </select>
+      <select id="event-filter" aria-label="Which events to list" hidden>
+        <option value="all">All</option>
+        <option value="SHOT">Shots</option>
+        <option value="SET PIECE">Set pieces</option>
+        <option value="turnover">Turnovers</option>
+        <option value="PASS">Passes</option>
+      </select>
     </div>
     <ol id="possession-list" aria-label="Possessions in this period"></ol>
+    <ol id="event-list" aria-label="Events in this period" hidden></ol>
   </aside>
 
   <main class="main">
@@ -52,6 +63,7 @@
 
     <section class="stage card">
       <canvas id="pitch"></canvas>
+      <div id="event-flash" class="event-flash" hidden></div>
       <div id="status" class="status">Choose a match on the left.</div>
     </section>
 
@@ -69,16 +81,20 @@
             <option value="2">2×</option>
             <option value="4">4×</option>
             <option value="8">8×</option>
+            <option value="16">16×</option>
           </select>
         </label>
         <label class="switch"><input id="trail" type="checkbox" checked><span></span>Query path</label>
+        <label class="switch"><input id="ball-trail" type="checkbox" checked><span></span>Ball trail</label>
+        <label class="switch"><input id="flash" type="checkbox" checked><span></span>Event labels</label>
       </div>
       <canvas id="timeline" class="timeline" aria-label="Timeline: click or drag to seek"></canvas>
       <div class="keys">
         <span><kbd>Space</kbd> play</span>
         <span><kbd>←</kbd><kbd>→</kbd> 5 s</span>
         <span><kbd>,</kbd><kbd>.</kbd> frame</span>
-        <span><kbd>N</kbd><kbd>P</kbd> possession</span>
+        <span><kbd>N</kbd><kbd>P</kbd> next in list</span>
+        <span><kbd>E</kbd> possessions / events</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> distance</span>
         <span><kbd>O</kbd> outcome</span>
         <span><kbd>M</kbd><kbd>F</kbd> panels</span>

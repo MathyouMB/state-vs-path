@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from corpus_browser.corpus import (
+from live_browser.playback import (
     CHUNK_DTYPE,
     MAX_CHUNK_FRAMES,
     Corpus,

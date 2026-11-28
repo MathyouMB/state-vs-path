@@ -87,11 +87,12 @@ and [`src/cli/README.md`](src/cli/README.md).
 
 Interactive tools for working with the data live in `tools/`, one package each.
 
-- [`tools/corpus_browser`](tools/corpus_browser/README.md): a local web page for browsing
-  the prepared corpus and playing a match back on a pitch.
+- [`tools/live_browser`](tools/live_browser/README.md): a local web page for browsing the
+  prepared corpus: play a match back on a pitch with its possessions and events, and see
+  the precedents and forecasts of the possession in progress (P4-c, D19).
 
   ```bash
-  uv run python -m corpus_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8765/
+  uv run python -m live_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8768/
   ```
 
 - [`tools/evaluation_browser`](tools/evaluation_browser/README.md): a local web page for

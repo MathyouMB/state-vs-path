@@ -29,7 +29,6 @@ packages = [
     "src/evaluation",
     "src/precedent_search",
     "src/cli",
-    "tools/corpus_browser",
     "tools/evaluation_browser",
     "tools/benchmark_browser",
     "tools/live_browser",

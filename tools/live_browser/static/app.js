@@ -1,7 +1,7 @@
 // Live browser: replay a prepared match as if it were live, and retrieve the current
 // possession's precedents under each distance as it unfolds (P4-c).
 //
-// Playback is the corpus browser's: a match overview as JSON and the tracking in float32
+// Playback: a match overview as JSON and the tracking in float32
 // chunks of CHUNK frames (per frame the ball, the home slots, then the away slots, each
 // (x, y) in metres from the centre spot, y up; NaN = not tracked), frames addressed by
 // row index within a period.
@@ -18,6 +18,9 @@ const PREFETCH = 2;
 const KEEP = 12;
 const PITCH = { length: 105, width: 68 };
 const TRAIL_FRAMES = 50; // 2 s of ball trail
+const FLASH_FRAMES = 40; // how long an event label stays up on the pitch
+const LEAD_IN_FRAMES = 25; // jumping to an event starts 1 s before it
+const TURNOVERS = new Set(["BALL LOST", "BALL OUT", "RECOVERY"]);
 const SEARCH_EVERY_MS = 140;
 const MIN_FRAMES = 25; // the server searches once 1 s of a possession is seen
 const METHOD_LABELS = { ball: "Ball", multi_agent: "Multi-agent", interaction: "Interaction" };
@@ -43,9 +46,12 @@ const state = {
   chunks: new Map(),
   generation: 0,
   periodPossessions: [], // overview possessions of this period, with corpus info merged in
+  periodEvents: [], // overview events of this period, in order
   situations: [], // /situations for the whole match
   back: null, // where "Back" returns to after opening a precedent
   lastListed: -1,
+  lastEvent: -1,
+  list: "possessions", // what the left panel lists: "possessions" | "events"
 };
 
 const live = {
@@ -337,7 +343,7 @@ function drawFrame() {
     }
     strokePath(ctx, view, points, css("--accent"), Math.max(2, 0.3 * view.scale), [6, 5]);
   }
-  drawTrail(ctx, row);
+  if ($("ball-trail").checked) drawTrail(ctx, row);
   drawPlayers(ctx, view, at, state.period.n_home, slots(state.period), Math.max(4, 0.9 * view.scale));
 }
 
@@ -375,7 +381,7 @@ function drawTimeline() {
   const x = (row) => (row / n) * width;
 
   const bandTop = 8;
-  const bandHeight = (height - 16) / 2;
+  const bandHeight = (height - 22) / 2;
   for (const p of state.periodPossessions) {
     const home = p.team === "Home";
     ctx.fillStyle = home ? css("--home") : css("--away");
@@ -394,6 +400,14 @@ function drawTimeline() {
     ctx.strokeStyle = css("--accent");
     ctx.lineWidth = 2;
     ctx.strokeRect(x(p.start), 2, Math.max(2, x(stop + 1) - x(p.start)), height - 4);
+  }
+
+  // shots and set pieces as ticks below the bands
+  for (const e of state.periodEvents) {
+    if (e.type !== "SHOT" && e.type !== "SET PIECE") continue;
+    ctx.fillStyle = e.type === "SHOT" ? css("--text") : css("--muted");
+    const tall = e.type === "SHOT" ? 10 : 5;
+    ctx.fillRect(Math.round(x(e.start)), height - 2 - tall, e.type === "SHOT" ? 2 : 1, tall);
   }
 
   ctx.fillStyle = css("--muted");
@@ -509,6 +523,8 @@ function updateReadouts() {
     box.textContent = "no possession";
   }
   updateCurrentPossession(row);
+  updateCurrentEvent(row);
+  updateEventFlash(row);
 }
 
 // --- the search loop ----------------------------------------------------------------------
@@ -849,6 +865,112 @@ function stepPossession(direction) {
   if (next) seek(next.start);
 }
 
+// --- events list (left, the other tab) ------------------------------------------------------
+
+function eventMatchesFilter(e) {
+  const filter = $("event-filter").value;
+  if (filter === "all") return true;
+  if (filter === "turnover") return TURNOVERS.has(e.type);
+  return e.type === filter;
+}
+
+function renderEventList() {
+  const list = $("event-list");
+  list.replaceChildren();
+  let shown = 0;
+  state.periodEvents.forEach((e, index) => {
+    if (!eventMatchesFilter(e)) return;
+    shown += 1;
+    const li = el("li", e.team === "Home" ? "home" : "away");
+    li.dataset.index = index;
+    li.title = e.team;
+    const label = el("span", "", e.type.toLowerCase());
+    if (e.type === "SHOT") {
+      li.classList.add("shot");
+      label.append(el("b", "badge", e.team.toUpperCase()));
+    }
+    li.append(el("time", "", clock(e.start)), label);
+    li.addEventListener("click", () => seek(Math.max(0, e.start - LEAD_IN_FRAMES)));
+    list.append(li);
+  });
+  $("event-count").textContent = shown;
+  state.lastEvent = -1;
+}
+
+function updateCurrentEvent(row) {
+  const current = lastStartingBy(state.periodEvents, row);
+  if (current === state.lastEvent) return;
+  state.lastEvent = current;
+  const list = $("event-list");
+  list.querySelector("li.current")?.classList.remove("current");
+  // the last listed event at or before the playhead
+  let item = null;
+  for (const li of list.children) {
+    if (Number(li.dataset.index) <= current) item = li;
+    else break;
+  }
+  if (item) {
+    item.classList.add("current");
+    if (state.list === "events") item.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function updateEventFlash(row) {
+  const e = state.periodEvents[lastStartingBy(state.periodEvents, row)];
+  const flash = $("event-flash");
+  if ($("flash").checked && e && row - e.start < FLASH_FRAMES && e.type !== "CHALLENGE") {
+    flash.hidden = false;
+    flash.replaceChildren(el("i", `dot ${e.team === "Home" ? "home" : "away"}`), `${e.team} · ${e.type.toLowerCase()}`);
+  } else {
+    flash.hidden = true;
+  }
+}
+
+function stepEvent(direction) {
+  const events = state.periodEvents.filter(eventMatchesFilter);
+  const row = Math.floor(state.pos) + LEAD_IN_FRAMES; // match the lead-in used when jumping
+  const next =
+    direction > 0 ? events.find((e) => e.start > row) : events.findLast((e) => e.start < row - 1);
+  if (next) seek(Math.max(0, next.start - LEAD_IN_FRAMES));
+}
+
+// Which list the left panel shows: the period's possessions or its events.
+const LIST_KEY = "live-browser:list";
+
+function setList(name, remember = true) {
+  state.list = name;
+  const events = name === "events";
+  for (const button of $("list-tabs").children) {
+    button.setAttribute("aria-selected", String(button.dataset.list === name));
+  }
+  $("possession-list").hidden = events;
+  $("possession-filter").hidden = events;
+  $("event-list").hidden = !events;
+  $("event-filter").hidden = !events;
+  const current = $(events ? "event-list" : "possession-list").querySelector("li.current");
+  current?.scrollIntoView({ block: "nearest" });
+  if (!remember) return;
+  try {
+    localStorage.setItem(LIST_KEY, name);
+  } catch {
+    // storage unavailable: the choice lasts until the page is reloaded
+  }
+}
+
+for (const button of $("list-tabs").children) {
+  button.addEventListener("click", () => setList(button.dataset.list));
+}
+
+{
+  let saved = "possessions";
+  try {
+    saved = localStorage.getItem(LIST_KEY) === "events" ? "events" : "possessions";
+  } catch {
+    saved = "possessions";
+  }
+  setList(saved, false);
+}
+
 // --- choosing a match and a period ---------------------------------------------------------
 
 function selectPeriod(periodNumber, row = 0) {
@@ -857,8 +979,12 @@ function selectPeriod(periodNumber, row = 0) {
   for (const button of $("periods").children) {
     button.setAttribute("aria-selected", String(Number(button.dataset.period) === state.period.period));
   }
+  state.periodEvents = ov.events
+    .filter((e) => e.period === state.period.period)
+    .sort((a, b) => a.start - b.start);
   mergeSituations();
   renderPossessionList();
+  renderEventList();
   live.lastKey = null;
   seek(row);
 }
@@ -873,6 +999,7 @@ async function openMatch(dataset, matchId, period = null, row = 0, clearBack = t
   state.period = null;
   state.situations = [];
   state.periodPossessions = [];
+  state.periodEvents = [];
   if (clearBack) state.back = null;
   renderBack();
   live.answer = null;
@@ -884,6 +1011,8 @@ async function openMatch(dataset, matchId, period = null, row = 0, clearBack = t
   $("dataset-chip").textContent = dataset;
   $("periods").replaceChildren();
   $("possession-list").replaceChildren();
+  $("event-list").replaceChildren();
+  $("event-flash").hidden = true;
   $("play").disabled = true;
   setStatus("Loading match…");
   $("possession").replaceChildren();
@@ -1030,6 +1159,10 @@ $("speed").addEventListener("change", (event) => {
 });
 $("filter").addEventListener("input", renderMatchList);
 $("possession-filter").addEventListener("change", renderPossessionList);
+$("event-filter").addEventListener("change", () => {
+  renderEventList();
+  updateCurrentEvent(Math.floor(state.pos));
+});
 $("k").addEventListener("change", () => {
   live.lastKey = null;
 });
@@ -1090,6 +1223,11 @@ document.addEventListener("keydown", (event) => {
     selectMethod(method);
     return;
   }
+  if (event.key === "e") {
+    event.preventDefault();
+    setList(state.list === "events" ? "possessions" : "events");
+    return;
+  }
   if (event.key === "o") {
     event.preventDefault();
     $("reveal").checked = !$("reveal").checked;
@@ -1108,8 +1246,8 @@ document.addEventListener("keydown", (event) => {
     ArrowLeft: () => seek(state.pos - jump),
     ".": () => (setPlaying(false), seek(Math.floor(state.pos) + 1)),
     ",": () => (setPlaying(false), seek(Math.floor(state.pos) - 1)),
-    n: () => stepPossession(1),
-    p: () => stepPossession(-1),
+    n: () => (state.list === "events" ? stepEvent(1) : stepPossession(1)),
+    p: () => (state.list === "events" ? stepEvent(-1) : stepPossession(-1)),
     "]": () => changeSpeed(1),
     "[": () => changeSpeed(-1),
   };

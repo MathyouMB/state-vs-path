@@ -439,7 +439,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** they were for choosing the corpus, which is now settled (D1 and later). Nothing
   imported them, two of their six inspectors covered data the corpus excludes (SkillCorner, D1,
   and SoccerTrack v1), and the corpus datasets are now read through their loaders
-  (`stratalign prepare`) and can be viewed in `tools/corpus_browser`. To look inside a new
+  (`stratalign prepare`) and can be viewed in `tools/live_browser` (D28). To look inside a new
   dataset, write its loader.
 
 ### D23. Packages are split into subpackages, one PR each
@@ -527,6 +527,20 @@ decisions at the end of the log, and move an open question into the log once it 
   change to packages, modules, cross-package imports or entry-point calls.
 - **Why:** after the module rebalance (D23 to D25), a reader needs one page that shows how
   the pieces fit together.
+
+### D28. The corpus browser is folded into the live browser
+
+- **Date:** 2026-11-28
+- **Agreed by:** Matthew
+- **Decision:** `tools/corpus_browser` is deleted. `tools/live_browser` is the one tool for
+  looking through the prepared corpus, and the P4-c demo. It took over what only the
+  corpus browser had: the period's events (a tab beside the possessions, on the left, with
+  the same filter), shot and set-piece ticks on the timeline, event labels on the pitch,
+  the ball-trail switch, `N`/`P` through events and the 16× speed. The playback code moved
+  to `live_browser/playback.py`, with its tests.
+- **Why:** the two tools shared their playback code and page, and the live browser
+  imported the corpus browser for it, a dependency between tools that nothing checks.
+  Only the events panel differed.
 
 ## Open questions
 

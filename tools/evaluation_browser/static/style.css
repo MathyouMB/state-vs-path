@@ -1,5 +1,5 @@
-/* The evaluation browser. Tokens, sidebar, header and controls follow the corpus browser
-   (tools/corpus_browser/static/style.css), so the two tools look like one product. */
+/* The evaluation browser. Tokens, sidebar, header and controls follow the live browser
+   (tools/live_browser/static/style.css), so the tools look like one product. */
 
 :root {
   --bg: #f4f5f8;
