@@ -96,7 +96,7 @@ evaluation/                                                                     
     corpus.py, targets.py
     methods.py                the single registry, with an uncached variant      (F3)
     protocol.py
-    forecasting/         NEW  prediction.py, scoring.py, report.py
+    forecasting/         NEW  prediction.py, scoring.py (report.py stays beside run.py)
     records.py                was folders.py, without run_summary (moves to run.py),
                               so benchmarks no longer import evaluation results
     run.py
@@ -130,12 +130,21 @@ reads as too broad afterwards.
 **First, the subpackages (D23).** One PR each, stacked in this order, each made only of
 moves and import updates:
 
-1. `distance_similarity_functions/dtw/`, with `threads.py` (F6, F8)
-2. `distance_similarity_functions/play2vec/` (F8)
-3. `dataset_loaders/sources/` (F9)
-4. `evaluation/forecasting/` (F1)
-5. `evaluation/benchmark/`, moved from the retrievers package (F1, F2)
-6. `evaluation/precedent_search/` (F1)
+1. `distance_similarity_functions/dtw/`, with `threads.py` (F6, F8): #106
+2. `distance_similarity_functions/play2vec/` (F8): #107
+3. `dataset_loaders/sources/` (F9): #108
+4. `evaluation/forecasting/` (F1): #109
+5. `evaluation/benchmark/`, moved from the retrievers package (F1, F2): #110
+6. `evaluation/precedent_search/` (F1): #111
+
+How the PRs departed from section 3:
+
+- `report.py` stays beside `run.py` instead of moving into `forecasting/`. It imports
+  `methods` and `protocol`, and `protocol` imports `prediction`, so moving it would make
+  the subpackage and its parent import each other. `forecasting/` holds only the
+  self-contained maths.
+- `find_match` stays in `cli/search.py` for now. Moving it is not part of making a
+  subpackage, so it goes with `cli/moments.py` below.
 
 **Then, still to be agreed** (open questions in `decisions.md`):
 
@@ -145,7 +154,7 @@ moves and import updates:
 - `folders.py` → `records.py`, with `run_summary` moved to `run.py`.
 - One method registry instead of three (F3). This is the only step that rewrites code, not
   just moves it.
-- `cli/moments.py` (F12).
+- `cli/moments.py`, and `find_match` into `dataset_loaders/prepared.py` (F9, F12).
 - Tier B (section 4).
 
 For every step: `git mv` so history follows the file; move the tests to mirror `src/`;
