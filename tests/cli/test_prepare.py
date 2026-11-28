@@ -18,6 +18,7 @@ def tiny_match(match_id: str) -> Match:
 
 def test_defaults_are_every_dataset_and_the_standard_folders() -> None:
     args = build_parser().parse_args(["prepare"])
+
     assert args.datasets == ["metrica", "idsse", "pff", "soccertrack"]
     assert args.raw_dir == Path("data") / "raw"
     assert args.out == Path("outputs") / "corpus"
@@ -54,5 +55,6 @@ def test_prepare_fails_when_no_raw_data_is_found(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     status = main(["prepare", "--datasets", "metrica", "--raw-dir", str(tmp_path / "none")])
+
     assert status == 1
     assert "No matches found" in capsys.readouterr().out
