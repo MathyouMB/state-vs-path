@@ -38,5 +38,15 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   are causal: the first frames of a stored situation have the same features whether or not
   the rest of it is there.
 
+- `clustered_index.py`: `ClusteredFeatureIndex`, a `FeatureIndex` that also groups similar
+  situations into a tree of boxes (per frame and feature, the min and max over the
+  situations a box covers: 16 situations per smallest box, 8 boxes per box above). A box's
+  bound is at most every situation's in it, so a search skips a box whose bound is above
+  the k-th distance found so far without reading its situations. `search` returns exactly
+  what `FeatureIndex.search` returns (prefixes too). It keeps a second copy of the features,
+  blocked by box, so it needs a little more than twice the memory. Only the speed
+  benchmark builds one (`stratalign benchmark --index clustered`); the defaults use
+  `FeatureIndex`. Why and how: `docs/methods/clustered_index.md`.
+
 If the distance has `distances_to` (`distance_similarity_functions.base.BatchDistanceFunction`),
 `BruteForceRetriever` scores all candidates in one batched call; the results are the same.

@@ -177,16 +177,26 @@ def always_active_lower_bounds(
     can use it first and pay for the exact variable-weight bound only on what it keeps.
     """
 
-    always = [t for t in terms if t.kind != "rms_if_defined"]
+    always, share = always_active_terms(terms, flag_weight, has_flags)
     if not always:
         return np.zeros(candidates.shape[2])
+    bounds = grouped_cost_lower_bounds(query, candidates, always, window, threads=threads)
+    result: NDArray[np.float64] = bounds * share * SAFETY_FACTOR
+    return result
+
+
+def always_active_terms(
+    terms: Sequence[CostTerm], flag_weight: float = 0.0, has_flags: bool = False
+) -> tuple[list[CostTerm], float]:
+    """The always-active terms and ``W_always / W_total``, the scale of their bound in
+    ``always_active_lower_bounds``. No terms when they carry no weight."""
+
+    always = [t for t in terms if t.kind != "rms_if_defined"]
     w_always = sum(float(t.weight) for t in always)
     w_total = sum(float(t.weight) for t in terms) + (float(flag_weight) if has_flags else 0.0)
-    if w_always <= 0.0:
-        return np.zeros(candidates.shape[2])
-    bounds = grouped_cost_lower_bounds(query, candidates, always, window, threads=threads)
-    result: NDArray[np.float64] = bounds * (w_always / w_total) * SAFETY_FACTOR
-    return result
+    if not always or w_always <= 0.0:
+        return [], 0.0
+    return always, w_always / w_total
 
 
 @numba.njit(cache=True)

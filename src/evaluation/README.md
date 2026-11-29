@@ -78,7 +78,8 @@ permutation, jitter) and `augmented_corpus`, which yields the real situations th
 seeded random variants up to a given size. **For speed benchmarks only, never for
 quality claims (D15).** Variants keep their source's match and get ids containing `+aug`.
 
-`speed.py`: `run_benchmark` builds a `FeatureIndex` at each corpus size (real
+`speed.py`: `run_benchmark` builds a `FeatureIndex` (or with `index="clustered"` a
+`ClusteredFeatureIndex`; the results are identical) at each corpus size (real
 situations, then augmented ones) and times the same real queries, each excluding its own
 match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
 exhaustive-search check of a few queries per size. Latency is one query at a time, with
