@@ -51,6 +51,7 @@ uv run stratalign prepare                            # raw data -> outputs/corpu
 uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
 uv run stratalign evaluate                           # the full evaluation
 uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
+uv run stratalign benchmark --index clustered        # the same, with the opt-in clustered index
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents
 uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn as a PNG
 uv run stratalign --help                             # every command and option
@@ -71,7 +72,13 @@ uv run stratalign --help                             # every command and option
 3. **`benchmark`** times exact nearest-neighbour search (P4-b) on corpora of 10^4,
    10^5 and 10^6 situations, grown from the real one with augmented situations for
    speed only (D15). Each benchmark goes into a new timestamped folder in
-   `outputs/benchmarks/`, like an evaluation.
+   `outputs/benchmarks/`, like an evaluation. By default it times the flat
+   `FeatureIndex`. `--index clustered` times `ClusteredFeatureIndex` instead, which
+   groups similar situations into boxes so whole boxes can be skipped. The results are
+   identical. It is faster only on large corpora (multi_agent, 12 threads: 1.8× at
+   10^5, 5.3× at 10^6, about 10% slower at 10^4) and needs about twice the memory.
+   It is opt-in: nothing else uses it. `search`, `figure` and the live browser use the
+   flat index, and `evaluate` ranks by brute force (`docs/methods/clustered_index.md`).
 4. **`search`** takes the possession in progress at one moment of a match (`--match`,
    `--period`, `--at MM:SS`) and prints its precedents and outcome forecasts under each
    distance: the same search as the live browser (P4-c, D19). `--possessions` lists a

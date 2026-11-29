@@ -1,6 +1,7 @@
 """Speed and pruning of exact k-NN search as the corpus grows (P4-b exit criterion).
 
-``run_benchmark(situations, teams, config)`` builds a ``FeatureIndex`` over corpora of
+``run_benchmark(situations, teams, config)`` builds a ``FeatureIndex`` (or, with
+``config.index == "clustered"``, a ``ClusteredFeatureIndex``) over corpora of
 increasing size: the real situations, then augmented variants of them
 (``augmentation.augmented_corpus``; speed only, never quality, D15). Each corpus
 is searched with the same real queries, each query excluding its own match (as
@@ -31,7 +32,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numba
 import numpy as np
@@ -41,6 +42,7 @@ from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import check_threads
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
@@ -48,6 +50,8 @@ from .augmentation import augmented_corpus
 
 METHOD_NAMES = ("ball", "multi_agent", "interaction")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
+IndexKind = Literal["flat", "clustered"]
+INDEX_KINDS: tuple[IndexKind, ...] = ("flat", "clustered")
 
 
 def benchmark_distance(method: str, teams: Mapping[SituationKey, str]) -> GroupedCostDistance:
@@ -71,8 +75,11 @@ class BenchmarkConfig:
     verify: int = 3  # queries also checked against an exhaustive search, per size
     seed: int = 0
     threads: int = 1  # threads for bounding each query (results are the same for any)
+    index: IndexKind = "flat"  # FeatureIndex, or ClusteredFeatureIndex (identical results)
 
     def __post_init__(self) -> None:
+        if self.index not in INDEX_KINDS:
+            raise ValueError(f"unknown index {self.index!r}; choose from {list(INDEX_KINDS)}")
         if self.method not in METHOD_NAMES:
             raise ValueError(f"unknown method {self.method!r}; choose from {list(METHOD_NAMES)}")
         if not self.sizes or min(self.sizes) < 1:
@@ -101,6 +108,7 @@ class SizeResult:
     pruned_fraction_min: float
     verified: int
     verified_identical: bool
+    bounded_median: float  # candidates given their own lower bound per query
 
 
 @dataclass(frozen=True)
@@ -168,13 +176,14 @@ def run_benchmark(
                 yield situation
 
         start = time.perf_counter()
-        index = FeatureIndex.build(distance, corpus(), size=size, threads=config.threads)
+        kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
+        index = kind.build(distance, corpus(), size=size, threads=config.threads)
         build_seconds = time.perf_counter() - start
         real = min(size, len(situations))
         say(f"size {size:,}: built in {build_seconds:.1f}s; searching {len(queries)} queries")
 
         index.search(queries[0], config.k, queries[0].match_id)  # compile and warm up
-        latency, bound, refine, scored, pruned = [], [], [], [], []
+        latency, bound, refine, scored, bounded, pruned = [], [], [], [], [], []
         for query in queries:
             t = time.perf_counter()
             _, stats = index.search_with_stats(query, config.k, exclude_match=query.match_id)
@@ -182,6 +191,7 @@ def run_benchmark(
             bound.append(stats.bound_seconds)
             refine.append(stats.refine_seconds)
             scored.append(stats.scored)
+            bounded.append(stats.candidates if stats.bounded is None else stats.bounded)
             pruned.append(stats.pruned_fraction)
 
         identical = True
@@ -196,7 +206,7 @@ def run_benchmark(
                 real=real,
                 augmented=size - real,
                 build_seconds=build_seconds,
-                index_bytes=int(index.features.nbytes),
+                index_bytes=index.nbytes,
                 latency_ms_median=float(np.median(latency)) * 1e3,
                 latency_ms_p95=float(np.percentile(latency, 95)) * 1e3,
                 latency_ms_max=float(np.max(latency)) * 1e3,
@@ -207,6 +217,7 @@ def run_benchmark(
                 pruned_fraction_min=float(np.min(pruned)),
                 verified=min(config.verify, len(queries)),
                 verified_identical=identical,
+                bounded_median=float(np.median(bounded)),
             )
         )
         del index
