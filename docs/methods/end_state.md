@@ -177,6 +177,38 @@ the live search (`precedent_search`): a prefix of an index cuts each situation t
 frames, and an end state has one frame. A prefix's end state would need its own index (the
 end state of every situation at every prefix length).
 
+### Speed at scale (`stratalign benchmark`)
+
+`stratalign benchmark --method end_state --threads 12` (record
+`outputs/benchmarks/2026-11-29_17-12-02_m4-max-end-state-12t`, commit 778034f, clean
+checkout, Apple M4 Max, nothing else running), against the other distances' runs with the
+same settings after mirror invariance (D29; records `2026-11-28_14-15-57`, `14-18-44` and
+`14-35-09`). 50 real queries, k = 20, one query at a time, 12 threads; the corpus grown with
+augmented situations (speed only, D15). Median query latency, with build time and index size:
+
+| corpus | `end_state` | `ball` | `multi_agent` | `interaction` |
+|---|---|---|---|---|
+| 10,000 | **1.8 ms** (10 s, 3 MB) | 2.4 ms (0.6 s, 20 MB) | 7.5 ms (2 s, 130 MB) | 27 ms (9 s, 170 MB) |
+| 100,000 | **3.1 ms** (108 s, 30 MB) | 6.3 ms (12 s, 200 MB) | 27 ms (28 s, 1.3 GB) | 74 ms (97 s, 1.7 GB) |
+| 1,000,000 | **13.3 ms** (1,082 s, 296 MB) | 46.6 ms (132 s, 2 GB) | 210 ms (283 s, 13 GB) | 556 ms (975 s, 17 GB) |
+
+At 10^6 situations an `end_state` query takes 13.3 ms (95th percentile 15.7 ms, max 16.3 ms):
+3.5 times faster than `ball`, 16 times faster than `multi_agent` and 42 times faster than
+`interaction`. Its index is 7 to 57 times smaller (37 numbers per situation, against 125
+frames of 2 to 17). Every exhaustive check (3 queries per size) returned identical results.
+
+Two things to read with it:
+
+- **The "pruning" is not pruning.** With one frame and no band, the index's lower bound is the
+  distance itself (less its 1e-9 safety margin), so the bounding pass *is* a brute-force pass
+  over every candidate (6.9 ms of the 13.3 ms at 10^6), and only the first 2k = 40 are then
+  rescored. The 100% "pruned" in `results.csv` means that, not that candidates were skipped.
+  Because nothing is skipped, its latency does not depend on how dense the corpus is, so
+  the D15 caveat (augmented variants make pruning easier) does not flatter it.
+- **Building is the slow part.** Features take about 1 ms per situation, mostly
+  `interaction_features`' per-frame loop for the carrier group, so 10^6 situations take 18
+  minutes to index, like `interaction` (16 minutes) and unlike `ball` (2 minutes).
+
 ## Limits
 
 - It looks at the last 0.2 s only (plus 0.2 s of history for velocities), so two situations

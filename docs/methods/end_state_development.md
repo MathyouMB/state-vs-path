@@ -423,7 +423,21 @@ during the run could reach it, 3,090 s). The full tables are in `end_state.md`. 
 - Over all 50 matches the gain (+0.0694) sits between the development (+0.0694) and the
   test (+0.0665) figures, as expected when half the queries were the development matches.
 
-## 13. Not done
+## 13. Speed
+
+`end_state` became a one-frame `GroupedCostDistance` (commit 778034f) so that the feature
+index and `stratalign benchmark` could use it. Its `distances_to` now runs on the DTW kernel
+instead of numpy; `stratalign evaluate --methods end_state` then wrote `end_state` rows
+byte-identical to the official record's, in both runs. Evaluating `end_state` alone takes
+50 s on 14 workers.
+
+The benchmark (`end_state.md`, "Speed at scale"): median query 1.8 / 3.1 / 13.3 ms at 10^4 /
+10^5 / 10^6 situations on 12 threads, against 2.4 / 6.3 / 46.6 ms for `ball`, the fastest
+DTW distance. The index is 296 MB at 10^6 against `ball`'s 2 GB. Building it takes 1,082 s,
+because the features cost about 1 ms per situation. No candidate is really pruned: for one
+frame the lower bound equals the distance, so a query is one brute-force pass.
+
+## 14. Not done
 - `end_state` is not in the live search (P4-c). See the open question in `decisions.md`.
 - Ablations of `end_state` as evaluation methods (for example without the carrier group),
   which would put the section 5 ablation into the official protocol.
