@@ -437,6 +437,12 @@ DTW distance. The index is 296 MB at 10^6 against `ball`'s 2 GB. Building it tak
 because the features cost about 1 ms per situation. No candidate is really pruned: for one
 frame the lower bound equals the distance, so a query is one brute-force pass.
 
+The clustered index (`clustered_index.md`, merged from master during this work) also works
+for `end_state` unchanged. A smoke run (Metrica + IDSSE seeds, 1,000 and 5,000 situations, 10
+queries, every one checked against exhaustive search) gave identical results with both
+indexes: median 1.5 / 1.8 ms clustered against 1.2 / 1.3 ms flat, on one thread. At this
+size the tree's extra bookkeeping costs more than it saves. It was not benchmarked at 10^6.
+
 ## 14. Not done
 - `end_state` is not in the live search (P4-c). See the open question in `decisions.md`.
 - Ablations of `end_state` as evaluation methods (for example without the carrier group),
