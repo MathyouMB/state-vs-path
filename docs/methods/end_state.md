@@ -163,11 +163,19 @@ had predicted these `end_state` scores to four decimals.
 
 ## Cost
 
-A situation's features take about 1 ms (5.7 s for the 5,831 situations on one core), and a
-query is one vectorised Euclidean distance to every candidate's 37 numbers. It has no lower
-bound, so `--retriever cascade` scores it by brute force. It is not in the live search
-(`precedent_search`), whose `FeatureIndex` compares per-frame features under DTW and cuts
-them to a prefix. A prefix's end state would need an index of its own.
+A situation's features take about 1 ms (5.7 s for the 5,831 situations on one core). The
+distance is computed by the same compiled kernel as the DTW distances (`dtw/banded.py`), as a
+`GroupedCostDistance` of one frame, the end state, with no warping band and one `norm` term:
+a one-cell DTW is exactly that cell's cost. So `FeatureIndex` and `stratalign benchmark` work
+for it unchanged, and the index's results equal brute force exactly (tested). Moving
+`distances_to` onto the kernel left `stratalign evaluate`'s `end_state` rows byte-identical
+(`scores.csv` and the base-rate comparisons, both runs). Ranking the whole evaluation
+corpus with `end_state` alone, both runs, takes 50 s on 14 workers.
+
+It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force. It is not in
+the live search (`precedent_search`): a prefix of an index cuts each situation to its first
+frames, and an end state has one frame. A prefix's end state would need its own index (the
+end state of every situation at every prefix length).
 
 ## Limits
 

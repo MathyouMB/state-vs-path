@@ -3,7 +3,9 @@
 Each situation is summarised by one vector: where the ball and the two teams are, how they
 are moving and what the ball carrier faces, averaged over the last ``STATE_FRAMES`` frames of
 its window. Each feature is divided by its spread over the corpus, and the distance is the
-Euclidean distance between the two vectors. Situations must already be oriented so the team
+Euclidean distance between the two vectors. It is computed by the DTW engine as a single
+frame with no warping band (``GroupedCostDistance``), so the feature index and the speed
+benchmark use it like the DTW distances. Situations must already be oriented so the team
 in possession attacks +x, and the possessing team is given per situation through
 ``possessing_teams``, as for ``MultiAgentDistance``. Missing ball or player observations
 raise, as they do there. The distance is mirror-invariant by default (``mirror``, D29).
@@ -24,6 +26,7 @@ from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WI
 from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
+from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .interaction import (
     CLOSING_SPEED,
     DEFAULT_VELOCITY_LAG_FRAMES,
@@ -264,10 +267,28 @@ class EndStateDistance:
         return state
 
     @property
+    def window(self) -> int:
+        """No warping band: the one end-state frame is compared with the other's."""
+
+        return 0
+
+    @property
     def mirror_columns(self) -> tuple[int, ...]:
         """The y features, or none if the distance is not mirror-invariant."""
 
         return MIRROR_COLUMNS if self.mirror_invariant else ()
+
+    def frame_features(self, situation: Situation) -> NDArray[np.float64]:
+        """(1, len(FEATURE_NAMES)): the end state as the one frame ``cost_terms`` reads."""
+
+        return self.state(situation)[None]
+
+    def cost_terms(self, features: int) -> list[CostTerm]:
+        """The Euclidean distance over every end-state feature, as one ``norm`` term."""
+
+        if features != len(FEATURES):
+            raise ValueError(f"expected {len(FEATURES)} feature columns, got {features}")
+        return [CostTerm(tuple(range(features)), 1.0, "norm")]
 
     def __call__(self, a: Situation, b: Situation) -> float:
         return float(self.distances_to(a, [b])[0])
@@ -275,10 +296,17 @@ class EndStateDistance:
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
     ) -> NDArray[np.float64]:
-        """``[self(query, c) for c in candidates]`` in one vectorised step."""
+        """``[self(query, c) for c in candidates]``, scored in batches by the DTW kernel."""
 
-        versions = query_versions(self.state(query)[None], self.mirror_columns)
+        versions = query_versions(self.frame_features(query), self.mirror_columns)
         if not candidates:
             return np.empty(0)
-        states = np.stack([self.state(candidate) for candidate in candidates])
-        return nearer([np.sqrt(((states - version) ** 2).sum(axis=1)) for version in versions])
+        terms = self.cost_terms(len(FEATURES))
+
+        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
+            stacked = np.stack([self.frame_features(candidate) for candidate in batch], axis=-1)
+            return nearer(
+                [grouped_cost_dtw(version, stacked, terms, self.window) for version in versions]
+            )
+
+        return in_chunks(chunk, candidates)

@@ -6,7 +6,12 @@ import pytest
 from numpy.typing import ArrayLike
 
 from distance_similarity_functions.ball_dtw import MissingBallObservationError
-from distance_similarity_functions.base import BatchDistanceFunction, DistanceFunction
+from distance_similarity_functions.base import (
+    BatchDistanceFunction,
+    DistanceFunction,
+    GroupedCostDistance,
+)
+from distance_similarity_functions.dtw.banded import grouped_cost_dtw
 from distance_similarity_functions.end_state import (
     FEATURE_NAMES,
     FEATURE_SCALES,
@@ -350,6 +355,25 @@ def test_distances_to_equals_per_pair_exactly() -> None:
         distances = fn.distances_to(query, candidates)
 
         np.testing.assert_array_equal(distances, expected)
+
+
+def test_is_a_one_frame_grouped_cost_distance() -> None:
+    a, b = situation("a", drifting(1)), situation("b", drifting(2))
+    fn = distance(mirror_invariant=False)
+    features = fn.frame_features(a)
+
+    value = grouped_cost_dtw(
+        features, fn.frame_features(b)[..., None], fn.cost_terms(len(FEATURE_NAMES)), fn.window
+    )[0]
+
+    assert isinstance(fn, GroupedCostDistance)
+    assert features.shape == (1, len(FEATURE_NAMES)) and fn.window == 0
+    assert value == fn(a, b)
+
+
+def test_cost_terms_need_every_feature() -> None:
+    with pytest.raises(ValueError, match="feature columns"):
+        distance().cost_terms(len(FEATURE_NAMES) - 1)
 
 
 def test_distances_to_no_candidates_still_checks_the_query() -> None:
