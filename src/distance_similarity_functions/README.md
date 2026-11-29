@@ -23,6 +23,14 @@ swapped and compared.
   DTW. Same team lookup and orientation requirement; frames with no confident
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
+- `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
+  features of the ball, both teams and the ball carrier in the last 0.2 s of the window
+  (positions, velocities, goal geometry, players around the ball, pressure and support),
+  each divided by its spread over the corpus, and the distance is the Euclidean distance
+  between the two vectors. Same team lookup, orientation and completeness rules as
+  `MultiAgentDistance`; `cache=True` as for it. It has `distances_to` but no lower bound,
+  and is not a `GroupedCostDistance`, so it is not in the live search's index. See
+  `docs/methods/end_state.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
