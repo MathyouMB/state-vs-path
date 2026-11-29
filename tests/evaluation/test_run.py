@@ -7,9 +7,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from distance_similarity_functions.outcome_aware import OutcomeAwareFitter, precompute_states
 from evaluation.corpus import EvaluationCorpus
 from evaluation.forecasting.scoring import BootstrapInterval
-from evaluation.methods import ABLATIONS, BALL, INTERACTION, METHODS, Method
+from evaluation.methods import (
+    ABLATIONS,
+    BALL,
+    END_STATE,
+    INTERACTION,
+    METHODS,
+    OUTCOME_AWARE,
+    Method,
+)
 from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
 from evaluation.run import (
     WITHOUT_SOCCERTRACK,
@@ -19,6 +28,7 @@ from evaluation.run import (
     write_result,
 )
 from evaluation.targets import TARGET_NAMES, targets
+from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
 from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
@@ -63,6 +73,43 @@ SMALL = EvaluationConfig(
 )
 
 
+def team_situation(match: str, i: int, rng: np.random.Generator) -> Situation:
+    """A situation with a keeper and ten outfield players per team, as the end state needs."""
+
+    n = 20
+
+    def team(keeper_x: float) -> np.ndarray:
+        outfield = rng.uniform(-25, 25, (10, 2)) + np.cumsum(rng.normal(0, 0.3, (n, 10, 2)), axis=0)
+        return np.concatenate([np.tile([keeper_x, 0.0], (n, 1, 1)), outfield], axis=1)
+
+    ball = rng.uniform(-30, 30, 2) + np.cumsum(rng.normal(0, 0.5, (n, 2)), axis=0)
+    seq = TrackingSequence(np.arange(n, dtype=np.float64) * 0.04, ball, team(-48.0), team(48.0))
+    return Situation(id=f"{match}-{i}", match_id=match, period=1, tracking=seq)
+
+
+def team_corpus(per_match: int = 12) -> EvaluationCorpus:
+    """Three matches of full-team situations whose outcomes follow the ball's last position."""
+
+    datasets = {"A": "metrica", "B": "metrica", "C": "idsse"}
+    rng = np.random.default_rng(0)
+    situations = tuple(team_situation(m, i, rng) for m in datasets for i in range(per_match))
+    outcomes = {
+        situation_key(s): SituationOutcome(
+            next_action=ACTIONS[int(np.digitize(s.tracking.ball[-1, 1], [-15, 0, 15]))],
+            possession_end=None if i == 3 else ENDS[i % 4],  # one undefined label
+            reaches_final_third=bool(s.tracking.ball[-1, 0] > 0),
+        )
+        for i, s in enumerate(situations)
+    }
+    return EvaluationCorpus(
+        situations=situations,
+        outcomes=outcomes,
+        teams={situation_key(s): "Home" for s in situations},
+        datasets=dict(datasets),
+        excluded_by_match={m: Counter() for m in datasets},
+    )
+
+
 # --- config --------------------------------------------------------------------------------
 
 
@@ -101,7 +148,7 @@ def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], mes
 # --- methods and targets -------------------------------------------------------------------
 
 
-def test_methods_are_the_seven_distances_and_play2vec() -> None:
+def test_methods_are_the_seven_fixed_distances_and_the_two_learned_ones() -> None:
     names = list(METHODS)
 
     assert names == [
@@ -112,13 +159,15 @@ def test_methods_are_the_seven_distances_and_play2vec() -> None:
         "interaction_no_support",
         "interaction_no_closing_speed",
         "end_state",
+        "outcome_aware",
         "play2vec",
     ]
-    assert [m for m, method in METHODS.items() if method.learned] == ["play2vec"]
+    assert [m for m, method in METHODS.items() if method.learned] == ["outcome_aware", "play2vec"]
     assert ABLATIONS == {
         "interaction_no_pressure": INTERACTION,
         "interaction_no_support": INTERACTION,
         "interaction_no_closing_speed": INTERACTION,
+        "end_state": "outcome_aware",
     }
 
 
@@ -254,6 +303,39 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     assert "calibration.png" not in names
 
 
+# --- the outcome-aware distance --------------------------------------------------------------
+
+
+def test_outcome_aware_is_refitted_on_the_other_matches_for_each_held_out_match() -> None:
+    corpus = team_corpus()
+    labels = [target.labels for target in targets(corpus.outcomes)]
+    states = precompute_states(list(corpus.situations), corpus.teams)
+    fitter = OutcomeAwareFitter(corpus.teams, labels, states)
+
+    ranked = METHODS[OUTCOME_AWARE].rank(corpus, max_neighbours=5)
+
+    for held_out in corpus.matches:
+        training = [s for s in corpus.situations if s.match_id != held_out]
+        distance = fitter(training)
+        for query in (s for s in corpus.situations if s.match_id == held_out):
+            found = BruteForceRetriever().search(query, training, distance, 5)
+            assert ranked[situation_key(query)] == tuple(situation_key(r.situation) for r in found)
+
+
+def test_evaluate_scores_outcome_aware_and_compares_end_state_against_it() -> None:
+    config = EvaluationConfig(
+        methods=(END_STATE, OUTCOME_AWARE), classifiers=(), k=3, k_grid=(3,), max_neighbours=6
+    )
+
+    result = evaluate(team_corpus(), config)
+
+    for target_result in result.targets.values():
+        assert list(target_result.by_k[3]) == [BASE, END_STATE, OUTCOME_AWARE]
+        assert (END_STATE, OUTCOME_AWARE) in {
+            (c.method, c.baseline) for c in target_result.comparisons
+        }
+
+
 # --- report --------------------------------------------------------------------------------
 
 
@@ -273,6 +355,23 @@ def test_planned_comparisons_include_ball_and_ablations() -> None:
         (INTERACTION, BALL),
         ("interaction_no_pressure", BALL),
         ("interaction_no_pressure", INTERACTION),
+    }
+
+
+def test_end_state_is_compared_against_the_outcome_aware_distance() -> None:
+    scored = dict(evaluate(corpus(), SMALL).targets["final_third"].by_k[3])
+    for name in (END_STATE, OUTCOME_AWARE):
+        scored[name] = scored[BALL]  # stand-ins: only which comparisons are planned is tested
+
+    planned = {(c.method, c.baseline) for c in comparisons(scored, n_resamples=10)}
+
+    assert planned == {
+        (BALL, BASE),
+        (END_STATE, BASE),
+        (OUTCOME_AWARE, BASE),
+        (END_STATE, BALL),
+        (OUTCOME_AWARE, BALL),
+        (END_STATE, OUTCOME_AWARE),
     }
 
 

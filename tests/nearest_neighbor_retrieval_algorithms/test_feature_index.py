@@ -10,12 +10,13 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions.outcome_aware import OutcomeAwareDistance, OutcomeAwareFitter
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-Distance = BallDTWDistance | MultiAgentDistance | EndStateDistance
+Distance = BallDTWDistance | MultiAgentDistance | EndStateDistance | OutcomeAwareDistance
 
 
 def ball_situation(sid: str, ball: NDArray[np.float64], match: str) -> Situation:
@@ -95,6 +96,19 @@ def test_end_state_index_equals_brute_force_exactly(invariant: bool) -> None:
     corpus = team_corpus(80)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
     distance = EndStateDistance(teams, mirror_invariant=invariant)
+    index = FeatureIndex.build(distance, corpus)
+
+    for query in corpus[:8]:
+        hits = index.search(query, 10, query.match_id)
+
+        assert hits == brute(query, corpus, distance, 10, query.match_id)
+
+
+def test_outcome_aware_index_equals_brute_force_exactly() -> None:
+    corpus = team_corpus(80)
+    teams = {(s.match_id, s.id): "Home" for s in corpus}
+    ball_in_attacking_half = {(s.match_id, s.id): int(s.tracking.ball[-1, 0] > 0) for s in corpus}
+    distance = OutcomeAwareFitter(teams, [ball_in_attacking_half])(corpus)
     index = FeatureIndex.build(distance, corpus)
 
     for query in corpus[:8]:

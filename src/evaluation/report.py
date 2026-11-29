@@ -4,7 +4,8 @@ Planned comparisons (docs/decisions.md, D6), at the primary k:
 
 - every method against the base rate;
 - every method against ball-only retrieval (StratAlign 1.0);
-- every interaction ablation against the full interaction distance;
+- every ablation against its full distance (``methods.ABLATIONS``): each interaction
+  ablation against the interaction distance, and ``end_state`` against ``outcome_aware``;
 - every retrieval method against each classifier baseline (``classifiers``).
 
 Each is a paired bootstrap interval on the mean score difference, for Brier score and

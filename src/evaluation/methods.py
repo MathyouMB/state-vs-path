@@ -7,11 +7,15 @@
     interaction_no_support           (the ablations; each is compared against
     interaction_no_closing_speed      `interaction`)
     end_state                      ball, teams and carrier in the window's last 0.2 s
+    outcome_aware                  end_state plus the outcomes a model predicts from it;
+                                     refitted per held-out match
     play2vec                       learned-embedding baseline, refitted per held-out match
 
 A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
 learned from data and refitted for each held-out match on the other matches only
-(``per_fold_rankings``). ``Method.rank`` hides the difference.
+(``per_fold_rankings``). ``Method.rank`` hides the difference. ``outcome_aware`` learns
+from the outcomes of those other matches: always all three D6 targets, whichever targets
+the run scores.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from distance_similarity_functions.base import DistanceFunction
 from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions.outcome_aware import OutcomeAwareFitter, precompute_states
 from distance_similarity_functions.play2vec.model import (
     Play2VecConfig,
     Play2VecFitter,
@@ -36,9 +41,12 @@ from soccer_situation_domain.situation import SituationKey
 
 from .corpus import EvaluationCorpus
 from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
+from .targets import targets
 
 BALL = "ball"
 INTERACTION = "interaction"
+END_STATE = "end_state"
+OUTCOME_AWARE = "outcome_aware"
 
 Progress = Callable[[int, int], None]
 
@@ -114,6 +122,12 @@ def _interaction(
     return build
 
 
+def _outcome_aware(corpus: EvaluationCorpus) -> Fit:
+    states = precompute_states(list(corpus.situations), corpus.teams)
+    labels = [target.labels for target in targets(corpus.outcomes)]
+    return OutcomeAwareFitter(corpus.teams, labels, states)
+
+
 def _play2vec(corpus: EvaluationCorpus) -> Fit:
     config = Play2VecConfig()
     situations = list(corpus.situations)
@@ -134,7 +148,8 @@ METHODS: dict[str, Method] = {
             "interaction_no_closing_speed",
             distance=_interaction(InteractionWeights(closing_speed=0.0)),
         ),
-        Method("end_state", distance=_end_state),
+        Method(END_STATE, distance=_end_state),
+        Method(OUTCOME_AWARE, fit=_outcome_aware),
         Method("play2vec", fit=_play2vec),
     )
 }
@@ -142,12 +157,17 @@ METHODS: dict[str, Method] = {
 # How each query's neighbours are found. Both give identical rankings (the cascade is
 # exact: it only skips candidates its lower bound proves cannot be among the nearest);
 # the cascade is faster for distances with a bound (ball, multi_agent, interaction and its
-# ablations) and falls back to brute force for the others (play2vec).
+# ablations) and falls back to brute force for the others (end_state, outcome_aware,
+# play2vec).
 BRUTE = "brute"
 RETRIEVERS: dict[str, Callable[[], Retriever]] = {
     BRUTE: BruteForceRetriever,
     "cascade": CascadeRetriever,
 }
 
-# Each ablation is compared against the full interaction distance (D6).
-ABLATIONS = {name: INTERACTION for name in METHODS if name.startswith("interaction_no_")}
+# Each ablation is compared against its full distance (D6): the interaction distance
+# without one group, and the outcome-aware distance without its outcome term (end_state).
+ABLATIONS = {
+    **{name: INTERACTION for name in METHODS if name.startswith("interaction_no_")},
+    END_STATE: OUTCOME_AWARE,
+}
