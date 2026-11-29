@@ -101,7 +101,7 @@ def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], mes
 # --- methods and targets -------------------------------------------------------------------
 
 
-def test_methods_are_the_six_distances_and_play2vec() -> None:
+def test_methods_are_the_seven_distances_and_play2vec() -> None:
     names = list(METHODS)
 
     assert names == [
@@ -111,6 +111,7 @@ def test_methods_are_the_six_distances_and_play2vec() -> None:
         "interaction_no_pressure",
         "interaction_no_support",
         "interaction_no_closing_speed",
+        "end_state",
         "play2vec",
     ]
     assert [m for m, method in METHODS.items() if method.learned] == ["play2vec"]

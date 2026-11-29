@@ -1,0 +1,284 @@
+"""End-state distance: how alike two situations are in their last 0.2 s.
+
+Each situation is summarised by one vector: where the ball and the two teams are, how they
+are moving and what the ball carrier faces, averaged over the last ``STATE_FRAMES`` frames of
+its window. Each feature is divided by its spread over the corpus, and the distance is the
+Euclidean distance between the two vectors. Situations must already be oriented so the team
+in possession attacks +x, and the possessing team is given per situation through
+``possessing_teams``, as for ``MultiAgentDistance``. Missing ball or player observations
+raise, as they do there. The distance is mirror-invariant by default (``mirror``, D29).
+
+Features, scales and why the end of the window: ``docs/methods/end_state.md``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+import numpy as np
+from numpy.typing import NDArray
+
+from soccer_situation_domain.match import AWAY, HOME
+from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M
+from soccer_situation_domain.situation import Situation, SituationKey
+from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+
+from .interaction import (
+    CLOSING_SPEED,
+    DEFAULT_VELOCITY_LAG_FRAMES,
+    PRESSURE,
+    SUPPORT_MEAN3,
+    SUPPORT_NEAREST,
+    interaction_features,
+)
+from .mirror import nearer, query_versions
+from .multi_agent import FEATURE_NAMES as SHAPE_FEATURE_NAMES
+from .multi_agent import observed_players, team_shape_features
+
+STATE_FRAMES = round(0.2 / FRAME_SECONDS)
+VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
+MIN_FRAMES = STATE_FRAMES + VELOCITY_LAG_FRAMES
+
+GOAL_X_M = PITCH_LENGTH_M / 2
+GOAL_POST_Y_M = GOAL_WIDTH_M / 2
+TOUCHLINE_Y_M = PITCH_WIDTH_M / 2
+CLOSE_DEFENDER_M = 5.0
+NEAR_PLAYER_M = 10.0
+
+# name -> scale: the feature's standard deviation over the evaluation corpus's situations
+# (all 50 matches; no outcome labels), to two significant figures.
+FEATURES: dict[str, float] = {
+    "ball_x": 24.0,
+    "ball_y": 19.0,
+    "ball_velocity_x": 5.5,
+    "ball_velocity_y": 6.1,
+    "ball_speed": 5.2,
+    "goal_distance": 22.0,
+    "goal_angle": 0.29,
+    "touchline_distance": 9.7,
+    "att_centroid_x": 17.0,
+    "att_centroid_y": 8.5,
+    "def_centroid_x": 17.0,
+    "def_centroid_y": 8.6,
+    "att_compactness": 2.9,
+    "def_compactness": 2.4,
+    "att_width": 9.1,
+    "def_width": 6.0,
+    "att_depth": 6.5,
+    "def_depth": 7.8,
+    "def_deepest_outfield_x": 14.0,
+    "att_most_advanced_x": 15.0,
+    "att_centroid_velocity_x": 1.7,
+    "att_centroid_velocity_y": 1.2,
+    "def_centroid_velocity_x": 1.9,
+    "def_centroid_velocity_y": 1.5,
+    "nearest_defender_distance": 5.2,
+    "nearest_attacker_distance": 3.5,
+    "defenders_within_5m": 0.75,
+    "defenders_within_10m": 1.4,
+    "attackers_within_10m": 0.98,
+    "defenders_goal_side": 2.8,
+    "attackers_ahead_of_ball": 3.0,
+    "defenders_in_shooting_cone": 0.82,
+    "pressure": 5.1,
+    "support_nearest": 4.3,
+    "support_mean3": 4.3,
+    "closing_speed": 2.1,
+    "carrier_assigned": 0.48,
+}
+FEATURE_NAMES = tuple(FEATURES)
+FEATURE_SCALES = np.array(list(FEATURES.values()))
+# The features a left-right reflection negates: the y coordinates and y velocities.
+MIRROR_COLUMNS = tuple(i for i, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
+
+# The multi-agent features used as they are, at each of the last frames.
+TEAM_SHAPE_NAMES = (
+    "att_centroid_x",
+    "att_centroid_y",
+    "def_centroid_x",
+    "def_centroid_y",
+    "att_compactness",
+    "def_compactness",
+    "att_width",
+    "def_width",
+    "att_depth",
+    "def_depth",
+    "def_deepest_outfield_x",
+)
+CENTROID_NAMES = ("att_centroid_x", "att_centroid_y", "def_centroid_x", "def_centroid_y")
+
+# The interaction features, by their column in ``InteractionFeatures.values``. They are
+# undefined in a frame with no ball carrier; if no carrier is assigned in any of the last
+# frames, each takes its mean over the corpus (``UNDEFINED_VALUES``), and
+# ``carrier_assigned`` (0) records that no one was on the ball.
+CARRIER_COLUMNS = {
+    "pressure": PRESSURE,
+    "support_nearest": SUPPORT_NEAREST,
+    "support_mean3": SUPPORT_MEAN3,
+    "closing_speed": CLOSING_SPEED,
+}
+UNDEFINED_VALUES: dict[str, float] = {
+    "pressure": 7.4,
+    "support_nearest": 10.0,
+    "support_mean3": 14.0,
+    "closing_speed": 1.2,
+}
+
+
+def backward_velocity(
+    positions: NDArray[np.float64], times: NDArray[np.float64], lag: int
+) -> NDArray[np.float64]:
+    """(T - lag, ...) velocity at frames lag..T-1, from each frame and the one ``lag`` before."""
+
+    elapsed = times[lag:] - times[:-lag]
+    if not (elapsed > 0).all():
+        raise ValueError("timestamps must increase")
+    per_frame = elapsed.reshape((len(elapsed),) + (1,) * (positions.ndim - 1))
+    velocity: NDArray[np.float64] = (positions[lag:] - positions[:-lag]) / per_frame
+    return velocity
+
+
+def in_shooting_cone(players: NDArray[np.float64], ball: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """(T, P) whether each player is inside the angle between the goalposts, seen from the ball."""
+
+    to_player = players - ball[:, None]
+    to_left_post = (np.array([GOAL_X_M, GOAL_POST_Y_M]) - ball)[:, None]
+    to_right_post = (np.array([GOAL_X_M, -GOAL_POST_Y_M]) - ball)[:, None]
+    right_of_left_post = (
+        to_left_post[..., 0] * to_player[..., 1] - to_left_post[..., 1] * to_player[..., 0]
+    )
+    left_of_right_post = (
+        to_player[..., 0] * to_right_post[..., 1] - to_player[..., 1] * to_right_post[..., 0]
+    )
+    inside: NDArray[np.bool_] = (right_of_left_post <= 0) & (left_of_right_post <= 0)
+    return inside
+
+
+def _mean_where_defined(values: NDArray[np.float64]) -> float:
+    defined = values[~np.isnan(values)]
+    return float(defined.mean()) if defined.size else float("nan")
+
+
+def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+    """(len(FEATURE_NAMES),) raw end-state features, in metres, m/s, radians and counts.
+
+    `tracking` must be in canonical coordinates (possessing team attacks +x). The carrier
+    features are NaN if no carrier is assigned in any of the last ``STATE_FRAMES`` frames.
+    Raises like ``team_shape_features``.
+    """
+
+    times = np.asarray(tracking.timestamps, dtype=np.float64)
+    if len(times) < MIN_FRAMES:
+        raise ValueError(f"need at least {MIN_FRAMES} frames, got {len(times)}")
+    shape = team_shape_features(tracking, possessing_team)  # validates ball and players
+    carrier = interaction_features(tracking, possessing_team)
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
+    attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
+    ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
+
+    centroids = shape[:, [SHAPE_FEATURE_NAMES.index(name) for name in CENTROID_NAMES]]
+    velocities = backward_velocity(np.column_stack([ball, centroids]), times, VELOCITY_LAG_FRAMES)
+    ball_velocity, att_velocity, def_velocity = np.split(velocities[-STATE_FRAMES:], 3, axis=1)
+
+    last = slice(len(times) - STATE_FRAMES, len(times))
+    ball, attackers, defenders = ball[last], attackers[last], defenders[last]
+    defender_distances = np.linalg.norm(defenders - ball[:, None], axis=-1)
+    attacker_distances = np.linalg.norm(attackers - ball[:, None], axis=-1)
+
+    per_frame = {
+        "ball_x": ball[:, 0],
+        "ball_y": ball[:, 1],
+        "ball_velocity_x": ball_velocity[:, 0],
+        "ball_velocity_y": ball_velocity[:, 1],
+        "ball_speed": np.linalg.norm(ball_velocity, axis=1),
+        "goal_distance": np.hypot(GOAL_X_M - ball[:, 0], ball[:, 1]),
+        "goal_angle": np.abs(np.arctan2(ball[:, 1], GOAL_X_M - ball[:, 0])),
+        "touchline_distance": TOUCHLINE_Y_M - np.abs(ball[:, 1]),
+        **{name: shape[last, SHAPE_FEATURE_NAMES.index(name)] for name in TEAM_SHAPE_NAMES},
+        "att_most_advanced_x": attackers[..., 0].max(axis=1),
+        "att_centroid_velocity_x": att_velocity[:, 0],
+        "att_centroid_velocity_y": att_velocity[:, 1],
+        "def_centroid_velocity_x": def_velocity[:, 0],
+        "def_centroid_velocity_y": def_velocity[:, 1],
+        "nearest_defender_distance": defender_distances.min(axis=1),
+        "nearest_attacker_distance": attacker_distances.min(axis=1),
+        "defenders_within_5m": (defender_distances < CLOSE_DEFENDER_M).sum(axis=1),
+        "defenders_within_10m": (defender_distances < NEAR_PLAYER_M).sum(axis=1),
+        "attackers_within_10m": (attacker_distances < NEAR_PLAYER_M).sum(axis=1),
+        "defenders_goal_side": (defenders[..., 0] > ball[:, None, 0]).sum(axis=1),
+        "attackers_ahead_of_ball": (attackers[..., 0] > ball[:, None, 0]).sum(axis=1),
+        "defenders_in_shooting_cone": in_shooting_cone(defenders, ball).sum(axis=1),
+        "carrier_assigned": carrier.assigned[last],
+    }
+    summary = {name: float(np.mean(values)) for name, values in per_frame.items()}
+    for name, column in CARRIER_COLUMNS.items():
+        summary[name] = _mean_where_defined(carrier.values[last, column])
+    return np.array([summary[name] for name in FEATURE_NAMES])
+
+
+def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Raw end-state features, undefined carrier features filled in, divided by the scales."""
+
+    filled = features.copy()
+    for name, value in UNDEFINED_VALUES.items():
+        column = FEATURE_NAMES.index(name)
+        if np.isnan(filled[column]):
+            filled[column] = value
+    normalized: NDArray[np.float64] = filled / FEATURE_SCALES
+    return normalized
+
+
+@dataclass(frozen=True)
+class EndStateDistance:
+    """DistanceFunction: Euclidean distance between two situations' end states.
+
+    Situations must be in canonical attacking-direction coordinates.
+    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to the team in
+    possession, "Home" or "Away".
+    """
+
+    possessing_teams: Mapping[SituationKey, str] = field(repr=False)
+    cache: bool = False
+    mirror_invariant: bool = True
+    _memo: dict[SituationKey, NDArray[np.float64]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def state(self, situation: Situation) -> NDArray[np.float64]:
+        """The normalised (len(FEATURE_NAMES),) end state the distance compares.
+
+        With ``cache=True`` it is computed once per ``(match_id, situation id)`` key; only
+        use that when the key identifies one fixed situation (as in an evaluation run).
+        """
+
+        key = (situation.match_id, situation.id)
+        if key not in self.possessing_teams:
+            raise KeyError(f"no possessing team for situation {key}")
+        if self.cache and key in self._memo:
+            return self._memo[key]
+        state = normalize_state(end_state_features(situation.tracking, self.possessing_teams[key]))
+        if self.cache:
+            self._memo[key] = state
+        return state
+
+    @property
+    def mirror_columns(self) -> tuple[int, ...]:
+        """The y features, or none if the distance is not mirror-invariant."""
+
+        return MIRROR_COLUMNS if self.mirror_invariant else ()
+
+    def __call__(self, a: Situation, b: Situation) -> float:
+        return float(self.distances_to(a, [b])[0])
+
+    def distances_to(
+        self, query: Situation, candidates: Sequence[Situation]
+    ) -> NDArray[np.float64]:
+        """``[self(query, c) for c in candidates]`` in one vectorised step."""
+
+        versions = query_versions(self.state(query)[None], self.mirror_columns)
+        if not candidates:
+            return np.empty(0)
+        states = np.stack([self.state(candidate) for candidate in candidates])
+        return nearer([np.sqrt(((states - version) ** 2).sum(axis=1)) for version in versions])
