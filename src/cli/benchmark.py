@@ -3,6 +3,7 @@
     stratalign benchmark                                   # multi_agent at 10^4, 10^5, 10^6
     stratalign benchmark --method ball --sizes 10000 100000
     stratalign benchmark --method interaction --threads 12
+    stratalign benchmark --index clustered --threads 12        # ClusteredFeatureIndex
     stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
@@ -30,6 +31,7 @@ from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.dtw.threads import max_threads
 from evaluation.benchmark.speed import (
     DEFAULT_SIZES,
+    INDEX_KINDS,
     METHOD_NAMES,
     BenchmarkConfig,
     BenchmarkResult,
@@ -123,6 +125,15 @@ def add_parser(commands: Any) -> None:
         ),
     )
     parser.add_argument(
+        "--index",
+        choices=list(INDEX_KINDS),
+        default=BenchmarkConfig.index,
+        help=(
+            "flat: bound every stored situation; clustered: skip boxes of similar situations "
+            f"first (results are identical; default: {BenchmarkConfig.index})"
+        ),
+    )
+    parser.add_argument(
         "--seed", type=int, default=BenchmarkConfig.seed, help="augmentation and query seed"
     )
     parser.add_argument(
@@ -154,6 +165,7 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
         verify=args.verify,
         seed=args.seed,
         threads=args.threads,
+        index=args.index,
     )
 
 

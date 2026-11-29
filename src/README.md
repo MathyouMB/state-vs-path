@@ -246,7 +246,8 @@ sequenceDiagram
 
 `cli/benchmark.py` loads the corpus (section 2) and calls
 `evaluation/benchmark/speed.py`. For each size, `run_benchmark` grows the corpus with
-`augmentation.py` variants (speed only, never quality), builds a `FeatureIndex`, and times
+`augmentation.py` variants (speed only, never quality), builds a `FeatureIndex` (or, with
+`--index clustered`, a `ClusteredFeatureIndex` from `clustered_index.py`), and times
 real queries. Results go to `outputs/benchmarks/<timestamp>/`, through
 `evaluation/folders.py`.
 

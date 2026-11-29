@@ -6,6 +6,8 @@ from distance_similarity_functions.base import GroupedCostDistance, LowerBounded
 from distance_similarity_functions.dtw.banded import CostTerm, grouped_cost_dtw
 from distance_similarity_functions.dtw.lower_bounds import (
     SAFETY_FACTOR,
+    blocked,
+    box_lower_bounds,
     grouped_cost_lower_bounds,
     query_envelope,
 )
@@ -237,3 +239,81 @@ def test_bad_thread_counts_are_rejected(threads: int) -> None:
 
     with pytest.raises(ValueError, match="threads"):
         grouped_cost_lower_bounds(query, candidates, terms, 1, threads=threads)
+
+
+def test_a_box_of_one_candidate_has_that_candidates_bound_exactly() -> None:
+    rng = np.random.default_rng(7)
+    query = rng.normal(size=(20, 6))
+    candidates = rng.normal(size=(20, 6, 50))
+    candidates[3, 2, 9] = np.nan
+    envelope = query_envelope(query, 3)
+    blocks = blocked(candidates, 8)
+
+    boxed = box_lower_bounds(
+        [envelope], blocks, blocks, TERMS, np.arange(7), np.array([8, 8, 8, 8, 8, 8, 2])
+    )
+
+    np.testing.assert_array_equal(boxed, grouped_cost_lower_bounds(query, candidates, TERMS, 3))
+    assert boxed[9] == -np.inf
+
+
+def test_blocks_hold_consecutive_candidates() -> None:
+    values = np.arange(2 * 3 * 7, dtype=np.float64).reshape(2, 3, 7)
+
+    blocks = blocked(values, 3)
+
+    assert blocks.shape == (3, 2, 3, 3)
+    np.testing.assert_array_equal(blocks[1], values[:, :, 3:6])
+    np.testing.assert_array_equal(blocks[2, :, :, :1], values[:, :, 6:])
+
+
+@pytest.mark.parametrize("threads", [1, 2])
+def test_a_box_bound_is_at_most_the_bound_of_everything_in_it(threads: int) -> None:
+    rng = np.random.default_rng(8)
+    query = rng.normal(size=(20, 6))
+    spread = np.geomspace(1e-3, 3, 600)
+    candidates = query[:, :, None] + rng.normal(size=(20, 6, 600)) * spread
+    envelope = query_envelope(query, 2)
+    starts = np.arange(0, 600, 2)
+    lower = blocked(np.minimum.reduceat(candidates, starts, axis=2), 100)
+    upper = blocked(np.maximum.reduceat(candidates, starts, axis=2), 100)
+
+    boxed = box_lower_bounds([envelope], lower, upper, TERMS, np.array([0, 2]), np.array([100, 50]))
+    far = box_lower_bounds(
+        [envelope], lower + 10, upper + 10, TERMS, np.array([1]), np.array([1]), threads
+    )
+
+    each = grouped_cost_lower_bounds(query, candidates, TERMS, 2).reshape(300, 2).min(axis=1)
+    assert boxed.shape == (150,)
+    assert np.all(boxed <= np.concatenate([each[:100], each[200:250]]))
+    assert far[0] > 1
+
+
+def test_box_bounds_on_several_threads_are_identical() -> None:
+    rng = np.random.default_rng(9)
+    query = rng.normal(size=(20, 6))
+    blocks = blocked(rng.normal(size=(20, 6, 1000)), 10)
+    every = np.arange(100)
+    full = np.full(100, 10)
+    envelopes = [query_envelope(query, 2), query_envelope(-query, 2)]
+
+    serial = box_lower_bounds(envelopes, blocks, blocks, TERMS, every, full)
+    parallel = box_lower_bounds(envelopes, blocks, blocks, TERMS, every, full, threads=2)
+
+    np.testing.assert_array_equal(serial, parallel)
+
+
+def test_box_bounds_reject_bad_input() -> None:
+    envelope = query_envelope(np.zeros((5, 6)), 1)
+    boxes = np.zeros((2, 5, 6, 3))
+    one, three = np.array([0]), np.array([3])
+    undefined = [CostTerm((0,), 1.0, "rms_if_defined")]
+
+    with pytest.raises(ValueError, match="boxes"):
+        box_lower_bounds([envelope], boxes, np.zeros((2, 5, 6, 2)), TERMS, one, three)
+    with pytest.raises(ValueError, match="one shape"):
+        box_lower_bounds([envelope], boxes, boxes, TERMS, one, np.array([1, 2]))
+    with pytest.raises(ValueError, match="sizes"):
+        box_lower_bounds([envelope], boxes, boxes, TERMS, one, np.array([4]))
+    with pytest.raises(ValueError, match="rms or norm"):
+        box_lower_bounds([envelope], boxes, boxes, undefined, one, three)

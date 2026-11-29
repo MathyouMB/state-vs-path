@@ -579,6 +579,22 @@ decisions at the end of the log, and move an open question into the log once it 
     unmirrored ones, which makes an augmented corpus denser still. Report it with any
     benchmark. Benchmark timings from before D29 are not comparable with later ones.
 
+### D30. The clustered index is an opt-in benchmark option
+
+- **Date:** 2026-11-29
+- **Agreed by:** Matthew
+- **Decision:** `ClusteredFeatureIndex` (P4-b; `docs/methods/clustered_index.md`) is merged as
+  an option of the speed benchmark only: `stratalign benchmark --index clustered`. The flat
+  `FeatureIndex` stays the default there and in `search`, `figure` and the live browser, and
+  `evaluate` keeps ranking by brute force.
+- **Why:** its results are identical, but it is faster only on large corpora (multi_agent, 12
+  threads, M4 Max: 5.3x at 10^6, 1.8x at 10^5, about 10% slower at 10^4), needs about twice
+  the memory, and the real corpus (about 5,800 situations) is below where it helps. Its gain at
+  10^6 is measured on augmented situations, which make its boxes tighter than real ones would
+  (D15, D29); report that with any number from it.
+- **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
+  `scores.csv` and `comparisons.csv` before (master, d9ec9a9) and after.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

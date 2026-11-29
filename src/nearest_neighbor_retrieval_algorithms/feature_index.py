@@ -54,6 +54,7 @@ class IndexSearchStats:
     bound_seconds: float  # step 1
     refine_seconds: float  # steps 2-3
     second_stage: int = 0  # candidates also given the exact variable-weight bound
+    bounded: int | None = None  # candidates given their own lower bound (None: all of them)
 
     @property
     def pruned_fraction(self) -> float:
@@ -177,6 +178,12 @@ class FeatureIndex:
 
         return int(self.features.shape[0])
 
+    @property
+    def nbytes(self) -> int:
+        """Memory held by the stored features."""
+
+        return int(self.features.nbytes)
+
     def prefix(self, frames: int) -> FeatureIndex:
         """This index cut to each stored situation's first ``frames`` frames.
 
@@ -194,11 +201,16 @@ class FeatureIndex:
             # A shallow copy shares the keys and lookups (so this is O(1), not O(N)); the
             # leading-axis slices of C-ordered arrays are C-ordered views.
             cut = copy.copy(self)
-            cut.features = self.features[:frames]
-            cut.flags = None if self.flags is None else self.flags[:frames]
+            cut.cut_to(frames)
             cut._prefixes = {}
             self._prefixes[frames] = cut
         return self._prefixes[frames]
+
+    def cut_to(self, frames: int) -> None:
+        """Keep only the first ``frames`` frames of everything stored per frame (views)."""
+
+        self.features = self.features[:frames]
+        self.flags = None if self.flags is None else self.flags[:frames]
 
     def search(self, query: Situation, k: int, exclude_match: str | None = None) -> list[IndexHit]:
         return self.search_with_stats(query, k, exclude_match)[0]
@@ -229,10 +241,41 @@ class FeatureIndex:
         else:
             initial = np.arange(len(candidates))
         self._score(versions, query_flags, candidates[initial], scored_rows, scored_values)
-        threshold = _kth(scored_values, k)
-
         done = np.zeros(len(candidates), dtype=np.bool_)
         done[initial] = True
+        second_stage, second_seconds = self._refine(
+            versions, query_flags, candidates, bounds, done, k, scored_rows, scored_values
+        )
+
+        rows = np.concatenate(scored_rows)
+        hits = self._nearest(rows, np.concatenate(scored_values), k)
+        stats = IndexSearchStats(
+            candidates=len(candidates),
+            scored=len(rows),
+            bound_seconds=bounded - start + second_seconds,
+            refine_seconds=time.perf_counter() - bounded - second_seconds,
+            second_stage=second_stage,
+        )
+        return hits, stats
+
+    def _refine(
+        self,
+        versions: list[NDArray[np.float64]],
+        query_flags: NDArray[np.bool_] | None,
+        candidates: NDArray[np.int64],
+        bounds: NDArray[np.float64],
+        done: NDArray[np.bool_],
+        k: int,
+        scored_rows: list[NDArray[np.int64]],
+        scored_values: list[NDArray[np.float64]],
+    ) -> tuple[int, float]:
+        """Steps 2-3 after the first scores: score, in increasing order of bound, every
+        candidate not ``done`` whose bound is at most the k-th distance so far.
+
+        Returns how many candidates got the exact variable-weight bound, and its time.
+        """
+
+        threshold = kth_distance(scored_values, k)
         remaining = np.flatnonzero(~done & (bounds <= threshold))
         second_stage = 0
         second_seconds = 0.0
@@ -251,18 +294,8 @@ class FeatureIndex:
             if len(chunk) == 0:
                 break  # sorted by bound: nothing later can pass either
             self._score(versions, query_flags, candidates[chunk], scored_rows, scored_values)
-            threshold = _kth(scored_values, k)
-
-        rows = np.concatenate(scored_rows)
-        hits = self._nearest(rows, np.concatenate(scored_values), k)
-        stats = IndexSearchStats(
-            candidates=len(candidates),
-            scored=len(rows),
-            bound_seconds=bounded - start + second_seconds,
-            refine_seconds=time.perf_counter() - bounded - second_seconds,
-            second_stage=second_stage,
-        )
-        return hits, stats
+            threshold = kth_distance(scored_values, k)
+        return second_stage, second_seconds
 
     def exhaustive_search(
         self, query: Situation, k: int, exclude_match: str | None = None
@@ -284,19 +317,27 @@ class FeatureIndex:
         """The query's features (and its mirror image's, for a mirror-invariant distance),
         its flags (None without), and the rows it is searched against."""
 
-        query_features, query_flags = _frame_features_and_flags(self.distance, query)
-        if query_features.shape != self.features.shape[:2]:
-            raise ValueError(
-                f"query features {query_features.shape}, index has {self.features.shape[:2]}"
-            )
+        versions, query_flags = self._query_features(query)
         allowed = np.ones(len(self), dtype=np.bool_)
         if exclude_match is not None and exclude_match in self._match_code:
             allowed &= self._matches != self._match_code[exclude_match]
         own = self._row.get(situation_key(query))
         if own is not None:
             allowed[own] = False
-        versions = query_versions(query_features, self.distance.mirror_columns)
         return versions, query_flags, np.flatnonzero(allowed)
+
+    def _query_features(
+        self, query: Situation
+    ) -> tuple[list[NDArray[np.float64]], NDArray[np.bool_] | None]:
+        """The query's features (and its mirror image's, for a mirror-invariant distance)
+        and its flags (None without)."""
+
+        query_features, query_flags = _frame_features_and_flags(self.distance, query)
+        if query_features.shape != self.features.shape[:2]:
+            raise ValueError(
+                f"query features {query_features.shape}, index has {self.features.shape[:2]}"
+            )
+        return query_versions(query_features, self.distance.mirror_columns), query_flags
 
     def _bounds(self, versions: list[NDArray[np.float64]]) -> NDArray[np.float64]:
         """A lower bound on the distance from the query to every stored situation.
@@ -361,7 +402,7 @@ class FeatureIndex:
     ) -> list[IndexHit]:
         """The k best scored rows: ascending distance, ties by (match_id, id)."""
 
-        threshold = _kth([values], k)
+        threshold = kth_distance([values], k)
         contenders = np.flatnonzero(values <= threshold)  # the top k, plus any ties
         order = sorted(contenders, key=lambda i: (values[i], self.keys[rows[i]]))[:k]
         return [IndexHit(self.keys[rows[i]], float(values[i])) for i in order]
@@ -430,10 +471,10 @@ def _frame_features_and_flags(
     return np.asarray(distance.frame_features(situation), dtype=np.float64), None
 
 
-def _kth(values: list[NDArray[np.float64]], k: int) -> float:
+def kth_distance(values: list[NDArray[np.float64]], k: int) -> float:
     """The k-th smallest distance scored so far (inf while fewer than k are scored)."""
 
-    flat = np.concatenate(values)
+    flat = np.concatenate(values) if values else np.empty(0)
     return float(np.partition(flat, k - 1)[k - 1]) if len(flat) >= k else float("inf")
 
 
