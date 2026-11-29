@@ -406,11 +406,24 @@ pseudo-observation, a query with no foul among its precedents gets a foul probab
 of the forecast's prior strength (D6, *default*), not of the distance. Any change to it
 needs tuning on held-out matches.
 
-## 12. Not done
+## 12. The official evaluation
 
-- The official `stratalign evaluate` over all 50 matches with `end_state` (D16 record
-  `2026-11-29_15-55-58_end-state`, commit e11ee07). Its numbers go in `end_state.md` when it
-  finishes.
+`stratalign evaluate` over all 50 matches, every method (D16 record
+`2026-11-29_15-55-58_end-state`, commit e11ee07, run from a clean checkout so that no edit
+during the run could reach it, 3,090 s). The full tables are in `end_state.md`. In brief:
+
+- `end_state` k = 20 Brier: next action 0.3170, possession end 0.4903, final third 0.3503;
+  mean gain +0.0694, against `ball` +0.0527, `multi_agent` +0.0520, gradient boosting
+  +0.0551. The harness above computed exactly these values (to 4 decimals) from its matrix.
+- Against `ball`: better on all three targets in Brier and log-loss, every interval below
+  zero. Against gradient boosting: better on next action and possession end, level on final
+  third. Without SoccerTrack: +0.0696, against `ball` +0.0496 and gradient boosting +0.0371.
+- Every other method's `scores.csv` and `comparisons.csv` rows equal the previous record's
+  byte for byte, in both runs.
+- Over all 50 matches the gain (+0.0694) sits between the development (+0.0694) and the
+  test (+0.0665) figures, as expected when half the queries were the development matches.
+
+## 13. Not done
 - `end_state` is not in the live search (P4-c). See the open question in `decisions.md`.
 - Ablations of `end_state` as evaluation methods (for example without the carrier group),
   which would put the section 5 ablation into the official protocol.

@@ -121,6 +121,46 @@ In short, from the log:
   distances' and each dataset's share of the corpus, and it beats `ball` on every dataset,
   at every k, and without SoccerTrack.
 
+## The official evaluation (all 50 matches)
+
+`stratalign evaluate`, every method, D16 record `2026-11-29_15-55-58_end-state` (commit
+e11ee07, clean checkout, 51 min on 14 workers). k = 20, Brier / log-loss:
+
+| method | next action | possession end | final third | mean Brier gain |
+|---|---|---|---|---|
+| base rate | 0.3610 / 0.668 | 0.5041 / 0.954 | 0.5006 / 0.694 | |
+| `play2vec` | 0.3487 / 0.680 | 0.5089 / 1.023 | 0.3913 / 0.569 | +0.039 |
+| `interaction` | 0.3374 / 0.645 | 0.5041 / 1.017 | 0.3775 / 0.553 | +0.049 |
+| `multi_agent` | 0.3354 / 0.638 | 0.5029 / 1.011 | 0.3713 / 0.544 | +0.052 |
+| `ball` | 0.3385 / 0.645 | 0.5027 / 1.021 | 0.3664 / 0.536 | +0.053 |
+| `gradient_boosting` | 0.3402 / 0.754 | 0.5095 / 1.050 | 0.3507 / 0.510 | +0.055 |
+| **`end_state`** | **0.3170 / 0.603** | **0.4903 / 0.988** | **0.3503 / 0.517** | **+0.069** |
+
+Paired differences in Brier score (95% bootstrap intervals):
+
+| `end_state` against | next action | possession end | final third |
+|---|---|---|---|
+| base rate | -0.044 (-0.051, -0.038) | -0.014 (-0.020, -0.008) | -0.150 (-0.160, -0.140) |
+| `ball` | -0.021 (-0.027, -0.016) | -0.012 (-0.018, -0.007) | -0.016 (-0.023, -0.009) |
+| `gradient_boosting` | -0.023 (-0.030, -0.016) | -0.019 (-0.026, -0.012) | -0.000 (-0.007, +0.007) |
+
+It is the only retrieval method with a clearly better possession-end Brier score than the
+base rate. Against gradient boosting it is better on next action and possession end, and
+level on final third. In log-loss it beats `ball` and gradient boosting on every target
+except final third against gradient boosting (+0.007, -0.002 to +0.017). Like every retrieval
+method, its possession-end log-loss is worse than the base rate's (+0.034, +0.016 to +0.052),
+a property of the forecast rule (`end_state_development.md`, section 11).
+
+Without SoccerTrack (D8, 40 matches) its mean Brier gain is +0.070, against `ball` +0.050 and
+gradient boosting +0.037, and it is better than `ball` on every target (next action -0.023,
+possession end -0.017, final third -0.020). At k = 5, 10, 20 and 40 its mean gain is +0.036,
++0.057, +0.069 and +0.077 (`ball`: +0.016, +0.039, +0.053, +0.061 in the earlier record).
+
+Adding the method changed nothing else: every other method's rows in `scores.csv` and
+`comparisons.csv` are byte-identical to the previous record's
+(`2026-11-28_13-22-47_full-gradient-boosting`), in both runs (D14). The development harness
+had predicted these `end_state` scores to four decimals.
+
 ## Cost
 
 A situation's features take about 1 ms (5.7 s for the 5,831 situations on one core), and a
