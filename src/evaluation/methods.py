@@ -6,6 +6,7 @@
     interaction_no_pressure        the interaction distance with one group's weight 0
     interaction_no_support           (the ablations; each is compared against
     interaction_no_closing_speed      `interaction`)
+    end_state                      ball, teams and carrier in the window's last 0.2 s
     play2vec                       learned-embedding baseline, refitted per held-out match
 
 A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
@@ -20,6 +21,7 @@ from dataclasses import dataclass
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from distance_similarity_functions.play2vec.model import (
@@ -99,6 +101,10 @@ def _multi_agent(teams: Mapping[SituationKey, str]) -> DistanceFunction:
     return MultiAgentDistance(teams, cache=True)
 
 
+def _end_state(teams: Mapping[SituationKey, str]) -> DistanceFunction:
+    return EndStateDistance(teams, cache=True)
+
+
 def _interaction(
     weights: InteractionWeights,
 ) -> Callable[[Mapping[SituationKey, str]], DistanceFunction]:
@@ -128,6 +134,7 @@ METHODS: dict[str, Method] = {
             "interaction_no_closing_speed",
             distance=_interaction(InteractionWeights(closing_speed=0.0)),
         ),
+        Method("end_state", distance=_end_state),
         Method("play2vec", fit=_play2vec),
     )
 }

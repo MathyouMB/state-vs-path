@@ -3,7 +3,8 @@
 Code: `src/nearest_neighbor_retrieval_algorithms/feature_index.py` (`FeatureIndex`).
 
 `FeatureIndex.build(distance, situations)` computes each situation's per-frame
-features with a `GroupedCostDistance` (`ball`, `multi_agent` or `interaction`) and stores them all
+features with a `GroupedCostDistance` (`ball`, `multi_agent`, `interaction` or `end_state`,
+whose one "frame" is its end state) and stores them all
 in one float64 array, laid out the way the compiled kernels read candidates
 ((frames, features, situations)). The situations themselves are not kept, so the index
 can be built from a generator far larger than memory would hold as `Situation`s.

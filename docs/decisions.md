@@ -607,6 +607,13 @@ Not decided yet. Do not act on these without asking the user.
 - **Module rebalance, a `situation_corpus` layer** (`docs/module-rebalance-proposal.md`,
   section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
   and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
+- **The end-state distance (`end_state`).** It was designed on 26 development matches and
+  checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
+  it: as the main method, with the test-match figures as the clean estimate beside
+  `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
+  Its scales are standard deviations over all 50 matches (no labels). Should they come
+  from the development matches only? And should the live search (P4-c) get it, which needs
+  an index for end states?
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

@@ -8,6 +8,7 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.benchmark.speed import (
@@ -43,12 +44,17 @@ def real_situations(count: int = 40) -> tuple[list[Situation], dict[tuple[str, s
     return out, {(s.match_id, s.id): "Home" for s in out}
 
 
-@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction"])
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction", "end_state"])
 def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
     situations, teams = real_situations()
     config = BenchmarkConfig(method=method, sizes=(30, 200), queries=6, k=5, verify=3)
     messages: list[str] = []
-    columns = {"ball": 2, "multi_agent": 13, "interaction": 17}[method]
+    frames, columns = {
+        "ball": (N, 2),
+        "multi_agent": (N, 13),
+        "interaction": (N, 17),
+        "end_state": (1, 37),
+    }[method]
 
     result = run_benchmark(situations, teams, config, on_progress=messages.append)
     small, large = result.sizes
@@ -60,7 +66,7 @@ def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
         assert r.verified == 3 and r.verified_identical
         assert r.latency_ms_median > 0 and r.latency_ms_p95 <= r.latency_ms_max
         assert 0.0 <= r.pruned_fraction_min <= r.pruned_fraction_median <= 1.0
-        assert r.index_bytes == r.size * N * columns * 8
+        assert r.index_bytes == r.size * frames * columns * 8
     assert any("verifying" in m for m in messages)
     assert "identical" in format_results(result)
     assert teams == {(s.match_id, s.id): "Home" for s in situations}  # input not changed
@@ -94,6 +100,7 @@ def test_hardware_info_names_the_machine() -> None:
         ("ball", BallDTWDistance),
         ("multi_agent", MultiAgentDistance),
         ("interaction", InteractionAwareDistance),
+        ("end_state", EndStateDistance),
     ],
 )
 def test_distances_by_name(name: str, kind: type) -> None:

@@ -31,7 +31,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   |---|---|
   | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--config` (a TOML file) |
   | output | `--runs-dir` (`outputs/evaluations`; a new `YYYY-MM-DD_HH-MM-SS` folder in it each time), `--name` (a label added to the folder name), `--output-dir` (write into exactly this folder instead) |
-  | methods and targets | `--methods` (all seven), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three) |
+  | methods and targets | `--methods` (all eight), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three) |
   | protocol (D6) | `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
   | speed | `--workers` (CPU count minus 2), `--retriever` (`brute`, or `cascade`: lower-bound pruning for every method but `play2vec`); results are identical for any value |
 
@@ -41,7 +41,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
 
 - `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
   `evaluation.benchmark.speed.run_benchmark` and `write_benchmark`.
-  Options: `--method` (`multi_agent`, `ball` or `interaction`), `--sizes` (10000 100000 1000000),
+  Options: `--method` (`multi_agent`, `ball`, `interaction` or `end_state`), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
   exhaustive search), `--seed`, `--corpus`, `--datasets`. Like `evaluate` (D16, D17),
   each benchmark gets a new timestamped folder under `--runs-dir` (`outputs/benchmarks`),

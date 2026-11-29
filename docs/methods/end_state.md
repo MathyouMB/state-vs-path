@@ -1,0 +1,219 @@
+# End-state distance
+
+Code: `src/distance_similarity_functions/end_state.py` (`EndStateDistance`). Evaluation
+method: `end_state`.
+
+Two situations are compared by how they *end*: where the ball and both teams are, how they
+are moving and what the ball carrier faces, in the last 0.2 s of the window. Each situation
+becomes one vector of 37 features. The distance is the Euclidean distance between the two
+vectors, after each feature is divided by its spread over the corpus.
+
+## Why the end of the window
+
+The outcomes we forecast (D6) are decided *after* the window: the next action, how the
+possession ends, whether the ball reaches the final third. The state just before that
+point is what they depend on most. The other distances compare the whole 5 s path under
+DTW, which gives the first second as much weight as the last. On the development matches
+(below), matching only the last frames already did better than any DTW distance:
+
+| distance (development matches, k = 20) | mean Brier gain over the base rate |
+|---|---|
+| `interaction` (DTW, 5 s) | +0.047 |
+| `multi_agent` (DTW, 5 s) | +0.048 |
+| `ball` (DTW, 5 s) | +0.050 |
+| the 13 `multi_agent` features, every 5th frame, no DTW | +0.049 |
+| the 13 `multi_agent` features, last frame only | +0.061 |
+| the 13 `multi_agent` features, weighted by recency (time constant 0.5 s) | +0.059 |
+| **`end_state`** | **+0.069** |
+
+"Mean Brier gain" is the base rate's Brier score minus the method's, averaged over the three
+targets; higher is better.
+
+## Features
+
+Every feature is averaged over the last `STATE_FRAMES` = 5 frames (0.2 s). Positions are in
+canonical coordinates (the team in possession attacks +x, centre origin); the attacking
+goal is at x = 52.5 m. Velocities are backward differences over `VELOCITY_LAG_FRAMES` = 5
+frames (0.2 s, the interaction distance's lag), so the distance needs at least 10 frames.
+Goalkeepers count as players everywhere except in the multi-agent shape features, which use
+outfield players (`docs/methods/multi_agent.md`).
+
+| Group | Features | Scale |
+|---|---|---|
+| ball | `ball_x`, `ball_y` | 24, 19 m |
+| | `ball_velocity_x`, `ball_velocity_y`, `ball_speed` | 5.5, 6.1, 5.2 m/s |
+| | `goal_distance`: ball to the centre of the goal | 22 m |
+| | `goal_angle`: angle between the ball-to-goal line and the pitch's long axis (0 = straight on) | 0.29 rad |
+| | `touchline_distance`: ball to the nearer touchline | 9.7 m |
+| team shape | the 11 `multi_agent` team features (centroids, compactness, width, depth, deepest outfield defender) | 2.4-17 m |
+| | `att_most_advanced_x`: the most advanced attacker | 15 m |
+| team motion | `att_centroid_velocity_x/y`, `def_centroid_velocity_x/y` (outfield centroids) | 1.2-1.9 m/s |
+| around the ball | `nearest_defender_distance`, `nearest_attacker_distance` | 5.2, 3.5 m |
+| | `defenders_within_5m`, `defenders_within_10m`, `attackers_within_10m` | 0.75, 1.4, 0.98 |
+| | `defenders_goal_side`, `attackers_ahead_of_ball`: players with x beyond the ball's | 2.8, 3.0 |
+| | `defenders_in_shooting_cone`: defenders inside the angle between the posts, seen from the ball | 0.82 |
+| ball carrier | `pressure`, `support_nearest`, `support_mean3`, `closing_speed` (`docs/methods/interaction.md`) | 5.1, 4.3, 4.3 m, 2.1 m/s |
+| | `carrier_assigned`: share of the last frames with a carrier within 2 m of the ball | 0.48 |
+
+The exact scales are in `FEATURES`.
+
+**Scales.** Each scale is the feature's standard deviation over the situations of the
+evaluation corpus (all 50 matches, 5,831 situations), rounded to two significant figures.
+This uses no outcome labels. Dividing by the standard deviation gives every feature the same
+spread, so the Euclidean distance counts each feature equally. Equal weights were not a
+starting guess left untested: learned weights gained nothing (below).
+
+**Undefined carrier features.** In a frame with no carrier, pressure, support and closing
+speed are undefined (`interaction.md`). Each is averaged over the frames where it is
+defined. If no carrier is assigned in any of the last 5 frames (47% of situations), each takes
+its mean over the corpus (`UNDEFINED_VALUES`), which adds no difference against a typical
+situation, and `carrier_assigned` = 0 records that no one was on the ball. Filling with
+one standard deviation either side of the mean instead did no better.
+
+**Mirror invariance (D29).** A reflection y -> -y negates the six y features (`ball_y`,
+`ball_velocity_y` and the four centroid and centroid-velocity y features). Every other
+feature is a distance, a count, an x coordinate or an angle measured from the long axis, which
+the reflection leaves unchanged. Like the DTW distances, the distance compares the query and
+its negated copy with each candidate and keeps the smaller value (`mirror.md`). A mirrored
+copy is therefore at distance 0, which a test checks along with the per-column agreement
+between mirrored tracking and negated features.
+
+**Player order.** Every feature is computed from a team's set of players, so player order
+and slot identity don't matter (tested).
+
+**Completeness.** As for `multi_agent`: the ball in every frame, every player slot seen in
+every frame or none, and at least 7 players per team. Missing values raise; nothing is
+interpolated. The evaluation corpus already guarantees this (`evaluation.corpus`).
+
+## How it was developed (D6: no tuning on test matches)
+
+The features and every setting were chosen on 26 **development** matches, half of each
+dataset's, drawn at random. The other 24 **test** matches were scored once, with the
+final design. The full log, with every experiment, the negative results, the match lists
+and the checks, is [end_state_development.md](end_state_development.md).
+
+| distance (leave one match out within the test matches, k = 20) | next action | possession end | final third | mean Brier gain |
+|---|---|---|---|---|
+| base rate | 0.3572 | 0.5041 | 0.5008 | |
+| `interaction` | 0.3336 | 0.5080 | 0.3834 | +0.046 |
+| `multi_agent` | 0.3371 | 0.5067 | 0.3786 | +0.047 |
+| `ball` | 0.3350 | 0.5075 | 0.3687 | +0.050 |
+| **`end_state`** | **0.3195** | **0.4889** | **0.3542** | **+0.067** |
+
+On the test matches `end_state` minus `ball` is -0.016 in mean Brier score (95% interval
+-0.022 to -0.011, bootstrap over matches), and log-loss is lower on all three targets.
+
+`stratalign evaluate` reports leave one match out over all 50 matches, so the development
+matches are queries there too. Their design was chosen on their own labels, so read the
+test-match figures as the clean estimate.
+
+In short, from the log:
+
+- **Every feature group helps, and nothing more does.** Removing any group made forecasts
+  worse (team motion and the carrier features most). Every one of 16 further groups tried,
+  among them space control, passing lanes and longer-term velocities, made them worse or
+  changed nothing.
+- **Equal weights are right.** Weights learned on the forecast loss came out close to equal
+  and gained nothing. Whitening the correlated features made things worse.
+- **A supervised distance gains nothing.** Comparing situations by a classifier's predicted
+  outcomes did no better. With k = 20, the noise of averaging 20 outcomes caps every distance.
+- **It does not recognise datasets.** Its share of same-dataset neighbours matches the DTW
+  distances' and each dataset's share of the corpus, and it beats `ball` on every dataset,
+  at every k, and without SoccerTrack.
+
+## The official evaluation (all 50 matches)
+
+`stratalign evaluate`, every method, D16 record `2026-11-29_15-55-58_end-state` (commit
+e11ee07, clean checkout, 51 min on 14 workers). k = 20, Brier / log-loss:
+
+| method | next action | possession end | final third | mean Brier gain |
+|---|---|---|---|---|
+| base rate | 0.3610 / 0.668 | 0.5041 / 0.954 | 0.5006 / 0.694 | |
+| `play2vec` | 0.3487 / 0.680 | 0.5089 / 1.023 | 0.3913 / 0.569 | +0.039 |
+| `interaction` | 0.3374 / 0.645 | 0.5041 / 1.017 | 0.3775 / 0.553 | +0.049 |
+| `multi_agent` | 0.3354 / 0.638 | 0.5029 / 1.011 | 0.3713 / 0.544 | +0.052 |
+| `ball` | 0.3385 / 0.645 | 0.5027 / 1.021 | 0.3664 / 0.536 | +0.053 |
+| `gradient_boosting` | 0.3402 / 0.754 | 0.5095 / 1.050 | 0.3507 / 0.510 | +0.055 |
+| **`end_state`** | **0.3170 / 0.603** | **0.4903 / 0.988** | **0.3503 / 0.517** | **+0.069** |
+
+Paired differences in Brier score (95% bootstrap intervals):
+
+| `end_state` against | next action | possession end | final third |
+|---|---|---|---|
+| base rate | -0.044 (-0.051, -0.038) | -0.014 (-0.020, -0.008) | -0.150 (-0.160, -0.140) |
+| `ball` | -0.021 (-0.027, -0.016) | -0.012 (-0.018, -0.007) | -0.016 (-0.023, -0.009) |
+| `gradient_boosting` | -0.023 (-0.030, -0.016) | -0.019 (-0.026, -0.012) | -0.000 (-0.007, +0.007) |
+
+It is the only retrieval method with a clearly better possession-end Brier score than the
+base rate. Against gradient boosting it is better on next action and possession end, and
+level on final third. In log-loss it beats `ball` and gradient boosting on every target
+except final third against gradient boosting (+0.007, -0.002 to +0.017). Like every retrieval
+method, its possession-end log-loss is worse than the base rate's (+0.034, +0.016 to +0.052),
+a property of the forecast rule (`end_state_development.md`, section 11).
+
+Without SoccerTrack (D8, 40 matches) its mean Brier gain is +0.070, against `ball` +0.050 and
+gradient boosting +0.037, and it is better than `ball` on every target (next action -0.023,
+possession end -0.017, final third -0.020). At k = 5, 10, 20 and 40 its mean gain is +0.036,
++0.057, +0.069 and +0.077 (`ball`: +0.016, +0.039, +0.053, +0.061 in the earlier record).
+
+Adding the method changed nothing else: every other method's rows in `scores.csv` and
+`comparisons.csv` are byte-identical to the previous record's
+(`2026-11-28_13-22-47_full-gradient-boosting`), in both runs (D14). The development harness
+had predicted these `end_state` scores to four decimals.
+
+## Cost
+
+A situation's features take about 1 ms (5.7 s for the 5,831 situations on one core). The
+distance is computed by the same compiled kernel as the DTW distances (`dtw/banded.py`), as a
+`GroupedCostDistance` of one frame, the end state, with no warping band and one `norm` term:
+a one-cell DTW is exactly that cell's cost. So `FeatureIndex` and `stratalign benchmark` work
+for it unchanged, and the index's results equal brute force exactly (tested). Moving
+`distances_to` onto the kernel left `stratalign evaluate`'s `end_state` rows byte-identical
+(`scores.csv` and the base-rate comparisons, both runs). Ranking the whole evaluation
+corpus with `end_state` alone, both runs, takes 50 s on 14 workers.
+
+It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force. It is not in
+the live search (`precedent_search`): a prefix of an index cuts each situation to its first
+frames, and an end state has one frame. A prefix's end state would need its own index (the
+end state of every situation at every prefix length).
+
+### Speed at scale (`stratalign benchmark`)
+
+`stratalign benchmark --method end_state --threads 12` (record
+`outputs/benchmarks/2026-11-29_17-12-02_m4-max-end-state-12t`, commit 778034f, clean
+checkout, Apple M4 Max, nothing else running), against the other distances' runs with the
+same settings after mirror invariance (D29; records `2026-11-28_14-15-57`, `14-18-44` and
+`14-35-09`). 50 real queries, k = 20, one query at a time, 12 threads; the corpus grown with
+augmented situations (speed only, D15). Median query latency, with build time and index size:
+
+| corpus | `end_state` | `ball` | `multi_agent` | `interaction` |
+|---|---|---|---|---|
+| 10,000 | **1.8 ms** (10 s, 3 MB) | 2.4 ms (0.6 s, 20 MB) | 7.5 ms (2 s, 130 MB) | 27 ms (9 s, 170 MB) |
+| 100,000 | **3.1 ms** (108 s, 30 MB) | 6.3 ms (12 s, 200 MB) | 27 ms (28 s, 1.3 GB) | 74 ms (97 s, 1.7 GB) |
+| 1,000,000 | **13.3 ms** (1,082 s, 296 MB) | 46.6 ms (132 s, 2 GB) | 210 ms (283 s, 13 GB) | 556 ms (975 s, 17 GB) |
+
+At 10^6 situations an `end_state` query takes 13.3 ms (95th percentile 15.7 ms, max 16.3 ms):
+3.5 times faster than `ball`, 16 times faster than `multi_agent` and 42 times faster than
+`interaction`. Its index is 7 to 57 times smaller (37 numbers per situation, against 125
+frames of 2 to 17). Every exhaustive check (3 queries per size) returned identical results.
+
+Two things to read with it:
+
+- **The "pruning" is not pruning.** With one frame and no band, the index's lower bound is the
+  distance itself (less its 1e-9 safety margin), so the bounding pass *is* a brute-force pass
+  over every candidate (6.9 ms of the 13.3 ms at 10^6), and only the first 2k = 40 are then
+  rescored. The 100% "pruned" in `results.csv` means that, not that candidates were skipped.
+  Because nothing is skipped, its latency does not depend on how dense the corpus is, so
+  the D15 caveat (augmented variants make pruning easier) does not flatter it.
+- **Building is the slow part.** Features take about 1 ms per situation, mostly
+  `interaction_features`' per-frame loop for the carrier group, so 10^6 situations take 18
+  minutes to index, like `interaction` (16 minutes) and unlike `ball` (2 minutes).
+
+## Limits
+
+- It looks at the last 0.2 s only (plus 0.2 s of history for velocities), so two situations
+  that arrived at the same state by different routes are the same to it. On these targets
+  that costs nothing measurable, but it is a different notion of a "similar situation" from
+  the DTW distances'.
+- The scales come from this corpus. A different corpus would give slightly different
+  scales, and so slightly different neighbours.

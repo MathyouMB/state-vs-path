@@ -6,6 +6,8 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 
 - [multi_agent.md](multi_agent.md): `MultiAgentDistance`
 - [interaction.md](interaction.md): `InteractionAwareDistance`
+- [end_state.md](end_state.md): `EndStateDistance`, the ball, teams and carrier in the window's last 0.2 s
+  ([end_state_development.md](end_state_development.md): every experiment behind it, and the findings along the way)
 - [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
 - [mirror_invariance.md](mirror_invariance.md): why every distance treats a situation and its left-right mirror image as the same (D29)
 - [gradient_boosting.md](gradient_boosting.md): the gradient-boosting classifier, the non-retrieval baseline

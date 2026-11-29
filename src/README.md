@@ -168,7 +168,7 @@ sequenceDiagram
     participant Methods as evaluation/methods.py
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
-    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, play2vec
+    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, play2vec
     participant Classifiers as evaluation/classifiers.py
     participant Report as evaluation/report.py and forecasting/
     participant Viz as visualization/calibration.py

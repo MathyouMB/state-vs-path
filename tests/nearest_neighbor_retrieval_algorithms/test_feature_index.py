@@ -6,6 +6,7 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MultiAgentDistance
@@ -14,7 +15,7 @@ from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, In
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
-Distance = BallDTWDistance | MultiAgentDistance
+Distance = BallDTWDistance | MultiAgentDistance | EndStateDistance
 
 
 def ball_situation(sid: str, ball: NDArray[np.float64], match: str) -> Situation:
@@ -81,6 +82,19 @@ def test_ball_index_equals_brute_force_exactly(batch: int, k: int) -> None:
 def test_multi_agent_index_equals_brute_force_exactly() -> None:
     corpus = team_corpus(80)
     distance = MultiAgentDistance({(s.match_id, s.id): "Home" for s in corpus}, window=2)
+    index = FeatureIndex.build(distance, corpus)
+
+    for query in corpus[:8]:
+        hits = index.search(query, 10, query.match_id)
+
+        assert hits == brute(query, corpus, distance, 10, query.match_id)
+
+
+@pytest.mark.parametrize("invariant", [True, False])
+def test_end_state_index_equals_brute_force_exactly(invariant: bool) -> None:
+    corpus = team_corpus(80)
+    teams = {(s.match_id, s.id): "Home" for s in corpus}
+    distance = EndStateDistance(teams, mirror_invariant=invariant)
     index = FeatureIndex.build(distance, corpus)
 
     for query in corpus[:8]:

@@ -23,6 +23,16 @@ swapped and compared.
   DTW. Same team lookup and orientation requirement; frames with no confident
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
+- `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
+  features of the ball, both teams and the ball carrier in the last 0.2 s of the window
+  (positions, velocities, goal geometry, players around the ball, pressure and support),
+  each divided by its spread over the corpus, and the distance is the Euclidean distance
+  between the two vectors. Same team lookup, orientation and completeness rules as
+  `MultiAgentDistance`; `cache=True` as for it. It is a `GroupedCostDistance` of one frame
+  (the end state) with no warping band and one `norm` cost term, so `distances_to`, the
+  feature index and the speed benchmark use the same kernel as the DTW distances. It has
+  no `lower_bounds_to`, and it is not in the live search, whose prefixes need per-frame
+  features. See `docs/methods/end_state.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -83,7 +93,7 @@ largest possible weight), computed by the fast kernel; an index uses it first.
 kernel shares (used by the retrievers and the CLI as well).
 
 `base.GroupedCostDistance` (`frame_features`, `cost_terms` and `mirror_columns`,
-implemented by `ball`, `multi_agent` and `interaction`) describes a distance as
+implemented by `ball`, `multi_agent`, `interaction` and `end_state`) describes a distance as
 `grouped_cost_dtw` over per-frame features, taken for the query and its mirror image, so
 an index (`nearest_neighbor_retrieval_algorithms.feature_index`) can compute every
 situation's features once. `base.FlaggedGroupedCostDistance` adds a

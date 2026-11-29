@@ -18,8 +18,8 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   candidates for `ball` and `multi_agent`, and about 9% for `interaction` and its
   ablations.
 - `feature_index.py`: `FeatureIndex`, built once over a corpus. It stores every
-  situation's features (for a `GroupedCostDistance`: `ball`, `multi_agent` or
-  `interaction`, whose per-frame carrier flags are stored too) in one array, so a query
+  situation's features (for a `GroupedCostDistance`: `ball`, `multi_agent`,
+  `interaction`, whose per-frame carrier flags are stored too, or `end_state`, one frame) in one array, so a query
   only computes its own features. `interaction` is bounded in two stages: the cheap
   `always_active_lower_bounds` for every candidate, then the exact variable-weight bound
   only for those it keeps; the others use `lower_bounds`. With `threads`, bounding,
