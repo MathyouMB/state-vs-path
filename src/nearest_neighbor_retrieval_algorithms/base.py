@@ -59,4 +59,7 @@ def nearest(scored: Sequence[tuple[float, SituationKey, Situation]], k: int) -> 
     """The k best (distance, key, situation) entries: ascending distance, ties by key."""
 
     ordered = sorted(scored, key=lambda item: (item[0], item[1]))
-    return [SearchResult(situation=s, distance=d) for d, _, s in ordered[:k]]
+    return [
+        SearchResult(situation=situation, distance=distance)
+        for distance, _, situation in ordered[:k]
+    ]
