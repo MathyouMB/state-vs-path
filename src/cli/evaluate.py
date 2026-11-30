@@ -292,7 +292,7 @@ def run(args: argparse.Namespace) -> int:
             written = write_result(result, output_dir)
             record["runs"].append(run_summary(label, result))
             write_record(folder, record)
-            print(f"\nSaved {', '.join(p.name for p in written)} to {output_dir}")
+            print(f"\nSaved {', '.join(path.name for path in written)} to {output_dir}")
     except KeyboardInterrupt:
         write_record(folder, finish_record(record, INTERRUPTED))
         raise

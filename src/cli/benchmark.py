@@ -225,5 +225,5 @@ def run(args: argparse.Namespace) -> int:
     cpu = result.hardware["cpu"]
     print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
     print(format_results(result))
-    print(f"\nSaved {', '.join(p.name for p in written)} and {BENCHMARK_FILE} to {folder}")
+    print(f"\nSaved {', '.join(path.name for path in written)} and {BENCHMARK_FILE} to {folder}")
     return 0

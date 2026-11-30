@@ -150,7 +150,7 @@ def run(args: argparse.Namespace) -> int:
         payload = {
             "query": query_dict(query),
             "actual": actual,
-            "results": [result_dict(r) for r in results],
+            "results": [result_dict(result) for result in results],
         }
         print(json.dumps(payload, indent=2))
         return 0
