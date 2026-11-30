@@ -35,6 +35,7 @@ from soccer_situation_domain.situation import Situation, SituationKey, situation
 from .base import check_k, check_positive_integer
 from .feature_index import (
     DEFAULT_BATCH,
+    FIRST_SCORED_PER_NEIGHBOUR,
     FeatureIndex,
     IndexHit,
     IndexSearchStats,
@@ -295,8 +296,9 @@ class _LeafOpener:
         self.bounded += len(rows)
         start = time.perf_counter()
         done = np.zeros(len(rows), dtype=np.bool_)
-        if not self.scored_values and len(rows) > 2 * self.k:
-            initial = np.argpartition(bounds, 2 * self.k - 1)[: 2 * self.k]
+        first = FIRST_SCORED_PER_NEIGHBOUR * self.k
+        if not self.scored_values and len(rows) > first:
+            initial = np.argpartition(bounds, first - 1)[:first]
             index._score(
                 self.versions, self.query_flags, rows[initial], self.scored_rows, self.scored_values
             )
