@@ -40,9 +40,9 @@ def _check(probs: NDArray[np.float64], y: NDArray[np.int64]) -> None:
 
 
 def one_hot(y: NDArray[np.int64], n_classes: int) -> NDArray[np.float64]:
-    out = np.zeros((len(y), n_classes))
-    out[np.arange(len(y)), y] = 1.0
-    return out
+    encoded = np.zeros((len(y), n_classes))
+    encoded[np.arange(len(y)), y] = 1.0
+    return encoded
 
 
 def brier_scores(probs: NDArray[np.float64], y: NDArray[np.int64]) -> NDArray[np.float64]:
@@ -81,13 +81,13 @@ def calibration_bins(
     """Bin the forecast probability of class ``cls`` into equal-width bins."""
 
     _check(probs, y)
-    p = probs[:, cls]
+    predicted = probs[:, cls]
     hit = (y == cls).astype(np.float64)
     edges = np.linspace(0.0, 1.0, n_bins + 1)
-    index = np.clip(np.digitize(p, edges[1:-1]), 0, n_bins - 1)  # p = 1 goes in the last bin
+    index = np.clip(np.digitize(predicted, edges[1:-1]), 0, n_bins - 1)  # 1.0 goes in the last bin
     count = np.bincount(index, minlength=n_bins).astype(np.int64)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean_predicted = np.bincount(index, weights=p, minlength=n_bins) / count
+        mean_predicted = np.bincount(index, weights=predicted, minlength=n_bins) / count
         observed_rate = np.bincount(index, weights=hit, minlength=n_bins) / count
     return CalibrationBins(edges, mean_predicted, observed_rate, count)
 
@@ -123,9 +123,11 @@ def paired_bootstrap(
         )
     if not 0 < confidence < 1 or n_resamples < 1:
         raise ValueError("confidence must be in (0, 1) and n_resamples >= 1")
-    diff = scores_a - scores_b
+    differences = scores_a - scores_b
     rng = np.random.default_rng(seed)
-    resampled = diff[rng.integers(0, len(diff), size=(n_resamples, len(diff)))].mean(axis=1)
+    resampled = differences[
+        rng.integers(0, len(differences), size=(n_resamples, len(differences)))
+    ].mean(axis=1)
     tail = (1 - confidence) / 2
     low, high = np.quantile(resampled, [tail, 1 - tail])
-    return BootstrapInterval(float(diff.mean()), float(low), float(high), n_resamples)
+    return BootstrapInterval(float(differences.mean()), float(low), float(high), n_resamples)

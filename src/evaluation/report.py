@@ -97,18 +97,32 @@ def comparisons(
     except the base rate is a retrieval method.
     """
 
-    retrieval = [m for m in scored if m != BASE and m not in classifiers]
-    planned = [(m, BASE) for m in scored if m != BASE]
-    planned += [(m, BALL) for m in scored if m not in (BASE, BALL) and BALL in scored]
-    planned += [(m, base) for m, base in ABLATIONS.items() if m in scored and base in scored]
-    planned += [(m, c) for c in classifiers if c in scored for m in retrieval]
-    out = []
+    retrieval = [method for method in scored if method != BASE and method not in classifiers]
+    planned = [(method, BASE) for method in scored if method != BASE]
+    planned += [
+        (method, BALL) for method in scored if method not in (BASE, BALL) and BALL in scored
+    ]
+    planned += [
+        (method, base) for method, base in ABLATIONS.items() if method in scored and base in scored
+    ]
+    planned += [
+        (method, classifier)
+        for classifier in classifiers
+        if classifier in scored
+        for method in retrieval
+    ]
+    compared = []
     for method, baseline in planned:
         for metric in METRICS:
-            a, b = getattr(scored[method], metric), getattr(scored[baseline], metric)
-            interval = paired_bootstrap(a, b, n_resamples=n_resamples, seed=seed)
-            out.append(Comparison(metric, method, baseline, interval))
-    return out
+            method_scores, baseline_scores = (
+                getattr(scored[method], metric),
+                getattr(scored[baseline], metric),
+            )
+            interval = paired_bootstrap(
+                method_scores, baseline_scores, n_resamples=n_resamples, seed=seed
+            )
+            compared.append(Comparison(metric, method, baseline, interval))
+    return compared
 
 
 def verdict(interval: BootstrapInterval) -> str:
@@ -127,10 +141,17 @@ def write_scores_csv(path: Path, results: Mapping[str, Mapping[int, Mapping[str,
         writer.writerow(["target", "method", "k", "n", "brier", "log_loss"])
         for target, by_k in results.items():
             for k, scored in by_k.items():
-                for method, s in scored.items():
+                for method, scores in scored.items():
                     k_value = "" if method == BASE else k
                     writer.writerow(
-                        [target, method, k_value, len(s.brier), s.brier.mean(), s.log_loss.mean()]
+                        [
+                            target,
+                            method,
+                            k_value,
+                            len(scores.brier),
+                            scores.brier.mean(),
+                            scores.log_loss.mean(),
+                        ]
                     )
 
 
@@ -143,16 +164,16 @@ def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison
             ["target", "metric", "method", "baseline", "mean_diff", "ci_low", "ci_high"]
         )
         for target, rows in compared.items():
-            for c in rows:
+            for comparison in rows:
                 writer.writerow(
                     [
                         target,
-                        c.metric,
-                        c.method,
-                        c.baseline,
-                        c.interval.mean,
-                        c.interval.low,
-                        c.interval.high,
+                        comparison.metric,
+                        comparison.method,
+                        comparison.baseline,
+                        comparison.interval.mean,
+                        comparison.interval.low,
+                        comparison.interval.high,
                     ]
                 )
 
@@ -162,7 +183,7 @@ def format_table(target: Target, by_k: Mapping[int, Mapping[str, Scored]], prima
 
     primary = by_k[primary_k]
     n = len(primary[BASE].forecasts.keys)
-    counts = Counter(target.classes[i] for i in primary[BASE].forecasts.y)
+    counts = Counter(target.classes[label] for label in primary[BASE].forecasts.y)
     lines = [f"\n== {target.name}  (n = {n}; {dict(counts)})"]
     lines.append(
         f"  {'method':<30}{'Brier':>8}{'log-loss':>10}   Brier by k "
@@ -182,8 +203,10 @@ def format_comparisons(compared: Sequence[Comparison]) -> str:
     """The Brier comparisons, one line each, with a plain-words verdict."""
 
     return "\n".join(
-        f"     {c.method:<30} vs {c.baseline:<12} Brier diff {c.interval.mean:+.4f} "
-        f"[{c.interval.low:+.4f}, {c.interval.high:+.4f}]  {verdict(c.interval)}"
-        for c in compared
-        if c.metric == "brier"
+        f"     {comparison.method:<30} vs {comparison.baseline:<12} "
+        f"Brier diff {comparison.interval.mean:+.4f} "
+        f"[{comparison.interval.low:+.4f}, {comparison.interval.high:+.4f}]  "
+        f"{verdict(comparison.interval)}"
+        for comparison in compared
+        if comparison.metric == "brier"
     )

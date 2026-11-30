@@ -56,8 +56,8 @@ def time_warp(tracking: TrackingSequence, strength: float) -> TrackingSequence:
 
     def resample(values: NDArray[np.float64]) -> NDArray[np.float64]:
         weight = fraction.reshape((n,) + (1,) * (values.ndim - 1))
-        out: NDArray[np.float64] = (1 - weight) * values[lower] + weight * values[lower + 1]
-        return out
+        resampled: NDArray[np.float64] = (1 - weight) * values[lower] + weight * values[lower + 1]
+        return resampled
 
     return replace(
         tracking,
@@ -147,10 +147,10 @@ def augmented_corpus(
         return
     for situation in situations:
         yield situation, teams[situation_key(situation)]
-    for n in range(size - len(situations)):
-        source = situations[int(order[n % len(situations)])]
+    for variant_number in range(size - len(situations)):
+        source = situations[int(order[variant_number % len(situations)])]
         variant = Situation(
-            id=f"{source.id}{AUGMENTED_MARKER}{n}",
+            id=f"{source.id}{AUGMENTED_MARKER}{variant_number}",
             match_id=source.match_id,
             period=source.period,
             tracking=augment(source.tracking, rng, settings),
