@@ -39,6 +39,7 @@ from .base import check_k, check_positive_integer
 
 DEFAULT_BATCH = 256  # situations scored exactly per kernel call
 _BUILD_BLOCK = 4096  # situations featurised before each copy into the index
+FIRST_SCORED_PER_NEIGHBOUR = 2  # lowest-bound candidates scored first, per k, for a first threshold
 
 
 @dataclass(frozen=True)
@@ -235,7 +236,7 @@ class FeatureIndex:
 
         scored_rows: list[NDArray[np.int64]] = []
         scored_values: list[NDArray[np.float64]] = []
-        first = min(len(candidates), 2 * k)  # enough for a tight first threshold
+        first = min(len(candidates), FIRST_SCORED_PER_NEIGHBOUR * k)
         if first < len(candidates):
             initial = np.argpartition(bounds, first - 1)[:first]
         else:
