@@ -49,13 +49,16 @@ from soccer_situation_domain.situation import Situation, SituationKey, situation
 
 from .augmentation import augmented_corpus
 
-METHOD_NAMES = ("ball", "multi_agent", "interaction", "end_state")
+BenchmarkMethod = Literal["ball", "multi_agent", "interaction", "end_state"]
+METHOD_NAMES: tuple[BenchmarkMethod, ...] = ("ball", "multi_agent", "interaction", "end_state")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
 IndexKind = Literal["flat", "clustered"]
 INDEX_KINDS: tuple[IndexKind, ...] = ("flat", "clustered")
 
 
-def benchmark_distance(method: str, teams: Mapping[SituationKey, str]) -> GroupedCostDistance:
+def benchmark_distance(
+    method: BenchmarkMethod, teams: Mapping[SituationKey, str]
+) -> GroupedCostDistance:
     """The evaluation's distance by name (default window and weights), without caching."""
 
     if method == "ball":
@@ -71,7 +74,7 @@ def benchmark_distance(method: str, teams: Mapping[SituationKey, str]) -> Groupe
 
 @dataclass(frozen=True)
 class BenchmarkConfig:
-    method: str = "multi_agent"
+    method: BenchmarkMethod = "multi_agent"
     sizes: tuple[int, ...] = DEFAULT_SIZES
     queries: int = 50
     k: int = 20  # the primary k (D6)
