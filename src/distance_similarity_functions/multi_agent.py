@@ -21,7 +21,7 @@ from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import TrackingSequence
 
-from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError
+from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError, check_window
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
 from .mirror import nearer, query_versions
@@ -214,8 +214,7 @@ class MultiAgentDistance:
     )
 
     def __post_init__(self) -> None:
-        if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
-            raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
+        check_window(self.window)
 
     def features(self, situation: Situation) -> NDArray[np.float64]:
         """Normalised (T, F) representation used for the distance.

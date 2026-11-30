@@ -22,7 +22,7 @@ from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
-from .ball_dtw import DEFAULT_WINDOW_FRAMES
+from .ball_dtw import DEFAULT_WINDOW_FRAMES, check_window
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.weighted_mean_bounds import (
     VariableWeightEnvelope,
@@ -203,8 +203,7 @@ class InteractionAwareDistance:
     )
 
     def __post_init__(self) -> None:
-        if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
-            raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
+        check_window(self.window)
 
     def _team(self, situation: Situation) -> str:
         key = (situation.match_id, situation.id)
