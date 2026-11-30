@@ -49,15 +49,15 @@ FEATURES: dict[str, tuple[float, str]] = {
 FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array([scale for scale, _ in FEATURES.values()])
 # The features a left-right reflection negates: the y coordinates. The rest are unchanged.
-MIRROR_COLUMNS = tuple(i for i, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
+MIRROR_COLUMNS = tuple(column for column, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
 
 
 def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
     """Each group's column indices, groups in order of first appearance."""
 
     groups: dict[str, list[int]] = {}
-    for i, group in enumerate(groups_in_order):
-        groups.setdefault(group, []).append(i)
+    for column, group in enumerate(groups_in_order):
+        groups.setdefault(group, []).append(column)
     return groups
 
 
@@ -79,16 +79,16 @@ class FeatureWeights:
     defensive_line: float = 1.0
 
     def __post_init__(self) -> None:
-        values = [getattr(self, f.name) for f in fields(self)]
-        if any(not np.isfinite(v) or v < 0 for v in values) or sum(values) == 0:
+        weights = [getattr(self, weight_field.name) for weight_field in fields(self)]
+        if any(not np.isfinite(weight) or weight < 0 for weight in weights) or sum(weights) == 0:
             raise ValueError(f"weights must be finite, >= 0 and not all zero: {self}")
 
 
 def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
     """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
 
-    xy = np.asarray(players, dtype=np.float64)[..., :2]
-    observed = ~np.isnan(xy).any(axis=-1)  # (T, P)
+    positions = np.asarray(players, dtype=np.float64)[..., :2]
+    observed = ~np.isnan(positions).any(axis=-1)  # (T, P)
     full, never = observed.all(axis=0), ~observed.any(axis=0)
     if not (full | never).all():
         raise MissingPlayerObservationError(
@@ -98,7 +98,7 @@ def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.floa
         raise MissingPlayerObservationError(
             f"{team}: {int(full.sum())} observed players, need >= {MIN_PLAYERS_PER_TEAM}"
         )
-    return xy[:, full]
+    return positions[:, full]
 
 
 def _outfield(players: NDArray[np.float64], keeper_at_max_x: bool) -> NDArray[np.float64]:
@@ -135,22 +135,23 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
     home = observed_players(tracking.home_players, HOME)
     away = observed_players(tracking.away_players, AWAY)
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
-    att = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
-    defs = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
+    att_outfield = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
+    def_outfield = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
 
-    (att_c, att_comp, att_w, att_d), (def_c, def_comp, def_w, def_d) = _shape(att), _shape(defs)
+    att_centroid, att_compactness, att_width, att_depth = _shape(att_outfield)
+    def_centroid, def_compactness, def_width, def_depth = _shape(def_outfield)
     features = np.column_stack(
         [
             ball,
-            att_c,
-            def_c,
-            att_comp,
-            def_comp,
-            att_w,
-            def_w,
-            att_d,
-            def_d,
-            defs[..., 0].max(axis=1),
+            att_centroid,
+            def_centroid,
+            att_compactness,
+            def_compactness,
+            att_width,
+            def_width,
+            att_depth,
+            def_depth,
+            def_outfield[..., 0].max(axis=1),
         ]
     )
     if not np.isfinite(features).all():
@@ -170,13 +171,13 @@ def _frame_costs(
 
     total = np.zeros((len(a), len(b)))
     weight_sum = 0.0
-    for name, cols in SHAPE_GROUPS.items():
-        w = getattr(weights, name)
-        if w == 0:
+    for name, columns in SHAPE_GROUPS.items():
+        weight = getattr(weights, name)
+        if weight == 0:
             continue
-        diff = a[:, None, cols] - b[None, :, cols]
-        total += w * np.sqrt((diff**2).mean(axis=-1))
-        weight_sum += w
+        difference = a[:, None, columns] - b[None, :, columns]
+        total += weight * np.sqrt((difference**2).mean(axis=-1))
+        weight_sum += weight
     return total / weight_sum
 
 
@@ -184,12 +185,14 @@ def dtw_from_cost_matrix(cost: NDArray[np.float64], window: int) -> float:
     """Banded DTW over a precomputed (n, n) frame-cost matrix: total cost divided by n."""
 
     n = len(cost)
-    acc = np.full((n + 1, n + 1), np.inf)
-    acc[0, 0] = 0.0
+    accumulated = np.full((n + 1, n + 1), np.inf)
+    accumulated[0, 0] = 0.0
     for i in range(1, n + 1):
         for j in range(max(1, i - window), min(n, i + window) + 1):
-            acc[i, j] = cost[i - 1, j - 1] + min(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
-    return float(acc[n, n] / n)
+            accumulated[i, j] = cost[i - 1, j - 1] + min(
+                accumulated[i - 1, j], accumulated[i, j - 1], accumulated[i - 1, j - 1]
+            )
+    return float(accumulated[n, n] / n)
 
 
 @dataclass(frozen=True)
@@ -239,12 +242,14 @@ class MultiAgentDistance:
         return MIRROR_COLUMNS if self.mirror_invariant else ()
 
     def __call__(self, a: Situation, b: Situation) -> float:
-        fa, fb = self.features(a), self.features(b)
-        if len(fa) != len(fb):
-            raise ValueError(f"situations must have equal length, got {len(fa)} and {len(fb)}")
+        a_features, b_features = self.features(a), self.features(b)
+        if len(a_features) != len(b_features):
+            raise ValueError(
+                f"situations must have equal length, got {len(a_features)} and {len(b_features)}"
+            )
         return min(
-            dtw_from_cost_matrix(_frame_costs(version, fb, self.weights), self.window)
-            for version in query_versions(fa, self.mirror_columns)
+            dtw_from_cost_matrix(_frame_costs(version, b_features, self.weights), self.window)
+            for version in query_versions(a_features, self.mirror_columns)
         )
 
     def distances_to(
@@ -308,9 +313,9 @@ class MultiAgentDistance:
         """The frame cost's groups, in the order and with the arithmetic of _frame_costs."""
 
         return [
-            CostTerm(tuple(cols), w)
-            for name, cols in SHAPE_GROUPS.items()
-            if (w := getattr(self.weights, name)) != 0
+            CostTerm(tuple(columns), weight)
+            for name, columns in SHAPE_GROUPS.items()
+            if (weight := getattr(self.weights, name)) != 0
         ]
 
     def _empty(self, query: Situation) -> NDArray[np.float64]:
