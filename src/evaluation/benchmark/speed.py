@@ -188,9 +188,9 @@ def run_benchmark(
         index.search(queries[0], config.k, queries[0].match_id)  # compile and warm up
         latency, bound, refine, scored, bounded, pruned = [], [], [], [], [], []
         for query in queries:
-            t = time.perf_counter()
+            query_start = time.perf_counter()
             _, stats = index.search_with_stats(query, config.k, exclude_match=query.match_id)
-            latency.append(time.perf_counter() - t)
+            latency.append(time.perf_counter() - query_start)
             bound.append(stats.bound_seconds)
             refine.append(stats.refine_seconds)
             scored.append(stats.scored)
@@ -234,13 +234,14 @@ def format_results(result: BenchmarkResult) -> str:
         f"{'pruned':>7}  exact"
     )
     lines = [header]
-    for r in result.sizes:
-        exact = f"{r.verified}/{r.verified} identical" if r.verified_identical else "MISMATCH"
+    for row in result.sizes:
+        exact = f"{row.verified}/{row.verified} identical" if row.verified_identical else "MISMATCH"
         lines.append(
-            f"{r.size:>10,} {r.augmented:>10,} {r.build_seconds:>8.1f} "
-            f"{r.index_bytes / 1e6:>9.0f} {r.latency_ms_median:>10.1f} {r.latency_ms_p95:>8.1f} "
-            f"{r.latency_ms_max:>8.1f} {r.bound_ms_median:>9.1f} {r.refine_ms_median:>10.1f} "
-            f"{r.scored_median:>8.0f} {r.pruned_fraction_median:>7.1%}  {exact}"
+            f"{row.size:>10,} {row.augmented:>10,} {row.build_seconds:>8.1f} "
+            f"{row.index_bytes / 1e6:>9.0f} {row.latency_ms_median:>10.1f} "
+            f"{row.latency_ms_p95:>8.1f} {row.latency_ms_max:>8.1f} {row.bound_ms_median:>9.1f} "
+            f"{row.refine_ms_median:>10.1f} {row.scored_median:>8.0f} "
+            f"{row.pruned_fraction_median:>7.1%}  {exact}"
         )
     return "\n".join(lines)
 
@@ -249,7 +250,7 @@ def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
     """``results.csv`` (one row per size) and ``run.json`` (settings, hardware, results)."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    rows = [asdict(r) for r in result.sizes]
+    rows = [asdict(size_result) for size_result in result.sizes]
     csv_path = output_dir / "results.csv"
     with csv_path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(SizeResult.__dataclass_fields__))
