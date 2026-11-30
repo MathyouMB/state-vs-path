@@ -595,7 +595,34 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
   `scores.csv` and `comparisons.csv` before (master, d9ec9a9) and after.
 
-### D31. The live search and the live browser search `end_state` too
+### D31. Retrieval distances use tracking only, never outcome labels
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew
+- **Decision:** a retrieval distance compared in the evaluation may use only the tracking
+  inside the query's window and which team has the ball. It may be fitted or scaled on
+  unlabelled tracking (`end_state`'s feature scales, play2vec's model). It may not use
+  outcome labels, or anything after the window. A method fitted on outcome labels is a
+  classifier baseline (like `gradient_boosting`, D26), reported as one, and not ranked
+  among the distances.
+- **Why:**
+  - **The evaluation tests the distance.** It asks whether situations the distance calls
+    alike end alike. That is evidence about the distance only if the distance never saw
+    outcomes. A distance partly defined by predicted outcomes would score well partly by
+    construction.
+  - **The research program requires it.** The distance "must work on anonymous Tier-1
+    tracks (team labels only), because that is what is available live" (Project 4,
+    problem statement). A distance that needs labelled outcomes cannot.
+  - **The comparison stays fair.** Every distance competes on the same information, so a
+    difference between them comes from how situations are represented.
+- **The current methods:** `ball`, `multi_agent`, `interaction` and its ablations,
+  `end_state` and `play2vec` all comply. The team in possession comes from the event-based
+  possession segmentation, which is allowed: it is a team label, and it is known live.
+- **Consequence:** the outcome-aware distance (PR #129), which adds a term fitted on the
+  other matches' outcomes, is not a retrieval distance under this rule. If it is kept, it
+  is reported as a supervised baseline, beside the classifiers.
+
+### D32. The live search and the live browser search `end_state` too
 
 - **Date:** 2026-11-30
 - **Agreed by:** Matthew
@@ -630,7 +657,7 @@ Not decided yet. Do not act on these without asking the user.
   it: as the main method, with the test-match figures as the clean estimate beside
   `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
   Its scales are standard deviations over all 50 matches (no labels). Should they come
-  from the development matches only? (Whether the live search gets it: D31.)
+  from the development matches only? (Whether the live search gets it: D32.)
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

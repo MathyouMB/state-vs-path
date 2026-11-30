@@ -23,7 +23,7 @@ stored situation is compared by its first `frames` frames. That is exact (see
 cut situations would find, which a test checks for all four distances. `end_state`
 compares one frame, the state at the end of the window, so its index (`StateIndex`) stores
 each situation's state after every frame, and `prefix(frames)` compares the query's state
-with every situation's state after its first `frames` frames (D31,
+with every situation's state after its first `frames` frames (D32,
 [end_state.md](end_state.md)). As in the
 evaluation, nothing comes from the query's own match unless asked for.
 

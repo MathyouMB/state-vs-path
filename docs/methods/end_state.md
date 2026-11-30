@@ -174,7 +174,7 @@ corpus with `end_state` alone, both runs, takes 50 s on 14 workers.
 
 It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force.
 
-**In the live search (D31).** A live query is a possession only `frames` frames old, and
+**In the live search (D32).** A live query is a possession only `frames` frames old, and
 the other distances compare it with each corpus situation's first `frames` frames
 (`FeatureIndex.prefix`). The end-state analogue is each situation's end state *after* its
 first `frames` frames: its state at the same point. `end_state_trajectory` computes that
