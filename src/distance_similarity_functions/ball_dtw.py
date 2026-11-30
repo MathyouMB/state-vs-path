@@ -38,6 +38,13 @@ DEFAULT_WINDOW_FRAMES = round(0.4 / FRAME_SECONDS)
 BALL_Y = 1
 
 
+def check_window(window: int) -> None:
+    """Raise unless ``window`` is a non-negative ``int`` (a ``bool`` is not one)."""
+
+    if isinstance(window, bool) or not isinstance(window, int) or window < 0:
+        raise ValueError(f"window must be a non-negative integer, got {window!r}")
+
+
 class MissingBallObservationError(ValueError):
     """A trajectory contains NaN ball positions."""
 
@@ -88,8 +95,7 @@ class BallDTWDistance:
     mirror_invariant: bool = True
 
     def __post_init__(self) -> None:
-        if isinstance(self.window, bool) or not isinstance(self.window, int) or self.window < 0:
-            raise ValueError(f"window must be a non-negative integer, got {self.window!r}")
+        check_window(self.window)
 
     @property
     def mirror_columns(self) -> tuple[int, ...]:

@@ -6,6 +6,7 @@ import pytest
 from distance_similarity_functions.ball_dtw import (
     BallDTWDistance,
     MissingBallObservationError,
+    check_window,
     dtw_distance,
 )
 from distance_similarity_functions.base import DistanceFunction
@@ -178,6 +179,17 @@ def test_invalid_window_is_rejected(window) -> None:
 
     with pytest.raises(ValueError, match="window"):
         dtw_distance(straight_run(), straight_run(), window=window)
+
+
+@pytest.mark.parametrize("window", [0, 10])
+def test_check_window_accepts_a_non_negative_int(window: int) -> None:
+    check_window(window)
+
+
+@pytest.mark.parametrize("window", [-1, 2.5, True, np.int64(3)])
+def test_check_window_rejects_anything_else(window) -> None:
+    with pytest.raises(ValueError, match="window must be a non-negative integer"):
+        check_window(window)
 
 
 def test_extra_columns_such_as_height_are_ignored() -> None:
