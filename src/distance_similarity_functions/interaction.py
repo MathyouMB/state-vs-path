@@ -70,10 +70,10 @@ class InteractionScales:
     closing_speed_ms: float = 10.0
 
     def __post_init__(self) -> None:
-        for f in fields(self):
-            v = getattr(self, f.name)
-            if not (np.isfinite(v) and v > 0):
-                raise ValueError(f"scale {f.name} must be finite and > 0, got {v!r}")
+        for scale_field in fields(self):
+            scale = getattr(self, scale_field.name)
+            if not (np.isfinite(scale) and scale > 0):
+                raise ValueError(f"scale {scale_field.name} must be finite and > 0, got {scale!r}")
 
     def as_array(self) -> NDArray[np.float64]:
         """Divisors in INTERACTION_FEATURE_NAMES order."""
@@ -90,8 +90,8 @@ class InteractionWeights:
     carrier_status: float = 0.0  # off by default, kept for ablation
 
     def __post_init__(self) -> None:
-        values = [getattr(self, f.name) for f in fields(self)]
-        if any(not np.isfinite(v) or v < 0 for v in values):
+        weights = [getattr(self, weight_field.name) for weight_field in fields(self)]
+        if any(not np.isfinite(weight) or weight < 0 for weight in weights):
             raise ValueError(f"weights must be finite and >= 0: {self}")
 
 
@@ -232,11 +232,11 @@ class InteractionAwareDistance:
 
     def _representation(self, situation: Situation) -> _Representation:
         team = self._team(situation)
-        inter = self.features(situation)
+        interaction = self.features(situation)
         return _Representation(
             shape=normalize_features(team_shape_features(situation.tracking, team)),
-            interaction=inter.values / self.scales.as_array(),
-            assigned=inter.assigned,
+            interaction=interaction.values / self.scales.as_array(),
+            assigned=interaction.assigned,
         )
 
     def frame_costs(self, a: _Representation, b: _Representation) -> NDArray[np.float64]:
@@ -244,21 +244,21 @@ class InteractionAwareDistance:
 
         total = np.zeros((len(a.shape), len(b.shape)))
         weight = np.zeros_like(total)
-        for group, cols in SHAPE_GROUPS.items():
-            w = getattr(self.shape_weights, group)
-            total += w * _rms(a.shape[:, cols], b.shape[:, cols])
-            weight += w
-        for group, cols in INTERACTION_GROUPS.items():
-            w = getattr(self.interaction_weights, group)
-            if w == 0:
+        for group, columns in SHAPE_GROUPS.items():
+            group_weight = getattr(self.shape_weights, group)
+            total += group_weight * _rms(a.shape[:, columns], b.shape[:, columns])
+            weight += group_weight
+        for group, columns in INTERACTION_GROUPS.items():
+            group_weight = getattr(self.interaction_weights, group)
+            if group_weight == 0:
                 continue
-            cost = _rms(a.interaction[:, cols], b.interaction[:, cols])  # NaN if undefined
+            cost = _rms(a.interaction[:, columns], b.interaction[:, columns])  # NaN if undefined
             defined = ~np.isnan(cost)
-            total += np.where(defined, w * cost, 0.0)
-            weight += w * defined
-        w = self.interaction_weights.carrier_status
-        total += w * (a.assigned[:, None] != b.assigned[None, :])
-        weight += w
+            total += np.where(defined, group_weight * cost, 0.0)
+            weight += group_weight * defined
+        carrier_status_weight = self.interaction_weights.carrier_status
+        total += carrier_status_weight * (a.assigned[:, None] != b.assigned[None, :])
+        weight += carrier_status_weight
         return total / weight
 
     @property
@@ -269,16 +269,17 @@ class InteractionAwareDistance:
         return MIRROR_COLUMNS if self.mirror_invariant else ()
 
     def __call__(self, a: Situation, b: Situation) -> float:
-        ra, rb = self.representation(a), self.representation(b)
-        if len(ra.shape) != len(rb.shape):
-            raise ValueError(
-                f"situations must have equal length, got {len(ra.shape)} and {len(rb.shape)}"
-            )
-        versions = [ra]
+        a_representation, b_representation = self.representation(a), self.representation(b)
+        a_frames, b_frames = len(a_representation.shape), len(b_representation.shape)
+        if a_frames != b_frames:
+            raise ValueError(f"situations must have equal length, got {a_frames} and {b_frames}")
+        versions = [a_representation]
         if self.mirror_invariant:
-            versions.append(replace(ra, shape=mirrored_features(ra.shape, MIRROR_COLUMNS)))
+            mirrored = mirrored_features(a_representation.shape, MIRROR_COLUMNS)
+            versions.append(replace(a_representation, shape=mirrored))
         return min(
-            dtw_from_cost_matrix(self.frame_costs(version, rb), self.window) for version in versions
+            dtw_from_cost_matrix(self.frame_costs(version, b_representation), self.window)
+            for version in versions
         )
 
     def distances_to(
@@ -357,8 +358,9 @@ class InteractionAwareDistance:
     ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
         """``frame_features`` and, per frame, whether a ball carrier is assigned."""
 
-        r = self.representation(situation)
-        return np.concatenate([r.shape, r.interaction], axis=1), r.assigned
+        representation = self.representation(situation)
+        features = np.concatenate([representation.shape, representation.interaction], axis=1)
+        return features, representation.assigned
 
     @property
     def flag_weight(self) -> float:
@@ -381,12 +383,12 @@ class InteractionAwareDistance:
         """The frame cost's terms, in the order and with the arithmetic of frame_costs."""
 
         return [
-            CostTerm(tuple(cols), getattr(self.shape_weights, group))
-            for group, cols in SHAPE_GROUPS.items()
+            CostTerm(tuple(columns), getattr(self.shape_weights, group))
+            for group, columns in SHAPE_GROUPS.items()
         ] + [
-            CostTerm(tuple(n_shape + c for c in cols), w, "rms_if_defined")
-            for group, cols in INTERACTION_GROUPS.items()
-            if (w := getattr(self.interaction_weights, group)) != 0
+            CostTerm(tuple(n_shape + column for column in columns), weight, "rms_if_defined")
+            for group, columns in INTERACTION_GROUPS.items()
+            if (weight := getattr(self.interaction_weights, group)) != 0
         ]
 
     def _empty(self, query: Situation) -> NDArray[np.float64]:
@@ -394,7 +396,8 @@ class InteractionAwareDistance:
         return np.empty(0)
 
     def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> _Stacked:
-        """The query's and candidates' features and carrier flags, stacked for the kernels."""
+        """The candidates' features and carrier flags, stacked for the kernels; each candidate
+        must have as many frames as the query."""
 
         query_representation = self.representation(query)
         representations = []
@@ -408,23 +411,20 @@ class InteractionAwareDistance:
             representations.append(representation)
         # Shape and interaction features side by side: columns [0, S) and [S, S + 4).
         return _Stacked(
-            query=np.concatenate(
-                [query_representation.shape, query_representation.interaction], axis=1
-            ),
             candidates=np.stack(  # (n, S + 4, B)
-                [np.concatenate([r.shape, r.interaction], axis=1) for r in representations],
+                [
+                    np.concatenate([representation.shape, representation.interaction], axis=1)
+                    for representation in representations
+                ],
                 axis=-1,
             ),
-            query_flags=query_representation.assigned,
-            candidate_flags=np.stack([r.assigned for r in representations], axis=-1),
-            n_shape=query_representation.shape.shape[1],
+            candidate_flags=np.stack(
+                [representation.assigned for representation in representations], axis=-1
+            ),
         )
 
 
 @dataclass(frozen=True)
 class _Stacked:
-    query: NDArray[np.float64]  # (n, F)
     candidates: NDArray[np.float64]  # (n, F, B)
-    query_flags: NDArray[np.bool_]  # (n,)
     candidate_flags: NDArray[np.bool_]  # (n, B)
-    n_shape: int  # columns [0, n_shape) are shape features, the rest interaction
