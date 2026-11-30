@@ -16,6 +16,9 @@ from numpy.typing import NDArray
 
 INK, MUTED, GRID, CURVE = "#262624", "#6b6a65", "#e4e2dc", "#2a78d6"
 MAX_COLUMNS = 4
+# A bin's dot area in points²: a floor, plus this much per unit share of all forecasts.
+MIN_DOT_AREA = 6
+DOT_AREA_PER_SHARE = 300
 
 
 @dataclass(frozen=True)
@@ -40,15 +43,15 @@ def calibration_figure(curves: Mapping[str, ReliabilityCurve], title: str) -> Fi
     for ax, method in zip(grid.flat, methods, strict=False):
         curve = curves[method]
         filled = curve.count > 0
-        x, y = curve.mean_predicted[filled], curve.observed_rate[filled]
+        predicted, observed = curve.mean_predicted[filled], curve.observed_rate[filled]
         ax.plot([0, 1], [0, 1], color=GRID, linewidth=1.5, zorder=1)
-        ax.plot(x, y, color=CURVE, linewidth=2, zorder=2)
+        ax.plot(predicted, observed, color=CURVE, linewidth=2, zorder=2)
         # Dot area is proportional to the number of forecasts in the bin, so bins holding
         # one or two forecasts (and their noisy observed rates) read as small.
         ax.scatter(
-            x,
-            y,
-            s=6 + 300 * curve.count[filled] / int(curve.count.sum()),
+            predicted,
+            observed,
+            s=MIN_DOT_AREA + DOT_AREA_PER_SHARE * curve.count[filled] / int(curve.count.sum()),
             color=CURVE,
             edgecolors="white",
             linewidths=1.5,
