@@ -94,7 +94,7 @@ FEATURES: dict[str, float] = {
 FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array(list(FEATURES.values()))
 # The features a left-right reflection negates: the y coordinates and y velocities.
-MIRROR_COLUMNS = tuple(i for i, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
+MIRROR_COLUMNS = tuple(column for column, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
 
 # The multi-agent features used as they are, at each of the last frames.
 TEAM_SHAPE_NAMES = (

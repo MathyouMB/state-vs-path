@@ -73,12 +73,13 @@ class Play2VecModel:
             raise ValueError("cannot fit play2vec on no situations")
         rng = np.random.default_rng(config.seed)
         per_situation = [
-            _features(s, possessing_teams, config.segment_frames, features) for s in situations
+            _features(situation, possessing_teams, config.segment_frames, features)
+            for situation in situations
         ]
         tokenizer = SegmentTokenizer.fit(
             np.concatenate(per_situation), config.vocabulary_size, rng, config.kmeans_iterations
         )
-        sentences = [tokenizer.tokens(f) for f in per_situation]
+        sentences = [tokenizer.tokens(situation_features) for situation_features in per_situation]
         embeddings = train_skipgram(
             sentences,
             tokenizer.vocabulary_size,
@@ -175,7 +176,7 @@ class Play2VecDistance:
                 versions.append(
                     _features(mirrored, self.possessing_teams, frames, self.mirrored_features)
                 )
-            self._cache[key] = tuple(self.model.embed_features(f) for f in versions)
+            self._cache[key] = tuple(self.model.embed_features(version) for version in versions)
         return self._cache[key]
 
     def __call__(self, a: Situation, b: Situation) -> float:
@@ -223,10 +224,12 @@ def precompute_features(
 
     frames = (config or Play2VecConfig()).segment_frames
     return {
-        (s.match_id, s.id): segment_features(
-            mirrored_situation(s) if mirrored else s, possessing_teams[(s.match_id, s.id)], frames
+        (situation.match_id, situation.id): segment_features(
+            mirrored_situation(situation) if mirrored else situation,
+            possessing_teams[(situation.match_id, situation.id)],
+            frames,
         )
-        for s in situations
+        for situation in situations
     }
 
 
