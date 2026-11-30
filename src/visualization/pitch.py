@@ -17,7 +17,7 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
 
-from segmentation.situations import SituationWindow
+from segmentation.situations import PREFIX_SECONDS, SituationWindow
 from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 
 MARGIN = 4.0
@@ -42,7 +42,7 @@ MAX_NEIGHBOURS_PER_ROW = 3
 
 PITCH_COLOUR = "#f4f7f2"
 LINE_COLOUR = "#9aa59a"
-OBSERVED_COLOUR = "#1f5fbf"  # observed 5 s prefix (used for similarity)
+OBSERVED_COLOUR = "#1f5fbf"  # observed prefix (used for similarity)
 FUTURE_COLOUR = "#e0761b"  # continuation (never used for similarity)
 HOME_COLOUR = "#d43d51"
 AWAY_COLOUR = "#3a3a3a"
@@ -198,7 +198,7 @@ def _legend_handles() -> list[Line2D]:
             [],
             color=OBSERVED_COLOUR,
             linewidth=OBSERVED_LINE_WIDTH,
-            label="Observed ball, first 5 s (used for DTW)",
+            label=f"Observed ball, first {PREFIX_SECONDS:g} s (used for DTW)",
         ),
         Line2D(
             [],
@@ -216,7 +216,7 @@ def _legend_handles() -> list[Line2D]:
             linestyle="",
             markerfacecolor="white",
             markeredgecolor=OBSERVED_COLOUR,
-            label="End of 5 s",
+            label=f"End of {PREFIX_SECONDS:g} s",
         ),
         Line2D(
             [],
@@ -225,7 +225,7 @@ def _legend_handles() -> list[Line2D]:
             linestyle="",
             color=HOME_COLOUR,
             alpha=PLAYER_ALPHA,
-            label="Home players at 5 s",
+            label=f"Home players at {PREFIX_SECONDS:g} s",
         ),
         Line2D(
             [],
@@ -234,7 +234,7 @@ def _legend_handles() -> list[Line2D]:
             linestyle="",
             color=AWAY_COLOUR,
             alpha=PLAYER_ALPHA,
-            label="Away players at 5 s",
+            label=f"Away players at {PREFIX_SECONDS:g} s",
         ),
     ]
 
