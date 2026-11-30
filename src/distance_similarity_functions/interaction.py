@@ -396,7 +396,8 @@ class InteractionAwareDistance:
         return np.empty(0)
 
     def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> _Stacked:
-        """The query's and candidates' features and carrier flags, stacked for the kernels."""
+        """The candidates' features and carrier flags, stacked for the kernels; each candidate
+        must have as many frames as the query."""
 
         query_representation = self.representation(query)
         representations = []
@@ -410,9 +411,6 @@ class InteractionAwareDistance:
             representations.append(representation)
         # Shape and interaction features side by side: columns [0, S) and [S, S + 4).
         return _Stacked(
-            query=np.concatenate(
-                [query_representation.shape, query_representation.interaction], axis=1
-            ),
             candidates=np.stack(  # (n, S + 4, B)
                 [
                     np.concatenate([representation.shape, representation.interaction], axis=1)
@@ -420,18 +418,13 @@ class InteractionAwareDistance:
                 ],
                 axis=-1,
             ),
-            query_flags=query_representation.assigned,
             candidate_flags=np.stack(
                 [representation.assigned for representation in representations], axis=-1
             ),
-            n_shape=query_representation.shape.shape[1],
         )
 
 
 @dataclass(frozen=True)
 class _Stacked:
-    query: NDArray[np.float64]  # (n, F)
     candidates: NDArray[np.float64]  # (n, F, B)
-    query_flags: NDArray[np.bool_]  # (n,)
     candidate_flags: NDArray[np.bool_]  # (n, B)
-    n_shape: int  # columns [0, n_shape) are shape features, the rest interaction
