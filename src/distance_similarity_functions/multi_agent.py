@@ -84,6 +84,14 @@ class FeatureWeights:
             raise ValueError(f"weights must be finite, >= 0 and not all zero: {self}")
 
 
+def possessing_team(possessing_teams: Mapping[SituationKey, str], key: SituationKey) -> str:
+    """The team in possession in situation ``key``; a ``KeyError`` naming it if unknown."""
+
+    if key not in possessing_teams:
+        raise KeyError(f"no possessing team for situation {key}")
+    return possessing_teams[key]
+
+
 def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
     """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
 
@@ -224,11 +232,10 @@ class MultiAgentDistance:
         """
 
         key = situation_key(situation)
-        if key not in self.possessing_teams:
-            raise KeyError(f"no possessing team for situation {key}")
+        team = possessing_team(self.possessing_teams, key)
         if self.cache and key in self._memo:
             return self._memo[key]
-        raw = team_shape_features(situation.tracking, self.possessing_teams[key])
+        raw = team_shape_features(situation.tracking, team)
         normalized = normalize_features(raw)
         if self.cache:
             self._memo[key] = normalized

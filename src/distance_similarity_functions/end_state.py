@@ -38,7 +38,7 @@ from .interaction import (
 )
 from .mirror import nearer, query_versions
 from .multi_agent import FEATURE_NAMES as SHAPE_FEATURE_NAMES
-from .multi_agent import observed_players, team_shape_features
+from .multi_agent import observed_players, possessing_team, team_shape_features
 
 STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
@@ -300,11 +300,10 @@ class EndStateDistance:
         """
 
         key = situation_key(situation)
-        if key not in self.possessing_teams:
-            raise KeyError(f"no possessing team for situation {key}")
+        team = possessing_team(self.possessing_teams, key)
         if self.cache and key in self._memo:
             return self._memo[key]
-        state = normalize_state(end_state_features(situation.tracking, self.possessing_teams[key]))
+        state = normalize_state(end_state_features(situation.tracking, team))
         if self.cache:
             self._memo[key] = state
         return state
@@ -314,10 +313,8 @@ class EndStateDistance:
         first t + 1 frames, the ``state`` a situation cut there would have. The first
         ``MIN_FRAMES - 1`` rows are not finite."""
 
-        key = situation_key(situation)
-        if key not in self.possessing_teams:
-            raise KeyError(f"no possessing team for situation {key}")
-        raw = end_state_trajectory(situation.tracking, self.possessing_teams[key])
+        team = possessing_team(self.possessing_teams, situation_key(situation))
+        raw = end_state_trajectory(situation.tracking, team)
         return normalize_state(raw)
 
     @property
