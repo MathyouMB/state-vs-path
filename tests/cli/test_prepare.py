@@ -58,3 +58,33 @@ def test_prepare_fails_when_no_raw_data_is_found(
 
     assert status == 1
     assert "No matches found" in capsys.readouterr().out
+
+
+def test_synthetic_play_is_prepared_into_its_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = Dataset("grf", "grf", lambda _: ["grf-0000"], lambda _, m: tiny_match(m))
+    monkeypatch.setattr(prepared, "SYNTHETIC_DATASETS", {"grf": fake})
+    monkeypatch.chdir(tmp_path)
+
+    status = main(["prepare", "--synthetic", "--raw-dir", str(tmp_path)])
+
+    assert status == 0
+    assert [m.match_id for m in list_prepared(Path("outputs") / "synthetic")] == ["grf-0000"]
+    assert list_prepared(Path("outputs") / "corpus") == []
+
+
+def test_a_corpus_dataset_is_refused_as_synthetic_play(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    status = main(["prepare", "--synthetic", "--datasets", "metrica"])
+
+    assert status == 2
+    assert "metrica is corpus data; prepare it without --synthetic" in capsys.readouterr().out
+
+
+def test_synthetic_play_is_refused_in_the_corpus(capsys: pytest.CaptureFixture[str]) -> None:
+    status = main(["prepare", "--datasets", "grf"])
+
+    assert status == 2
+    assert "grf is synthetic data; prepare it with --synthetic" in capsys.readouterr().out

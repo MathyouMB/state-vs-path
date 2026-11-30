@@ -27,7 +27,7 @@ Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
 | 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, the classifier baseline, speed benchmark |
 | 4 | `visualization`, `pitch_orientation`, `nearest_neighbor_retrieval_algorithms` | figures; attacking direction; exact k-NN retrieval |
 | 5 | `segmentation`, `distance_similarity_functions` | possessions and 5 s situations; the distances and their DTW engine |
-| 6 | `dataset_loaders` | the four dataset parsers (`sources/`) and the prepared corpus |
+| 6 | `dataset_loaders` | the four dataset parsers and the synthetic one, GRF (`sources/`), and the prepared corpus |
 | 7 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
 
 Every package imports `soccer_situation_domain`, so those arrows are left out:
@@ -54,6 +54,7 @@ flowchart TD
     cli --> loaders
 
     live --> search
+    live --> evaluation
     live --> seg
     live --> loaders
 
@@ -85,6 +86,9 @@ flowchart TD
 The raw provider files are parsed once and saved as a prepared corpus, one folder per
 match: `outputs/corpus/<dataset>/<match_id>/` holds `match.json` and `tracking.npz`.
 Matches already prepared are skipped, unless you pass `--overwrite`.
+`stratalign prepare --synthetic` does the same for synthetic play (Google Research
+Football, `SYNTHETIC_DATASETS`), into `outputs/synthetic/` instead, so it never enters the
+corpus (D15, D34).
 
 ```mermaid
 sequenceDiagram
@@ -92,12 +96,13 @@ sequenceDiagram
     participant CLI as cli/prepare.py
     participant Prepared as dataset_loaders/prepared.py
     participant Registry as dataset_loaders/sources/registry.py
-    participant Source as dataset_loaders/sources/<br/>metrica, idsse, pff, soccertrack
+    participant Source as dataset_loaders/sources/<br/>metrica, idsse, pff, soccertrack, grf
     participant Domain as soccer_situation_domain
     participant Disk as outputs/corpus
 
-    User->>CLI: stratalign prepare --datasets ...
-    CLI->>Prepared: prepare_corpus(raw_dir, out, datasets)
+    User->>CLI: stratalign prepare [--synthetic] --datasets ...
+    CLI->>Prepared: prepare_corpus(raw_dir, out, datasets, synthetic)
+    Note over Prepared,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
     loop every dataset
         Prepared->>Registry: DATASETS[name].list_matches(raw_dir)
         Registry-->>Prepared: match ids
@@ -256,7 +261,9 @@ real queries. Results go to `outputs/benchmarks/<timestamp>/`, through
 The one tool for looking through the prepared corpus (D28): the page replays a
 prepared match, with its possessions and events, and searches the possession in progress
 at the playhead. The server answers as soon as it starts. Search requests get a 503 until the
-background indexing has finished.
+background indexing has finished. Synthetic play prepared into `outputs/synthetic/` is
+listed too: it is watched and searched from, but never indexed, and its possessions are
+labelled with a one-match `build_corpus` so the outcome can be shown (D34).
 
 ```mermaid
 sequenceDiagram
@@ -270,8 +277,8 @@ sequenceDiagram
     participant Serialise as precedent_search/serialise.py
 
     User->>Main: uv run python -m live_browser
-    Main->>Browser: LiveBrowser(corpus, datasets, methods, threads)
-    Browser->>Playback: Corpus(corpus_dir): the prepared matches
+    Main->>Browser: LiveBrowser(corpus, datasets, methods, threads, synthetic_dir)
+    Browser->>Playback: Corpus(corpus_dir, synthetic_dir): the prepared matches
     Main->>Server: make_server(browser, host, port)
     Main->>Browser: start_indexing(), in a background thread
     Browser->>Search: PrecedentSearch.load(...) (load_corpus, then FeatureIndex or StateIndex per method)
@@ -288,6 +295,9 @@ sequenceDiagram
         Browser->>Live: live_match(...): LiveMatch, cached per match
         Browser->>Live: query_at(period, row)
         Browser->>Search: search(query, k)
+        opt a synthetic match
+            Browser->>Browser: _labels: evaluation.corpus.build_corpus of this match alone
+        end
         Browser->>Serialise: query_dict, result_dict, outcome_dict
         Browser-->>Server: JSON: query, precedents, forecasts, actual outcome
     end

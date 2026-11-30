@@ -53,9 +53,21 @@ what the pipeline uses: team, type, period and start/end frame.
     into the shared `EventType` vocabulary; a carry, tackle or block by the other
     team is a RECOVERY, and turnovers are otherwise seen as the other team's next
     action.
-- `registry.py`: `DATASETS`, the four corpus datasets by name. Each knows its
-  folder under `data/raw` and has `list_matches(raw_root)` and
-  `load_match(raw_root, match_id)`, so every dataset is loaded the same way.
+- `grf.py`: Google Research Football, Radke and Tilbury's 3,000 simulated games (D33)
+  → `Match`. `load_match(grf_dir, "grf-0042")`; `list_matches(grf_dir)`. Synthetic play:
+  never in the corpus (D15, D34).
+  - One period of 3,001 GRF steps at 10 Hz (five minutes), resampled to 25 Hz by
+    linear interpolation. Team 0 is home and defends -x all game.
+  - GRF's pitch (x -1 to 1, y -0.42 to 0.42, y down) is not to scale; x and y are
+    stretched separately onto 105 x 68 m and y is negated.
+  - GRF has no events. `derive_events` builds them from the ball owner, the score and
+    the ball leaving the pitch: PASS, BALL LOST + RECOVERY, BALL OUT, SHOT (goals only;
+    missed and saved shots are not recognised) and SET PIECE for each restart.
+  - A file holds three games; the last file read is kept in memory.
+- `registry.py`: `DATASETS`, the four corpus datasets by name, and `SYNTHETIC_DATASETS`
+  (`grf`), prepared apart from them. Each knows its folder under `data/raw` and has
+  `list_matches(raw_root)` and `load_match(raw_root, match_id)`, so every dataset is
+  loaded the same way.
 - `match_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
@@ -63,7 +75,8 @@ what the pipeline uses: team, type, period and start/end frame.
 `write_match` and `read_match` save and load a
   `Match` as `<corpus>/<dataset>/<match_id>/match.json` (readable metadata and
   events) plus `tracking.npz` (the arrays, exactly as loaded). `prepare_corpus`
-  writes every match of the chosen datasets, skipping ones already prepared, and
+  writes every match of the chosen datasets (with `synthetic=True`, of
+  `SYNTHETIC_DATASETS`), skipping ones already prepared, and
   `list_prepared` finds them again. `stratalign prepare` runs it.
 
 To see a loader's matches end to end, prepare them and draw a moment with

@@ -37,18 +37,31 @@ class UnknownMatchError(KeyError):
 class Corpus:
     """A prepared corpus on disk, with the most recently opened matches kept in memory.
 
+    ``synthetic_dir`` optionally adds prepared synthetic play (``stratalign prepare
+    --synthetic``), which can be watched like any match but is not part of the corpus.
     A PFF match is about 120 MB of arrays, so only ``cache_size`` matches are kept.
     Safe to share between the server's request threads.
     """
 
-    def __init__(self, corpus_dir: Path, cache_size: int = 2) -> None:
+    def __init__(
+        self, corpus_dir: Path, cache_size: int = 2, synthetic_dir: Path | None = None
+    ) -> None:
         self.corpus_dir = Path(corpus_dir)
+        self.synthetic_dir = None if synthetic_dir is None else Path(synthetic_dir)
         self._cache_size = cache_size
         self._cache: OrderedDict[tuple[str, str], Match] = OrderedDict()
         self._lock = threading.Lock()
 
     def matches(self) -> list[PreparedMatch]:
-        return list_prepared(self.corpus_dir)
+        return list_prepared(self.corpus_dir) + self.synthetic_matches()
+
+    def synthetic_matches(self) -> list[PreparedMatch]:
+        return [] if self.synthetic_dir is None else list_prepared(self.synthetic_dir)
+
+    def synthetic_datasets(self) -> list[str]:
+        """The datasets of synthetic play that can be watched."""
+
+        return list(dict.fromkeys(m.dataset for m in self.synthetic_matches()))
 
     def listing(self) -> list[dict[str, str]]:
         """Every prepared match, by dataset then match ID."""

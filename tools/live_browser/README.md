@@ -12,7 +12,14 @@ uv run python -m live_browser --open             # and open it in a browser
 uv run python -m live_browser --datasets metrica idsse --methods interaction
 ```
 
-Run it from the repository root, so the default `outputs/corpus` is found. Matches play
+Run it from the repository root, so the default `outputs/corpus` is found.
+
+**Synthetic play.** Google Research Football games prepared with `uv run stratalign
+prepare --synthetic` (`outputs/synthetic`, or `--synthetic <dir>`) are listed under `grf`,
+tagged *synthetic*. They play and are searched from like any match, but are never
+indexed, so every precedent comes from the real corpus (D15, D34). Their possessions are
+labelled the way the corpus labels its own, so *Show outcome* works for them too. GRF has
+no event feed; its events are derived from ball ownership (`dataset_loaders/README.md`). Matches play
 straight away; the search is ready once the corpus is indexed in the background (about
 18 s for all four datasets; the chip in the header says when). Like the other tools it
 needs nothing beyond the project's own dependencies and has no build step.
@@ -82,8 +89,8 @@ forecasts.
 - `server.py`: the HTTP routes (listed at the top of the file). A request can only reach
   a match that `list_prepared` found, and only files directly in `static/`. `/live`
   answers 503 until the index is ready.
-- `__main__.py`: the command line (`--corpus`, `--datasets`, `--methods`, `--threads`,
-  `--host`, `--port`, `--open`).
+- `__main__.py`: the command line (`--corpus`, `--synthetic`, `--datasets`, `--methods`,
+  `--threads`, `--host`, `--port`, `--open`).
 - `static/`: the page (`index.html`, `style.css`, `app.js`). It fetches tracking 30 s at
   a time and two chunks ahead of the playhead. The other tools' stylesheets follow this
   one, so they look alike.

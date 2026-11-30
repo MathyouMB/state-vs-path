@@ -1085,7 +1085,13 @@ function renderMatchList() {
     chevron.innerHTML = '<path d="m9 6 6 6-6 6"/>';
     const total = el("b", "", filter ? `${shown.length}/${all.length}` : all.length);
     if (!open && all.some((m) => `${m.dataset}/${m.match_id}` === state.key)) heading.classList.add("has-active");
-    heading.append(chevron, el("span", "", dataset), total);
+    heading.append(chevron, el("span", "", dataset));
+    if (live.status?.synthetic_datasets?.includes(dataset)) {
+      const tag = el("i", "synthetic", "synthetic");
+      tag.title = "Simulated play: watched and searched from, never a precedent";
+      heading.append(tag);
+    }
+    heading.append(total);
     heading.addEventListener("click", () => toggleGroup(dataset));
     nav.append(heading);
     if (!open) continue;
@@ -1128,6 +1134,7 @@ async function pollStatus() {
   } catch {
     live.status = null;
   }
+  renderMatchList(); // the status says which datasets are synthetic
   const chip = $("search-status");
   const s = live.status;
   chip.className = "search-status";

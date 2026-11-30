@@ -63,6 +63,25 @@ def corpus_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture(scope="session")
+def synthetic_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Prepared synthetic play: one game of the synthetic dataset ``grf``."""
+
+    path = tmp_path_factory.mktemp("synthetic")
+    write_match(synthetic_match("grf-0000", seed=9), "grf", path)
+    return path
+
+
+@pytest.fixture(scope="session")
+def synthetic_browser(corpus_dir: Path, synthetic_dir: Path) -> Iterator[LiveBrowser]:
+    """The corpus indexed, with the synthetic game to watch beside it."""
+
+    browser = LiveBrowser(corpus_dir, threads=1, synthetic_dir=synthetic_dir)
+    browser.index()
+    assert browser.status()["ready"], browser.status()
+    yield browser
+
+
+@pytest.fixture(scope="session")
 def ready_browser(corpus_dir: Path) -> Iterator[LiveBrowser]:
     browser = LiveBrowser(corpus_dir, ["metrica"], threads=1)
     browser.index()
