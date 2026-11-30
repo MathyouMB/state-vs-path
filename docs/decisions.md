@@ -595,6 +595,24 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
   `scores.csv` and `comparisons.csv` before (master, d9ec9a9) and after.
 
+### D31. The live search and the live browser search `end_state` too
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew
+- **Decision:** `end_state` is the fourth distance of `precedent_search`, so `stratalign
+  search`, `stratalign figure` and the live browser search it by default beside `ball`,
+  `multi_agent` and `interaction`. A query of `frames` frames is compared with each corpus
+  situation's end state after its first `frames` frames: `StateIndex`
+  (`nearest_neighbor_retrieval_algorithms/state_index.py`) stores every situation's state
+  after every frame, and its `prefix(frames)` is a one-frame `FeatureIndex`.
+- **Why:** the live search answers "what happened after situations like this one so far",
+  and for the other distances "so far" is a prefix of the same length; the state after the
+  same number of frames is the end-state equivalent, and at 5 s it is exactly the
+  evaluation's `end_state`. A test checks it equals brute force over the cut situations.
+- **Cost:** the states take 216 MB and 6.4 s to compute on the full corpus (indexing goes
+  from about 12 s to 18 s); a search takes about 2 ms. How the paper reports `end_state`
+  is still open (below).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -612,8 +630,7 @@ Not decided yet. Do not act on these without asking the user.
   it: as the main method, with the test-match figures as the clean estimate beside
   `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
   Its scales are standard deviations over all 50 matches (no labels). Should they come
-  from the development matches only? And should the live search (P4-c) get it, which needs
-  an index for end states?
+  from the development matches only? (Whether the live search gets it: D31.)
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

@@ -4,6 +4,7 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
@@ -202,6 +203,7 @@ def test_search_equals_brute_force_over_other_matches(
         "ball": BallDTWDistance(),
         "multi_agent": MultiAgentDistance(teams),
         "interaction": InteractionAwareDistance(teams),
+        "end_state": EndStateDistance(teams),
     }
 
     results = search.search(query, k=k)

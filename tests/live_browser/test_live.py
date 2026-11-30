@@ -41,7 +41,7 @@ def test_status_once_indexed(ready_browser: LiveBrowser) -> None:
     status = ready_browser.status()
 
     assert status["matches"] == 3 and status["situations"] > 10
-    assert status["methods"] == ["ball", "multi_agent", "interaction"]
+    assert status["methods"] == ["ball", "multi_agent", "interaction", "end_state"]
     assert status["prefix_frames"] == PREFIX_FRAMES
 
 

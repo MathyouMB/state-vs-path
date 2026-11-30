@@ -23,7 +23,7 @@ const LEAD_IN_FRAMES = 25; // jumping to an event starts 1 s before it
 const TURNOVERS = new Set(["BALL LOST", "BALL OUT", "RECOVERY"]);
 const SEARCH_EVERY_MS = 140;
 const MIN_FRAMES = 25; // the server searches once 1 s of a possession is seen
-const METHOD_LABELS = { ball: "Ball", multi_agent: "Multi-agent", interaction: "Interaction" };
+const METHOD_LABELS = { ball: "Ball", multi_agent: "Multi-agent", interaction: "Interaction", end_state: "End state" };
 const TARGET_LABELS = { next_action: "Next action", possession_end: "Possession end", final_third: "Reaches the final third" };
 
 const $ = (id) => document.getElementById(id);

@@ -215,7 +215,7 @@ sequenceDiagram
     participant Live as precedent_search/live_match.py
     participant Search as precedent_search/search.py
     participant Corpus as evaluation/corpus.py
-    participant Index as nearest_neighbor_retrieval_algorithms/<br/>feature_index.py
+    participant Index as nearest_neighbor_retrieval_algorithms/<br/>feature_index.py, state_index.py
     participant Forecast as evaluation/forecasting/prediction.py
     participant Serialise as precedent_search/serialise.py
 
@@ -228,8 +228,8 @@ sequenceDiagram
     Live-->>CLI: LiveQuery (or NoQuery with the reason)
     CLI->>Search: PrecedentSearch.load(corpus, datasets, methods)
     Search->>Corpus: load_corpus (section 2)
-    loop every method: ball, multi_agent, interaction
-        Search->>Index: FeatureIndex.build(distance, situations)
+    loop every method: ball, multi_agent, interaction, end_state
+        Search->>Index: FeatureIndex.build(distance, situations), StateIndex.build for end_state
     end
     CLI->>Search: search(query, k)
     loop every method
@@ -274,7 +274,7 @@ sequenceDiagram
     Browser->>Playback: Corpus(corpus_dir): the prepared matches
     Main->>Server: make_server(browser, host, port)
     Main->>Browser: start_indexing(), in a background thread
-    Browser->>Search: PrecedentSearch.load(...) (load_corpus, then FeatureIndex per method)
+    Browser->>Search: PrecedentSearch.load(...) (load_corpus, then FeatureIndex or StateIndex per method)
 
     User->>Server: open the page, GET /api/status (polled)
     Server->>Browser: status(): indexing message, or ready

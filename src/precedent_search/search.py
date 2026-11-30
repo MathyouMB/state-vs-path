@@ -27,6 +27,7 @@ from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import max_threads
+from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, load_corpus
@@ -34,6 +35,7 @@ from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_
 from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
@@ -47,6 +49,7 @@ SEARCH_METHODS: dict[str, Callable[[Mapping[SituationKey, str]], GroupedCostDist
     "ball": lambda _: BallDTWDistance(),
     "multi_agent": MultiAgentDistance,
     "interaction": InteractionAwareDistance,
+    "end_state": EndStateDistance,
 }
 
 Progress = Callable[[str], None]
@@ -89,6 +92,17 @@ class MethodSearch:
     error: str | None = None
 
 
+def prefix_index(
+    distance: GroupedCostDistance, situations: Sequence[Situation], threads: int
+) -> FeatureIndex | StateIndex:
+    """An index whose ``prefix(frames)`` compares the situations cut to ``frames`` frames:
+    the first ``frames`` frames of each, or, for the end state, its state after them."""
+
+    if isinstance(distance, EndStateDistance):
+        return StateIndex.build(distance, situations, threads)
+    return FeatureIndex.build(distance, situations, threads=threads)
+
+
 class PrecedentSearch:
     """The corpus, indexed under each distance, for exact prefix searches.
 
@@ -120,11 +134,11 @@ class PrecedentSearch:
         self._teams: dict[SituationKey, str] = dict(corpus.teams)
         self._lock = threading.Lock()
         self._base_rates: dict[str | None, list[tuple[float, ...]]] = {}
-        self.indexes: dict[str, FeatureIndex] = {}
+        self.indexes: dict[str, FeatureIndex | StateIndex] = {}
         for name in self.methods:
             started = time.perf_counter()
             distance = SEARCH_METHODS[name](self._teams)
-            self.indexes[name] = FeatureIndex.build(distance, corpus.situations, threads=threads)
+            self.indexes[name] = prefix_index(distance, corpus.situations, threads)
             if on_progress is not None:
                 seconds = time.perf_counter() - started
                 on_progress(

@@ -44,7 +44,7 @@ def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
         nargs="+",
         choices=list(SEARCH_METHODS),
         default=list(SEARCH_METHODS),
-        help="distances searched (default: all three)",
+        help="distances searched (default: all four)",
     )
     parser.add_argument(
         "--include-own-match",
