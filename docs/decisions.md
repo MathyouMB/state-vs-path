@@ -595,6 +595,37 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
   `scores.csv` and `comparisons.csv` before (master, d9ec9a9) and after.
 
+### D31. The paper is written in its own private repository, in LaTeX with acmart sigconf
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew
+- **Decision:** the project paper (at least 7 pages, ACM sigconf, due 2026-12-18) lives in the
+  private repository `MathyouMB/stratalign2-paper`, not in this one: `main.tex` with one file
+  per section under `sections/`, `references.bib`, and the ACM template (acmart v2.22,
+  2026-11-24) copied unchanged beside them. `build.sh` builds it with Tectonic; the same folder
+  uploads to Overleaf. Its `figures/make_figures.py` draws the result figures from this
+  repository's `outputs/` (a sibling checkout `../p4a`, or `STRATALIGN2_DIR`).
+- **Why:** the course requires LaTeX and the sigconf option of acmart. Keeping the class file
+  with the paper pins the template version, since Tectonic's own bundle has an older acmart
+  (v1.83). The paper is kept private while this code repository is public.
+- **Consequences:** the copyright block, DOI and ACM reference box are switched off (a course
+  paper, not an ACM publication). The paper must link to this public repository. A section
+  answering the course requirements is self-contained, so it can be removed for a conference
+  version.
+
+### D32. The paper presents the end-state distance as its main method
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew
+- **Decision:** the paper presents `end_state` as its proposed distance. Its clean estimate is
+  the 24 test matches, scored once after it was designed on the other 26 (development) matches
+  (`docs/methods/end_state.md`); the leave-one-match-out evaluation over all 50 matches is
+  reported beside it, and the paper states the split. The DTW distances' results (multi-agent
+  and interaction-aware do not beat ball-only) are reported in full, as the answer to the
+  proposal's research questions and the finding that motivates the end state.
+- **Still open:** whether the scales should come from the development matches only, and
+  whether the live search gets an end-state index (see the open questions).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -607,13 +638,9 @@ Not decided yet. Do not act on these without asking the user.
 - **Module rebalance, a `situation_corpus` layer** (`docs/module-rebalance-proposal.md`,
   section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
   and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
-- **The end-state distance (`end_state`).** It was designed on 26 development matches and
-  checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
-  it: as the main method, with the test-match figures as the clean estimate beside
-  `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
-  Its scales are standard deviations over all 50 matches (no labels). Should they come
-  from the development matches only? And should the live search (P4-c) get it, which needs
-  an index for end states?
+- **The end-state distance (`end_state`), what remains after D32.** Its scales are standard
+  deviations over all 50 matches (no labels). Should they come from the development matches
+  only? And should the live search (P4-c) get it, which needs an index for end states?
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one
