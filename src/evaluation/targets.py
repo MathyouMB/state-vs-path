@@ -28,25 +28,28 @@ def targets(
 ) -> list[Target]:
     """The chosen targets, in ``TARGET_NAMES`` order, labelled from ``outcomes``."""
 
-    unknown = [n for n in names if n not in TARGET_NAMES]
+    unknown = [name for name in names if name not in TARGET_NAMES]
     if unknown:
         raise ValueError(f"unknown targets {unknown}; choose from {TARGET_NAMES}")
     actions, ends = list(NextAction), list(PossessionEnd)
     built = {
         "next_action": Target(
             "next_action",
-            tuple(a.value for a in actions),
-            {k: _index(o.next_action, actions) for k, o in outcomes.items()},
+            tuple(action.value for action in actions),
+            {key: _index(outcome.next_action, actions) for key, outcome in outcomes.items()},
         ),
         "possession_end": Target(
             "possession_end",
-            tuple(e.value for e in ends),
-            {k: _index(o.possession_end, ends) for k, o in outcomes.items()},
+            tuple(end.value for end in ends),
+            {key: _index(outcome.possession_end, ends) for key, outcome in outcomes.items()},
         ),
         "final_third": Target(
             "final_third",
             ("no", "yes"),
-            {k: _index(o.reaches_final_third, [False, True]) for k, o in outcomes.items()},
+            {
+                key: _index(outcome.reaches_final_third, [False, True])
+                for key, outcome in outcomes.items()
+            },
         ),
     }
-    return [built[n] for n in TARGET_NAMES if n in names]
+    return [built[name] for name in TARGET_NAMES if name in names]

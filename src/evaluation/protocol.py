@@ -53,13 +53,13 @@ class Target:
     def __post_init__(self) -> None:
         if len(self.classes) < 2:
             raise ValueError(f"{self.name}: need at least two classes")
-        bad = [
+        out_of_range = [
             key
-            for key, v in self.labels.items()
-            if v is not None and not 0 <= v < len(self.classes)
+            for key, label in self.labels.items()
+            if label is not None and not 0 <= label < len(self.classes)
         ]
-        if bad:
-            raise ValueError(f"{self.name}: labels out of range for {bad[:3]}")
+        if out_of_range:
+            raise ValueError(f"{self.name}: labels out of range for {out_of_range[:3]}")
 
 
 @dataclass(frozen=True)
@@ -78,11 +78,11 @@ def _rank_one(
     retriever: Retriever,
     max_neighbours: int,
 ) -> tuple[SituationKey, ...]:
-    corpus = [s for s in situations if s.match_id != query.match_id]
+    corpus = [situation for situation in situations if situation.match_id != query.match_id]
     if not corpus:
         raise ValueError(f"no other-match situations for {situation_key(query)}: need >= 2 matches")
     found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
-    return tuple(situation_key(r.situation) for r in found)
+    return tuple(situation_key(result.situation) for result in found)
 
 
 # Per-process state for parallel ranking: sent once to each worker, not with every query.
@@ -135,14 +135,17 @@ def cross_match_rankings(
     else:
         chunk = max(1, len(situations) // (workers * BATCHES_PER_WORKER))
         batches = [
-            range(s, min(s + chunk, len(situations))) for s in range(0, len(situations), chunk)
+            range(begin, min(begin + chunk, len(situations)))
+            for begin in range(0, len(situations), chunk)
         ]
         with ProcessPoolExecutor(
             max_workers=workers,
             initializer=_init_worker,
             initargs=(tuple(situations), distance, retriever, max_neighbours),
         ) as pool:
-            for done in as_completed([pool.submit(_rank_indices, list(b)) for b in batches]):
+            for done in as_completed(
+                [pool.submit(_rank_indices, list(batch)) for batch in batches]
+            ):
                 ranked.update(done.result())
                 if progress is not None:
                     progress(len(ranked), len(situations))
@@ -159,13 +162,15 @@ def _rank_fold(
     retriever: Retriever,
     max_neighbours: int,
 ) -> list[tuple[SituationKey, tuple[SituationKey, ...]]]:
-    training = [s for s in situations if s.match_id != held_out]
+    training = [situation for situation in situations if situation.match_id != held_out]
     distance = fit(training)
-    out = []
-    for query in (s for s in situations if s.match_id == held_out):
+    ranked = []
+    for query in (situation for situation in situations if situation.match_id == held_out):
         found = retriever.search(query, training, distance, k=min(max_neighbours, len(training)))
-        out.append((situation_key(query), tuple(situation_key(r.situation) for r in found)))
-    return out
+        ranked.append(
+            (situation_key(query), tuple(situation_key(result.situation) for result in found))
+        )
+    return ranked
 
 
 _FoldState = tuple[Sequence[Situation], Fit, Retriever, int]
@@ -204,7 +209,7 @@ def per_fold_rankings(
 
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
-    matches = sorted({s.match_id for s in situations})
+    matches = sorted({situation.match_id for situation in situations})
     if len(matches) < 2:
         raise ValueError("per-fold rankings need >= 2 matches")
     rankings: Rankings = {}
@@ -223,16 +228,24 @@ def per_fold_rankings(
             initializer=_init_fold_worker,
             initargs=(tuple(situations), fit, retriever, max_neighbours),
         ) as pool:
-            for done in as_completed([pool.submit(_rank_fold_in_worker, m) for m in matches]):
+            for done in as_completed(
+                [pool.submit(_rank_fold_in_worker, match) for match in matches]
+            ):
                 record(done.result())
-    return {situation_key(s): rankings[situation_key(s)] for s in situations}  # input order
+    return {  # in input order
+        situation_key(situation): rankings[situation_key(situation)] for situation in situations
+    }
 
 
 def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np.float64]:
     """The target's base rate over every match but ``held_out_match`` (None: every match)."""
 
     training_labels = np.array(
-        [v for (match, _), v in target.labels.items() if match != held_out_match and v is not None],
+        [
+            label
+            for (match, _), label in target.labels.items()
+            if match != held_out_match and label is not None
+        ],
         dtype=np.int64,
     )
     return base_rate(training_labels, len(target.classes))
@@ -272,8 +285,8 @@ def precedent_forecasts(
         match = query[0]
         if match not in priors:
             priors[match] = held_out_base_rate(target, match)
-        labelled = [target.labels.get(n) for n in rankings[query]]
-        neighbours = [v for v in labelled if v is not None][:k]
+        labelled = [target.labels.get(neighbour) for neighbour in rankings[query]]
+        neighbours = [label for label in labelled if label is not None][:k]
         if len(neighbours) < k:
             raise ValueError(
                 f"{target.name}: only {len(neighbours)} labelled precedents for {query}, need {k}; "
@@ -291,5 +304,5 @@ def _forecasts(
     target: Target, queries: list[SituationKey], rows: list[NDArray[np.float64]]
 ) -> Forecasts:
     probs = np.array(rows, dtype=np.float64).reshape(len(queries), len(target.classes))
-    y = np.array([target.labels[q] for q in queries], dtype=np.int64)
+    y = np.array([target.labels[query] for query in queries], dtype=np.int64)
     return Forecasts(keys=tuple(queries), probs=probs, y=y)
