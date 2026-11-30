@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         choices=list(SEARCH_METHODS),
         default=list(SEARCH_METHODS),
-        help="distances searched (default: all three)",
+        help="distances searched (default: all four)",
     )
     parser.add_argument("--threads", type=int, help="threads per search (default: every core)")
     parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")

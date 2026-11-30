@@ -31,8 +31,9 @@ swapped and compared.
   `MultiAgentDistance`; `cache=True` as for it. It is a `GroupedCostDistance` of one frame
   (the end state) with no warping band and one `norm` cost term, so `distances_to`, the
   feature index and the speed benchmark use the same kernel as the DTW distances. It has
-  no `lower_bounds_to`, and it is not in the live search, whose prefixes need per-frame
-  features. See `docs/methods/end_state.md`.
+  no `lower_bounds_to`. `state_trajectory` gives its state after every frame of a
+  situation (`base.StateTrajectoryDistance`), which the live search's `StateIndex` stores.
+  See `docs/methods/end_state.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:

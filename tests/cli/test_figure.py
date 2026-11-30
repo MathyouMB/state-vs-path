@@ -12,7 +12,7 @@ def test_defaults() -> None:
     args = build_parser().parse_args(["figure", "--match", "G0", "--at", "0:11"])
 
     assert (args.period, args.at, args.out) == (1, 275, None)
-    assert args.methods == ["ball", "multi_agent", "interaction"]
+    assert args.methods == ["ball", "multi_agent", "interaction", "end_state"]
     assert not args.include_own_match
 
 
@@ -34,7 +34,7 @@ def test_draws_the_query_and_three_precedents_per_distance(
 
     assert exit_code == 0
     assert output.read_bytes()[: len(PNG_SIGNATURE)] == PNG_SIGNATURE
-    assert len(rows) == 3
+    assert len(rows) == len(cli_figure.SCORE_FORMATS)
     for row in rows:
         precedents = row.split(": ")[1].split(", ")
         assert len(precedents) == 3

@@ -14,7 +14,7 @@ uv run python -m live_browser --datasets metrica idsse --methods interaction
 
 Run it from the repository root, so the default `outputs/corpus` is found. Matches play
 straight away; the search is ready once the corpus is indexed in the background (about
-12 s for all four datasets; the chip in the header says when). Like the other tools it
+18 s for all four datasets; the chip in the header says when). Like the other tools it
 needs nothing beyond the project's own dependencies and has no build step.
 
 **What is faked, and what is not.** The input is a recorded match replayed frame by frame,
@@ -53,7 +53,7 @@ forecasts.
     third), each distance's forecast side by side (outcome shares among its k
     precedents, shrunk toward the base rate), with the base rate as a tick. *Show
     outcome* (key `O`) marks what actually happened, when the possession is in the corpus.
-  - **Precedents** for one distance (tabs, keys `1` `2` `3`): match, time, distance and
+  - **Precedents** for one distance (tabs, keys `1` to `4`): match, time, distance and
     outcome. Click one to **preview** its first 5 s, turned so the team in possession
     attacks right, with the query's ball path overlaid. **Watch it in the replay** opens
     that match at that moment; **Back** in the header returns.
@@ -61,7 +61,7 @@ forecasts.
 - Precedents never come from the match being watched, as in the evaluation.
 - **Keys**: Space play/pause, ←/→ 5 s (Shift 30 s), `,`/`.` one frame, `N`/`P`
   next/previous possession or event (whichever tab is showing), `E` possessions or events,
-  `[`/`]` speed, `1` `2` `3` distance, `O` outcome, `M`/`F` hide or show the side panels,
+  `[`/`]` speed, `1` to `4` distance, `O` outcome, `M`/`F` hide or show the side panels,
   Esc close the preview. The address bar keeps the match, period and frame
   (`#/pff/10505?p=2&t=1234`), so a moment can be bookmarked or shared with someone who has
   the same corpus.

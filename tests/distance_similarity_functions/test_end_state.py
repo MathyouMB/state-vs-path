@@ -22,6 +22,7 @@ from distance_similarity_functions.end_state import (
     EndStateDistance,
     backward_velocity,
     end_state_features,
+    end_state_trajectory,
     in_shooting_cone,
     normalize_state,
 )
@@ -174,6 +175,34 @@ def test_shooting_cone_is_the_angle_between_the_posts() -> None:
     inside = in_shooting_cone(players, ball)
 
     np.testing.assert_array_equal(inside, [[True, True, False, False, True]])
+
+
+def test_each_trajectory_row_is_the_end_state_of_the_frames_so_far() -> None:
+    tracking = drifting(seed=3)
+
+    trajectory = end_state_trajectory(tracking, "Home")
+
+    assert trajectory.shape == (N, len(FEATURE_NAMES))
+    assert np.isnan(trajectory[: MIN_FRAMES - 1]).all()
+    for frames in range(MIN_FRAMES, N + 1):
+        cut = TrackingSequence(
+            timestamps=tracking.timestamps[:frames],
+            ball=tracking.ball[:frames],
+            home_players=tracking.home_players[:frames],
+            away_players=tracking.away_players[:frames],
+        )
+        expected = end_state_features(cut, "Home")
+        np.testing.assert_array_equal(trajectory[frames - 1], expected)
+
+
+def test_the_state_trajectory_ends_with_the_state() -> None:
+    whole = situation("a", drifting(seed=4))
+    end_state = distance()
+
+    trajectory = end_state.state_trajectory(whole)
+
+    np.testing.assert_array_equal(trajectory[-1], end_state.state(whole))
+    assert np.isfinite(trajectory[MIN_FRAMES - 1 :]).all()
 
 
 def test_too_short_a_situation_is_rejected() -> None:

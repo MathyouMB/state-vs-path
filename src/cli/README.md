@@ -61,9 +61,9 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   first 5 s), searched under each distance with `precedent_search`, the same
   interface as the live browser. Options: `--match` (and `--dataset` if the ID is
   ambiguous), `--period` (1), `--at`, `--possessions` (list the period's possessions
-  instead), `--methods` (all three), `--k` (20), `--include-own-match`, `--json` (the live
+  instead), `--methods` (all four), `--k` (20), `--include-own-match`, `--json` (the live
   browser's answer, as JSON), `--corpus`, `--datasets` (every prepared one). Indexing takes
-  about 12 s; the search itself a few milliseconds.
+  about 18 s; the search itself a few milliseconds.
 - `moments.py`: what `search` and `figure` share. `add_moment_arguments` registers the
   options that pick the moment and the corpus, `clock_row` and `clock` convert between
   `MM:SS` and a row of the period, and `find_match` finds the prepared match (exiting

@@ -32,6 +32,7 @@ SCORE_FORMATS = {
     "ball": "DTW {:.2f} m/frame",
     "multi_agent": "score {:.4f}",
     "interaction": "score {:.4f}",
+    "end_state": "score {:.2f}",
 }
 
 

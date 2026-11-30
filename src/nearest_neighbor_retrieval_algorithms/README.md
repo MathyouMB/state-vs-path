@@ -38,6 +38,13 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   are causal: the first frames of a stored situation have the same features whether or not
   the rest of it is there.
 
+- `state_index.py`: `StateIndex`, for the one-frame `end_state` distance in the live
+  search. It stores every situation's end state after each of its frames
+  (`state_trajectory`), and `prefix(frames)` is a one-frame `FeatureIndex` over the states
+  after `frames` frames (a view, made once per length): the situations cut to the query's
+  length, compared as the query is, so it equals brute force over the cut situations. On
+  the full corpus the states take 216 MB.
+
 - `clustered_index.py`: `ClusteredFeatureIndex`, a `FeatureIndex` that also groups similar
   situations into a tree of boxes (per frame and feature, the min and max over the
   situations a box covers: 16 situations per smallest box, 8 boxes per box above). A box's

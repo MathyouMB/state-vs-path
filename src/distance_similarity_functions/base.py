@@ -93,3 +93,11 @@ class FlaggedGroupedCostDistance(GroupedCostDistance, Protocol):
     def frame_features_and_flags(
         self, situation: Situation
     ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
+
+
+class StateTrajectoryDistance(GroupedCostDistance, Protocol):
+    """A ``GroupedCostDistance`` of one frame, a state, that a situation has after each of
+    its frames: row t of ``state_trajectory(s)`` is ``frame_features(s')[0]`` for ``s'``
+    the first t + 1 frames of ``s``. The end-state distance is one."""
+
+    def state_trajectory(self, situation: Situation) -> NDArray[np.float64]: ...

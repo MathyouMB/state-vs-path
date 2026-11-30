@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
@@ -158,18 +159,12 @@ def in_shooting_cone(players: NDArray[np.float64], ball: NDArray[np.float64]) ->
     return inside
 
 
-def _mean_where_defined(values: NDArray[np.float64]) -> float:
-    defined = values[~np.isnan(values)]
-    return float(defined.mean()) if defined.size else float("nan")
-
-
-def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
-    """(len(FEATURE_NAMES),) raw end-state features, in metres, m/s, radians and counts.
-
-    `tracking` must be in canonical coordinates (possessing team attacks +x). The carrier
-    features are NaN if no carrier is assigned in any of the last ``STATE_FRAMES`` frames.
-    Raises like ``team_shape_features``.
-    """
+def _per_frame_values(
+    tracking: TrackingSequence, possessing_team: str
+) -> tuple[dict[str, NDArray[np.float64]], NDArray[np.float64]]:
+    """Every frame's values of the features that are averaged as they are, by name (the
+    velocities NaN before ``VELOCITY_LAG_FRAMES``), and the (T, len(CARRIER_COLUMNS))
+    carrier features (NaN in frames without a carrier)."""
 
     times = np.asarray(tracking.timestamps, dtype=np.float64)
     if len(times) < MIN_FRAMES:
@@ -182,11 +177,11 @@ def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDAr
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
 
     centroids = shape[:, [SHAPE_FEATURE_NAMES.index(name) for name in CENTROID_NAMES]]
-    velocities = backward_velocity(np.column_stack([ball, centroids]), times, VELOCITY_LAG_FRAMES)
-    ball_velocity, att_velocity, def_velocity = np.split(velocities[-STATE_FRAMES:], 3, axis=1)
-
-    last = slice(len(times) - STATE_FRAMES, len(times))
-    ball, attackers, defenders = ball[last], attackers[last], defenders[last]
+    velocities = np.full((len(times), 2 + len(CENTROID_NAMES)), np.nan)
+    velocities[VELOCITY_LAG_FRAMES:] = backward_velocity(
+        np.column_stack([ball, centroids]), times, VELOCITY_LAG_FRAMES
+    )
+    ball_velocity, att_velocity, def_velocity = np.split(velocities, 3, axis=1)
     defender_distances = np.linalg.norm(defenders - ball[:, None], axis=-1)
     attacker_distances = np.linalg.norm(attackers - ball[:, None], axis=-1)
 
@@ -199,7 +194,7 @@ def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDAr
         "goal_distance": np.hypot(GOAL_X_M - ball[:, 0], ball[:, 1]),
         "goal_angle": np.abs(np.arctan2(ball[:, 1], GOAL_X_M - ball[:, 0])),
         "touchline_distance": TOUCHLINE_Y_M - np.abs(ball[:, 1]),
-        **{name: shape[last, SHAPE_FEATURE_NAMES.index(name)] for name in TEAM_SHAPE_NAMES},
+        **{name: shape[:, SHAPE_FEATURE_NAMES.index(name)] for name in TEAM_SHAPE_NAMES},
         "att_most_advanced_x": attackers[..., 0].max(axis=1),
         "att_centroid_velocity_x": att_velocity[:, 0],
         "att_centroid_velocity_y": att_velocity[:, 1],
@@ -213,22 +208,70 @@ def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDAr
         "defenders_goal_side": (defenders[..., 0] > ball[:, None, 0]).sum(axis=1),
         "attackers_ahead_of_ball": (attackers[..., 0] > ball[:, None, 0]).sum(axis=1),
         "defenders_in_shooting_cone": in_shooting_cone(defenders, ball).sum(axis=1),
-        "carrier_assigned": carrier.assigned[last],
+        "carrier_assigned": carrier.assigned,
     }
-    summary = {name: float(np.mean(values)) for name, values in per_frame.items()}
-    for name, column in CARRIER_COLUMNS.items():
-        summary[name] = _mean_where_defined(carrier.values[last, column])
-    return np.array([summary[name] for name in FEATURE_NAMES])
+    carrier_values = carrier.values[:, list(CARRIER_COLUMNS.values())]
+    return {name: np.asarray(values, np.float64) for name, values in per_frame.items()}, (
+        carrier_values
+    )
+
+
+def _mean_where_defined(values: NDArray[np.float64], axis: int) -> NDArray[np.float64]:
+    """The mean of the defined (not NaN) values along ``axis``; NaN where none is defined."""
+
+    defined = ~np.isnan(values)
+    counts = defined.sum(axis=axis)
+    totals = np.where(defined, values, 0.0).sum(axis=axis)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        means: NDArray[np.float64] = totals / counts
+    return means
+
+
+def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+    """(len(FEATURE_NAMES),) raw end-state features, in metres, m/s, radians and counts.
+
+    `tracking` must be in canonical coordinates (possessing team attacks +x). The carrier
+    features are NaN if no carrier is assigned in any of the last ``STATE_FRAMES`` frames.
+    Raises like ``team_shape_features``.
+    """
+
+    last: NDArray[np.float64] = end_state_trajectory(tracking, possessing_team)[-1]
+    return last
+
+
+def end_state_trajectory(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+    """(T, len(FEATURE_NAMES)): row t is the raw end state of the situation's first t + 1
+    frames, NaN for the first ``MIN_FRAMES - 1`` rows, which are too short to have one.
+
+    `tracking` must be in canonical coordinates (possessing team attacks +x). Raises like
+    ``end_state_features``.
+    """
+
+    per_frame, carrier_values = _per_frame_values(tracking, possessing_team)
+    plain = np.column_stack(list(per_frame.values()))
+    # (windows, features, STATE_FRAMES): the frames each end state averages
+    plain_windows = sliding_window_view(plain, STATE_FRAMES, axis=0)
+    carrier_windows = sliding_window_view(carrier_values, STATE_FRAMES, axis=0)
+    summary = dict(zip(per_frame, plain_windows.mean(axis=-1).T, strict=True))
+    summary |= dict(zip(CARRIER_COLUMNS, _mean_where_defined(carrier_windows, -1).T, strict=True))
+
+    trajectory = np.full((len(plain), len(FEATURE_NAMES)), np.nan)
+    first = MIN_FRAMES - 1
+    windows_before_first = first - (STATE_FRAMES - 1)
+    trajectory[first:] = np.column_stack(
+        [summary[name][windows_before_first:] for name in FEATURE_NAMES]
+    )
+    return trajectory
 
 
 def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Raw end-state features, undefined carrier features filled in, divided by the scales."""
+    """Raw end-state features (one state, or one per row), undefined carrier features
+    filled in, divided by the scales."""
 
     filled = features.copy()
     for name, value in UNDEFINED_VALUES.items():
-        column = FEATURE_NAMES.index(name)
-        if np.isnan(filled[column]):
-            filled[column] = value
+        column = filled[..., FEATURE_NAMES.index(name)]
+        column[np.isnan(column)] = value
     normalized: NDArray[np.float64] = filled / FEATURE_SCALES
     return normalized
 
@@ -265,6 +308,17 @@ class EndStateDistance:
         if self.cache:
             self._memo[key] = state
         return state
+
+    def state_trajectory(self, situation: Situation) -> NDArray[np.float64]:
+        """(T, len(FEATURE_NAMES)): row t is the normalised end state of the situation's
+        first t + 1 frames, the ``state`` a situation cut there would have. The first
+        ``MIN_FRAMES - 1`` rows are not finite."""
+
+        key = (situation.match_id, situation.id)
+        if key not in self.possessing_teams:
+            raise KeyError(f"no possessing team for situation {key}")
+        raw = end_state_trajectory(situation.tracking, self.possessing_teams[key])
+        return normalize_state(raw)
 
     @property
     def window(self) -> int:

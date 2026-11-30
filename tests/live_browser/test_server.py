@@ -162,7 +162,9 @@ def test_main_defaults() -> None:
     args = build_parser().parse_args([])
 
     assert (args.corpus, args.host, args.port) == (Path("outputs") / "corpus", "127.0.0.1", 8768)
-    assert args.methods == ["ball", "multi_agent", "interaction"] and args.threads is None
+    assert (
+        args.methods == ["ball", "multi_agent", "interaction", "end_state"] and args.threads is None
+    )
 
 
 def test_main_reports_an_empty_corpus(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

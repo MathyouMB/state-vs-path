@@ -172,10 +172,19 @@ for it unchanged, and the index's results equal brute force exactly (tested). Mo
 (`scores.csv` and the base-rate comparisons, both runs). Ranking the whole evaluation
 corpus with `end_state` alone, both runs, takes 50 s on 14 workers.
 
-It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force. It is not in
-the live search (`precedent_search`): a prefix of an index cuts each situation to its first
-frames, and an end state has one frame. A prefix's end state would need its own index (the
-end state of every situation at every prefix length).
+It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force.
+
+**In the live search (D32).** A live query is a possession only `frames` frames old, and
+the other distances compare it with each corpus situation's first `frames` frames
+(`FeatureIndex.prefix`). The end-state analogue is each situation's end state *after* its
+first `frames` frames: its state at the same point. `end_state_trajectory` computes that
+state after every frame of a situation at once (row t is `end_state_features` of the first
+t + 1 frames, checked exactly by a test), and `StateIndex`
+(`nearest_neighbor_retrieval_algorithms/state_index.py`) stores it, so `prefix(frames)` is
+an ordinary one-frame `FeatureIndex` over row `frames - 1`. At 5 s it is the evaluation's
+`end_state`. On the full corpus (5,831 situations) the states take 216 MB (125 x 37
+numbers per situation) and 6.4 s to compute, and a live search takes about 2 ms (median,
+95th percentile 3 ms; M4 Max, every core).
 
 ### Speed at scale (`stratalign benchmark`)
 

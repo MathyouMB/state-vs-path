@@ -10,7 +10,7 @@ def test_defaults() -> None:
     args = build_parser().parse_args(["search", "--match", "G0"])
 
     assert (args.period, args.at, args.k) == (1, None, 20)
-    assert args.methods == ["ball", "multi_agent", "interaction"]
+    assert args.methods == ["ball", "multi_agent", "interaction", "end_state"]
     assert not args.include_own_match and not args.json
 
 
@@ -34,10 +34,10 @@ def test_prints_precedents_and_forecasts(
 
     assert exit_code == 0
     assert "Away in possession since 00:08.8: searching with its first 2.2 s of 5 s" in out
-    for method in ("ball:", "multi_agent:", "interaction:"):
+    for method in ("ball:", "multi_agent:", "interaction:", "end_state:"):
         assert method in out
     assert "next_action" in out and "metrica/G" in out
-    assert len(precedents) == 9  # 3 per distance
+    assert len(precedents) == 12  # 3 per distance
     assert "metrica/G1" not in precedents  # never the query's own match
     assert "what happened" in out
 
