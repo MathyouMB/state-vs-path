@@ -37,11 +37,11 @@ class BruteForceRetriever:
         check_k(k)
         candidates = other_candidates(query, corpus)
         if isinstance(distance, BatchDistanceFunction):
-            values = [float(v) for v in distance.distances_to(query, candidates)]
+            values = [float(value) for value in distance.distances_to(query, candidates)]
         else:
-            values = [float(distance(query, c)) for c in candidates]
+            values = [float(distance(query, candidate)) for candidate in candidates]
         scored = [
-            (checked_distance(value, c), situation_key(c), c)
-            for value, c in zip(values, candidates, strict=True)
+            (checked_distance(value, candidate), situation_key(candidate), candidate)
+            for value, candidate in zip(values, candidates, strict=True)
         ]
         return nearest(scored, k)

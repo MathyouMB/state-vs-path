@@ -48,13 +48,13 @@ def _validate(trajectory: NDArray[np.float64], name: str) -> NDArray[np.float64]
         raise ValueError(f"{name}: expected shape (T, 2+) ball positions, got {array.shape}")
     if len(array) == 0:
         raise ValueError(f"{name}: trajectory is empty")
-    xy = array[:, :2]
-    if np.isnan(xy).any():
-        missing = int(np.isnan(xy).any(axis=1).sum())
+    positions = array[:, :2]
+    if np.isnan(positions).any():
+        missing = int(np.isnan(positions).any(axis=1).sum())
         raise MissingBallObservationError(f"{name}: {missing} frame(s) have missing ball positions")
-    if not np.isfinite(xy).all():
+    if not np.isfinite(positions).all():
         raise ValueError(f"{name}: trajectory contains infinite values")
-    return xy
+    return positions
 
 
 def dtw_distance(
@@ -64,18 +64,20 @@ def dtw_distance(
 
     if isinstance(window, bool) or not isinstance(window, (int, np.integer)) or window < 0:
         raise ValueError(f"window must be a non-negative integer, got {window!r}")
-    xa, xb = _validate(a, "a"), _validate(b, "b")
-    n = len(xa)
-    if len(xb) != n:
-        raise ValueError(f"trajectories must have equal length, got {n} and {len(xb)}")
+    a_positions, b_positions = _validate(a, "a"), _validate(b, "b")
+    n = len(a_positions)
+    if len(b_positions) != n:
+        raise ValueError(f"trajectories must have equal length, got {n} and {len(b_positions)}")
 
-    cost = np.linalg.norm(xa[:, None, :] - xb[None, :, :], axis=-1)  # (n, n) metres
-    acc = np.full((n + 1, n + 1), np.inf)
-    acc[0, 0] = 0.0
+    cost = np.linalg.norm(a_positions[:, None, :] - b_positions[None, :, :], axis=-1)  # (n, n) m
+    accumulated = np.full((n + 1, n + 1), np.inf)
+    accumulated[0, 0] = 0.0
     for i in range(1, n + 1):
         for j in range(max(1, i - window), min(n, i + window) + 1):
-            acc[i, j] = cost[i - 1, j - 1] + min(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
-    return float(acc[n, n] / n)
+            accumulated[i, j] = cost[i - 1, j - 1] + min(
+                accumulated[i - 1, j], accumulated[i, j - 1], accumulated[i - 1, j - 1]
+            )
+    return float(accumulated[n, n] / n)
 
 
 @dataclass(frozen=True)
