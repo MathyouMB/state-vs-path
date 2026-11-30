@@ -14,6 +14,7 @@ is made and what it costs: ``docs/methods/clustered_index.md``.
 from __future__ import annotations
 
 import heapq
+import math
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -162,20 +163,18 @@ class ClusteredFeatureIndex(FeatureIndex):
             chunk = slice(begin, begin + batch)
             opener.open(leaves[chunk][leaf_bounds[chunk] <= opener.threshold()])
             begin, batch = begin + batch, batch * 2
-        scored_rows, scored_values = opener.scored_rows, opener.scored_values
-        second_stage, refine_seconds = opener.second_stage, opener.refine_seconds
-        bounded = opener.bounded
 
+        scored_rows, scored_values = opener.scored_rows, opener.scored_values
         scored = np.concatenate(scored_rows) if scored_rows else np.empty(0, dtype=np.int64)
         values = np.concatenate(scored_values) if scored_values else np.empty(0)
         hits = self._nearest(scored, values, k)
         stats = IndexSearchStats(
             candidates=candidates,
             scored=len(scored),
-            bound_seconds=time.perf_counter() - start - refine_seconds,
-            refine_seconds=refine_seconds,
-            second_stage=second_stage,
-            bounded=bounded,
+            bound_seconds=time.perf_counter() - start - opener.refine_seconds,
+            refine_seconds=opener.refine_seconds,
+            second_stage=opener.second_stage,
+            bounded=opener.bounded,
         )
         return hits, stats
 
@@ -345,9 +344,11 @@ def ordering_summary(
     NaN becomes 0.
     """
 
-    n, _, count = features.shape
-    frames = np.unique(np.linspace(0, n - 1, min(n, SUMMARY_FRAMES)).round().astype(np.int64))
-    columns = [c for term in terms for c in term.columns]
+    frame_count, _, count = features.shape
+    frames = np.unique(
+        np.linspace(0, frame_count - 1, min(frame_count, SUMMARY_FRAMES)).round().astype(np.int64)
+    )
+    columns = [column for term in terms for column in term.columns]
     scales = np.array(
         [
             term.weight / (1.0 if term.kind == "norm" else np.sqrt(len(term.columns)))
@@ -387,7 +388,7 @@ def similarity_order(
             continue
         box = max(size for size in sizes if size < length)
         half = (length + 1) // 2
-        split = -(-half // box) * box
+        split = math.ceil(half / box) * box
         rows = order[begin:end]
         values = summary[rows]
         column = int(np.argmax(values.var(axis=0)))
