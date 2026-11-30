@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.situation import Situation, SituationKey
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError, check_window
@@ -200,7 +200,7 @@ class MultiAgentDistance:
     """DistanceFunction: DTW over ball + team-shape features (docs/methods/multi_agent.md).
 
     Situations must be in canonical attacking-direction coordinates.
-    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to the team in
+    ``possessing_teams`` maps ``situation_key(situation)`` to the team in
     possession, "Home" or "Away".
     """
 
@@ -223,7 +223,7 @@ class MultiAgentDistance:
         use that when the key identifies one fixed situation (as in an evaluation run).
         """
 
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self.possessing_teams:
             raise KeyError(f"no possessing team for situation {key}")
         if self.cache and key in self._memo:

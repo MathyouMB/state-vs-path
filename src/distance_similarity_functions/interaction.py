@@ -19,7 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
-from soccer_situation_domain.situation import Situation, SituationKey
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .ball_dtw import DEFAULT_WINDOW_FRAMES, check_window
@@ -181,7 +181,7 @@ class _Representation:
 class InteractionAwareDistance:
     """DistanceFunction: one DTW over ball, team shape and carrier interactions.
 
-    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to "Home" or
+    ``possessing_teams`` maps ``situation_key(situation)`` to "Home" or
     "Away", as for MultiAgentDistance. Situations must be orientation-normalised.
 
     ``cache=True`` remembers each situation's representation by that same key, so
@@ -206,7 +206,7 @@ class InteractionAwareDistance:
         check_window(self.window)
 
     def _team(self, situation: Situation) -> str:
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self.possessing_teams:
             raise KeyError(f"no possessing team for situation {key}")
         return self.possessing_teams[key]
@@ -224,7 +224,7 @@ class InteractionAwareDistance:
     def representation(self, situation: Situation) -> _Representation:
         if not self.cache:
             return self._representation(situation)
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self._memo:
             self._memo[key] = self._representation(situation)
         return self._memo[key]

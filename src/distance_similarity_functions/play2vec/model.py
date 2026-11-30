@@ -21,7 +21,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from distance_similarity_functions.mirror import mirrored_situation
-from soccer_situation_domain.situation import Situation, SituationKey
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .sequence import SequenceAutoencoder, train_autoencoder
 from .skipgram import train_skipgram
@@ -126,7 +126,7 @@ def _features(
     segment_frames: int,
     precomputed: Mapping[SituationKey, NDArray[np.float64]] | None,
 ) -> NDArray[np.float64]:
-    key = (situation.match_id, situation.id)
+    key = situation_key(situation)
     if precomputed is not None and key in precomputed:
         return precomputed[key]
     return segment_features(situation, possessing_teams[key], segment_frames)
@@ -167,7 +167,7 @@ class Play2VecDistance:
     def vectors(self, situation: Situation) -> tuple[NDArray[np.float64], ...]:
         """The play vector, then (if mirror-invariant) the mirror image's."""
 
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self._cache:
             frames = self.model.config.segment_frames
             versions = [_features(situation, self.possessing_teams, frames, self.features)]
@@ -224,9 +224,9 @@ def precompute_features(
 
     frames = (config or Play2VecConfig()).segment_frames
     return {
-        (situation.match_id, situation.id): segment_features(
+        situation_key(situation): segment_features(
             mirrored_situation(situation) if mirrored else situation,
-            possessing_teams[(situation.match_id, situation.id)],
+            possessing_teams[situation_key(situation)],
             frames,
         )
         for situation in situations

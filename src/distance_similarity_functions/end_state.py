@@ -24,7 +24,7 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.situation import Situation, SituationKey
+from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
@@ -281,7 +281,7 @@ class EndStateDistance:
     """DistanceFunction: Euclidean distance between two situations' end states.
 
     Situations must be in canonical attacking-direction coordinates.
-    ``possessing_teams`` maps ``(situation.match_id, situation.id)`` to the team in
+    ``possessing_teams`` maps ``situation_key(situation)`` to the team in
     possession, "Home" or "Away".
     """
 
@@ -299,7 +299,7 @@ class EndStateDistance:
         use that when the key identifies one fixed situation (as in an evaluation run).
         """
 
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self.possessing_teams:
             raise KeyError(f"no possessing team for situation {key}")
         if self.cache and key in self._memo:
@@ -314,7 +314,7 @@ class EndStateDistance:
         first t + 1 frames, the ``state`` a situation cut there would have. The first
         ``MIN_FRAMES - 1`` rows are not finite."""
 
-        key = (situation.match_id, situation.id)
+        key = situation_key(situation)
         if key not in self.possessing_teams:
             raise KeyError(f"no possessing team for situation {key}")
         raw = end_state_trajectory(situation.tracking, self.possessing_teams[key])
