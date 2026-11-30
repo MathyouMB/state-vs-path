@@ -11,8 +11,9 @@ recorded in `docs/decisions.md` (D6). The live search over the same corpus is th
   `precedent_forecasts` and `base_rate_forecasts` turn those rankings and the labels
   into one forecast per query. A query's own match never informs its forecast;
   `held_out_base_rate` is a target's base rate without one match.
-  `per_fold_rankings` does the same for a distance learned from data (the play2vec
-  baseline): it refits the distance once per held-out match, on the other matches only.
+  `per_fold_rankings` does the same for a distance learned from data (`outcome_aware`
+  and the play2vec baseline): it refits the distance once per held-out match, on the
+  other matches only.
   `workers=n` runs folds in `n` processes, with identical results.
 
 `forecasting/` is the maths of a forecast and its score, with no other project imports:
@@ -33,7 +34,9 @@ A whole run is built from these, one module per step:
   `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
-  for play2vec. `ABLATIONS` maps each interaction ablation to `interaction`.
+  for the learned ones (`outcome_aware`, which learns from the other matches' outcomes,
+  and play2vec). `ABLATIONS` maps each ablation to its full distance: the interaction
+  ablations to `interaction`, and `end_state` to `outcome_aware`.
   `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
   both give identical rankings.
 - `classifiers.py`: `CLASSIFIERS`, the non-retrieval baselines by name (so far
@@ -43,8 +46,8 @@ A whole run is built from these, one module per step:
   and forecasts that match's situations. The forecast does not depend on k, so the
   same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
 - `report.py`: scores, the planned comparisons (against the base rate, against
-  ball-only, each ablation against the full interaction distance, and each retrieval
-  method against each classifier baseline), the CSV files and the text tables.
+  ball-only, each ablation against its full distance, and each retrieval method against
+  each classifier baseline), the CSV files and the text tables.
 - `run.py`: `EvaluationConfig`, every setting with D6's values as defaults.
   `evaluate` runs ranking, fits the classifiers, then forecasting, scoring and comparing, and `write_result`
   writes the files. `runs_required` applies D8: with SoccerTrack in the corpus, the

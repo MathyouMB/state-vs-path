@@ -33,6 +33,15 @@ swapped and compared.
   feature index and the speed benchmark use the same kernel as the DTW distances. It has
   no `lower_bounds_to`, and it is not in the live search, whose prefixes need per-frame
   features. See `docs/methods/end_state.md`.
+- `outcome_aware.py`: `OutcomeAwareDistance`, the end-state distance plus an outcome term.
+  An `OutcomeModel` (one regularised logistic regression per outcome, on the end state and
+  its squares) predicts each situation's outcome probabilities, and the squared distance
+  is the squared end-state distance plus `OUTCOME_WEIGHT` times the squared distance
+  between the square roots of those probabilities. It is *fitted* on labelled situations,
+  so evaluation refits it per held-out match (`OutcomeAwareFitter`, picklable, with the
+  states computed once by `precompute_states`). Like `end_state` it is a one-frame
+  `GroupedCostDistance` with no `lower_bounds_to`, and it is not in the live search. See
+  `docs/methods/outcome_aware.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -93,7 +102,7 @@ largest possible weight), computed by the fast kernel; an index uses it first.
 kernel shares (used by the retrievers and the CLI as well).
 
 `base.GroupedCostDistance` (`frame_features`, `cost_terms` and `mirror_columns`,
-implemented by `ball`, `multi_agent`, `interaction` and `end_state`) describes a distance as
+implemented by `ball`, `multi_agent`, `interaction`, `end_state` and `outcome_aware`) describes a distance as
 `grouped_cost_dtw` over per-frame features, taken for the query and its mirror image, so
 an index (`nearest_neighbor_retrieval_algorithms.feature_index`) can compute every
 situation's features once. `base.FlaggedGroupedCostDistance` adds a

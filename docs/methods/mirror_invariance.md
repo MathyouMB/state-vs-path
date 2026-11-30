@@ -2,7 +2,8 @@
 
 Code: `src/distance_similarity_functions/mirror.py`, and the `mirror_invariant` field of
 every distance (`BallDTWDistance`, `MultiAgentDistance`, `InteractionAwareDistance`,
-`EndStateDistance`, `Play2VecDistance`). Decision: `docs/decisions.md`, D29.
+`EndStateDistance`, `OutcomeAwareDistance`, `Play2VecDistance`). Decision:
+`docs/decisions.md`, D29.
 
 ## What it means
 
@@ -32,6 +33,7 @@ leaves the rest unchanged. Those features are the distance's `mirror_columns`:
 | `multi_agent` | ball y, attacking and defending centroid y | every x, compactness, width, depth, defensive line |
 | `interaction` | the same three | the rest of `multi_agent`, and pressure, support, closing speed and carrier status, which are distances and speeds |
 | `end_state` | ball y, ball y velocity, attacking and defending centroid y and centroid y velocity | every x and x velocity, speeds, distances, counts, and the goal angle and touchline distance, which use \|y\| |
+| `outcome_aware` | the same six `end_state` columns | the rest of `end_state`, and the predicted outcome probabilities: the model reads only the unchanged columns and every column squared |
 
 So the distance negates those columns of the query's features, runs the same kernel for
 both versions of the query, and keeps the smaller score. Nothing about the candidates

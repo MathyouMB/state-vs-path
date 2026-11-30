@@ -209,6 +209,14 @@ Two things to read with it:
   `interaction_features`' per-frame loop for the carrier group, so 10^6 situations take 18
   minutes to index, like `interaction` (16 minutes) and unlike `ball` (2 minutes).
 
+## Building on it
+
+`outcome_aware` (`outcome_aware.md`) is this distance plus a term that compares the outcomes
+a model predicts from the end state. It is learned, and scores a little better
+(-0.004 in mean Brier score on the test matches). Its development log also measures how
+much room any distance has above `end_state` at k = 20: little, because a forecast from 20
+outcomes is limited by their sampling noise (`outcome_aware_development.md`, section 2).
+
 ## Limits
 
 - It looks at the last 0.2 s only (plus 0.2 s of history for velocities), so two situations

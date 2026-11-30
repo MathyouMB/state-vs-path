@@ -168,7 +168,7 @@ sequenceDiagram
     participant Methods as evaluation/methods.py
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
-    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, play2vec
+    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, outcome_aware, play2vec
     participant Classifiers as evaluation/classifiers.py
     participant Report as evaluation/report.py and forecasting/
     participant Viz as visualization/calibration.py
@@ -180,7 +180,7 @@ sequenceDiagram
         CLI->>Run: evaluate(corpus, config)
         loop every method
             Run->>Methods: Method.rank(corpus, ...)
-            Methods->>Protocol: cross_match_rankings, or per_fold_rankings for play2vec
+            Methods->>Protocol: cross_match_rankings, or per_fold_rankings for outcome_aware and play2vec
             loop every query, other matches only
                 Protocol->>Retriever: search(query, corpus, distance, k)
                 Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels; the query and its mirror image, D29)

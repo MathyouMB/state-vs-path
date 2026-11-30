@@ -614,6 +614,30 @@ Not decided yet. Do not act on these without asking the user.
   Its scales are standard deviations over all 50 matches (no labels). Should they come
   from the development matches only? And should the live search (P4-c) get it, which needs
   an index for end states?
+- **The outcome-aware distance (`outcome_aware`).** It is `end_state` plus a term learned
+  from the other matches' outcome labels, refitted per held-out match
+  (`docs/methods/outcome_aware.md`). It scores a little better than `end_state`
+  (-0.004 in mean Brier score, on the development and on the test matches). To settle:
+  - **Is a distance that learns from outcome labels a retrieval method for the paper?**
+    The `end_state` work rejected one on principle (precedents should be chosen by how
+    alike situations look). Here it is a separate method, so `end_state` stays as it was.
+    Report it as the main method, as a variant beside `end_state`, or not at all?
+  - **A new planned comparison.** `end_state` is compared against `outcome_aware` as its
+    ablation (`evaluation.methods.ABLATIONS`). D6 lists only the interaction ablations.
+  - **A part was dropped after the test look.** Two state features that helped on the
+    development matches did not help on the test matches and were removed
+    (`outcome_aware_development.md`, section 7). Is reporting it that way acceptable?
+- **The primary k (D6, a default).** At k = 20 a forecast is limited by the sampling noise
+  of 20 outcomes, about 0.017 in mean Brier score, and no distance can remove it
+  (`outcome_aware_development.md`, section 2). Every method scores better at k = 40.
+  Should the primary k, or the forecast rule (for example distance-weighted precedents),
+  be revisited, tuned on the development matches only?
+- **A tuned classifier baseline (D26).** A regularised logistic regression on the 37
+  `end_state` features and their squares, used directly as a forecaster, scores +0.0814 on
+  the test matches. That is above every retrieval method (`outcome_aware` +0.0706 at
+  k = 20, +0.0763 at k = 40) and far above the untuned `gradient_boosting` baseline
+  (`outcome_aware_development.md`, section 9). Should it be reported as the non-retrieval
+  baseline? If so, the paper cannot say retrieval beats a classifier.
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one
