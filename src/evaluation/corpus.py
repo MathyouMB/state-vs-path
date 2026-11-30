@@ -52,7 +52,7 @@ class EvaluationCorpus:
 
     @property
     def matches(self) -> list[str]:
-        return list(dict.fromkeys(s.match_id for s in self.situations))
+        return list(dict.fromkeys(situation.match_id for situation in self.situations))
 
     @property
     def excluded(self) -> Counter[str]:
@@ -64,24 +64,28 @@ class EvaluationCorpus:
     def without_dataset(self, dataset: str) -> EvaluationCorpus:
         """The same corpus with every match of ``dataset`` removed."""
 
-        keep = {m for m, d in self.datasets.items() if d != dataset}
-        situations = tuple(s for s in self.situations if s.match_id in keep)
-        keys = {situation_key(s) for s in situations}
+        keep = {match for match, source in self.datasets.items() if source != dataset}
+        situations = tuple(situation for situation in self.situations if situation.match_id in keep)
+        keys = {situation_key(situation) for situation in situations}
         return EvaluationCorpus(
             situations=situations,
-            outcomes={k: v for k, v in self.outcomes.items() if k in keys},
-            teams={k: v for k, v in self.teams.items() if k in keys},
-            datasets={m: d for m, d in self.datasets.items() if m in keep},
-            excluded_by_match={m: c for m, c in self.excluded_by_match.items() if m in keep},
-            start_rows={k: v for k, v in self.start_rows.items() if k in keys},
+            outcomes={key: outcome for key, outcome in self.outcomes.items() if key in keys},
+            teams={key: team for key, team in self.teams.items() if key in keys},
+            datasets={match: source for match, source in self.datasets.items() if match in keep},
+            excluded_by_match={
+                match: reasons for match, reasons in self.excluded_by_match.items() if match in keep
+            },
+            start_rows={key: row for key, row in self.start_rows.items() if key in keys},
         )
 
 
 def _windows(match: Match, excluded: Counter[str]) -> list[SituationWindow]:
     directions = infer_attacking_directions(match.tracking)
     extraction = extract_situations(segment_possessions(match))
-    excluded.update(f"rejected by extraction: {r}" for r in extraction.rejections.elements())
-    return [normalize_window(w, directions) for w in extraction.windows]
+    excluded.update(
+        f"rejected by extraction: {reason}" for reason in extraction.rejections.elements()
+    )
+    return [normalize_window(window, directions) for window in extraction.windows]
 
 
 def start_row(match: Match, window: SituationWindow) -> int:
@@ -108,34 +112,36 @@ def build_corpus(
         datasets[match.match_id] = dataset
         excluded_by_match[match.match_id] = Counter()
         found = _windows(match, excluded_by_match[match.match_id])
-        rows.update((situation_key(w.situation), start_row(match, w)) for w in found)
+        rows.update((situation_key(window.situation), start_row(match, window)) for window in found)
         windows += found
 
-    teams = {situation_key(w.situation): w.segment.possession.team_id for w in windows}
+    teams = {
+        situation_key(window.situation): window.segment.possession.team_id for window in windows
+    }
     interaction = InteractionAwareDistance(teams)  # also computes the multi-agent features
     kept: list[Situation] = []
     outcomes: dict[SituationKey, SituationOutcome] = {}
-    for w in windows:
-        excluded = excluded_by_match[w.situation.match_id]
-        outcome = label_window(w)
+    for window in windows:
+        excluded = excluded_by_match[window.situation.match_id]
+        outcome = label_window(window)
         if outcome is None:
             excluded[ENDED_INSIDE_WINDOW] += 1
             continue
         try:
-            interaction.features(w.situation)
+            interaction.features(window.situation)
         except ValueError as error:  # incomplete tracking: every method must see the same set
             excluded[f"incomplete tracking: {type(error).__name__}"] += 1
             continue
-        kept.append(w.situation)
-        outcomes[situation_key(w.situation)] = outcome
+        kept.append(window.situation)
+        outcomes[situation_key(window.situation)] = outcome
     kept_keys = set(outcomes)
     return EvaluationCorpus(
         situations=tuple(kept),
         outcomes=outcomes,
-        teams={k: v for k, v in teams.items() if k in kept_keys},
+        teams={key: team for key, team in teams.items() if key in kept_keys},
         datasets=datasets,
         excluded_by_match=excluded_by_match,
-        start_rows={k: v for k, v in rows.items() if k in kept_keys},
+        start_rows={key: row for key, row in rows.items() if key in kept_keys},
     )
 
 
@@ -146,14 +152,14 @@ def load_corpus(
 ) -> EvaluationCorpus:
     """The evaluation corpus of the prepared matches of ``datasets``, in that order."""
 
-    prepared = {d: list_prepared(corpus_dir, [d]) for d in datasets}
-    missing = [d for d, found in prepared.items() if not found]
+    prepared = {dataset: list_prepared(corpus_dir, [dataset]) for dataset in datasets}
+    missing = [dataset for dataset, found in prepared.items() if not found]
     if missing:
         raise FileNotFoundError(
             f"no prepared matches for {', '.join(missing)} in {corpus_dir}; "
             f"run `stratalign prepare --datasets {' '.join(missing)}` first"
         )
     return build_corpus(
-        ((d, m.load()) for d in datasets for m in prepared[d]),
+        ((dataset, match.load()) for dataset in datasets for match in prepared[dataset]),
         on_match=on_match,
     )

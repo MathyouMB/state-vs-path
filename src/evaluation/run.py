@@ -67,13 +67,13 @@ class EvaluationConfig:
     retriever: str = BRUTE
 
     def __post_init__(self) -> None:
-        unknown = [m for m in self.methods if m not in METHODS]
+        unknown = [method for method in self.methods if method not in METHODS]
         if unknown:
             raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
-        unknown = [c for c in self.classifiers if c not in CLASSIFIERS]
+        unknown = [name for name in self.classifiers if name not in CLASSIFIERS]
         if unknown:
             raise ValueError(f"unknown classifiers {unknown}; choose from {list(CLASSIFIERS)}")
-        unknown = [t for t in self.targets if t not in TARGET_NAMES]
+        unknown = [target for target in self.targets if target not in TARGET_NAMES]
         if unknown:
             raise ValueError(f"unknown targets {unknown}; choose from {list(TARGET_NAMES)}")
         if not self.methods or not self.targets:
@@ -165,10 +165,10 @@ def evaluate(
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
     rankings, seconds = rank_all(corpus, config, on_progress)
-    keys = [situation_key(s) for s in corpus.situations]
+    keys = [situation_key(situation) for situation in corpus.situations]
     chosen = targets(corpus.outcomes, config.targets)
     features = situation_features(corpus) if config.classifiers else {}
-    classified: dict[str, dict[str, Scored]] = {t.name: {} for t in chosen}
+    classified: dict[str, dict[str, Scored]] = {target.name: {} for target in chosen}
     classifier_seconds: dict[str, float] = {}
     for name in config.classifiers:
         start = time.perf_counter()
@@ -196,20 +196,28 @@ def evaluate(
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
     corpus = result.corpus
-    by_dataset = Counter(corpus.datasets[s.match_id] for s in corpus.situations)
+    by_dataset = Counter(corpus.datasets[situation.match_id] for situation in corpus.situations)
     return {
         "config": asdict(result.config),
         "corpus": {
             "matches": {
-                d: sorted(m for m, x in corpus.datasets.items() if x == d)
-                for d in dict.fromkeys(corpus.datasets.values())
+                dataset: sorted(
+                    match
+                    for match, match_dataset in corpus.datasets.items()
+                    if match_dataset == dataset
+                )
+                for dataset in dict.fromkeys(corpus.datasets.values())
             },
             "situations": len(corpus.situations),
             "situations_by_dataset": dict(by_dataset),
             "excluded": dict(corpus.excluded.most_common()),
         },
-        "ranking_seconds": {m: round(s, 1) for m, s in result.ranking_seconds.items()},
-        "classifier_seconds": {c: round(s, 1) for c, s in result.classifier_seconds.items()},
+        "ranking_seconds": {
+            method: round(seconds, 1) for method, seconds in result.ranking_seconds.items()
+        },
+        "classifier_seconds": {
+            name: round(seconds, 1) for name, seconds in result.classifier_seconds.items()
+        },
     }
 
 
@@ -225,17 +233,22 @@ def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
 
     output_dir.mkdir(parents=True, exist_ok=True)
     written = [output_dir / "scores.csv", output_dir / "comparisons.csv"]
-    write_scores_csv(written[0], {name: r.by_k for name, r in result.targets.items()})
-    write_comparisons_csv(written[1], {name: r.comparisons for name, r in result.targets.items()})
+    write_scores_csv(
+        written[0], {name: target_result.by_k for name, target_result in result.targets.items()}
+    )
+    write_comparisons_csv(
+        written[1],
+        {name: target_result.comparisons for name, target_result in result.targets.items()},
+    )
 
     if CALIBRATION_TARGET in result.targets:
         target_result = result.targets[CALIBRATION_TARGET]
         k = result.config.k
-        cls = len(target_result.target.classes) - 1
+        last_class = len(target_result.target.classes) - 1
         curves = {}
         for method, scored in target_result.by_k[k].items():
             bins = calibration_bins(
-                scored.forecasts.probs, scored.forecasts.y, cls, n_bins=CALIBRATION_BINS
+                scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
             )
             curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
         title = (
