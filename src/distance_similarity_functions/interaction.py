@@ -39,6 +39,7 @@ from .multi_agent import (
     group_columns,
     normalize_features,
     observed_players,
+    possessing_team,
     team_shape_features,
 )
 
@@ -206,10 +207,7 @@ class InteractionAwareDistance:
         check_window(self.window)
 
     def _team(self, situation: Situation) -> str:
-        key = situation_key(situation)
-        if key not in self.possessing_teams:
-            raise KeyError(f"no possessing team for situation {key}")
-        return self.possessing_teams[key]
+        return possessing_team(self.possessing_teams, situation_key(situation))
 
     def features(self, situation: Situation) -> InteractionFeatures:
         """Raw interaction features for one situation."""

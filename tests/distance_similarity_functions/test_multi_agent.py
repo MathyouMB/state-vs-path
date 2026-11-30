@@ -12,6 +12,7 @@ from distance_similarity_functions.multi_agent import (
     FeatureWeights,
     MissingPlayerObservationError,
     MultiAgentDistance,
+    possessing_team,
     team_shape_features,
 )
 from pitch_orientation.attacking_direction import normalize_window
@@ -362,3 +363,16 @@ def test_distances_to_equals_per_pair_exactly() -> None:
         distances = fn.distances_to(query, candidates)
 
         np.testing.assert_array_equal(distances, expected)
+
+
+def test_possessing_team_looks_up_the_key() -> None:
+    teams = {("m", "s1"): "Away"}
+
+    team = possessing_team(teams, ("m", "s1"))
+
+    assert team == "Away"
+
+
+def test_possessing_team_names_an_unknown_situation() -> None:
+    with pytest.raises(KeyError, match="no possessing team for situation"):
+        possessing_team({}, ("m", "s1"))
