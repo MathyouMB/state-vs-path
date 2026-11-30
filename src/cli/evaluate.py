@@ -191,7 +191,8 @@ def add_parser(commands: Any) -> None:
         default=BRUTE,
         help=(
             "how neighbours are found; results are identical: 'cascade' skips candidates "
-            "a lower bound rules out (every method but play2vec) (default: brute)"
+            "a lower bound rules out (the DTW distances; the other methods have no bound) "
+            "(default: brute)"
         ),
     )
     parser.set_defaults(run=run, resolve=resolve, parser=parser)

@@ -74,7 +74,7 @@ def model_inputs(states: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.hstack([states[:, MIRROR_EVEN_COLUMNS], states**2])
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class OutcomeModel:
     """Regularised logistic regressions that predict each outcome's classes from a state."""
 
@@ -147,7 +147,9 @@ class OutcomeAwareDistance:
 
     model: OutcomeModel
     possessing_teams: Mapping[SituationKey, str] = field(repr=False)
-    states: Mapping[SituationKey, NDArray[np.float64]] | None = field(default=None, repr=False)
+    states: Mapping[SituationKey, NDArray[np.float64]] | None = field(
+        default=None, repr=False, compare=False
+    )
     mirror_invariant: bool = True
     _precomputed: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
