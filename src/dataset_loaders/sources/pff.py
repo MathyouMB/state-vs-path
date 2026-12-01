@@ -49,14 +49,14 @@ from __future__ import annotations
 import bz2
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from kloppy import pff
-from kloppy.domain import Frame, Ground
+from kloppy.domain import Frame, Ground, Team
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
@@ -180,38 +180,77 @@ def _load_tracking(files: _Files) -> _Tracking:
     if dataset.metadata.frame_rate is None:
         raise ValueError(f"{files.metadata.name}: no frame rate")
     fps = float(dataset.metadata.frame_rate)
-    teams = {
-        (HOME if team.ground == Ground.HOME else AWAY): team for team in dataset.metadata.teams
-    }
-    if set(teams) != {HOME, AWAY}:
-        raise ValueError(f"{files.metadata.name}: expected a home and an away team")
-    ids = {side: tuple(str(p.player_id) for p in teams[side].players) for side in (HOME, AWAY)}
+    ids = _player_ids(dataset.metadata.teams, files.metadata.name)
     slot = {
         player_id: (side, index)
         for side in (HOME, AWAY)
         for index, player_id in enumerate(ids[side])
     }
+    ordered = _unique_frames(dataset.records)
+    frame_numbers, periods, ball, players = _read_frames(
+        ordered, _raw_ball(files.tracking), ids, slot
+    )
+    tracking, frames = _resample_periods(frame_numbers, periods, ball, players, fps)
+    side_of_player = {player_id: side for player_id, (side, _) in slot.items()}
+    return _Tracking(tracking, frames, side_of_player)
+
+
+def _player_ids(teams: Iterable[Team], metadata_name: str) -> dict[str, tuple[str, ...]]:
+    """Each side's player IDs, in roster order; a ValueError unless there is one home and one
+    away team."""
+
+    by_side = {(HOME if team.ground == Ground.HOME else AWAY): team for team in teams}
+    if set(by_side) != {HOME, AWAY}:
+        raise ValueError(f"{metadata_name}: expected a home and an away team")
+    return {side: tuple(str(p.player_id) for p in by_side[side].players) for side in (HOME, AWAY)}
+
+
+def _unique_frames(records: Iterable[Frame]) -> list[Frame]:
+    """The frames in frame number order, the first copy of each: PFF duplicates frames on
+    purpose."""
 
     unique: dict[int, Frame] = {}
-    for frame in dataset.records:
-        unique.setdefault(frame.frame_id, frame)  # PFF duplicates frames on purpose
-    ordered = [unique[n] for n in sorted(unique)]
+    for frame in records:
+        unique.setdefault(frame.frame_id, frame)
+    return [unique[n] for n in sorted(unique)]
 
-    raw_ball = _raw_ball(files.tracking)
-    n = len(ordered)
-    frame_numbers = np.array([frame.frame_id for frame in ordered], dtype=np.int64)
-    periods = np.array([frame.period.id for frame in ordered], dtype=np.int64)
+
+def _read_frames(
+    frames: Sequence[Frame],
+    raw_ball: Mapping[int, tuple[float, float]],
+    ids: Mapping[str, tuple[str, ...]],
+    slot: Mapping[str, tuple[str, int]],
+) -> tuple[
+    NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], dict[str, NDArray[np.float64]]
+]:
+    """Each frame's number and period, the raw ball at it, and each side's players in ``ids``
+    order, NaN where missing; a ValueError for a player not in the roster."""
+
+    n = len(frames)
+    frame_numbers = np.array([frame.frame_id for frame in frames], dtype=np.int64)
+    periods = np.array([frame.period.id for frame in frames], dtype=np.int64)
     ball = np.array(
         [raw_ball.get(int(number), (_NAN, _NAN)) for number in frame_numbers], dtype=np.float64
     )
     players = {side: np.full((n, len(ids[side]), 2), np.nan) for side in (HOME, AWAY)}
-    for row, frame in enumerate(ordered):
+    for row, frame in enumerate(frames):
         for player, data in frame.players_data.items():
             key = str(player.player_id)
             if key not in slot:
                 raise ValueError(f"tracking has player {key} not in the roster")
             side, index = slot[key]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+    return frame_numbers, periods, ball, players
+
+
+def _resample_periods(
+    frame_numbers: NDArray[np.int64],
+    periods: NDArray[np.int64],
+    ball: NDArray[np.float64],
+    players: Mapping[str, NDArray[np.float64]],
+    fps: float,
+) -> tuple[dict[int, TrackingSequence], dict[int, NDArray[np.int64]]]:
+    """Each period up to ``MAX_PERIOD``, resampled to 25 Hz, and its 25 Hz frame numbers."""
 
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
@@ -230,8 +269,7 @@ def _load_tracking(files: _Files) -> _Tracking:
             away_players=away,
         )
         frames[period] = resampled_frames
-    side_of_player = {player_id: side for player_id, (side, _) in slot.items()}
-    return _Tracking(tracking, frames, side_of_player)
+    return tracking, frames
 
 
 @dataclass(frozen=True)
