@@ -9,10 +9,10 @@ import pytest
 
 from dataset_loaders.sources.pff import (
     FRAME_RATE_HZ,
-    _translate,
     list_matches,
     load_match,
     resample,
+    translate,
 )
 from pitch_orientation.attacking_direction import infer_attacking_directions
 from segmentation.possessions import segment_possessions
@@ -110,7 +110,7 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
         possession={"possessionEventType": "PA", "passOutcomeType": "C", "receiverPlayerId": 2},
     )
 
-    records = _translate(event, None, SIDES)
+    records = translate(event, None, SIDES)
 
     assert [(r.type.value, r.team) for r in records] == [
         ("SET PIECE", "Home"),
@@ -122,7 +122,7 @@ def test_set_piece_pass_becomes_set_piece_then_pass() -> None:
 def test_defended_or_blocked_pass_is_ball_lost(outcome: str) -> None:
     event = _event(possession={"possessionEventType": "PA", "passOutcomeType": outcome})
 
-    records = _translate(event, "Home", SIDES)
+    records = translate(event, "Home", SIDES)
 
     assert [r.type.value for r in records] == ["BALL LOST"]
 
@@ -130,7 +130,7 @@ def test_defended_or_blocked_pass_is_ball_lost(outcome: str) -> None:
 def test_cross_outcome_is_read_from_its_own_field() -> None:
     event = _event(possession={"possessionEventType": "CR", "crossOutcomeType": "D"})
 
-    records = _translate(event, "Home", SIDES)
+    records = translate(event, "Home", SIDES)
 
     assert [r.type.value for r in records] == ["BALL LOST"]
 
@@ -138,7 +138,7 @@ def test_cross_outcome_is_read_from_its_own_field() -> None:
 def test_shot() -> None:
     event = _event(possession={"possessionEventType": "SH", "shotOutcomeType": "G"})
 
-    records = _translate(event, "Home", SIDES)
+    records = translate(event, "Home", SIDES)
 
     assert [r.type.value for r in records] == ["SHOT"]
 
@@ -146,8 +146,8 @@ def test_shot() -> None:
 def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
     out = _event(kind="OUT", home=None, player=None, set_piece=None, out_type="T")
 
-    records = _translate(out, "Away", SIDES)
-    without_a_team = _translate(out, None, SIDES)
+    records = translate(out, "Away", SIDES)
+    without_a_team = translate(out, None, SIDES)
 
     assert [(r.type.value, r.team) for r in records] == [("BALL OUT", "Away")]
     assert without_a_team == []
@@ -156,8 +156,8 @@ def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
 def test_touch_by_the_other_team_is_a_recovery() -> None:
     touch = _event(home=False, player=9, possession={"possessionEventType": "IT"})
 
-    from_the_other_team = _translate(touch, "Home", SIDES)
-    from_the_same_team = _translate(touch, "Away", SIDES)
+    from_the_other_team = translate(touch, "Home", SIDES)
+    from_the_same_team = translate(touch, "Away", SIDES)
 
     assert [(r.type.value, r.team) for r in from_the_other_team] == [("RECOVERY", "Away")]
     assert from_the_same_team == []  # same team keeps the ball
@@ -171,7 +171,7 @@ def test_foul_is_credited_to_the_fouled_players_team() -> None:
         fouls={"foulType": "I", "victimPlayerId": 1, "finalCulpritPlayerId": 9},
     )
 
-    records = _translate(fouled, "Home", SIDES)
+    records = translate(fouled, "Home", SIDES)
 
     assert [(r.type.value, r.team) for r in records] == [("FAULT RECEIVED", "Home")]
 
@@ -180,7 +180,7 @@ def test_substitutions_and_period_ends_are_dropped() -> None:
     substitution = _event(kind="SUB", set_piece=None)
     period_end = _event(kind="END", home=None, set_piece=None)
 
-    records = _translate(substitution, "Home", SIDES) + _translate(period_end, "Home", SIDES)
+    records = translate(substitution, "Home", SIDES) + translate(period_end, "Home", SIDES)
 
     assert records == []
 
