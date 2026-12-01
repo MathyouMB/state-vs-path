@@ -90,12 +90,12 @@ class Evaluation:
 
         top = [run(ROOT_RUN_ID, self.path)] if (self.path / SCORES).is_file() else []
         # a subfolder named like the top run would be ambiguous, so it is skipped
-        subs = [
-            run(sub.name, sub)
-            for sub in sorted(self.path.iterdir())
-            if sub.name != ROOT_RUN_ID and sub.is_dir() and (sub / SCORES).is_file()
+        subfolder_runs = [
+            run(folder.name, folder)
+            for folder in sorted(self.path.iterdir())
+            if folder.name != ROOT_RUN_ID and folder.is_dir() and (folder / SCORES).is_file()
         ]
-        return top + subs
+        return top + subfolder_runs
 
 
 def evaluation_label(evaluation_id: str, record: dict[str, Any] | None) -> str:
@@ -154,8 +154,11 @@ def _cell(column: str, value: str) -> str | int | float | None:
 def read_csv(path: Path) -> list[dict[str, str | int | float | None]]:
     """The rows of a results CSV, with numbers parsed (see ``TEXT_COLUMNS``)."""
 
-    with path.open(newline="") as f:
-        return [{c: _cell(c, v) for c, v in row.items()} for row in csv.DictReader(f)]
+    with path.open(newline="") as csv_file:
+        return [
+            {column: _cell(column, value) for column, value in row.items()}
+            for row in csv.DictReader(csv_file)
+        ]
 
 
 def corpus_summary(record: dict[str, Any] | None) -> dict[str, Any]:
@@ -196,13 +199,19 @@ class Results:
         if self.single:
             return [Evaluation(root.name, root, _json(root / EVALUATION_RECORD))]
         found = [
-            Evaluation(sub.name, sub, _json(sub / EVALUATION_RECORD), prefix=f"{sub.name}/")
-            for sub in root.iterdir()
-            if sub.is_dir() and ((sub / EVALUATION_RECORD).is_file() or (sub / SCORES).is_file())
+            Evaluation(
+                folder.name, folder, _json(folder / EVALUATION_RECORD), prefix=f"{folder.name}/"
+            )
+            for folder in root.iterdir()
+            if folder.is_dir()
+            and ((folder / EVALUATION_RECORD).is_file() or (folder / SCORES).is_file())
         ]
 
-        def newest_first(e: Evaluation) -> tuple[str, str]:
-            return (str((e.record or {}).get("started_at") or ""), e.evaluation_id)
+        def newest_first(evaluation: Evaluation) -> tuple[str, str]:
+            return (
+                str((evaluation.record or {}).get("started_at") or ""),
+                evaluation.evaluation_id,
+            )
 
         return sorted(found, key=newest_first, reverse=True)
 
@@ -251,7 +260,11 @@ class Results:
         with its evaluation's ``evaluation.json`` (None if it has none)."""
 
         run = self._find(run_id)
-        evaluation = next(e for e in self.evaluations() if e.evaluation_id == run.evaluation_id)
+        evaluation = next(
+            candidate
+            for candidate in self.evaluations()
+            if candidate.evaluation_id == run.evaluation_id
+        )
         comparisons = run.path / COMPARISONS
         record = _record(run.path)
         return {
