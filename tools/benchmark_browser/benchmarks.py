@@ -2,8 +2,7 @@
 
 ``stratalign benchmark`` writes each **benchmark** into its own timestamped folder under
 ``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size and query
-length),
-``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
+length), ``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
 record: status, start and end time, command, git commit, versions, settings, method,
 hardware and a per-size summary; written by ``evaluation.folders``).
 
