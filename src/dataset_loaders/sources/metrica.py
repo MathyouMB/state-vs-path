@@ -48,11 +48,12 @@ from __future__ import annotations
 import csv
 import itertools
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
 from kloppy import metrica as kloppy_metrica
+from kloppy.domain import Frame, Player
 from numpy.typing import NDArray
 
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
@@ -144,12 +145,31 @@ def _load_tracking(
     if (len(teams["home"].players), len(teams["away"].players)) != (n_home, n_away):
         raise ValueError("kloppy and the file headers disagree on squad sizes")
 
-    n = len(dataset.frames)
+    frame_ids, periods, ball, players = _read_frames(dataset.frames, slot, n_home, n_away)
+    if np.any(np.diff(frame_ids) != 1):
+        raise ValueError("frames are not contiguous")
+
+    # Undo kloppy's y flip (see module docstring): back to Metrica's raw convention.
+    for xy in (ball, players["home"], players["away"]):
+        xy[..., 1] = 1.0 - xy[..., 1]
+
+    return _split_periods(frame_ids, periods, ball, players)
+
+
+def _read_frames(
+    frames: Sequence[Frame], slot: Mapping[Player, tuple[str, int]], n_home: int, n_away: int
+) -> tuple[
+    NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], dict[str, NDArray[np.float64]]
+]:
+    """Each frame's ID and period, and the ball and each side's players at it as kloppy
+    gives them, NaN where missing."""
+
+    n = len(frames)
     frame_ids = np.empty(n, dtype=np.int64)
     periods = np.empty(n, dtype=np.int64)
     ball = np.full((n, 2), np.nan)
     players = {"home": np.full((n, n_home, 2), np.nan), "away": np.full((n, n_away, 2), np.nan)}
-    for row, frame in enumerate(dataset.frames):
+    for row, frame in enumerate(frames):
         frame_ids[row] = frame.frame_id
         periods[row] = frame.period.id
         if frame.ball_coordinates is not None:
@@ -157,13 +177,16 @@ def _load_tracking(
         for player, data in frame.players_data.items():
             side, index = slot[player]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+    return frame_ids, periods, ball, players
 
-    if np.any(np.diff(frame_ids) != 1):
-        raise ValueError("frames are not contiguous")
 
-    # Undo kloppy's y flip (see module docstring): back to Metrica's raw convention.
-    for xy in (ball, players["home"], players["away"]):
-        xy[..., 1] = 1.0 - xy[..., 1]
+def _split_periods(
+    frame_ids: NDArray[np.int64],
+    periods: NDArray[np.int64],
+    ball: NDArray[np.float64],
+    players: Mapping[str, NDArray[np.float64]],
+) -> tuple[dict[int, TrackingSequence], dict[int, NDArray[np.int64]]]:
+    """Each period's tracking in metres, and its frame IDs."""
 
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
