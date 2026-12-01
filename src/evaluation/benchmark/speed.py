@@ -44,7 +44,7 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexSearchStats
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .augmentation import augmented_corpus
@@ -166,39 +166,16 @@ def run_benchmark(
         if on_progress is not None:
             on_progress(message)
 
-    rng = np.random.default_rng(config.seed)
-    picks = rng.choice(len(situations), size=min(config.queries, len(situations)), replace=False)
-    queries = [situations[int(i)] for i in picks]
+    queries = _pick_queries(situations, config)
     all_teams: dict[SituationKey, str] = dict(teams)  # grows with the augmented situations
     distance = benchmark_distance(config.method, all_teams)
     result = BenchmarkResult(config, hardware_info(config.threads))
 
     for size in config.sizes:
         say(f"size {size:,}: building the index")
-
-        def corpus(size: int = size) -> Iterator[Situation]:
-            for situation, team in augmented_corpus(situations, teams, size, config.seed):
-                all_teams[situation_key(situation)] = team
-                yield situation
-
-        start = time.perf_counter()
-        kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
-        index = kind.build(distance, corpus(), size=size, threads=config.threads)
-        build_seconds = time.perf_counter() - start
-        real = min(size, len(situations))
+        index, build_seconds = _build_index(distance, situations, teams, all_teams, size, config)
         say(f"size {size:,}: built in {build_seconds:.1f}s; searching {len(queries)} queries")
-
-        index.search(queries[0], config.k, queries[0].match_id)  # compile and warm up
-        latency, bound, refine, scored, bounded, pruned = [], [], [], [], [], []
-        for query in queries:
-            query_start = time.perf_counter()
-            _, stats = index.search_with_stats(query, config.k, exclude_match=query.match_id)
-            latency.append(time.perf_counter() - query_start)
-            bound.append(stats.bound_seconds)
-            refine.append(stats.refine_seconds)
-            scored.append(stats.scored)
-            bounded.append(stats.candidates if stats.bounded is None else stats.bounded)
-            pruned.append(stats.pruned_fraction)
+        latencies, searches = _time_searches(index, queries, config.k)
 
         identical = True
         for query in queries[: config.verify]:
@@ -207,27 +184,104 @@ def run_benchmark(
             identical &= fast == index.exhaustive_search(query, config.k, query.match_id)
 
         result.sizes.append(
-            SizeResult(
+            _size_result(
                 size=size,
-                real=real,
-                augmented=size - real,
+                real=min(size, len(situations)),
                 build_seconds=build_seconds,
                 index_bytes=index.nbytes,
-                latency_ms_median=float(np.median(latency)) * 1e3,
-                latency_ms_p95=float(np.percentile(latency, 95)) * 1e3,
-                latency_ms_max=float(np.max(latency)) * 1e3,
-                bound_ms_median=float(np.median(bound)) * 1e3,
-                refine_ms_median=float(np.median(refine)) * 1e3,
-                scored_median=float(np.median(scored)),
-                pruned_fraction_median=float(np.median(pruned)),
-                pruned_fraction_min=float(np.min(pruned)),
+                latencies=latencies,
+                searches=searches,
                 verified=min(config.verify, len(queries)),
-                verified_identical=identical,
-                bounded_median=float(np.median(bounded)),
+                identical=identical,
             )
         )
         del index
     return result
+
+
+def _pick_queries(situations: Sequence[Situation], config: BenchmarkConfig) -> list[Situation]:
+    """``config.queries`` of the real situations (all of them if there are fewer), drawn
+    without replacement with ``config.seed``."""
+
+    rng = np.random.default_rng(config.seed)
+    picks = rng.choice(len(situations), size=min(config.queries, len(situations)), replace=False)
+    return [situations[int(i)] for i in picks]
+
+
+def _build_index(
+    distance: GroupedCostDistance,
+    situations: Sequence[Situation],
+    teams: Mapping[SituationKey, str],
+    all_teams: dict[SituationKey, str],
+    size: int,
+    config: BenchmarkConfig,
+) -> tuple[FeatureIndex, float]:
+    """An index of ``size`` situations (the real ones, then augmented variants), and the
+    seconds it took to build. Each variant's team is added to ``all_teams``, which the
+    distance reads."""
+
+    def corpus() -> Iterator[Situation]:
+        for situation, team in augmented_corpus(situations, teams, size, config.seed):
+            all_teams[situation_key(situation)] = team
+            yield situation
+
+    start = time.perf_counter()
+    kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
+    index = kind.build(distance, corpus(), size=size, threads=config.threads)
+    return index, time.perf_counter() - start
+
+
+def _time_searches(
+    index: FeatureIndex, queries: Sequence[Situation], k: int
+) -> tuple[list[float], list[IndexSearchStats]]:
+    """Each query's latency in seconds and its search's stats, after one warm-up search."""
+
+    index.search(queries[0], k, queries[0].match_id)  # compile and warm up
+    latencies: list[float] = []
+    searches: list[IndexSearchStats] = []
+    for query in queries:
+        query_start = time.perf_counter()
+        _, stats = index.search_with_stats(query, k, exclude_match=query.match_id)
+        latencies.append(time.perf_counter() - query_start)
+        searches.append(stats)
+    return latencies, searches
+
+
+def _size_result(
+    *,
+    size: int,
+    real: int,
+    build_seconds: float,
+    index_bytes: int,
+    latencies: list[float],
+    searches: list[IndexSearchStats],
+    verified: int,
+    identical: bool,
+) -> SizeResult:
+    """One corpus size's row of results: its index, and its searches summarised."""
+
+    bounded = [
+        search.candidates if search.bounded is None else search.bounded for search in searches
+    ]
+    pruned = [search.pruned_fraction for search in searches]
+    return SizeResult(
+        size=size,
+        real=real,
+        augmented=size - real,
+        build_seconds=build_seconds,
+        index_bytes=index_bytes,
+        latency_ms_median=float(np.median(latencies)) * 1e3,
+        latency_ms_p95=float(np.percentile(latencies, 95)) * 1e3,
+        latency_ms_max=float(np.max(latencies)) * 1e3,
+        bound_ms_median=float(np.median([search.bound_seconds for search in searches])) * 1e3,
+        refine_ms_median=float(np.median([search.refine_seconds for search in searches])) * 1e3,
+        scored_median=float(np.median([search.scored for search in searches])),
+        pruned_fraction_median=float(np.median(pruned)),
+        pruned_fraction_min=float(np.min(pruned)),
+        verified=verified,
+        verified_identical=identical,
+        bounded_median=float(np.median(bounded)),
+    )
 
 
 def format_results(result: BenchmarkResult) -> str:
