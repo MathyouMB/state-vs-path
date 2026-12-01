@@ -80,8 +80,6 @@ class LiveBrowser:
         self._synthetic_labels: OrderedDict[tuple[str, str], EvaluationCorpus] = OrderedDict()
         self._cache_size = cache_size
 
-    # --- indexing ---------------------------------------------------------------------
-
     def index(self) -> None:
         """Build the search (blocking). ``start_indexing`` runs this in a thread."""
 
@@ -134,8 +132,6 @@ class LiveBrowser:
         if self._search is None:
             raise NotReadyError(self._error or f"still indexing the corpus ({self._message})")
         return self._search
-
-    # --- matches ------------------------------------------------------------------------
 
     def live_match(self, dataset: str, match_id: str) -> LiveMatch:
         key = (dataset, match_id)
@@ -197,8 +193,6 @@ class LiveBrowser:
                 }
             )
         return out
-
-    # --- search ------------------------------------------------------------------------
 
     def live(
         self,
