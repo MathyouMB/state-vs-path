@@ -39,8 +39,8 @@ corpora, for example closing speed in the first block when carriers are rare.
 `HistGradientBoostingClassifier` (scikit-learn), with scikit-learn's default
 hyperparameters (`GradientBoostingConfig`): learning rate 0.1, 100 iterations, 31 leaves,
 at least 20 samples per leaf, no L2 penalty. Early stopping is off. scikit-learn's default,
-`"auto"`, also turns it off below 10,000 training samples, which covers this corpus (about
-5,800 situations). Setting it explicitly keeps the model from changing as the corpus grows.
+`"auto"`, also turns it off below 10,000 training samples, which covers this corpus (9,088
+situations since D36). Setting it explicitly keeps the model from changing as the corpus grows.
 With early stopping off, the fit uses no randomness.
 
 The settings are **untuned**, like every other method's (D6). Any tuning must use matches
@@ -64,6 +64,15 @@ As for every other method (D6):
   k, so it plots as a flat line in the evaluation browser.
 - **Comparisons.** Against the base rate and ball-only, like every method, and every
   retrieval method against the classifier (`report.comparisons`).
+
+## Results
+
+Over all 83 matches (D36; the tables are in `end_state.md`, "The official evaluation") its
+mean Brier gain over the base rate is +0.068: ahead of every retrieval method except
+`end_state` (+0.071), and better than `ball` on every target. It gained the most from the 33
+added matches, with 82 training matches per fold instead of 49. On the first 50 its gain was
++0.055 (`ball` +0.053, `end_state` +0.069), and its next-action log-loss has gone from
+clearly worse than the base rate's (+0.085) to level with it (+0.001).
 
 ## Caveats
 
