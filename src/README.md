@@ -251,7 +251,8 @@ sequenceDiagram
 `cli/benchmark.py` loads the corpus (section 2) and calls
 `evaluation/benchmark/speed.py`. For each size, `run_benchmark` grows the corpus with
 `augmentation.py` variants (speed only, never quality), builds a `FeatureIndex` (or, with
-`--index clustered`, a `ClusteredFeatureIndex` from `clustered_index.py`), and times
+`--index clustered`, a `ClusteredFeatureIndex` from `clustered_index.py`, and with
+`--index signatures` one ordered by prefix signatures, `prefix_signature_index.py`), and times
 real queries. With `--queries-from`, `load_query_pool` first builds the situations of other
 prepared matches (`list_prepared`, then `build_corpus` from section 2) and the queries
 come from them instead, never indexed (D35). With `--prefix-seconds`, each query is cut to

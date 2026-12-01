@@ -289,14 +289,33 @@ def test_an_unknown_distance_name_is_rejected() -> None:
         ({"prefix_frames": (10, 5)}, "distinct and increasing"),
         ({"prefix_frames": (5, 5)}, "distinct and increasing"),
         ({"method": "end_state", "index": "clustered", "prefix_frames": (10,)}, "never clustered"),
+        ({"method": "end_state", "index": "signatures", "prefix_frames": (10,)}, "never clustered"),
+        ({"index": "boxes"}, "unknown index"),
         ({"growing": True}, "prefix lengths to report"),
         ({"growing": True, "method": "end_state", "prefix_frames": (10,)}, "nothing to grow"),
         ({"growing": True, "index": "clustered", "prefix_frames": (10,)}, "flat index"),
+        ({"growing": True, "index": "signatures", "prefix_frames": (10,)}, "flat index"),
     ],
 )
 def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         BenchmarkConfig(**kwargs)
+
+
+@pytest.mark.parametrize("index", ["clustered", "signatures"])
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction"])
+def test_every_index_finds_exactly_what_an_exhaustive_search_finds_at_each_length(
+    index: str, method: str
+) -> None:
+    situations, teams = real_situations()
+    config = BenchmarkConfig(
+        method=method, sizes=(200,), queries=4, k=5, verify=4, index=index, prefix_frames=(6, N)
+    )
+
+    result = run_benchmark(situations, teams, config)
+
+    assert [r.frames for r in result.sizes] == [6, N]
+    assert all(r.verified == 4 and r.verified_identical for r in result.sizes)
 
 
 def test_the_thread_count_is_recorded_and_changes_no_result() -> None:

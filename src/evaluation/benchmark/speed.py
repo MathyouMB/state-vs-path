@@ -1,7 +1,8 @@
 """Speed and pruning of exact k-NN search as the corpus grows (P4-b exit criterion).
 
 ``run_benchmark(situations, teams, config)`` builds a ``FeatureIndex`` (or, with
-``config.index == "clustered"``, a ``ClusteredFeatureIndex``) over corpora of
+``config.index == "clustered"``, a ``ClusteredFeatureIndex``, and with ``"signatures"`` one
+ordered by prefix signatures, ``PrefixSignatureIndex``, D38) over corpora of
 increasing size: the real situations, then augmented variants of them
 (``augmentation.augmented_corpus``; speed only, never quality, D15). Each corpus
 is searched with the same queries, each query excluding its own match (as
@@ -63,6 +64,7 @@ from nearest_neighbor_retrieval_algorithms.feature_index import (
     IndexSearchStats,
 )
 from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch, GrowingSearchStats
+from nearest_neighbor_retrieval_algorithms.prefix_signature_index import PrefixSignatureIndex
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from segmentation.possessions import slice_tracking
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
@@ -73,8 +75,13 @@ from .augmentation import augmented_corpus
 BenchmarkMethod = Literal["ball", "multi_agent", "interaction", "end_state"]
 METHOD_NAMES: tuple[BenchmarkMethod, ...] = ("ball", "multi_agent", "interaction", "end_state")
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
-IndexKind = Literal["flat", "clustered"]
-INDEX_KINDS: tuple[IndexKind, ...] = ("flat", "clustered")
+IndexKind = Literal["flat", "clustered", "signatures"]
+INDEX_KINDS: tuple[IndexKind, ...] = ("flat", "clustered", "signatures")
+INDEX_CLASSES: dict[IndexKind, type[FeatureIndex]] = {
+    "flat": FeatureIndex,
+    "clustered": ClusteredFeatureIndex,
+    "signatures": PrefixSignatureIndex,
+}
 
 
 def benchmark_distance(
@@ -102,7 +109,7 @@ class BenchmarkConfig:
     verify: int = 3  # queries also checked against an exhaustive search, per size
     seed: int = 0
     threads: int = 1  # threads for bounding each query (results are the same for any)
-    index: IndexKind = "flat"  # FeatureIndex, or ClusteredFeatureIndex (identical results)
+    index: IndexKind = "flat"  # FeatureIndex, or a tree of boxes (identical results)
     prefix_frames: tuple[int, ...] = ()  # query lengths searched as live (D35); () is whole
     growing: bool = False  # follow each query a frame at a time over prefix_frames (D37)
 
@@ -121,7 +128,7 @@ class BenchmarkConfig:
             raise ValueError("prefix lengths must be at least one frame")
         if list(self.prefix_frames) != sorted(set(self.prefix_frames)):
             raise ValueError("prefix lengths must be distinct and increasing")
-        if self.prefix_frames and self.method == "end_state" and self.index == "clustered":
+        if self.prefix_frames and self.method == "end_state" and self.index != "flat":
             raise ValueError("end_state's prefixes are searched in a StateIndex, never clustered")
         if self.growing:
             self._check_growing()
@@ -341,7 +348,7 @@ def _build_index(
     if config.prefix_frames and isinstance(distance, EndStateDistance):
         index = StateIndex.build(distance, corpus(), config.threads, size=size)
     else:
-        kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
+        kind = INDEX_CLASSES[config.index]
         index = kind.build(distance, corpus(), size=size, threads=config.threads)
     return index, time.perf_counter() - start
 

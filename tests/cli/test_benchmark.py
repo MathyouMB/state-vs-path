@@ -49,6 +49,15 @@ def test_options_reach_the_config() -> None:
     assert config == BenchmarkConfig("ball", (100, 1000), 5, 3, 1, 7)
 
 
+@pytest.mark.parametrize("index", ["flat", "clustered", "signatures"])
+def test_every_index_kind_reaches_the_config(index: str) -> None:
+    args = build_parser().parse_args(["benchmark", "--index", index])
+
+    config = cli_benchmark.to_config(args)
+
+    assert config.index == index
+
+
 def test_threads_reach_the_config() -> None:
     args = build_parser().parse_args(["benchmark", "--threads", "2"])
 

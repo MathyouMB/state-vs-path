@@ -784,6 +784,36 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not in it:** prefix signatures (P4-b), in a change of their own; using `GrowingSearch`
   in the live browser and `stratalign search`.
 
+### D38. Prefix signatures order the clustered index's tree, as a third benchmark index
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("can we do this now", on the research program's prefix-signature
+  indexing and its incremental maintenance of the result set, D37).
+- **Decision:** `PrefixSignatureIndex` (`nearest_neighbor_retrieval_algorithms/
+  prefix_signature_index.py`, `docs/methods/prefix_signatures.md`) is a
+  `ClusteredFeatureIndex` whose situations are put in order by their prefix signatures:
+  their features averaged over 0.4 s blocks, each block scaled by the share of query
+  lengths that include it, so the tree splits first on how situations start. It is the
+  benchmark's third index, `stratalign benchmark --index signatures`. The flat index stays
+  the default everywhere (D30), and the answers are identical whichever index is used.
+- **Why:** P4-b asks for "cluster-based and prefix-signature indexing (coarse zone-sequence
+  signatures so a growing prefix maps to a stable, refinable candidate set)". The live
+  search's queries are prefixes (D19, D35), and the clustered index, ordered by frames of
+  the whole 5 s, was hardly faster than the flat one for prefixes of 1-4 s in a prototype
+  at 10^5. Of five orders tried there, the weighted 0.4 s blocks were the fastest at every
+  length. A literal pitch-zone sequence of the ball, sorted lexicographically, was the
+  slowest: the distance also compares the team shape.
+- **Measured** (`docs/methods/prefix_signatures.md`, "Measured"): on D35's 50 GRF
+  possessions and corpus at 10^6 situations, 1-5 s prefixes take 14-56 ms under
+  `multi_agent`, 3.4-4.7 times less than the flat index. Every exhaustive check was exact. The
+  other runs saw a corpus being rebuilt with D36's matches (the clustered index under
+  `multi_agent` grew from 6,221 real situations, the signature index under `interaction`
+  from 7,133), so they only indicate: the signature tree about 9-17% faster than the
+  clustered one for 1-4 s, and 1.6-2.3 times faster than flat under `interaction`. At 10^4
+  the flat index is faster. A tree takes 2.1 times the flat index's memory. All three
+  indexes are to be measured again on the 83-match corpus, with `ball` and the clustered
+  index under `interaction`, whose runs fell while another job loaded the machine.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

@@ -37,7 +37,9 @@ column. Each run is split at the median of its most spread-out column. The split
 multiples of the box sizes, so every box covers exactly one subtree. The boxes cover runs of 16
 situations, then runs of 8 boxes, and so on up to at most 8 boxes at the top
 (`DEFAULT_LEAF_SIZE`, `DEFAULT_FANOUT`). Any order and any tree shape is exact; the order and
-shape only change how much is skipped.
+shape only change how much is skipped. `PrefixSignatureIndex` orders the same tree by 0.4 s
+blocks weighted towards the start instead, for queries that are only a prefix so far
+([prefix_signatures.md](prefix_signatures.md), D38).
 
 ## The search
 

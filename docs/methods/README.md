@@ -15,6 +15,7 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 - [gradient_boosting.md](gradient_boosting.md): the gradient-boosting classifier, the non-retrieval baseline
 - [feature_index.md](feature_index.md): `FeatureIndex`, exact pruned search
 - [clustered_index.md](clustered_index.md): `ClusteredFeatureIndex`, the same search skipping boxes of similar situations
+- [prefix_signatures.md](prefix_signatures.md): `PrefixSignatureIndex`, the boxes ordered for queries that are only a prefix so far (D38)
 - [precedent_search.md](precedent_search.md): `PrecedentSearch`, the live (P4-c) search
 - [growing_search.md](growing_search.md): `GrowingSearch`, the same exact answer updated frame by frame as a possession grows (D37)
 - [lower_bounds.md](lower_bounds.md) and [weighted_mean_bounds.md](weighted_mean_bounds.md): why the pruning bounds never exceed the distance
