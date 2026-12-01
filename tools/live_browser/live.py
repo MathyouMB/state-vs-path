@@ -4,7 +4,9 @@ Playback is ``playback.Corpus``: the match list, a match's overview and its trac
 float32 chunks, with frames addressed by row index within a period.
 
 Search goes through ``precedent_search``, the same interface as
-``stratalign search``. Indexing the corpus takes a few seconds (about 12 s for all four
+``stratalign search``. Synthetic play (Google Research Football, prepared apart from the
+corpus) can be watched and searched from, but is never searched as precedents (D15, D34);
+its possessions are labelled as the corpus would label them, so the outcome can be shown. Indexing the corpus takes a few seconds (about 12 s for all four
 datasets), so it runs in a background thread when the server starts; until it is done,
 ``live`` raises ``NotReadyError`` and the page plays matches without predictions.
 
@@ -22,10 +24,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from evaluation.corpus import EvaluationCorpus, build_corpus
 from precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
 from precedent_search.search import DEFAULT_K, SEARCH_METHODS, PrecedentSearch
 from precedent_search.serialise import outcome_dict, query_dict, result_dict
 from segmentation.situations import situation_id
+from soccer_situation_domain.events import SituationOutcome
+from soccer_situation_domain.situation import SituationKey
 
 from .playback import Corpus
 
@@ -45,7 +50,8 @@ def _xy(value: float) -> float | None:
 
 
 class LiveBrowser:
-    """Playback of the prepared corpus plus a ``PrecedentSearch`` over it.
+    """Playback of the prepared corpus (and of synthetic play in ``synthetic_dir``) plus a
+    ``PrecedentSearch`` over the corpus.
 
     Safe to share between the server's request threads.
     """
@@ -57,9 +63,11 @@ class LiveBrowser:
         methods: Sequence[str] = tuple(SEARCH_METHODS),
         threads: int | None = None,
         cache_size: int = 2,
+        synthetic_dir: Path | None = None,
     ) -> None:
         self.corpus_dir = Path(corpus_dir)
-        self.corpus = Corpus(self.corpus_dir, cache_size)
+        self.corpus = Corpus(self.corpus_dir, cache_size, synthetic_dir)
+        self.synthetic_datasets = self.corpus.synthetic_datasets()
         self.datasets = None if datasets is None else list(datasets)
         self.methods = list(methods)
         self.threads = threads
@@ -69,6 +77,7 @@ class LiveBrowser:
         self._seconds: float | None = None
         self._lock = threading.Lock()
         self._live: OrderedDict[tuple[str, str], LiveMatch] = OrderedDict()
+        self._synthetic_labels: OrderedDict[tuple[str, str], EvaluationCorpus] = OrderedDict()
         self._cache_size = cache_size
 
     # --- indexing ---------------------------------------------------------------------
@@ -107,6 +116,7 @@ class LiveBrowser:
             "error": self._error,
             "seconds": None if self._seconds is None else round(self._seconds, 1),
             "datasets": self.datasets,
+            "synthetic_datasets": self.synthetic_datasets,
             "methods": self.methods,
             "situations": None if search is None else len(search),
             "matches": None if search is None else len(search.corpus.matches),
@@ -140,16 +150,41 @@ class LiveBrowser:
                 self._live.popitem(last=False)
         return live
 
+    def _labels(self, dataset: str, match_id: str) -> EvaluationCorpus:
+        """A synthetic match's situations, kept and labelled exactly as the corpus would."""
+
+        key = (dataset, match_id)
+        with self._lock:
+            if key in self._synthetic_labels:
+                self._synthetic_labels.move_to_end(key)
+                return self._synthetic_labels[key]
+        labels = build_corpus([(dataset, self.live_match(dataset, match_id).match)])
+        with self._lock:
+            self._synthetic_labels[key] = labels
+            while len(self._synthetic_labels) > self._cache_size:
+                self._synthetic_labels.popitem(last=False)
+        return labels
+
+    def _outcome(self, dataset: str, key: SituationKey) -> SituationOutcome | None:
+        """What happened after a situation: from the corpus, or for synthetic play from
+        its own labels. ``None`` if it has no situation there (or the corpus is indexing)."""
+
+        match_id, _ = key
+        if dataset in self.synthetic_datasets:
+            return self._labels(dataset, match_id).outcomes.get(key)
+        search = self._search
+        return None if search is None else search.outcome(key)
+
     def situations(self, dataset: str, match_id: str) -> list[dict[str, Any]]:
         """Each possession of the match, in order, and whether its 5 s situation is in the
-        corpus (``None`` for all while indexing), with what happened after it."""
+        corpus (``None`` for all while indexing), with what happened after it. A synthetic
+        match's possessions count as in the corpus when the corpus would have kept them."""
 
         live = self.live_match(dataset, match_id)
-        search = self._search
+        known = self._search is not None or dataset in self.synthetic_datasets
         out = []
         for start, end, segment in live.possessions():
-            key = (match_id, situation_id(segment.possession.id))
-            outcome = None if search is None else search.outcome(key)
+            outcome = self._outcome(dataset, (match_id, situation_id(segment.possession.id)))
             out.append(
                 {
                     "possession_id": segment.possession.id,
@@ -157,7 +192,7 @@ class LiveBrowser:
                     "team": segment.possession.team_id,
                     "start": start,
                     "end": end,
-                    "in_corpus": None if search is None else outcome is not None,
+                    "in_corpus": outcome is not None if known else None,
                     "outcome": outcome_dict(outcome),
                 }
             )
@@ -190,7 +225,7 @@ class LiveBrowser:
         results = search.search(query, k=k, exclude_own_match=not include_own_match)
         answer["ms"] = round(1000 * (time.perf_counter() - started), 2)
         answer["results"] = [result_dict(r) for r in results]
-        answer["actual"] = outcome_dict(search.outcome(query.corpus_key))
+        answer["actual"] = outcome_dict(self._outcome(dataset, query.corpus_key))
         ball = query.situation.tracking.ball
         answer["query_ball"] = [[_xy(float(x)), _xy(float(y))] for x, y in ball[:, :2]]
         return answer

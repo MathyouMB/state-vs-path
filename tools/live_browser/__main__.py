@@ -2,6 +2,9 @@
 
 uv run python -m live_browser                          # outputs/corpus, port 8768
 uv run python -m live_browser --datasets metrica idsse --open
+
+Synthetic play prepared with ``stratalign prepare --synthetic`` (``outputs/synthetic``) is
+listed too: it can be watched and searched from, but is never a precedent.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
+from dataset_loaders.prepared import list_prepared
 from dataset_loaders.sources.registry import DATASETS
 from precedent_search.search import SEARCH_METHODS
 
@@ -18,6 +22,7 @@ from .live import LiveBrowser
 from .server import make_server
 
 DEFAULT_CORPUS_DIR = Path("outputs") / "corpus"
+DEFAULT_SYNTHETIC_DIR = Path("outputs") / "synthetic"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +38,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=DEFAULT_CORPUS_DIR,
         help=f"the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
+    )
+    parser.add_argument(
+        "--synthetic",
+        type=Path,
+        default=DEFAULT_SYNTHETIC_DIR,
+        help="prepared synthetic play to watch, never searched as precedents "
+        f"(default: {DEFAULT_SYNTHETIC_DIR}, if it exists)",
     )
     parser.add_argument(
         "--datasets",
@@ -57,15 +69,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    browser = LiveBrowser(args.corpus, args.datasets, args.methods, args.threads)
-    n_matches = len(browser.corpus.matches())
-    if n_matches == 0:
+    browser = LiveBrowser(
+        args.corpus, args.datasets, args.methods, args.threads, synthetic_dir=args.synthetic
+    )
+    n_corpus = len(list_prepared(args.corpus))
+    if n_corpus == 0:
         print(f"No prepared matches in {args.corpus}. Run `uv run stratalign prepare` first.")
         return 1
+    n_synthetic = len(browser.corpus.synthetic_matches())
 
     server = make_server(browser, args.host, args.port)
     url = f"http://{args.host}:{server.server_address[1]}/"
-    print(f"Serving {n_matches} matches from {args.corpus} at {url} (Ctrl+C to stop)")
+    print(f"Serving {n_corpus} matches from {args.corpus} at {url} (Ctrl+C to stop)")
+    if n_synthetic:
+        print(f"Also {n_synthetic} synthetic games from {args.synthetic}, never precedents")
     print("Indexing the corpus for search in the background (about 12 s for all of it)")
     browser.start_indexing()
     if args.open:

@@ -15,7 +15,7 @@ from dataset_loaders.prepared import (
     read_match,
     write_match,
 )
-from dataset_loaders.sources.registry import DATASETS, Dataset
+from dataset_loaders.sources.registry import DATASETS, SYNTHETIC_DATASETS, Dataset
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -193,6 +193,22 @@ def test_prepare_corpus_can_overwrite(tmp_path: Path, fake_dataset: list[str]) -
 def test_prepare_corpus_rejects_unknown_datasets(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="unknown datasets"):
         prepare_corpus(tmp_path, tmp_path, ["skillcorner"])
+
+
+def test_synthetic_play_is_prepared_only_when_asked_for(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown datasets"):
+        prepare_corpus(tmp_path, tmp_path, ["grf"])
+
+
+def test_corpus_datasets_are_not_prepared_as_synthetic_play(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown datasets"):
+        prepare_corpus(tmp_path, tmp_path, ["metrica"], synthetic=True)
+
+
+def test_synthetic_registry_is_google_research_football_only() -> None:
+    names = list(SYNTHETIC_DATASETS)
+
+    assert names == ["grf"]  # D15, D33
 
 
 def test_registry_has_exactly_the_closed_corpus() -> None:

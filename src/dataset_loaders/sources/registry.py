@@ -1,7 +1,9 @@
 """The corpus datasets by name: where each one lives under ``data/raw`` and how to load it.
 
 The corpus is closed (docs/decisions.md, D9): Metrica, IDSSE, PFF World Cup 2022 and
-SoccerTrack v2. Every dataset is used the same way:
+SoccerTrack v2. ``SYNTHETIC_DATASETS`` holds simulated play (Google Research Football),
+which is prepared apart from the corpus and never searched as precedents (D15, D34).
+Every dataset is used the same way:
 
     dataset = DATASETS["pff"]
     for match_id in dataset.list_matches(raw_root):
@@ -18,7 +20,7 @@ from pathlib import Path
 
 from soccer_situation_domain.match import Match
 
-from . import idsse, metrica, pff, soccertrack
+from . import grf, idsse, metrica, pff, soccertrack
 
 METRICA_GAMES = ("Sample_Game_1", "Sample_Game_2")  # Game 3 uses another format (D2)
 
@@ -60,4 +62,8 @@ DATASETS: dict[str, Dataset] = {
         Dataset("pff", "pff-world-cup-2022", pff.list_matches, pff.load_match),
         Dataset("soccertrack", "soccertrack-v2", soccertrack.list_matches, soccertrack.load_match),
     )
+}
+
+SYNTHETIC_DATASETS: dict[str, Dataset] = {
+    "grf": Dataset("grf", "grf_tracking_data", grf.list_matches, grf.load_match),
 }

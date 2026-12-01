@@ -640,6 +640,47 @@ decisions at the end of the log, and move an open question into the log once it 
   from about 12 s to 18 s); a search takes about 2 ms. How the paper reports `end_state`
   is still open (below).
 
+### D33. Google Research Football games come from Radke and Tilbury's published set
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew
+- **Decision:** the synthetic play D15 allows is the 3,000 simulated games of Radke and
+  Tilbury, "Simulating Tracking Data to Advance Sports Analytics Research" (AAMAS 2025 demo,
+  arXiv 2503.19809; code at github.com/Dtradke/grf_tracking_data). We use their full set
+  (1,000 CSV files of three games each, about 26 MB per file) and do not generate games
+  ourselves. Like the augmented situations, it never enters the evaluation corpus (D15); D34
+  adds watching and searching from it in the live browser.
+- **Where:** downloaded to `outputs/grf_tracking_data/`, then moved by hand into
+  `data/raw/grf_tracking_data/`.
+- **Known facts about the files:** one row per entity per timestep (22 players and the ball,
+  `PLAYER_ID` -1), 3,001 timesteps per game (0 to 3000), in GRF's own pitch units (x from -1 to 1),
+  not metres. Players have `LOCATION_Z` -1. The paper states no frame rate, no licence, and
+  not which policy controls the players.
+
+### D34. GRF games can be watched and searched from in the live browser, never as precedents
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew ("I want to try and predict things in the live browser with the
+  synthetic games").
+- **Decision:** GRF games are a second kind of live input. The live browser plays them and
+  searches the possession in progress against the real corpus, as for a recorded match.
+  They are never indexed, so no precedent, base rate or forecast is drawn from them, and
+  no quality result is computed on them. D15 otherwise stands.
+- **How it is kept apart:** `stratalign prepare --synthetic` writes them to
+  `outputs/synthetic/`, never to the corpus folder, and refuses corpus datasets (and
+  `prepare` refuses `grf` without the flag). `SYNTHETIC_DATASETS` is a registry of its
+  own, so `evaluate`, `benchmark`, `search` and `PrecedentSearch.load` never see GRF.
+  The browser reads `outputs/synthetic/` for playback only.
+- **How the GRF data is read** (`dataset_loaders/sources/grf.py`): one step is 0.1 s
+  (GRF's default of 10 physics steps per frame; the median player speed comes out at
+  3.4 m/s), resampled to 25 Hz. GRF's pitch is not to scale, so x and y are stretched
+  separately onto 105 x 68 m. GRF has no events, so they are derived from ball
+  ownership, the score and the ball leaving the pitch. Only goals are recognised as
+  shots. *Show outcome* labels a GRF possession by the corpus's own rules, applied to
+  those derived events.
+- **Reporting:** a forecast shown for a GRF possession is a demonstration, not evidence.
+  GRF's built-in AI plays both sides, so its play differs from real football.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

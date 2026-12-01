@@ -50,7 +50,7 @@ from soccer_situation_domain.match import EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 from .sources.match_cache import freeze
-from .sources.registry import DATASETS
+from .sources.registry import DATASETS, SYNTHETIC_DATASETS
 
 SCHEMA_VERSION = 1
 MATCH_FILE = "match.json"
@@ -196,21 +196,25 @@ def prepare_corpus(
     datasets: Sequence[str],
     *,
     overwrite: bool = False,
+    synthetic: bool = False,
     on_step: Callable[[PrepareStep], None] | None = None,
 ) -> list[PrepareStep]:
     """Load every match of ``datasets`` from ``raw_root`` and write it to ``corpus_dir``.
 
-    A match that is already prepared is skipped unless ``overwrite`` is set. ``on_step``
-    is called after each match, for progress output.
+    ``datasets`` are corpus datasets, or with ``synthetic`` set, synthetic ones
+    (``SYNTHETIC_DATASETS``), which belong in a folder of their own. A match that is
+    already prepared is skipped unless ``overwrite`` is set. ``on_step`` is called after
+    each match, for progress output.
     """
 
-    unknown = [name for name in datasets if name not in DATASETS]
+    registry = SYNTHETIC_DATASETS if synthetic else DATASETS
+    unknown = [name for name in datasets if name not in registry]
     if unknown:
-        raise ValueError(f"unknown datasets {unknown}; choose from {sorted(DATASETS)}")
+        raise ValueError(f"unknown datasets {unknown}; choose from {sorted(registry)}")
 
     steps: list[PrepareStep] = []
     for name in datasets:
-        dataset = DATASETS[name]
+        dataset = registry[name]
         for match_id in dataset.list_matches(raw_root):
             start = time.perf_counter()
             action: PrepareAction

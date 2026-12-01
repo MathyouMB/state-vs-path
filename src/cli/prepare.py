@@ -3,6 +3,7 @@
     stratalign prepare                            # every dataset
     stratalign prepare --datasets metrica idsse   # only some
     stratalign prepare --overwrite                # rewrite matches already prepared
+    stratalign prepare --synthetic                # Google Research Football, apart from the corpus
 
 The work is done by ``dataset_loaders.prepared.prepare_corpus``, which also describes
 the file format.
@@ -15,10 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from dataset_loaders.prepared import PrepareStep, prepare_corpus
-from dataset_loaders.sources.registry import DATASETS
+from dataset_loaders.sources.registry import DATASETS, SYNTHETIC_DATASETS
 
 DEFAULT_RAW_DIR = Path("data") / "raw"
 DEFAULT_CORPUS_DIR = Path("outputs") / "corpus"
+DEFAULT_SYNTHETIC_DIR = Path("outputs") / "synthetic"
 
 
 def add_parser(commands: Any) -> None:
@@ -35,9 +37,16 @@ def add_parser(commands: Any) -> None:
     parser.add_argument(
         "--datasets",
         nargs="+",
-        choices=list(DATASETS),
+        choices=[*DATASETS, *SYNTHETIC_DATASETS],
         default=list(DATASETS),
-        help="datasets to prepare (default: all)",
+        help="datasets to prepare (default: every corpus dataset, or with --synthetic every "
+        "synthetic one)",
+    )
+    parser.add_argument(
+        "--synthetic",
+        action="store_true",
+        help=f"prepare synthetic play ({', '.join(SYNTHETIC_DATASETS)}) instead of the corpus, "
+        f"by default into {DEFAULT_SYNTHETIC_DIR}; it is never searched as precedents",
     )
     parser.add_argument(
         "--raw-dir",
@@ -49,7 +58,8 @@ def add_parser(commands: Any) -> None:
         "--out",
         type=Path,
         default=DEFAULT_CORPUS_DIR,
-        help=f"where to write the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
+        help=f"where to write the prepared matches (default: {DEFAULT_CORPUS_DIR}; with "
+        f"--synthetic, {DEFAULT_SYNTHETIC_DIR}, never the corpus folder)",
     )
     parser.add_argument(
         "--overwrite",
@@ -64,9 +74,29 @@ def _print_step(step: PrepareStep) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    print(f"Preparing {', '.join(args.datasets)} from {args.raw_dir} into {args.out}")
+    registry = SYNTHETIC_DATASETS if args.synthetic else DATASETS
+    datasets, out = args.datasets, args.out
+    if args.synthetic:
+        # Synthetic play must not land in the corpus folder (D15), so the corpus defaults
+        # give way to the synthetic ones.
+        if datasets == list(DATASETS):
+            datasets = list(SYNTHETIC_DATASETS)
+        if out == DEFAULT_CORPUS_DIR:
+            out = DEFAULT_SYNTHETIC_DIR
+    wrong = [name for name in datasets if name not in registry]
+    if wrong:
+        kind = "corpus" if args.synthetic else "synthetic"
+        flag = "without" if args.synthetic else "with"
+        print(f"{', '.join(wrong)} is {kind} data; prepare it {flag} --synthetic")
+        return 2
+    print(f"Preparing {', '.join(datasets)} from {args.raw_dir} into {out}")
     steps = prepare_corpus(
-        args.raw_dir, args.out, args.datasets, overwrite=args.overwrite, on_step=_print_step
+        args.raw_dir,
+        out,
+        datasets,
+        overwrite=args.overwrite,
+        synthetic=args.synthetic,
+        on_step=_print_step,
     )
     if not steps:
         print(f"No matches found. Is the raw data in {args.raw_dir}?")

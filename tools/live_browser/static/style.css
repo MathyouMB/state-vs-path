@@ -203,6 +203,12 @@ select:hover { border-color: var(--faint); }
   color: var(--muted);
 }
 .group.has-active b { background: var(--accent-soft); color: var(--accent); }
+.group i.synthetic {
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
 .match {
   display: block;
   width: 100%;
