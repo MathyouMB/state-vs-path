@@ -1,36 +1,11 @@
-"""Rule-based possession segmentation of a loaded Match.
+"""Rule-based possession segmentation of a loaded Match: ``segment_possessions``.
 
-Possession rules
-----------------
-Derived from Metrica's event definitions (data/raw/metrica/documentation): a player
-keeps possession until another player takes over, a shot is deflected, the ball goes
-out of play, or the referee stops play. Events are processed in order within each
-period; nothing ever spans a period boundary.
-
-    opens a possession      SET PIECE (restart), RECOVERY (ball won / dead-ball restart)
-    continues it            PASS
-    closes it               BALL LOST, BALL OUT, SHOT, FAULT RECEIVED (play stops)
-    ignored                 CHALLENGE (two-sided duel record), CARD
-
-When a possession-relevant event belongs to a different team than the open possession
-with no closing event in between, the open possession is closed ("unmarked_turnover")
-and a new one opened ("inferred"). A PASS/SHOT/... with nothing open also opens one
-("inferred"). These cases are kept but labelled so they can be filtered.
-
-Metrica sometimes records the winner's RECOVERY up to ~1 s before the loser's BALL
-LOST for the same turnover. Such a BALL LOST closes the previous possession instead of
-opening a new one.
-
-Frame span: from the first event's start frame to the closing event's end frame
-(start frame when it has none), clipped so possessions never overlap.
-
-Limitations
------------
-- Event annotation, not ground truth: carries between events are assumed to stay with
-  the possessing team; short loose-ball phases are absorbed into a neighbour.
-- Metrica has no ball-in-play flag. Dead-ball time before a restart is excluded only
-  because possessions start at the restart event.
-- Event frames are annotated, so boundaries are accurate to the annotation (a few frames).
+Within each period, events open (``OPENING_TYPES``), continue (``CONTINUING_TYPES``) or close
+(``CLOSING_TYPES``) a possession, and ``IGNORED_TYPES`` are skipped. A continuing or closing
+event of the other team closes the open possession as an ``UNMARKED_TURNOVER`` and opens an
+"inferred" one. A possession runs from its first event's start frame to the latest end frame
+among its events, clipped so that possessions never overlap. Where the rules come from, every
+start and end reason, and the limitations: ``docs/methods/possessions.md``.
 """
 
 from __future__ import annotations
