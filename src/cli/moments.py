@@ -11,6 +11,7 @@ from pathlib import Path
 from dataset_loaders.prepared import PreparedMatch, list_prepared
 from dataset_loaders.sources.registry import DATASETS
 from precedent_search.search import SEARCH_METHODS
+from soccer_situation_domain.match import Match
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
 from .prepare import DEFAULT_CORPUS_DIR
@@ -83,3 +84,20 @@ def find_match(corpus_dir: Path, match_id: str, dataset: str | None) -> Prepared
         datasets = [prepared.dataset for prepared in found]
         raise SystemExit(f"{match_id!r} is in {datasets}; give --dataset")
     return found[0]
+
+
+def load_moment_match(args: argparse.Namespace) -> tuple[PreparedMatch, Match]:
+    """The prepared match ``--match`` names, and the match loaded from it; exits if the match
+    has no ``--period``."""
+
+    prepared = find_match(args.corpus, args.match, args.dataset)
+    match = prepared.load()
+    if args.period not in match.tracking:
+        raise SystemExit(f"{args.match} has periods {sorted(match.tracking)}, not {args.period}")
+    return prepared, match
+
+
+def describe_moment(dataset: str, args: argparse.Namespace) -> str:
+    """The moment ``--match``, ``--period`` and ``--at`` pick, as printed above its results."""
+
+    return f"{dataset}/{args.match} · period {args.period} · {clock(args.at)}"

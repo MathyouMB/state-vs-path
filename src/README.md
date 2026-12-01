@@ -225,9 +225,8 @@ sequenceDiagram
     participant Serialise as precedent_search/serialise.py
 
     User->>CLI: stratalign search --match ... --at MM:SS
-    CLI->>Moments: find_match(corpus, match, dataset)
-    Moments->>Prepared: list_prepared(corpus)
-    CLI->>Prepared: PreparedMatch.load()
+    CLI->>Moments: load_moment_match(args): find_match, then load it
+    Moments->>Prepared: list_prepared(corpus), PreparedMatch.load()
     CLI->>Live: LiveMatch(match): segment possessions, infer directions
     CLI->>Live: query_at(period, row)
     Live-->>CLI: LiveQuery (or NoQuery with the reason)
