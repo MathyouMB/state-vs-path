@@ -12,7 +12,7 @@ kloppy cannot read this format (docs/decisions.md, D2), so everything is parsed 
 Output types
 ------------
 ``soccer_situation_domain.match.Match``, the type every loader returns. Events are
-translated into the shared ``EventType`` vocabulary (see ``_translate``).
+translated into the shared ``EventType`` vocabulary (see ``translate``).
 
 Tracking
 --------
@@ -67,7 +67,7 @@ NOMINAL_HALF_S = 45 * 60
 MILLISECONDS_PER_SECOND = 1000
 _INFO_BLOCK_BYTES = 8192  # the GSR "info" block (seq_length, frame_rate) sits in the file head
 
-_OBJECT = re.compile(
+OBJECT = re.compile(
     rb'"image_id": "\d*?(\d{6})",\s*"track_id": -?\d+,\s*"supercategory": "object",\s*'
     rb'"category_id": \d+,\s*"attributes": \{\s*"role": "\w+",\s*"jersey": "[^"]*",\s*'
     rb'"team": "(\w+)",\s*"player_id": (\d+)\s*\},\s*"bbox_image": \{[^}]*\},\s*'
@@ -124,7 +124,7 @@ class _Roster:
     period_start_s: dict[int, float]
 
 
-def _read_roster(path: Path) -> _Roster:
+def read_roster(path: Path) -> _Roster:
     root = ET.parse(path).getroot()
     side_of_team = {
         team.attrib["id"]: (HOME if team.attrib["side"] == "home" else AWAY)
@@ -162,7 +162,7 @@ class _Half:
     side_of_label: dict[str, str]  # "left"/"right" -> Home/Away in this half
 
 
-def _scan_half(path: Path, roster: _Roster) -> _Half:
+def scan_half(path: Path, roster: _Roster) -> _Half:
     """Player positions from one GSR half, y negated to the shared convention."""
 
     slot = {pid: (HOME, i) for i, pid in enumerate(roster.home_ids)}
@@ -181,7 +181,7 @@ def _scan_half(path: Path, roster: _Roster) -> _Half:
         }
         labels: Counter[tuple[str, str]] = Counter()
         matched = 0
-        for frame, label, player, x, y in _OBJECT.findall(data):
+        for frame, label, player, x, y in OBJECT.findall(data):
             matched += 1
             pid = player.decode()
             if pid not in slot:
@@ -205,7 +205,7 @@ def _scan_half(path: Path, roster: _Roster) -> _Half:
     return _Half(np.arange(1, n + 1, dtype=np.int64), players[HOME], players[AWAY], side_of_label)
 
 
-def _read_ball(path: Path, n: int) -> NDArray[np.float64]:
+def read_ball(path: Path, n: int) -> NDArray[np.float64]:
     """(n, 2) ball positions by one-based frame, y negated to the shared convention."""
 
     with np.load(path) as archive:
@@ -234,7 +234,7 @@ def _period(action: Mapping[str, Any]) -> int:
     return int(str(action["gameTime"]).split("-")[0])
 
 
-def _translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
+def translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
     """Shared-vocabulary records for one SoccerTrack (BAS) action.
 
     BAS has no pass outcomes, no fouls and no kick-off/corner/goal-kick classes, so
@@ -283,7 +283,7 @@ def _convert_events(
             continue
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(int(action["frame"]), first), last)
-        for record in _translate(str(action["label"]), team, on_ball):
+        for record in translate(str(action["label"]), team, on_ball):
             if record.type != EventType.BALL_OUT:
                 on_ball = record.team
             converted.append(
@@ -315,13 +315,13 @@ def load_match(root: Path, match_id: str) -> Match:
 
 
 def _parse_match(match_id: str, files: _Files) -> Match:
-    roster = _read_roster(files.metadata)
+    roster = read_roster(files.metadata)
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
     sides: dict[int, dict[str, str]] = {}
     for period in HALVES:
-        half = _scan_half(files.gsr[period], roster)
-        ball = _read_ball(files.ball[period], len(half.frames))
+        half = scan_half(files.gsr[period], roster)
+        ball = read_ball(files.ball[period], len(half.frames))
         tracking[period] = TrackingSequence(
             timestamps=(half.frames - 1) / FRAME_RATE_HZ + roster.period_start_s[period],
             ball=ball,
