@@ -24,9 +24,6 @@ def idx(values: list[int]) -> NDArray[np.int64]:
     return np.array(values, dtype=np.int64)
 
 
-# --- Brier ----------------------------------------------------------------------------
-
-
 def test_brier_perfect_worst_and_uniform() -> None:
     probs = arr([[1, 0, 0], [1, 0, 0], [0.5, 0.5, 0]])
 
@@ -54,9 +51,6 @@ def test_brier_is_proper() -> None:
         assert expected(truth) < expected(arr(report))
 
 
-# --- log-loss ---------------------------------------------------------------------------
-
-
 def test_log_loss_values() -> None:
     probs = arr([[1, 0, 0, 0], [0.25, 0.25, 0.25, 0.25]])
 
@@ -81,9 +75,6 @@ def test_log_loss_is_proper() -> None:
         assert expected(truth) < expected(arr(report))
 
 
-# --- validation ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("score", [brier_scores, log_losses])
 @pytest.mark.parametrize(
     ("probs", "y", "message"),
@@ -101,9 +92,6 @@ def test_invalid_forecasts_are_rejected(
         score(arr(probs), idx(y))
 
 
-# --- calibration -----------------------------------------------------------------------------
-
-
 def test_calibration_bins() -> None:
     p_pos = [0.05, 0.08, 0.55, 0.95, 1.0]
     probs = arr([[1 - p, p] for p in p_pos])
@@ -116,9 +104,6 @@ def test_calibration_bins() -> None:
     assert bins.observed_rate[9] == pytest.approx(0.5)
     assert np.isnan(bins.mean_predicted[1]) and np.isnan(bins.observed_rate[1])
     np.testing.assert_allclose(bins.edges, np.linspace(0, 1, 11))
-
-
-# --- paired bootstrap -------------------------------------------------------------------------
 
 
 def test_bootstrap_of_identical_scores_is_zero() -> None:
