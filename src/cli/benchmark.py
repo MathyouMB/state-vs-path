@@ -68,6 +68,15 @@ def add_parser(commands: Any) -> None:
             "FeatureIndex searches at each size, checking a few against exhaustive search."
         ),
     )
+    _add_corpus_options(parser)
+    _add_timing_options(parser)
+    _add_output_options(parser)
+    parser.set_defaults(run=run)
+
+
+def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
+    """The prepared corpus, and the datasets whose situations seed the grown corpora."""
+
     parser.add_argument(
         "--corpus",
         type=Path,
@@ -81,6 +90,12 @@ def add_parser(commands: Any) -> None:
         default=list(DATASETS),
         help="datasets whose situations seed the corpus (default: all)",
     )
+
+
+def _add_timing_options(parser: argparse.ArgumentParser) -> None:
+    """What is timed and how: the distance, corpus sizes, queries, k, exhaustive checks,
+    threads, kind of index and seed."""
+
     parser.add_argument(
         "--method",
         choices=list(METHOD_NAMES),
@@ -136,6 +151,11 @@ def add_parser(commands: Any) -> None:
     parser.add_argument(
         "--seed", type=int, default=BenchmarkConfig.seed, help="augmentation and query seed"
     )
+
+
+def _add_output_options(parser: argparse.ArgumentParser) -> None:
+    """The folder the benchmark goes into."""
+
     parser.add_argument(
         "--runs-dir",
         type=Path,
@@ -153,7 +173,6 @@ def add_parser(commands: Any) -> None:
         type=Path,
         help="write into exactly this folder instead of a new one under --runs-dir",
     )
-    parser.set_defaults(run=run)
 
 
 def to_config(args: argparse.Namespace) -> BenchmarkConfig:
