@@ -9,14 +9,14 @@ import numpy as np
 import pytest
 
 from dataset_loaders.sources.soccertrack import (
-    _OBJECT,
     FRAME_RATE_HZ,
-    _read_ball,
-    _read_roster,
-    _scan_half,
-    _translate,
+    OBJECT,
     list_matches,
     load_match,
+    read_ball,
+    read_roster,
+    scan_half,
+    translate,
 )
 from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
 from segmentation.outcomes import label_window
@@ -86,7 +86,7 @@ def _roster(tmp_path: Path) -> Path:
 
 
 def test_roster_sides_players_and_period_starts(tmp_path: Path) -> None:
-    roster = _read_roster(_roster(tmp_path))
+    roster = read_roster(_roster(tmp_path))
 
     assert roster.home_ids == ("1", "2") and roster.away_ids == ("3",)
     assert roster.side_of_player == {"1": "Home", "2": "Home", "3": "Away"}
@@ -94,14 +94,14 @@ def test_roster_sides_players_and_period_starts(tmp_path: Path) -> None:
 
 
 def test_scan_places_players_by_frame_and_slot_with_y_negated(tmp_path: Path) -> None:
-    roster = _read_roster(_roster(tmp_path))
+    roster = read_roster(_roster(tmp_path))
     objects = [
         _object(1, 1, "left", -45.0, 3.0),
         _object(1, 3, "right", 44.0, -2.0),
         _object(2, 2, "left", 10.0, 20.0),
     ]
 
-    half = _scan_half(_write_gsr(tmp_path / "half.json", 3, objects), roster)
+    half = scan_half(_write_gsr(tmp_path / "half.json", 3, objects), roster)
 
     np.testing.assert_array_equal(half.frames, [1, 2, 3])
     np.testing.assert_allclose(half.home[0, 0], [-45.0, -3.0])  # y negated
@@ -113,21 +113,21 @@ def test_scan_places_players_by_frame_and_slot_with_y_negated(tmp_path: Path) ->
 
 
 def test_scan_rejects_annotations_it_cannot_parse(tmp_path: Path) -> None:
-    roster = _read_roster(_roster(tmp_path))
+    roster = read_roster(_roster(tmp_path))
     odd = _object(1, 1, "left", 0.0, 0.0)
     odd["attributes"] = {"role": "player", "player_id": 1}  # no team or jersey
     gsr = _write_gsr(tmp_path / "half.json", 2, [_object(1, 3, "right", 1.0, 1.0), odd])
 
     with pytest.raises(ValueError, match="parsed 1 of 2"):
-        _scan_half(gsr, roster)
+        scan_half(gsr, roster)
 
 
 def test_scan_rejects_players_missing_from_the_metadata(tmp_path: Path) -> None:
-    roster = _read_roster(_roster(tmp_path))
+    roster = read_roster(_roster(tmp_path))
     gsr = _write_gsr(tmp_path / "half.json", 2, [_object(1, 99, "left", 0.0, 0.0)])
 
     with pytest.raises(ValueError, match="99"):
-        _scan_half(gsr, roster)
+        scan_half(gsr, roster)
 
 
 def test_ball_is_placed_by_frame_with_y_negated(tmp_path: Path) -> None:
@@ -141,14 +141,14 @@ def test_ball_is_placed_by_frame_with_y_negated(tmp_path: Path) -> None:
         y_flipped=np.array(False),
     )
 
-    ball = _read_ball(path, 3)
+    ball = read_ball(path, 3)
 
     np.testing.assert_allclose(ball[0], [1.5, -2.0])
     assert np.isnan(ball[1]).all() and np.isnan(ball[2, 0])
 
 
 def _types(label: str, team: str = "Home", on_ball: str | None = "Home") -> list[tuple[str, str]]:
-    return [(r.type.value, r.team) for r in _translate(label, team, on_ball)]
+    return [(r.type.value, r.team) for r in translate(label, team, on_ball)]
 
 
 @pytest.mark.parametrize("label", ["PASS", "HIGH PASS", "CROSS"])
@@ -272,7 +272,7 @@ def test_y_axis_points_away_from_the_camera_after_loading() -> None:
 
     path = ST_DIR / "gsr" / MATCH / f"{MATCH}_1st.json"
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        first = next(_OBJECT.finditer(data), None)
+        first = next(OBJECT.finditer(data), None)
         assert first is not None
         frame, player, x, y = (  # read the groups while the file is still mapped
             int(first.group(1)),
