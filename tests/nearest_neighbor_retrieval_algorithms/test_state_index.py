@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions.end_state import MIN_FRAMES, EndStateDistance
+from nearest_neighbor_retrieval_algorithms import state_index
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
 from nearest_neighbor_retrieval_algorithms.feature_index import IndexHit
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
@@ -67,3 +68,32 @@ def test_situations_of_different_lengths_are_rejected() -> None:
 def test_an_empty_corpus_is_rejected() -> None:
     with pytest.raises(ValueError, match="at least one"):
         StateIndex.build(EndStateDistance({}), [])
+
+
+def test_building_from_a_generator_with_a_size_stores_every_situation_in_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = team_corpus(11)
+    distance = EndStateDistance({(s.match_id, s.id): "Home" for s in corpus})
+    monkeypatch.setattr(state_index, "BUILD_BLOCK", 4)  # two full blocks, then three left
+
+    streamed = StateIndex.build(distance, iter(corpus), size=len(corpus))
+    listed = StateIndex.build(distance, corpus)
+
+    for column, situation in enumerate(corpus):
+        np.testing.assert_array_equal(
+            streamed.trajectories[:, :, column], distance.state_trajectory(situation)
+        )
+    np.testing.assert_array_equal(streamed.trajectories, listed.trajectories)
+    assert streamed.keys == listed.keys
+
+
+def test_a_generator_must_give_exactly_its_size() -> None:
+    corpus = team_corpus(6)
+    distance = EndStateDistance({(s.match_id, s.id): "Home" for s in corpus})
+
+    with pytest.raises(ValueError, match="expected 7"):
+        StateIndex.build(distance, iter(corpus), size=7)
+
+    with pytest.raises(ValueError, match="more than size"):
+        StateIndex.build(distance, iter(corpus), size=5)

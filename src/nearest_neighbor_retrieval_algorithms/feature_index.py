@@ -38,7 +38,7 @@ from soccer_situation_domain.situation import Situation, SituationKey, situation
 from .base import check_k, check_positive_integer
 
 DEFAULT_BATCH = 256  # situations scored exactly per kernel call
-_BUILD_BLOCK = 4096  # situations featurised before each copy into the index
+BUILD_BLOCK = 4096  # situations featurised before each copy into the index
 FIRST_SCORED_PER_NEIGHBOUR = 2  # lowest-bound candidates scored first, per k, for a first threshold
 
 
@@ -162,7 +162,7 @@ class FeatureIndex:
                 raise ValueError(f"more than size={count} situations")
             keys.append(situation_key(situation))
             block.append(values)
-            if len(block) == _BUILD_BLOCK:
+            if len(block) == BUILD_BLOCK:
                 flush()
         if block:
             flush()
