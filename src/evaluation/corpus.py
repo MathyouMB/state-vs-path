@@ -118,6 +118,26 @@ def build_corpus(
     teams = {
         situation_key(window.situation): window.segment.possession.team_id for window in windows
     }
+    kept, outcomes = _evaluable_situations(windows, teams, excluded_by_match)
+    kept_keys = set(outcomes)
+    return EvaluationCorpus(
+        situations=tuple(kept),
+        outcomes=outcomes,
+        teams={key: team for key, team in teams.items() if key in kept_keys},
+        datasets=datasets,
+        excluded_by_match=excluded_by_match,
+        start_rows={key: row for key, row in rows.items() if key in kept_keys},
+    )
+
+
+def _evaluable_situations(
+    windows: list[SituationWindow],
+    teams: dict[SituationKey, str],
+    excluded_by_match: dict[str, Counter[str]],
+) -> tuple[list[Situation], dict[SituationKey, SituationOutcome]]:
+    """The windows' situations that can be evaluated, in order, and their outcomes. Every
+    other window is counted in ``excluded_by_match`` with why it was left out."""
+
     interaction = InteractionAwareDistance(teams)  # also computes the multi-agent features
     kept: list[Situation] = []
     outcomes: dict[SituationKey, SituationOutcome] = {}
@@ -134,15 +154,7 @@ def build_corpus(
             continue
         kept.append(window.situation)
         outcomes[situation_key(window.situation)] = outcome
-    kept_keys = set(outcomes)
-    return EvaluationCorpus(
-        situations=tuple(kept),
-        outcomes=outcomes,
-        teams={key: team for key, team in teams.items() if key in kept_keys},
-        datasets=datasets,
-        excluded_by_match=excluded_by_match,
-        start_rows={key: row for key, row in rows.items() if key in kept_keys},
-    )
+    return kept, outcomes
 
 
 def load_corpus(
