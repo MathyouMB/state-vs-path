@@ -90,3 +90,12 @@ in all) found exactly the neighbours brute force finds. Median latency at 10^6 s
 - **Time to run.** One build per size serves every length, so each run took 11-28% longer
   than a 5 s-only run with the same settings: 3.4 minutes (`ball`), 7.4 (`multi_agent`),
   22 (`interaction`) and 22 (`end_state`).
+
+**Following a possession (D36).** The live search searches afresh at every frame. A
+`GrowingSearch` ([growing_search.md](growing_search.md)) gives the same answers but updates
+them as the possession grows, which `stratalign benchmark --growing` measures on the same
+GRF possessions. At 10^6 situations an update takes a median of 3.2 ms under `ball`, 8.8
+ms under `multi_agent` and 38 ms under `interaction`, against 24-1,072 ms for
+the fresh searches above, and starting one takes 21, 63 and 284 ms. The
+live browser and `stratalign search` do not use it yet: at the real corpus's size a fresh
+search takes a few milliseconds.

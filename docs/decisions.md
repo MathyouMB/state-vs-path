@@ -734,6 +734,13 @@ decisions at the end of the log, and move an open question into the log once it 
   matrices [to] extend by columns" while "candidates prune monotonically" (P4-c). A fresh
   search per frame took 48-263 ms at 10^6 situations under `multi_agent` and 112-1,072 ms
   under `interaction` (D35), and a frame arrives every 40 ms.
+- **Measured** (`docs/methods/growing_search.md`, "Measured"): on the same 50 GRF
+  possessions as D35, followed from 1 s to 5 s at 10^6 situations, an update takes a
+  median of 3.2 ms under `ball`, 8.8 ms under `multi_agent` and 38 ms under
+  `interaction`, 7 to 27 times faster than a fresh search of the same length;
+  every `ball` update and 97% of `multi_agent` updates take less than the 40 ms between
+  frames. Starting a search costs 1.2-2.5 times a fresh one. Every
+  exhaustive check was exact.
 - **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
   `scores.csv`, `comparisons.csv` and `calibration.png` before (master, dfc4b8e) and
   after. The change to code P4-a runs is a rename (`banded.frame_costs`, `banded.min3`).

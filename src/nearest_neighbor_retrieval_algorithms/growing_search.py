@@ -395,7 +395,7 @@ class GrowingSearch:
     def _add(
         self, rows: NDArray[np.int64], distances: NDArray[np.float64], tables: list[TableEdges]
     ) -> None:
-        """Put ``rows``, their distances and tables, all at the current length, in use."""
+        """Keep ``rows``, their distances and their tables, all at the current length."""
 
         self._rows = np.concatenate([self._rows, rows])
         self._distances = np.concatenate([self._distances, distances])
