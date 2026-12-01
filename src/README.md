@@ -252,8 +252,12 @@ sequenceDiagram
 `evaluation/benchmark/speed.py`. For each size, `run_benchmark` grows the corpus with
 `augmentation.py` variants (speed only, never quality), builds a `FeatureIndex` (or, with
 `--index clustered`, a `ClusteredFeatureIndex` from `clustered_index.py`), and times
-real queries. Results go to `outputs/benchmarks/<timestamp>/`, through
-`evaluation/folders.py`.
+real queries. With `--queries-from`, `load_query_pool` first builds the situations of other
+prepared matches (`list_prepared`, then `build_corpus` from section 2) and the queries
+come from them instead, never indexed (D35). With `--prefix-seconds`, each query is cut to
+each length and searched in the index's `prefix`, as the live search does; for `end_state`
+the index is then a `StateIndex` (`state_index.py`). Results go to
+`outputs/benchmarks/<timestamp>/`, through `evaluation/folders.py`.
 
 ## 4. The live browser (`tools/live_browser`)
 

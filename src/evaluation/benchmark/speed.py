@@ -4,7 +4,7 @@
 ``config.index == "clustered"``, a ``ClusteredFeatureIndex``) over corpora of
 increasing size: the real situations, then augmented variants of them
 (``augmentation.augmented_corpus``; speed only, never quality, D15). Each corpus
-is searched with the same real queries, each query excluding its own match (as
+is searched with the same queries, each query excluding its own match (as
 the evaluation does), and the following are recorded:
 
 - build time and index memory;
@@ -12,6 +12,13 @@ the evaluation does), and the following are recorded:
 - how many candidates were scored exactly (pruning);
 - for the first ``verify`` queries, whether the result equals an exhaustive search
   (every candidate scored), which is the "no false dismissals" check at scale.
+
+The queries are real situations, or with ``query_pool`` the situations of other matches,
+such as Google Research Football games, which are never indexed (D35). With
+``config.prefix_frames`` the queries are searched at each of those lengths instead: cut
+to their first frames and searched in the index's ``prefix``, as the live search searches
+a possession in progress (D19); for ``end_state`` the index is then a ``StateIndex``
+(D32). There is one row of results per corpus size and query length.
 
 Latency is one query at a time. Bounding every candidate (most of a query's time on a
 large index) runs on ``config.threads`` threads; the rest of a query is single-threaded.
@@ -37,15 +44,20 @@ from typing import Any, Literal
 import numba
 import numpy as np
 
+from dataset_loaders.prepared import list_prepared
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import check_threads
 from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from evaluation.corpus import EvaluationCorpus, build_corpus
 from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexSearchStats
+from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
+from segmentation.possessions import slice_tracking
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .augmentation import augmented_corpus
 
@@ -82,6 +94,7 @@ class BenchmarkConfig:
     seed: int = 0
     threads: int = 1  # threads for bounding each query (results are the same for any)
     index: IndexKind = "flat"  # FeatureIndex, or ClusteredFeatureIndex (identical results)
+    prefix_frames: tuple[int, ...] = ()  # query lengths searched as live (D35); () is whole
 
     def __post_init__(self) -> None:
         if self.index not in INDEX_KINDS:
@@ -94,12 +107,21 @@ class BenchmarkConfig:
             raise ValueError("queries and k must be >= 1")
         if not 0 <= self.verify <= self.queries:
             raise ValueError("verify must be between 0 and queries")
+        if any(frames < 1 for frames in self.prefix_frames):
+            raise ValueError("prefix lengths must be at least one frame")
+        if list(self.prefix_frames) != sorted(set(self.prefix_frames)):
+            raise ValueError("prefix lengths must be distinct and increasing")
+        if self.prefix_frames and self.method == "end_state" and self.index == "clustered":
+            raise ValueError("end_state's prefixes are searched in a StateIndex, never clustered")
         check_threads(self.threads)
 
 
 @dataclass(frozen=True)
 class SizeResult:
+    """The results at one corpus size for queries of one length."""
+
     size: int
+    frames: int  # the queries' length: the whole situation, or a prefix of it (D35)
     real: int  # real situations in the corpus
     augmented: int
     build_seconds: float
@@ -151,61 +173,117 @@ def hardware_info(threads: int = 1) -> dict[str, Any]:
     }
 
 
+def load_query_pool(folder: Path, matches: int, seed: int) -> EvaluationCorpus:
+    """The situations of ``matches`` prepared matches in ``folder``, drawn with ``seed``:
+    a ``query_pool`` for ``run_benchmark``, such as Google Research Football games from
+    ``outputs/synthetic`` (D35)."""
+
+    prepared = list_prepared(folder)
+    if not prepared:
+        raise FileNotFoundError(f"no prepared matches in {folder}")
+    rng = np.random.default_rng(seed)
+    picks = rng.choice(len(prepared), size=min(matches, len(prepared)), replace=False)
+    chosen = [prepared[int(i)] for i in sorted(picks)]
+    return build_corpus((match.dataset, match.load()) for match in chosen)
+
+
+def prefix_query(situation: Situation, frames: int) -> Situation:
+    """The situation's first ``frames`` frames: a live query that far into its possession
+    (D19). A situation of that length is returned as it is."""
+
+    if frames == len(situation.tracking.timestamps):
+        return situation
+    return Situation(
+        id=f"{situation.id}-first{frames}",
+        match_id=situation.match_id,
+        period=situation.period,
+        tracking=slice_tracking(situation.tracking, 0, frames),
+    )
+
+
 def run_benchmark(
     situations: Sequence[Situation],
     teams: Mapping[SituationKey, str],
     config: BenchmarkConfig,
     on_progress: Callable[[str], None] | None = None,
+    query_pool: EvaluationCorpus | None = None,
 ) -> BenchmarkResult:
     """Benchmark ``config.method`` at every size in ``config.sizes`` (see module docstring).
 
-    ``situations`` are real, oriented situations and ``teams`` their possessing teams.
+    ``situations`` are real, oriented situations and ``teams`` their possessing teams. The
+    queries are drawn from ``query_pool``, which is never indexed, or without one from
+    ``situations``.
     """
 
     def say(message: str) -> None:
         if on_progress is not None:
             on_progress(message)
 
-    queries = _pick_queries(situations, config)
-    all_teams: dict[SituationKey, str] = dict(teams)  # grows with the augmented situations
+    all_teams: dict[SituationKey, str] = dict(teams)  # grows with variants and cut queries
+    if query_pool is not None:
+        all_teams.update(query_pool.teams)
+    picked = _pick_queries(situations if query_pool is None else query_pool.situations, config)
+    queries = {
+        frames: _cut_queries(picked, frames, all_teams) for frames in _query_lengths(picked, config)
+    }
     distance = benchmark_distance(config.method, all_teams)
     result = BenchmarkResult(config, hardware_info(config.threads))
 
     for size in config.sizes:
         say(f"size {size:,}: building the index")
         index, build_seconds = _build_index(distance, situations, teams, all_teams, size, config)
-        say(f"size {size:,}: built in {build_seconds:.1f}s; searching {len(queries)} queries")
-        latencies, searches = _time_searches(index, queries, config.k)
-
-        identical = True
-        for query in queries[: config.verify]:
-            say(f"size {size:,}: verifying {query.match_id}/{query.id} against every candidate")
-            fast = index.search(query, config.k, exclude_match=query.match_id)
-            identical &= fast == index.exhaustive_search(query, config.k, query.match_id)
-
-        result.sizes.append(
-            _size_result(
-                size=size,
-                real=min(size, len(situations)),
-                build_seconds=build_seconds,
-                index_bytes=index.nbytes,
-                latencies=latencies,
-                searches=searches,
-                verified=min(config.verify, len(queries)),
-                identical=identical,
+        say(f"size {size:,}: built in {build_seconds:.1f}s")
+        for frames, length_queries in queries.items():
+            searched = _searched_index(index, frames, config)
+            say(f"size {size:,}: searching {len(length_queries)} queries of {_seconds(frames)} s")
+            latencies, searches = _time_searches(searched, length_queries, config.k)
+            identical = _verified(searched, length_queries[: config.verify], config.k, say)
+            result.sizes.append(
+                _size_result(
+                    size=size,
+                    frames=frames,
+                    real=min(size, len(situations)),
+                    build_seconds=build_seconds,
+                    index_bytes=index.nbytes,
+                    latencies=latencies,
+                    searches=searches,
+                    verified=min(config.verify, len(length_queries)),
+                    identical=identical,
+                )
             )
-        )
         del index
     return result
 
 
 def _pick_queries(situations: Sequence[Situation], config: BenchmarkConfig) -> list[Situation]:
-    """``config.queries`` of the real situations (all of them if there are fewer), drawn
+    """``config.queries`` of the situations (all of them if there are fewer), drawn
     without replacement with ``config.seed``."""
 
     rng = np.random.default_rng(config.seed)
     picks = rng.choice(len(situations), size=min(config.queries, len(situations)), replace=False)
     return [situations[int(i)] for i in picks]
+
+
+def _query_lengths(queries: Sequence[Situation], config: BenchmarkConfig) -> tuple[int, ...]:
+    """The lengths, in frames, the queries are searched at: ``config.prefix_frames``, or
+    their whole length."""
+
+    whole = len(queries[0].tracking.timestamps)
+    if any(frames > whole for frames in config.prefix_frames):
+        raise ValueError(f"prefix lengths must be at most the queries' {whole} frames")
+    return config.prefix_frames or (whole,)
+
+
+def _cut_queries(
+    queries: Sequence[Situation], frames: int, all_teams: dict[SituationKey, str]
+) -> list[Situation]:
+    """Each query's first ``frames`` frames (``prefix_query``), its team added to
+    ``all_teams``, which the distance reads."""
+
+    cut = [prefix_query(query, frames) for query in queries]
+    for query, part in zip(queries, cut, strict=True):
+        all_teams[situation_key(part)] = all_teams[situation_key(query)]
+    return cut
 
 
 def _build_index(
@@ -215,10 +293,11 @@ def _build_index(
     all_teams: dict[SituationKey, str],
     size: int,
     config: BenchmarkConfig,
-) -> tuple[FeatureIndex, float]:
+) -> tuple[FeatureIndex | StateIndex, float]:
     """An index of ``size`` situations (the real ones, then augmented variants), and the
     seconds it took to build. Each variant's team is added to ``all_teams``, which the
-    distance reads."""
+    distance reads. ``end_state``'s prefixes need its states after every frame, a
+    ``StateIndex``."""
 
     def corpus() -> Iterator[Situation]:
         for situation, team in augmented_corpus(situations, teams, size, config.seed):
@@ -226,9 +305,25 @@ def _build_index(
             yield situation
 
     start = time.perf_counter()
-    kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
-    index = kind.build(distance, corpus(), size=size, threads=config.threads)
+    index: FeatureIndex | StateIndex
+    if config.prefix_frames and isinstance(distance, EndStateDistance):
+        index = StateIndex.build(distance, corpus(), config.threads, size=size)
+    else:
+        kind = ClusteredFeatureIndex if config.index == "clustered" else FeatureIndex
+        index = kind.build(distance, corpus(), size=size, threads=config.threads)
     return index, time.perf_counter() - start
+
+
+def _searched_index(
+    index: FeatureIndex | StateIndex, frames: int, config: BenchmarkConfig
+) -> FeatureIndex:
+    """Where queries of ``frames`` frames are searched: with ``config.prefix_frames`` the
+    index cut to that length, as the live search cuts it; otherwise the index itself."""
+
+    if config.prefix_frames:
+        return index.prefix(frames)
+    assert isinstance(index, FeatureIndex)  # a StateIndex is only built for prefixes
+    return index
 
 
 def _time_searches(
@@ -247,9 +342,27 @@ def _time_searches(
     return latencies, searches
 
 
+def _verified(
+    index: FeatureIndex,
+    queries: Sequence[Situation],
+    k: int,
+    say: Callable[[str], None],
+) -> bool:
+    """Whether every query finds exactly what an exhaustive search (every candidate
+    scored) finds."""
+
+    identical = True
+    for query in queries:
+        say(f"verifying {query.match_id}/{query.id} against every candidate")
+        fast = index.search(query, k, exclude_match=query.match_id)
+        identical &= fast == index.exhaustive_search(query, k, query.match_id)
+    return identical
+
+
 def _size_result(
     *,
     size: int,
+    frames: int,
     real: int,
     build_seconds: float,
     index_bytes: int,
@@ -258,7 +371,8 @@ def _size_result(
     verified: int,
     identical: bool,
 ) -> SizeResult:
-    """One corpus size's row of results: its index, and its searches summarised."""
+    """One row of results: a corpus size's index, and its searches of one query length
+    summarised."""
 
     bounded = [
         search.candidates if search.bounded is None else search.bounded for search in searches
@@ -266,6 +380,7 @@ def _size_result(
     pruned = [search.pruned_fraction for search in searches]
     return SizeResult(
         size=size,
+        frames=frames,
         real=real,
         augmented=size - real,
         build_seconds=build_seconds,
@@ -284,19 +399,26 @@ def _size_result(
     )
 
 
+def _seconds(frames: int) -> str:
+    """A query length in frames, as seconds."""
+
+    return f"{round(frames * FRAME_SECONDS, 3):g}"
+
+
 def format_results(result: BenchmarkResult) -> str:
     header = (
-        f"{'size':>10} {'augmented':>10} {'build s':>8} {'index MB':>9} {'median ms':>10} "
-        f"{'p95 ms':>8} {'max ms':>8} {'bound ms':>9} {'refine ms':>10} {'scored':>8} "
-        f"{'pruned':>7}  exact"
+        f"{'size':>10} {'query s':>8} {'augmented':>10} {'build s':>8} {'index MB':>9} "
+        f"{'median ms':>10} {'p95 ms':>8} {'max ms':>8} {'bound ms':>9} {'refine ms':>10} "
+        f"{'scored':>8} {'pruned':>7}  exact"
     )
     lines = [header]
     for row in result.sizes:
         exact = f"{row.verified}/{row.verified} identical" if row.verified_identical else "MISMATCH"
         lines.append(
-            f"{row.size:>10,} {row.augmented:>10,} {row.build_seconds:>8.1f} "
-            f"{row.index_bytes / 1e6:>9.0f} {row.latency_ms_median:>10.1f} "
-            f"{row.latency_ms_p95:>8.1f} {row.latency_ms_max:>8.1f} {row.bound_ms_median:>9.1f} "
+            f"{row.size:>10,} {_seconds(row.frames):>8} {row.augmented:>10,} "
+            f"{row.build_seconds:>8.1f} {row.index_bytes / 1e6:>9.0f} "
+            f"{row.latency_ms_median:>10.1f} {row.latency_ms_p95:>8.1f} "
+            f"{row.latency_ms_max:>8.1f} {row.bound_ms_median:>9.1f} "
             f"{row.refine_ms_median:>10.1f} {row.scored_median:>8.0f} "
             f"{row.pruned_fraction_median:>7.1%}  {exact}"
         )
@@ -304,7 +426,8 @@ def format_results(result: BenchmarkResult) -> str:
 
 
 def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
-    """``results.csv`` (one row per size) and ``run.json`` (settings, hardware, results)."""
+    """``results.csv`` (one row per size and query length) and ``run.json`` (settings,
+    hardware, results)."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     rows = [asdict(size_result) for size_result in result.sizes]
