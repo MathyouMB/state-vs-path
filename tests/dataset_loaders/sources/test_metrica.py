@@ -10,9 +10,6 @@ NAN = float("nan")
 REAL_GAME = Path(__file__).resolve().parents[3] / "data/raw/metrica/data/Sample_Game_1"
 
 
-# --- synthetic game builder ------------------------------------------------------
-
-
 def _fmt(value: float) -> str:
     return "NaN" if np.isnan(value) else repr(value)
 
@@ -72,9 +69,6 @@ def make_game(
     return game
 
 
-# --- coordinates -----------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("normalised", "metres"),
     [
@@ -107,9 +101,6 @@ def test_loaded_positions_are_in_metres(tmp_path: Path) -> None:
     np.testing.assert_allclose(first.home_players[0, 1], [-26.25, -17.0])
     np.testing.assert_allclose(first.away_players[0, 0], [26.25, 17.0])
     np.testing.assert_allclose(first.ball[0], [0.0, 0.0])
-
-
-# --- shapes, periods, timestamps --------------------------------------------------
 
 
 def test_splits_by_period_with_expected_shapes(tmp_path: Path) -> None:
@@ -152,9 +143,6 @@ def test_player_axis_follows_file_column_order(tmp_path: Path) -> None:
     assert match.tracking[1].home_players[0, 1, 0] == pytest.approx(52.5)
 
 
-# --- missing observations ----------------------------------------------------------
-
-
 def test_missing_observations_stay_nan(tmp_path: Path) -> None:
     home = {
         "Player1": [(0.5, 0.5), (NAN, NAN), (0.5, 0.5), (0.5, 0.5)],
@@ -174,9 +162,6 @@ def test_rejects_x_without_y(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="missing together"):
         load_match(make_game(tmp_path, ball=ball))
-
-
-# --- synchronisation validation ----------------------------------------------------
 
 
 def test_rejects_ball_disagreement_between_files(tmp_path: Path) -> None:
@@ -213,9 +198,6 @@ def test_unsupported_format_gives_clear_error(tmp_path: Path) -> None:
         load_match(tmp_path / "Sample_Game_3")
 
 
-# --- events -------------------------------------------------------------------------
-
-
 def test_events_keep_team_type_period_and_frames(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
     (event,) = match.events
@@ -230,9 +212,6 @@ def test_instantaneous_event_has_no_end_frame(tmp_path: Path) -> None:
     (event,) = load_match(make_game(tmp_path, events=events)).events
 
     assert event.end_frame is None
-
-
-# --- in-memory cache ------------------------------------------------------------------
 
 
 def test_rejects_unknown_event_type(tmp_path: Path) -> None:
@@ -275,9 +254,6 @@ def test_changed_file_is_reloaded(tmp_path: Path) -> None:
 
     assert second is not first
     assert second.events[0].type.value == "SHOT"
-
-
-# --- real data ----------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
