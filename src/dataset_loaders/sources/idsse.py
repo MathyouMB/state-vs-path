@@ -40,7 +40,7 @@ is not on the pitch. The ball is present in every frame, including dead-ball fra
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -52,9 +52,11 @@ from kloppy.domain import (
     CardEvent,
     Event,
     FoulCommittedEvent,
+    Frame,
     Ground,
     PassEvent,
     PassResult,
+    Player,
     RecoveryEvent,
     SetPieceQualifier,
     ShotEvent,
@@ -153,18 +155,30 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
     teams = {_side(team): team for team in dataset.metadata.teams}
     if set(teams) != {HOME, AWAY}:
         raise ValueError(f"{meta_path.name}: expected a home and an away team, got {set(teams)}")
+    squads = {side: teams[side].players for side in (HOME, AWAY)}
+    frame_ids, periods, ball, players = _read_frames(dataset.records, squads)
+    return _split_periods(frame_ids, periods, ball, players)
+
+
+def _read_frames(
+    frames: Sequence[Frame], squads: Mapping[str, Sequence[Player]]
+) -> tuple[
+    NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], dict[str, NDArray[np.float64]]
+]:
+    """Each frame's ID and period, and the ball and each side's players at it, in ``squads``
+    order, NaN where missing; a ValueError for a player not on the match sheet."""
+
     slot = {
         player.player_id: (side, index)
         for side in (HOME, AWAY)
-        for index, player in enumerate(teams[side].players)
+        for index, player in enumerate(squads[side])
     }
-
-    n = len(dataset.records)
+    n = len(frames)
     frame_ids = np.empty(n, dtype=np.int64)
     periods = np.empty(n, dtype=np.int64)
     ball = np.full((n, 2), np.nan)
-    players = {side: np.full((n, len(teams[side].players), 2), np.nan) for side in (HOME, AWAY)}
-    for row, frame in enumerate(dataset.records):
+    players = {side: np.full((n, len(squads[side]), 2), np.nan) for side in (HOME, AWAY)}
+    for row, frame in enumerate(frames):
         frame_ids[row] = frame.frame_id
         periods[row] = frame.period.id
         if frame.ball_coordinates is not None:
@@ -174,6 +188,17 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
                 raise ValueError(f"tracking has player {player.player_id} not in the match sheet")
             side, index = slot[player.player_id]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+    return frame_ids, periods, ball, players
+
+
+def _split_periods(
+    frame_ids: NDArray[np.int64],
+    periods: NDArray[np.int64],
+    ball: NDArray[np.float64],
+    players: Mapping[str, NDArray[np.float64]],
+) -> _Tracking:
+    """Each period's tracking and frame IDs; a ValueError if a period's frames are not
+    contiguous."""
 
     tracking: dict[int, TrackingSequence] = {}
     frames: dict[int, NDArray[np.int64]] = {}
