@@ -43,9 +43,6 @@ def solid_and_dashed(ax):
     ]
 
 
-# --- pitch -----------------------------------------------------------------------------
-
-
 def test_draw_pitch_uses_fixed_metric_limits() -> None:
     from matplotlib.figure import Figure
 
@@ -57,9 +54,6 @@ def test_draw_pitch_uses_fixed_metric_limits() -> None:
     assert ax.get_ylim() == pytest.approx(Y_LIMITS)
     assert X_LIMITS[0] < -52.5 and X_LIMITS[1] > 52.5
     assert Y_LIMITS[0] < -34 and Y_LIMITS[1] > 34
-
-
-# --- retrieval figure ---------------------------------------------------------------------
 
 
 def test_four_panels_with_identical_axes_and_labels() -> None:
