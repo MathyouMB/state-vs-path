@@ -34,6 +34,12 @@ from numpy.typing import NDArray
 
 Array = NDArray[np.float64]
 CLIP_NORM = 5.0
+# Adam's default decay rates for the gradient's running mean and square, and its epsilon
+# (Kingma and Ba, 2015).
+ADAM_BETA1 = 0.9
+ADAM_BETA2 = 0.999
+ADAM_EPSILON = 1e-8
+MIN_PROBABILITY = 1e-300  # a smaller probability is raised to this before its log is taken
 
 
 def _sigmoid(x: Array) -> Array:
@@ -176,7 +182,7 @@ class SequenceAutoencoder:
         probs /= probs.sum(axis=-1, keepdims=True)
         b_idx, t_idx = np.meshgrid(np.arange(batch), np.arange(steps), indexing="ij")
         picked = probs[b_idx, t_idx, targets]
-        loss = float(-np.log(np.maximum(picked, 1e-300)).mean())
+        loss = float(-np.log(np.maximum(picked, MIN_PROBABILITY)).mean())
 
         d_logits = probs
         d_logits[b_idx, t_idx, targets] -= 1.0
@@ -205,13 +211,12 @@ class _Adam:
         if norm > CLIP_NORM:
             grads = [g * (CLIP_NORM / norm) for g in grads]
         self.t += 1
-        b1, b2 = 0.9, 0.999
         for i, g in enumerate(grads):  # update in place: the arrays are the model's own
-            self.m[i][...] = b1 * self.m[i] + (1 - b1) * g
-            self.v[i][...] = b2 * self.v[i] + (1 - b2) * g * g
-            m_hat = self.m[i] / (1 - b1**self.t)
-            v_hat = self.v[i] / (1 - b2**self.t)
-            self.arrays[i][...] = self.arrays[i] - self.lr * m_hat / (np.sqrt(v_hat) + 1e-8)
+            self.m[i][...] = ADAM_BETA1 * self.m[i] + (1 - ADAM_BETA1) * g
+            self.v[i][...] = ADAM_BETA2 * self.v[i] + (1 - ADAM_BETA2) * g * g
+            m_hat = self.m[i] / (1 - ADAM_BETA1**self.t)
+            v_hat = self.v[i] / (1 - ADAM_BETA2**self.t)
+            self.arrays[i][...] = self.arrays[i] - self.lr * m_hat / (np.sqrt(v_hat) + ADAM_EPSILON)
 
 
 def train_autoencoder(
