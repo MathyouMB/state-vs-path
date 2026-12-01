@@ -86,9 +86,6 @@ def feature(features: np.ndarray, name: str) -> float:
     return float(features[FEATURE_NAMES.index(name)])
 
 
-# --- features ----------------------------------------------------------------------------------
-
-
 def test_ball_features_by_hand() -> None:
     seq = scene(ball=np.column_stack([np.arange(N) * 0.2, np.full(N, -4.0)]))  # 5 m/s along +x
 
@@ -227,9 +224,6 @@ def test_partly_observed_player_is_rejected() -> None:
         end_state_features(scene(home=home), "Home")
 
 
-# --- normalisation -----------------------------------------------------------------------------
-
-
 def test_scales_are_positive_and_cover_every_feature() -> None:
     assert len(FEATURE_SCALES) == len(FEATURE_NAMES)
     assert (FEATURE_SCALES > 0).all()
@@ -270,9 +264,6 @@ def test_fit_scales_rounds_to_two_significant_figures() -> None:
 
     assert scales["ball_x"] == 24.0
     assert scales["goal_angle"] == 0.29
-
-
-# --- the distance ------------------------------------------------------------------------------
 
 
 def test_satisfies_the_distance_protocols() -> None:
