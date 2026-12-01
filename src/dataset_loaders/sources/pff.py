@@ -106,11 +106,15 @@ def list_matches(pff_dir: Path) -> list[str]:
     """PFF game IDs with all four files (tracking, events, metadata and roster)."""
 
     ids = (
-        p.name.removesuffix(".jsonl.bz2")
-        for p in (Path(pff_dir) / "Tracking Data").glob("*.jsonl.bz2")
+        path.name.removesuffix(".jsonl.bz2")
+        for path in (Path(pff_dir) / "Tracking Data").glob("*.jsonl.bz2")
     )
     return sorted(
-        (i for i in ids if all(p.is_file() for p in _match_files(Path(pff_dir), i).all())),
+        (
+            match_id
+            for match_id in ids
+            if all(path.is_file() for path in _match_files(Path(pff_dir), match_id).all())
+        ),
         key=int,
     )
 
@@ -202,7 +206,10 @@ def _player_ids(teams: Iterable[Team], metadata_name: str) -> dict[str, tuple[st
     by_side = {(HOME if team.ground == Ground.HOME else AWAY): team for team in teams}
     if set(by_side) != {HOME, AWAY}:
         raise ValueError(f"{metadata_name}: expected a home and an away team")
-    return {side: tuple(str(p.player_id) for p in by_side[side].players) for side in (HOME, AWAY)}
+    return {
+        side: tuple(str(player.player_id) for player in by_side[side].players)
+        for side in (HOME, AWAY)
+    }
 
 
 def _unique_frames(records: Iterable[Frame]) -> list[Frame]:
@@ -212,7 +219,7 @@ def _unique_frames(records: Iterable[Frame]) -> list[Frame]:
     unique: dict[int, Frame] = {}
     for frame in records:
         unique.setdefault(frame.frame_id, frame)
-    return [unique[n] for n in sorted(unique)]
+    return [unique[frame_id] for frame_id in sorted(unique)]
 
 
 def _read_frames(
@@ -226,13 +233,13 @@ def _read_frames(
     """Each frame's number and period, the raw ball at it, and each side's players in ``ids``
     order, NaN where missing; a ValueError for a player not in the roster."""
 
-    n = len(frames)
+    frame_count = len(frames)
     frame_numbers = np.array([frame.frame_id for frame in frames], dtype=np.int64)
     periods = np.array([frame.period.id for frame in frames], dtype=np.int64)
     ball = np.array(
         [raw_ball.get(int(number), (_NAN, _NAN)) for number in frame_numbers], dtype=np.float64
     )
-    players = {side: np.full((n, len(ids[side]), 2), np.nan) for side in (HOME, AWAY)}
+    players = {side: np.full((frame_count, len(ids[side]), 2), np.nan) for side in (HOME, AWAY)}
     for row, frame in enumerate(frames):
         for player, data in frame.players_data.items():
             key = str(player.player_id)
@@ -354,7 +361,9 @@ def _convert_events(
 ) -> tuple[MatchEvent, ...]:
     converted: list[MatchEvent] = []
     on_ball: str | None = None
-    for event in sorted(events, key=lambda e: (e["gameEvents"]["period"], e["startTime"])):
+    for event in sorted(
+        events, key=lambda record: (record["gameEvents"]["period"], record["startTime"])
+    ):
         period = int(event["gameEvents"]["period"])
         if period not in frames:
             continue
@@ -383,7 +392,7 @@ def load_match(pff_dir: Path, match_id: str) -> Match:
     """
 
     files = _match_files(Path(pff_dir), str(match_id))
-    missing = [p.name for p in files.all() if not p.is_file()]
+    missing = [path.name for path in files.all() if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"PFF match {match_id} is missing {missing} under {pff_dir}")
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
