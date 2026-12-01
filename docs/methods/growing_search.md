@@ -125,7 +125,11 @@ cost at every later length, since every later cell adds a non-negative cost to o
 So a table whose floor kept it above the k-th distance for another window of frames was set
 aside, not grown, and caught up on the frames it had missed when its floor or its
 final-terms sum let it back in. The answers stayed exact, but it did not make updates
-faster (commit 42a16ab against 04f7291, the same 50 GRF possessions, 12 threads, M4 Max).
+faster: compare the records `outputs/benchmarks/2026-12-01_12-12-25_…-42a16ab`,
+`12-16-30_…-42a16ab` and `12-25-03_…-42a16ab` (with it) with `11-22-30_…`, `11-26-22_…` and
+`11-34-31_…` (commit 04f7291, without it; the second is marked as having uncommitted
+changes, which were to the docs only), all on the same 50 GRF possessions, 12 threads, M4
+Max.
 At 10^6 the median update went from 3.2 to 3.9 ms under `ball` and from 9.1 to 10.1 ms
 under `multi_agent`, and stayed at 40-42 ms under `interaction`; the 99th percentiles did
 not fall either. The slowest updates belong to possessions far from every stored

@@ -714,6 +714,32 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not in it:** prefix signatures (P4-b's "coarse zone-sequence signatures so a growing
   prefix maps to a stable, refinable candidate set"). They come next, timed with this.
 
+### D36. A search can follow a possession as it grows, updating its answer each frame
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("can we do this now", on the research program's "incremental
+  maintenance of the result set as the live prefix grows" and its prefix signatures).
+- **Decision:** `GrowingSearch` (`nearest_neighbor_retrieval_algorithms/growing_search.py`,
+  `docs/methods/growing_search.md`) answers a query of m frames exactly as
+  `FeatureIndex.prefix(m).search` does. When the next query continues the last one, it
+  updates that answer instead of searching again. Every stored situation keeps the final
+  terms of its lower bound, which grow by one term per frame. The situations scored so far
+  keep the last row and column of their DTW tables (`dtw/growing.py`), which grow by
+  `2 * window + 1` cells per frame. `stratalign benchmark --prefix-seconds ... --growing`
+  measures it by following each query a frame at a time. It is opt-in: the live browser and
+  `stratalign search` still search afresh at each frame, and `end_state`, whose state a new
+  frame replaces rather than extends, is not grown.
+- **Why:** the research program asks for "incremental maintenance of the result set as the
+  live prefix grows" (Project 4, problem statement (iv)), and for the live demo's "DTW
+  matrices [to] extend by columns" while "candidates prune monotonically" (P4-c). A fresh
+  search per frame took 48-263 ms at 10^6 situations under `multi_agent` and 112-1,072 ms
+  under `interaction` (D35), and a frame arrives every 40 ms.
+- **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
+  `scores.csv`, `comparisons.csv` and `calibration.png` before (master, dfc4b8e) and
+  after. The change to code P4-a runs is a rename (`banded.frame_costs`, `banded.min3`).
+- **Not in it:** prefix signatures (P4-b), in a change of their own; using `GrowingSearch`
+  in the live browser and `stratalign search`.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

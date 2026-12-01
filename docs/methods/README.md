@@ -14,4 +14,5 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 - [feature_index.md](feature_index.md): `FeatureIndex`, exact pruned search
 - [clustered_index.md](clustered_index.md): `ClusteredFeatureIndex`, the same search skipping boxes of similar situations
 - [precedent_search.md](precedent_search.md): `PrecedentSearch`, the live (P4-c) search
+- [growing_search.md](growing_search.md): `GrowingSearch`, the same exact answer updated frame by frame as a possession grows (D36)
 - [lower_bounds.md](lower_bounds.md) and [weighted_mean_bounds.md](weighted_mean_bounds.md): why the pruning bounds never exceed the distance
