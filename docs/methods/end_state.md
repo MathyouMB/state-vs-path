@@ -13,8 +13,9 @@ vectors, after each feature is divided by its spread over the corpus.
 The outcomes we forecast (D6) are decided *after* the window: the next action, how the
 possession ends, whether the ball reaches the final third. The state just before that
 point is what they depend on most. The other distances compare the whole 5 s path under
-DTW, which gives the first second as much weight as the last. On the development matches
-(below), matching only the last frames already did better than any DTW distance:
+DTW, which gives the first second as much weight as the last. On the 26 development matches
+of the design (below), matching only the last frames already did better than any DTW
+distance:
 
 | distance (development matches, k = 20) | mean Brier gain over the base rate |
 |---|---|
@@ -108,10 +109,48 @@ interpolated. The evaluation corpus already guarantees this (`evaluation.corpus`
 
 The features and every setting were chosen on 26 **development** matches, half of each
 dataset's, drawn at random. The other 24 **test** matches were scored once, with the
-final design. These were the 50 matches before D36; the 33 PFF matches it added are in
-neither set (an open question in `docs/decisions.md`). The full log, with every experiment,
-the negative results, the match lists and the checks, is
+final design. These were the 50 matches before D36. Of the 33 PFF matches it added, 16
+joined the development matches and 17 the test matches, drawn by the same rule (D39), so
+there are now 42 and 41, about half of each dataset's again; the design did not change. The
+full log, with every experiment, the negative results, the match lists and the checks, is
 [end_state_development.md](end_state_development.md).
+
+**The 41 test matches (D39).** `stratalign evaluate`'s protocol within the test matches,
+every method: a test match's precedents, base rate and classifier training come from the
+other 40 only. Record `2026-12-01_16-59-47_end-state-test-41` (commit a5f2f29, clean
+checkout; the corpus restricted to the 41 by a script around the evaluate command, as its
+recorded command says). k = 20, Brier / log-loss:
+
+| method (leave one match out within the 41 test matches, k = 20) | next action | possession end | final third | mean Brier gain |
+|---|---|---|---|---|
+| base rate | 0.3673 / 0.674 | 0.5092 / 0.964 | 0.5007 / 0.694 | |
+| `play2vec` | 0.3608 / 0.703 | 0.5213 / 1.057 | 0.4016 / 0.584 | +0.031 |
+| `gradient_boosting` | 0.3536 / 0.829 | 0.5363 / 1.136 | 0.3630 / 0.527 | +0.041 |
+| `interaction` | 0.3428 / 0.651 | 0.5142 / 1.036 | 0.3840 / 0.560 | +0.045 |
+| `multi_agent` | 0.3431 / 0.663 | 0.5132 / 1.030 | 0.3818 / 0.558 | +0.046 |
+| `ball` | 0.3423 / 0.660 | 0.5133 / 1.036 | 0.3759 / 0.550 | +0.049 |
+| **`end_state`** | **0.3271 / 0.622** | **0.4983 / 1.002** | **0.3593 / 0.529** | **+0.064** |
+
+Paired differences in Brier score (95% bootstrap intervals):
+
+| `end_state` against | next action | possession end | final third |
+|---|---|---|---|
+| base rate | -0.040 (-0.047, -0.032) | -0.011 (-0.017, -0.004) | -0.141 (-0.152, -0.130) |
+| `ball` | -0.015 (-0.021, -0.009) | -0.015 (-0.021, -0.009) | -0.017 (-0.024, -0.009) |
+| `gradient_boosting` | -0.026 (-0.035, -0.018) | -0.038 (-0.047, -0.029) | -0.004 (-0.012, +0.006) |
+
+On the test matches `end_state` beats `ball` on every target, in Brier score and in
+log-loss, and by as much as on the first 24 (below): 0.016 in mean Brier gain both times.
+Without SoccerTrack (36 matches) its mean gain is +0.065, against `ball` +0.046, and it still
+beats `ball` on every target. Gradient boosting does much worse here than over all 83
+matches (+0.041 against +0.068): each fold trains on 40 matches here and 82 there, and it is
+the method that gained most from more matches ("The official evaluation", below). So
+`end_state` is better than it here on next action and possession end, and level on final
+third, but at half the training data, which costs gradient boosting more than the retrieval
+methods.
+
+**The 24 test matches, scored once at the end of the design** (the development harness,
+`end_state_development.md`, section 9; scales fitted on the 50 matches):
 
 | distance (leave one match out within the test matches, k = 20) | next action | possession end | final third | mean Brier gain |
 |---|---|---|---|---|
@@ -121,12 +160,12 @@ the negative results, the match lists and the checks, is
 | `ball` | 0.3350 | 0.5075 | 0.3687 | +0.050 |
 | **`end_state`** | **0.3195** | **0.4889** | **0.3542** | **+0.067** |
 
-On the test matches `end_state` minus `ball` is -0.016 in mean Brier score (95% interval
--0.022 to -0.011, bootstrap over matches), and log-loss is lower on all three targets.
+On those 24 `end_state` minus `ball` is -0.016 in mean Brier score (95% interval -0.022 to
+-0.011, bootstrap over matches), and log-loss is lower on all three targets.
 
 `stratalign evaluate` reports leave one match out over all 83 matches, so the 26 development
-matches are queries there too. Their design was chosen on their own labels, so read the
-test-match figures as the clean estimate.
+matches the design was chosen on are queries there too, which flatters `end_state` a little.
+Read the test-match figures as the clean estimate.
 
 In short, from the log:
 

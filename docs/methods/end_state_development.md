@@ -27,6 +27,22 @@ All design choices used development matches only. Each experiment ran leave one 
 *within* the development matches: the queries and the precedents both came from them, so no
 test label was ever seen. The test matches were scored once, at the end (section 9).
 
+Exactly: one generator for the four datasets, taken in alphabetical order (IDSSE, Metrica,
+PFF, SoccerTrack); each dataset's match ids sorted as strings, shuffled, and the first half,
+rounded up, are development. This reproduces the lists above.
+
+**The 33 PFF matches added by D36 (D39).** They were split by the same rule on their own,
+with a new `default_rng(2026)`: their sorted ids shuffled, and the first 16 joined the
+development matches, so PFF has 32 of each. None of the design used them.
+
+| | added matches | situations |
+|---|---|---|
+| development | 16: PFF 10503, 10506, 10509, 10516, 3814, 3820, 3827, 3840, 3843, 3844, 3846, 3848, 3851, 3852, 3853, 3857 | 1,532 |
+| test | 17: PFF 10502, 10504, 10507, 10508, 10511, 10514, 3812, 3822, 3825, 3826, 3830, 3833, 3835, 3847, 3850, 3855, 3856 | 1,725 |
+
+With them there are 42 development matches (4,507 situations) and 41 test matches (4,581).
+The test matches were scored again on the 41 (`end_state.md`, "How it was developed").
+
 ### A copy of the protocol, checked against `stratalign evaluate`
 
 The experiments ran on precomputed distance matrices (5,831 x 5,831), with a copy of the D6

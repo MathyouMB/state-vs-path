@@ -745,8 +745,7 @@ decisions at the end of the log, and move an open question into the log once it 
     `nearest_attacker_distance` +17%, `closing_speed` -9%, `nearest_defender_distance` +9%),
     and 96% of each situation's 20 nearest neighbours stay the same. They were recomputed
     over the 83 with `fit_scales` (`docs/methods/end_state.md`, "Scales").
-  - Which side of `end_state`'s development/test split the 33 matches join is an open
-    question (below).
+  - Which side of `end_state`'s development/test split the 33 matches join: D39.
   - Anyone with the earlier download must re-run the README's `hf download`, which fetches
     only the missing files.
 
@@ -814,6 +813,29 @@ decisions at the end of the log, and move an open question into the log once it 
   indexes are to be measured again on the 83-match corpus, with `ball` and the clustered
   index under `interaction`, whose runs fell while another job loaded the machine.
 
+### D39. The 33 added PFF matches are split between `end_state`'s development and test matches
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("now that there are more matches we can like redo the split to be
+  whatever % we had before on the new corpus"). Of three options (redraw all 83, keep the
+  split and split only the 33, or add all 33 to the test matches), Matthew chose the second.
+- **Decision:** `end_state`'s 26 development and 24 test matches (D6,
+  `docs/methods/end_state_development.md`, section 1) stay as they are. The 33 PFF matches
+  D36 added are split at random, 16 to development and 17 to test, so PFF has 32 of each and
+  every dataset is about half and half again: 42 development and 41 test matches. This
+  settles the open question on the 33 matches.
+- **How:** the original split's rule, on the 33 alone: numpy `default_rng(2026)` shuffles
+  their ids, sorted, and the first 16 are development. The lists are in
+  `end_state_development.md`, section 1.
+- **Why not redraw all 83:** `end_state` was designed on the 26 development matches. A new
+  draw would move some of them into the test matches, whose scores would then be optimistic
+  unless the design were redone on the new development matches.
+- **Consequences:** `end_state`'s design does not change. Its test-match figures are
+  re-scored on the 41 test matches, leave one match out within them
+  (`docs/methods/end_state.md`, "How it was developed"); the 24-match figures stay as the
+  record of the one look at the test matches during the design. Further design work uses the
+  42 development matches only.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -825,15 +847,12 @@ Not decided yet. Do not act on these without asking the user.
   section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
   and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
 - **The end-state distance (`end_state`).** It was designed on 26 development matches and
-  checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
-  it: as the main method, with the test-match figures as the clean estimate beside
-  `stratalign evaluate`'s leave-one-match-out over all 83, or as an exploratory result?
-  Its scales are standard deviations over all 83 matches (no labels, D36). Should they come
-  from the development matches only? (Whether the live search gets it: D32.)
-- **The 33 PFF matches added by D36 and `end_state`'s split.** `end_state` was designed on 26
-  development matches and checked once on 24 test matches (D6, `docs/methods/end_state.md`);
-  the 33 matches were in neither. Add them all to the test matches, since nothing was designed
-  on them, or redraw the split?
+  checked once on the other 24; since D39 there are 41 test matches
+  (`docs/methods/end_state.md`). How should the paper report it: as the main method, with
+  the test-match figures as the clean estimate beside `stratalign evaluate`'s
+  leave-one-match-out over all 83, or as an exploratory result? Its scales are standard
+  deviations over all 83 matches (no labels, D36). Should they come from the development
+  matches only? (Whether the live search gets it: D32.)
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one
