@@ -84,12 +84,7 @@ class LiveMatch:
 
         if period not in self.match.tracking:
             raise KeyError(f"{self.match.match_id} has no period {period}")
-        current = None
-        for start, end, segment in self._by_period.get(period, []):
-            if start <= row <= end:
-                current = (start, end, segment)
-            elif start > row:
-                break
+        current = self._possession_at(period, row)
         if current is None:
             return NoQuery("no possession: the ball is dead or between teams")
         start, end, segment = current
@@ -129,20 +124,23 @@ class LiveMatch:
             corpus_key=(possession.match_id, situation_id(possession.id)),
         )
 
+    def _possession_at(self, period: int, row: int) -> tuple[int, int, PossessionSegment] | None:
+        """``(start_row, end_row, segment)`` of the possession in progress at ``row`` of
+        ``period`` (the last one, if several are), or None between possessions."""
+
+        current = None
+        for start, end, segment in self._by_period.get(period, []):
+            if start <= row <= end:
+                current = (start, end, segment)
+            elif start > row:
+                break
+        return current
+
     def window(self, period: int, start_row: int, frames: int) -> SituationWindow:
         """The possession that starts at ``start_row`` of ``period``, oriented so its team
         attacks +x: its first ``frames`` frames, then the rest of it as the continuation."""
 
-        segment = next(
-            (
-                segment
-                for start, _, segment in self._by_period.get(period, [])
-                if start == start_row
-            ),
-            None,
-        )
-        if segment is None:
-            raise KeyError(f"no possession starts at row {start_row} of period {period}")
+        segment = self._possession_starting_at(period, start_row)
         possession = segment.possession
         length = len(possession.tracking.timestamps)
         observed = min(frames, length)
@@ -159,3 +157,18 @@ class LiveMatch:
             prefix_end_frame=segment.start_frame + observed - 1,
         )
         return normalize_window(cut, self.directions)
+
+    def _possession_starting_at(self, period: int, start_row: int) -> PossessionSegment:
+        """The possession that starts at ``start_row`` of ``period``; KeyError if none does."""
+
+        segment = next(
+            (
+                segment
+                for start, _, segment in self._by_period.get(period, [])
+                if start == start_row
+            ),
+            None,
+        )
+        if segment is None:
+            raise KeyError(f"no possession starts at row {start_row} of period {period}")
+        return segment
