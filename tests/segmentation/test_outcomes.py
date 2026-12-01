@@ -68,9 +68,6 @@ def window(
     )
 
 
-# --- ended inside the window ----------------------------------------------------------
-
-
 @pytest.mark.parametrize("closing", ["BALL LOST", "BALL OUT", "SHOT", "FAULT RECEIVED"])
 def test_closing_event_inside_window_means_no_labels(closing: str) -> None:
     w = window([ev("RECOVERY", 1), ev("PASS", 40), ev(closing, PREFIX_END)], closing)
@@ -99,9 +96,6 @@ def test_possessions_without_closing_event_never_count_as_ended(reason: str) -> 
     ended = ended_inside_window(w)
 
     assert not ended
-
-
-# --- next action --------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -155,9 +149,6 @@ def test_no_later_event_otherwise_is_undefined(reason: str) -> None:
     assert action is None
 
 
-# --- possession end ----------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("reason", "expected"),
     [
@@ -176,9 +167,6 @@ def test_possession_end_maps_end_reason(reason: str, expected: PossessionEnd | N
     end = possession_end(w)
 
     assert end is expected
-
-
-# --- final third ----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -207,9 +195,6 @@ def test_window_itself_does_not_count_for_final_third() -> None:
     reached = reaches_final_third(w)
 
     assert reached is False
-
-
-# --- real data ------------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
