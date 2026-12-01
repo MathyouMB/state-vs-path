@@ -15,7 +15,7 @@ PREFIX = 125  # 5 s at 25 Hz
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
 
-def ev(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1):
+def make_event(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1):
     return MatchEvent(
         team=team,
         type=EventType(type_),
@@ -29,33 +29,36 @@ def make_match(events, period_lengths=(1000,), ball_nan_frames=()):
     """Frames are numbered continuously across periods, as in Metrica."""
     tracking, frames, first = {}, {}, 1
     for period, length in enumerate(period_lengths, start=1):
-        f = np.arange(first, first + length)
-        ball = np.column_stack([f.astype(float), np.zeros(length)])  # ball x == frame number
-        ball[np.isin(f, list(ball_nan_frames))] = NAN
+        frame_ids = np.arange(first, first + length)
+        ball = np.column_stack([frame_ids.astype(float), np.zeros(length)])  # x == frame number
+        ball[np.isin(frame_ids, list(ball_nan_frames))] = NAN
         tracking[period] = TrackingSequence(
-            timestamps=f * FRAME_SECONDS,
+            timestamps=frame_ids * FRAME_SECONDS,
             ball=ball,
             home_players=np.zeros((length, 2, 2)),
             away_players=np.zeros((length, 2, 2)),
         )
-        frames[period] = f
+        frames[period] = frame_ids
         first += length
     return Match("M", tracking, frames, tuple(events))
 
 
 def spans(segments):
-    return [(s.possession.team_id, s.start_frame, s.end_frame, s.end_reason) for s in segments]
+    return [
+        (segment.possession.team_id, segment.start_frame, segment.end_frame, segment.end_reason)
+        for segment in segments
+    ]
 
 
 def test_restart_passes_and_turnover() -> None:
     events = [
-        ev("Home", "SET PIECE", 1),
-        ev("Home", "PASS", 1, 40),
-        ev("Home", "PASS", 60, 90),
-        ev("Home", "BALL LOST", 120, 130),
-        ev("Away", "RECOVERY", 131),
-        ev("Away", "PASS", 140, 200),
-        ev("Away", "SHOT", 220, 240),
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "PASS", 1, 40),
+        make_event("Home", "PASS", 60, 90),
+        make_event("Home", "BALL LOST", 120, 130),
+        make_event("Away", "RECOVERY", 131),
+        make_event("Away", "PASS", 140, 200),
+        make_event("Away", "SHOT", 220, 240),
     ]
 
     segments = segment_possessions(make_match(events))
@@ -64,31 +67,31 @@ def test_restart_passes_and_turnover() -> None:
         ("Home", 1, 130, "BALL LOST"),
         ("Away", 131, 240, "SHOT"),
     ]
-    assert [s.start_reason for s in segments] == ["SET PIECE", "RECOVERY"]
+    assert [segment.start_reason for segment in segments] == ["SET PIECE", "RECOVERY"]
 
 
 def test_challenges_and_cards_do_not_change_possession() -> None:
     events = [
-        ev("Home", "SET PIECE", 1),
-        ev("Home", "PASS", 1, 30),
-        ev("Away", "CHALLENGE", 35),
-        ev("Away", "CARD", 36),
-        ev("Home", "PASS", 40, 80),
-        ev("Home", "BALL OUT", 90, 100),
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "PASS", 1, 30),
+        make_event("Away", "CHALLENGE", 35),
+        make_event("Away", "CARD", 36),
+        make_event("Home", "PASS", 40, 80),
+        make_event("Home", "BALL OUT", 90, 100),
     ]
 
     segments = segment_possessions(make_match(events))
 
     assert spans(segments) == [("Home", 1, 100, "BALL OUT")]
-    assert all(e.type.value not in {"CHALLENGE", "CARD"} for e in segments[0].events)
+    assert all(event.type.value not in {"CHALLENGE", "CARD"} for event in segments[0].events)
 
 
 def test_unmarked_team_change_splits_and_is_labelled() -> None:
     events = [
-        ev("Home", "SET PIECE", 1),
-        ev("Home", "PASS", 1, 50),
-        ev("Away", "PASS", 70, 100),
-        ev("Away", "BALL OUT", 110, 120),
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "PASS", 1, 50),
+        make_event("Away", "PASS", 70, 100),
+        make_event("Away", "BALL OUT", 110, 120),
     ]
 
     segments = segment_possessions(make_match(events))
@@ -103,12 +106,12 @@ def test_unmarked_team_change_splits_and_is_labelled() -> None:
 def test_late_ball_lost_closes_previous_possession() -> None:
     # Metrica sometimes lists the winner's RECOVERY a few frames before the loser's BALL LOST.
     events = [
-        ev("Home", "SET PIECE", 1),
-        ev("Home", "PASS", 1, 50),
-        ev("Away", "RECOVERY", 60),
-        ev("Home", "BALL LOST", 62),
-        ev("Away", "PASS", 70, 150),
-        ev("Away", "BALL OUT", 160, 170),
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "PASS", 1, 50),
+        make_event("Away", "RECOVERY", 60),
+        make_event("Home", "BALL LOST", 62),
+        make_event("Away", "PASS", 70, 150),
+        make_event("Away", "BALL OUT", 160, 170),
     ]
 
     segments = segment_possessions(make_match(events))
@@ -121,10 +124,10 @@ def test_late_ball_lost_closes_previous_possession() -> None:
 
 def test_possessions_never_overlap() -> None:
     events = [
-        ev("Home", "SET PIECE", 1),
-        ev("Home", "PASS", 1, 100),  # pass annotated as ending after the next restart
-        ev("Away", "RECOVERY", 80),
-        ev("Away", "BALL OUT", 150, 160),
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "PASS", 1, 100),  # pass annotated as ending after the next restart
+        make_event("Away", "RECOVERY", 80),
+        make_event("Away", "BALL OUT", 150, 160),
     ]
 
     segments = segment_possessions(make_match(events))
@@ -135,10 +138,10 @@ def test_possessions_never_overlap() -> None:
 
 def test_possessions_do_not_cross_period_boundary() -> None:
     events = [
-        ev("Home", "SET PIECE", 900, period=1),
-        ev("Home", "PASS", 900, 1200, period=1),  # end beyond period 1's last frame (1000)
-        ev("Away", "SET PIECE", 1001, period=2),
-        ev("Away", "BALL OUT", 1050, 1060, period=2),
+        make_event("Home", "SET PIECE", 900, period=1),
+        make_event("Home", "PASS", 900, 1200, period=1),  # end beyond period 1's last frame (1000)
+        make_event("Away", "SET PIECE", 1001, period=2),
+        make_event("Away", "BALL OUT", 1050, 1060, period=2),
     ]
 
     segments = segment_possessions(make_match(events, period_lengths=(1000, 1000)))
@@ -147,13 +150,13 @@ def test_possessions_do_not_cross_period_boundary() -> None:
         ("Home", 900, 1000, "period_end"),
         ("Away", 1001, 1060, "BALL OUT"),
     ]
-    assert [s.possession.period for s in segments] == [1, 2]
+    assert [segment.possession.period for segment in segments] == [1, 2]
 
 
 def test_possession_tracking_matches_its_frames() -> None:
     events = [
-        ev("Away", "SET PIECE", 1050, period=2),
-        ev("Away", "BALL OUT", 1100, 1150, period=2),
+        make_event("Away", "SET PIECE", 1050, period=2),
+        make_event("Away", "BALL OUT", 1100, 1150, period=2),
     ]
     match = make_match(events, period_lengths=(1000, 1000))
 
@@ -168,7 +171,7 @@ def test_possession_tracking_matches_its_frames() -> None:
 
 
 def test_situation_is_prefix_and_continuation_is_the_rest() -> None:
-    events = [ev("Home", "SET PIECE", 101), ev("Home", "BALL OUT", 300, 400)]
+    events = [make_event("Home", "SET PIECE", 101), make_event("Home", "BALL OUT", 300, 400)]
 
     (window,) = extract_situations(segment_possessions(make_match(events))).windows
     prefix, future = window.situation.tracking, window.continuation
@@ -181,7 +184,10 @@ def test_situation_is_prefix_and_continuation_is_the_rest() -> None:
 
 
 def test_too_short_possession_is_rejected() -> None:
-    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 100, PREFIX - 1)]  # 124 frames
+    events = [
+        make_event("Home", "SET PIECE", 1),
+        make_event("Home", "BALL OUT", 100, PREFIX - 1),  # 124 frames
+    ]
 
     result = extract_situations(segment_possessions(make_match(events)))
 
@@ -190,7 +196,7 @@ def test_too_short_possession_is_rejected() -> None:
 
 
 def test_exactly_five_seconds_is_accepted_with_empty_continuation() -> None:
-    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 100, PREFIX)]
+    events = [make_event("Home", "SET PIECE", 1), make_event("Home", "BALL OUT", 100, PREFIX)]
 
     (window,) = extract_situations(segment_possessions(make_match(events))).windows
 
@@ -202,7 +208,7 @@ LENIENT = {"max_missing_ball_fraction": 0.1, "max_ball_gap_seconds": 0.4}
 
 
 def test_any_missing_ball_frame_is_rejected_by_default() -> None:
-    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
+    events = [make_event("Home", "SET PIECE", 1), make_event("Home", "BALL OUT", 200, 300)]
 
     result = extract_situations(segment_possessions(make_match(events, ball_nan_frames=[60])))
 
@@ -211,7 +217,7 @@ def test_any_missing_ball_frame_is_rejected_by_default() -> None:
 
 
 def test_short_ball_gaps_are_kept_as_nan_when_allowed() -> None:
-    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
+    events = [make_event("Home", "SET PIECE", 1), make_event("Home", "BALL OUT", 200, 300)]
     match = make_match(events, ball_nan_frames=range(50, 55))  # 5 frames = 0.2 s
 
     (window,) = extract_situations(segment_possessions(match), **LENIENT).windows
@@ -228,7 +234,7 @@ def test_short_ball_gaps_are_kept_as_nan_when_allowed() -> None:
     ],
 )
 def test_unusable_ball_prefix_is_rejected(nan_frames, reason) -> None:
-    events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 200, 300)]
+    events = [make_event("Home", "SET PIECE", 1), make_event("Home", "BALL OUT", 200, 300)]
     match = make_match(events, ball_nan_frames=nan_frames)
 
     result = extract_situations(segment_possessions(match), **LENIENT)
@@ -255,12 +261,12 @@ def test_real_game_invariants(game: str) -> None:
     for a, b in itertools.pairwise(segments):
         if a.possession.period == b.possession.period:
             assert a.end_frame < b.start_frame
-    for s in segments:
-        frames = match.frames[s.possession.period]
-        assert frames[0] <= s.start_frame <= s.end_frame <= frames[-1]
-        assert all(e.period == s.possession.period for e in s.events)
-    for w in result.windows:
-        assert len(w.situation.tracking.timestamps) == PREFIX
-        assert not np.isnan(w.situation.tracking.ball).any()
-        assert w.situation.period == w.segment.possession.period
+    for segment in segments:
+        frames = match.frames[segment.possession.period]
+        assert frames[0] <= segment.start_frame <= segment.end_frame <= frames[-1]
+        assert all(event.period == segment.possession.period for event in segment.events)
+    for window in result.windows:
+        assert len(window.situation.tracking.timestamps) == PREFIX
+        assert not np.isnan(window.situation.tracking.ball).any()
+        assert window.situation.period == window.segment.possession.period
     assert sum(result.rejections.values()) + len(result.windows) == len(segments)
