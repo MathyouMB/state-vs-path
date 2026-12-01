@@ -52,6 +52,7 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
+from evaluation.forecasting.prediction import PRIMARY_K
 from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexSearchStats
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
@@ -89,7 +90,7 @@ class BenchmarkConfig:
     method: BenchmarkMethod = "multi_agent"
     sizes: tuple[int, ...] = DEFAULT_SIZES
     queries: int = 50
-    k: int = 20  # the primary k (D6)
+    k: int = PRIMARY_K
     verify: int = 3  # queries also checked against an exhaustive search, per size
     seed: int = 0
     threads: int = 1  # threads for bounding each query (results are the same for any)
