@@ -78,7 +78,7 @@ _cache: MatchCache[Match] = MatchCache()
 
 
 @dataclass(frozen=True)
-class _PeriodClock:
+class PeriodClock:
     """A period's first and last tracking frame, and the absolute time of the first."""
 
     first_frame: int
@@ -120,7 +120,7 @@ def list_matches(idsse_dir: Path) -> list[str]:
     return sorted(i for i in ids if _match_files(Path(idsse_dir), i) is not None)
 
 
-def _period_starts(positions_path: Path) -> dict[int, tuple[int, datetime]]:
+def period_starts(positions_path: Path) -> dict[int, tuple[int, datetime]]:
     """(first frame N, absolute time T) of each period, read from the raw positions XML."""
 
     starts: dict[int, tuple[int, datetime]] = {}
@@ -262,7 +262,7 @@ def _translate(event: Event) -> list[_Record]:
 
 
 def _convert_events(
-    events: Iterable[Event], clocks: dict[int, _PeriodClock]
+    events: Iterable[Event], clocks: dict[int, PeriodClock]
 ) -> tuple[MatchEvent, ...]:
     converted: list[MatchEvent] = []
     for event in events:
@@ -307,7 +307,7 @@ def load_match(idsse_dir: Path, match_id: str) -> Match:
 def _parse_match(match_id: str, meta_path: Path, events_path: Path, positions_path: Path) -> Match:
     loaded = _load_tracking(meta_path, positions_path)
 
-    starts = _period_starts(positions_path)
+    starts = period_starts(positions_path)
     if set(starts) != set(loaded.frames):
         raise ValueError(
             f"raw periods {sorted(starts)} differ from kloppy's {sorted(loaded.frames)}"
@@ -317,7 +317,7 @@ def _parse_match(match_id: str, meta_path: Path, events_path: Path, positions_pa
         frames = loaded.frames[period]
         if first != frames[0]:
             raise ValueError(f"period {period}: raw first frame {first} != kloppy's {frames[0]}")
-        clocks[period] = _PeriodClock(first, int(frames[-1]), moment)
+        clocks[period] = PeriodClock(first, int(frames[-1]), moment)
 
     dataset = sportec.load_event(event_data=events_path, meta_data=meta_path)
     return Match(

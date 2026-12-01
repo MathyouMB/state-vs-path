@@ -8,10 +8,10 @@ import pytest
 
 from dataset_loaders.sources.idsse import (
     FRAME_RATE_HZ,
-    _period_starts,
-    _PeriodClock,
+    PeriodClock,
     list_matches,
     load_match,
+    period_starts,
 )
 from pitch_orientation.attacking_direction import infer_attacking_directions
 from segmentation.possessions import segment_possessions
@@ -26,7 +26,7 @@ T0 = datetime(2023, 5, 27, 13, 30, 12, 600000, tzinfo=UTC)
 
 
 def test_frame_at_counts_25_frames_per_second_from_the_first_frame() -> None:
-    clock = _PeriodClock(first_frame=10000, last_frame=80000, start=T0)
+    clock = PeriodClock(first_frame=10000, last_frame=80000, start=T0)
 
     at_start = clock.frame_at(T0)
     two_seconds_in = clock.frame_at(T0 + timedelta(seconds=2))
@@ -38,7 +38,7 @@ def test_frame_at_counts_25_frames_per_second_from_the_first_frame() -> None:
 
 
 def test_frame_at_clips_to_the_period() -> None:
-    clock = _PeriodClock(first_frame=10000, last_frame=10100, start=T0)
+    clock = PeriodClock(first_frame=10000, last_frame=10100, start=T0)
 
     too_early = clock.frame_at(T0 - timedelta(seconds=1))  # event before tracking starts
     too_late = clock.frame_at(T0 + timedelta(hours=1))
@@ -66,7 +66,7 @@ def test_period_starts_take_the_earliest_frame_of_each_section(tmp_path: Path) -
         + "</Positions></PutDataRequest>\n"
     )
 
-    starts = _period_starts(xml)
+    starts = period_starts(xml)
 
     assert starts == {
         1: (10000, T0),
@@ -79,7 +79,7 @@ def test_period_starts_reject_unknown_sections(tmp_path: Path) -> None:
     xml.write_text(_frameset("firstHalfExtra", "A", 1, "2023-05-27T13:30:12.600+00:00"))
 
     with pytest.raises(ValueError, match="firstHalfExtra"):
-        _period_starts(xml)
+        period_starts(xml)
 
 
 def test_list_matches_needs_all_three_files(tmp_path: Path) -> None:
