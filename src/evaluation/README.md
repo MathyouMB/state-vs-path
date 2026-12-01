@@ -85,6 +85,12 @@ match: build time, memory, latency (median, p95, max; bound and refine), pruning
 exhaustive-search check of a few queries per size. Latency is one query at a time, with
 bounding on `config.threads` threads (default 1; the results are the same for any), and
 `hardware_info` records the machine. Run it with `stratalign benchmark`.
+With `config.prefix_frames` the queries are searched at each of those lengths instead
+(`prefix_query`: a query's first frames), in the index's `prefix`, as the live search
+searches a possession in progress; for `end_state` the index is then a `StateIndex`.
+`load_query_pool` draws the queries from other prepared matches instead, such as Google
+Research Football games, which are only ever queries, never indexed (D35). There is one
+row of results per size and query length (`frames`).
 
 Ranking is the expensive step (every situation against every other-match situation,
 per method). `workers=n` spreads it over `n` processes with identical results, and

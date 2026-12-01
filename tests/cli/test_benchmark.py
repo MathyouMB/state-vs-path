@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -54,6 +55,14 @@ def test_threads_reach_the_config() -> None:
     config = cli_benchmark.to_config(args)
 
     assert config.threads == 2
+
+
+def test_prefix_seconds_reach_the_config_as_frames() -> None:
+    args = build_parser().parse_args(["benchmark", "--prefix-seconds", "5", "1", "2", "2"])
+
+    config = cli_benchmark.to_config(args)
+
+    assert config.prefix_frames == (25, 50, 125)
 
 
 def synthetic_corpus() -> EvaluationCorpus:
@@ -158,3 +167,51 @@ def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.Monke
 
     with pytest.raises(ValueError, match="verify"):
         main(["benchmark", "--queries", "1", "--verify", "2"])
+
+    with pytest.raises(ValueError, match="at most 5 s"):
+        main(["benchmark", "--prefix-seconds", "1", "6"])
+
+
+def synthetic_pool() -> EvaluationCorpus:
+    """The synthetic corpus's situations moved to matches of their own, as GRF games are."""
+
+    situations = tuple(
+        replace(s, match_id=f"grf-{s.match_id}") for s in synthetic_corpus().situations
+    )
+    return EvaluationCorpus(
+        situations=situations,
+        outcomes={},
+        teams={situation_key(s): "Away" for s in situations},
+        datasets={s.match_id: "grf" for s in situations},
+        excluded_by_match={},
+    )
+
+
+def test_queries_from_a_folder_are_drawn_from_its_matches_at_each_length(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    drawn: list[tuple[Path, int, int]] = []
+
+    def pool(folder: Path, matches: int, seed: int) -> EvaluationCorpus:
+        drawn.append((folder, matches, seed))
+        return synthetic_pool()
+
+    monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
+    monkeypatch.setattr(cli_benchmark, "load_query_pool", pool)
+    lengths = ["--prefix-seconds", "0.2", "0.4", "--queries-from", "outputs/synthetic"]
+
+    exit_code = main([*SMALL_RUN, *lengths, "--output-dir", str(tmp_path)])
+    record = json.loads((tmp_path / "benchmark.json").read_text())
+    out = capsys.readouterr().out
+
+    assert exit_code == 0
+    assert drawn == [(Path("outputs/synthetic"), 3, 0)]
+    assert record["queries_from"] == "outputs/synthetic"
+    assert [(r["size"], r["frames"]) for r in record["results"]] == [
+        (12, 5),
+        (12, 10),
+        (40, 5),
+        (40, 10),
+    ]
+    assert all(r["verified_identical"] for r in record["results"])
+    assert "never indexed" in out and "verifying grf-" in out

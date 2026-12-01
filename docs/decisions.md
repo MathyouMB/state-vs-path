@@ -655,7 +655,9 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Known facts about the files:** one row per entity per timestep (22 players and the ball,
   `PLAYER_ID` -1), 3,001 timesteps per game (0 to 3000), in GRF's own pitch units (x from -1 to 1),
   not metres. Players have `LOCATION_Z` -1. The paper states no frame rate, no licence, and
-  not which policy controls the players.
+  not which policy controls the players. Their repository has no licence file either
+  (GitHub reports none, checked 2026-11-30); its README asks to be cited as Radke and
+  Tilbury, AAMAS 2025 (`RadkeTilbury2025SimTracking`), and hosts the games on Google Drive.
 
 ### D34. GRF games can be watched and searched from in the live browser, never as precedents
 
@@ -678,8 +680,39 @@ decisions at the end of the log, and move an open question into the log once it 
   ownership, the score and the ball leaving the pitch. Only goals are recognised as
   shots. *Show outcome* labels a GRF possession by the corpus's own rules, applied to
   those derived events.
+- **How many situations:** the corpus's own segmentation (`build_corpus`) gives 15.9
+  situations per game on 300 evenly spaced games (4,785 situations; 8,260 possessions
+  too short for a 5 s situation), so about 48,000 from all 3,000, eight times the real
+  corpus (5,831). Reading and cutting a game takes about 0.02 s (M4 Max, one thread),
+  about a minute for all 3,000.
 - **Reporting:** a forecast shown for a GRF possession is a demonstration, not evidence.
   GRF's built-in AI plays both sides, so its play differs from real football.
+
+### D35. The benchmark times live queries too, with GRF possessions as the queries
+
+- **Date:** 2026-11-30
+- **Agreed by:** Matthew ("I think on a worktree we need to do this", on timing short live
+  queries at 10^4-10^6, with Google Research Football games supplying the queries).
+- **Decision:** `stratalign benchmark --prefix-seconds 1 2 3 4 5` times each query cut to
+  each of those lengths (5 s is the whole situation), as the live search searches a
+  possession in progress (D19): a query of `frames` frames in the index's `prefix(frames)`,
+  and for `end_state` in a `StateIndex` (D32). `--queries-from outputs/synthetic` draws the
+  queries from GRF games instead of the corpus. This amends D34, under which the benchmark
+  never saw GRF: a GRF possession is only ever a query, never indexed, and no quality
+  result is computed on it (D15). Without the two options the benchmark times what it did
+  before; its results gain only a `frames` column.
+- **Why:** the research program asks for an index supporting "interactive-latency k-NN and
+  prefix queries over 10^4–10^6 segments" (Project 4, problem statement (ii)), and its P4-b
+  scale studies name GRF play. The benchmark timed complete 5 s queries only, and the live
+  search had been timed only on the real corpus (8-20 ms at 5,831 situations,
+  `docs/methods/precedent_search.md`).
+- **Measured** (`docs/methods/precedent_search.md`, "Speed at scale"): at 10^6 situations
+  `ball`, `multi_agent` and `end_state` answer every length from 1 to 5 s within the
+  program's 1 s; `interaction`'s 5 s queries take 1.07 s at the median and 2.0 s at the
+  95th percentile. Every exhaustive check was exact. `end_state`'s `StateIndex` takes 37 GB
+  at 10^6.
+- **Not in it:** prefix signatures (P4-b's "coarse zone-sequence signatures so a growing
+  prefix maps to a stable, refinable candidate set"). They come next, timed with this.
 
 ## Open questions
 
@@ -703,3 +736,10 @@ Not decided yet. Do not act on these without asking the user.
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one
   registry in `evaluation/methods.py`. This is a code change, not a move (proposal, F3).
+- **Google Research Football in the benchmark's corpus.** D35 makes GRF possessions the
+  benchmark's queries; its corpus is still grown with augmented variants of the real
+  situations only. GRF's about 48,000 situations (D34) and the 5,831 real ones would fill a
+  10^4 corpus, about half of 10^5 and 5% of 10^6, so augmented variants would still be
+  about 95% of the largest size, with D15's caveat. Index GRF situations in the
+  benchmark's corpus too (an option, P4-a untouched, D14), and if so augment them as well
+  as the real ones, or leave the corpus as it is?

@@ -1,5 +1,7 @@
 import csv
 import json
+from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -7,19 +9,24 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from dataset_loaders.prepared import PreparedMatch
 from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.end_state import EndStateDistance
+from distance_similarity_functions.end_state import MIN_FRAMES, EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
+from evaluation.benchmark import speed
 from evaluation.benchmark.speed import (
     BenchmarkConfig,
     benchmark_distance,
     format_results,
     hardware_info,
+    load_query_pool,
+    prefix_query,
     run_benchmark,
     write_benchmark,
 )
-from soccer_situation_domain.situation import Situation
+from evaluation.corpus import EvaluationCorpus
+from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 N = 20
@@ -70,6 +77,113 @@ def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
     assert any("verifying" in m for m in messages)
     assert "identical" in format_results(result)
     assert teams == {(s.match_id, s.id): "Home" for s in situations}  # input not changed
+
+
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction", "end_state"])
+def test_prefix_lengths_give_a_row_per_size_and_length_each_exact(method: str) -> None:
+    situations, teams = real_situations()
+    config = BenchmarkConfig(
+        method=method, sizes=(30, 200), queries=6, k=5, verify=2, prefix_frames=(MIN_FRAMES, 15, N)
+    )
+    columns = {"ball": 2, "multi_agent": 13, "interaction": 17, "end_state": 37}[method]
+
+    result = run_benchmark(situations, teams, config)
+
+    assert [(r.size, r.frames) for r in result.sizes] == [
+        (30, MIN_FRAMES),
+        (30, 15),
+        (30, N),
+        (200, MIN_FRAMES),
+        (200, 15),
+        (200, N),
+    ]
+    for r in result.sizes:
+        assert r.verified == 2 and r.verified_identical
+        assert r.index_bytes == r.size * N * columns * 8  # end_state: a state after every frame
+
+
+def test_without_prefix_lengths_each_row_is_the_whole_query() -> None:
+    situations, teams = real_situations(12)
+
+    result = run_benchmark(situations, teams, BenchmarkConfig("ball", (12, 30), 3, 3, 1))
+
+    assert [(r.size, r.frames) for r in result.sizes] == [(12, N), (30, N)]
+
+
+def query_pool(count: int) -> EvaluationCorpus:
+    """Situations of matches the real ones never share, as a pool of synthetic queries."""
+
+    situations = [replace(s, match_id=f"grf-{s.match_id}") for s in real_situations(count)[0]]
+    return EvaluationCorpus(
+        situations=tuple(situations),
+        outcomes={},
+        teams={situation_key(s): "Away" for s in situations},
+        datasets={s.match_id: "grf" for s in situations},
+        excluded_by_match={},
+    )
+
+
+def test_queries_from_a_pool_are_searched_but_never_indexed() -> None:
+    situations, teams = real_situations(20)
+    config = BenchmarkConfig("multi_agent", (20, 60), 4, 3, 2, prefix_frames=(10, N))
+    messages: list[str] = []
+
+    result = run_benchmark(situations, teams, config, messages.append, query_pool(8))
+
+    verified = [m for m in messages if "verifying" in m]
+    assert verified and all("grf-" in m for m in verified)
+    for r in result.sizes:
+        assert r.verified_identical
+        assert r.bounded_median == r.size  # nothing excluded: no pool match is in the index
+
+
+def test_a_prefix_query_is_the_situation_s_first_frames() -> None:
+    situation = real_situations(1)[0][0]
+
+    first = prefix_query(situation, 5)
+    whole = prefix_query(situation, N)
+
+    assert (first.id, first.match_id) == (f"{situation.id}-first5", situation.match_id)
+    np.testing.assert_array_equal(first.tracking.ball, situation.tracking.ball[:5])
+    np.testing.assert_array_equal(first.tracking.away_players, situation.tracking.away_players[:5])
+    assert whole is situation
+
+
+def test_a_prefix_longer_than_the_queries_is_rejected() -> None:
+    situations, teams = real_situations(12)
+    config = BenchmarkConfig("ball", (12,), 3, 3, 1, prefix_frames=(N + 1,))
+
+    with pytest.raises(ValueError, match="at most the queries"):
+        run_benchmark(situations, teams, config)
+
+
+def test_a_query_pool_is_a_seeded_draw_of_the_prepared_matches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepared = [PreparedMatch("grf", f"grf-{i:04d}", Path(f"grf-{i:04d}")) for i in range(10)]
+    drawn: list[list[str]] = []
+
+    def corpus_of(matches: Iterable[tuple[str, str]]) -> EvaluationCorpus:
+        drawn.append([match_id for _, match_id in matches])
+        return query_pool(1)
+
+    monkeypatch.setattr(speed, "list_prepared", lambda _: prepared)
+    monkeypatch.setattr(PreparedMatch, "load", lambda match: match.match_id)
+    monkeypatch.setattr(speed, "build_corpus", corpus_of)
+
+    load_query_pool(Path("outputs/synthetic"), 4, seed=0)
+    load_query_pool(Path("outputs/synthetic"), 4, seed=0)
+    load_query_pool(Path("outputs/synthetic"), 50, seed=0)
+
+    first, again, everything = drawn
+    assert len(set(first)) == 4 and first == sorted(first) and set(first) <= set(everything)
+    assert again == first
+    assert everything == [match.match_id for match in prepared]
+
+
+def test_a_folder_without_prepared_matches_is_no_query_pool(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="no prepared matches"):
+        load_query_pool(tmp_path, 4, seed=0)
 
 
 def test_results_are_written_with_the_hardware(tmp_path: Path) -> None:
@@ -124,6 +238,10 @@ def test_an_unknown_distance_name_is_rejected() -> None:
         ({"k": 0}, ">= 1"),
         ({"queries": 2, "verify": 3}, "verify"),
         ({"threads": 0}, "threads"),
+        ({"prefix_frames": (0, 5)}, "at least one frame"),
+        ({"prefix_frames": (10, 5)}, "distinct and increasing"),
+        ({"prefix_frames": (5, 5)}, "distinct and increasing"),
+        ({"method": "end_state", "index": "clustered", "prefix_frames": (10,)}, "never clustered"),
     ],
 )
 def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None:

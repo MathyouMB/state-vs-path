@@ -5,10 +5,14 @@
     stratalign benchmark --method interaction --threads 12
     stratalign benchmark --index clustered --threads 12        # ClusteredFeatureIndex
     stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
+    stratalign benchmark --prefix-seconds 1 2 3 4 5 --queries-from outputs/synthetic
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
 only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches at each
-size. The work is done by ``evaluation.benchmark.speed``.
+size. ``--prefix-seconds`` searches the queries cut to each length, as the live search
+does, and ``--queries-from`` draws them from other prepared matches, such as Google
+Research Football games, which are never indexed (D35). The work is done by
+``evaluation.benchmark.speed``.
 
 Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17)::
 
@@ -36,6 +40,7 @@ from evaluation.benchmark.speed import (
     BenchmarkConfig,
     BenchmarkResult,
     format_results,
+    load_query_pool,
     run_benchmark,
     write_benchmark,
 )
@@ -50,6 +55,9 @@ from evaluation.folders import (
     start_record,
     write_record,
 )
+from precedent_search.live_match import PREFIX_FRAMES
+from segmentation.situations import PREFIX_SECONDS
+from soccer_situation_domain.tracking import FRAME_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder
@@ -90,6 +98,15 @@ def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
         default=list(DATASETS),
         help="datasets whose situations seed the corpus (default: all)",
     )
+    parser.add_argument(
+        "--queries-from",
+        type=Path,
+        help=(
+            "draw the queries from the prepared matches in this folder instead of the "
+            "corpus, e.g. outputs/synthetic for Google Research Football games (D35); "
+            "they are only ever queries, never indexed"
+        ),
+    )
 
 
 def _add_timing_options(parser: argparse.ArgumentParser) -> None:
@@ -113,7 +130,19 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         "--queries",
         type=int,
         default=BenchmarkConfig.queries,
-        help=f"real situations timed as queries (default: {BenchmarkConfig.queries})",
+        help=(
+            "situations timed as queries; with --queries-from, drawn from as many of its "
+            f"matches (default: {BenchmarkConfig.queries})"
+        ),
+    )
+    parser.add_argument(
+        "--prefix-seconds",
+        type=float,
+        nargs="+",
+        help=(
+            "search the queries cut to each of these lengths, as the live search searches "
+            "a possession in progress, e.g. 1 2 3 4 5 (default: the whole 5 s only)"
+        ),
     )
     parser.add_argument(
         "--k",
@@ -185,15 +214,27 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
         seed=args.seed,
         threads=args.threads,
         index=args.index,
+        prefix_frames=prefix_frames(args.prefix_seconds or []),
     )
 
 
+def prefix_frames(seconds: list[float]) -> tuple[int, ...]:
+    """Query lengths in seconds as frames, distinct and in increasing order, none longer
+    than a situation."""
+
+    frames = tuple(sorted({round(length / FRAME_SECONDS) for length in seconds}))
+    if frames and frames[-1] > PREFIX_FRAMES:
+        raise ValueError(f"--prefix-seconds: at most {PREFIX_SECONDS:g} s, a situation's length")
+    return frames
+
+
 def summary(result: BenchmarkResult) -> list[dict[str, Any]]:
-    """Per size, the headline numbers, for ``benchmark.json``."""
+    """Per size and query length, the headline numbers, for ``benchmark.json``."""
 
     return [
         {
             "size": size.size,
+            "frames": size.frames,
             "latency_ms_median": round(size.latency_ms_median, 1),
             "latency_ms_p95": round(size.latency_ms_p95, 1),
             "latency_ms_max": round(size.latency_ms_max, 1),
@@ -221,6 +262,7 @@ def _start_benchmark(
         git=git_state(),
     )
     record["method"] = config.method
+    record["queries_from"] = None if args.queries_from is None else str(args.queries_from)
     write_record(folder, record, BENCHMARK_FILE)
     print(f"Writing this benchmark to {folder}\n")
     if record["git"] and record["git"]["dirty"]:
@@ -242,9 +284,21 @@ def run(args: argparse.Namespace) -> int:
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     corpus = load_corpus(args.corpus, args.datasets)
     print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
+    query_pool = None
+    if args.queries_from is not None:
+        print(f"Drawing {config.queries} matches to take the queries from, in {args.queries_from}")
+        query_pool = load_query_pool(args.queries_from, config.queries, config.seed)
+        pool_size = f"{len(query_pool.situations)} situations from {len(query_pool.matches)}"
+        print(f"{pool_size} matches to draw the queries from (never indexed, D35)")
     folder, record = _start_benchmark(args, config)
     try:
-        result = run_benchmark(list(corpus.situations), corpus.teams, config, on_progress=print)
+        result = run_benchmark(
+            list(corpus.situations),
+            corpus.teams,
+            config,
+            on_progress=print,
+            query_pool=query_pool,
+        )
         written = write_benchmark(result, folder)
     except KeyboardInterrupt:
         write_record(folder, finish_record(record, INTERRUPTED), BENCHMARK_FILE)

@@ -52,7 +52,11 @@ belongs in those packages, not here, so it can be tested and reused without the 
   and `benchmark.json` (the `evaluation.json` record: status, times, command, git
   commit, versions, settings, plus the method, hardware and a per-size summary).
   `--output-dir` writes into one exact folder instead. Corpora larger than the real one
-  are grown with augmented situations, for speed only (D15).
+  are grown with augmented situations, for speed only (D15). `--prefix-seconds 1 2 3 4 5`
+  searches the queries cut to each length, as the live search does, with one row of
+  results per size and length; `--queries-from outputs/synthetic` draws the queries from
+  that folder's prepared matches (Google Research Football games), which are only ever
+  queries, never indexed (D35).
 
 - `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
   `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.
