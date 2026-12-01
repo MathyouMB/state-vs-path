@@ -43,8 +43,13 @@ def file_key(paths: Sequence[Path]) -> CacheKey:
 def freeze[M: LoadedMatch](match: M) -> M:
     """Make every array in the match read-only, so shared copies cannot be corrupted."""
 
-    for seq in match.tracking.values():
-        for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players):
+    for tracking in match.tracking.values():
+        for array in (
+            tracking.timestamps,
+            tracking.ball,
+            tracking.home_players,
+            tracking.away_players,
+        ):
             array.flags.writeable = False
     for frame_ids in match.frames.values():
         frame_ids.flags.writeable = False
