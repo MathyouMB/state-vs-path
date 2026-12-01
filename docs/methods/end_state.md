@@ -75,7 +75,8 @@ scales, undefined_values = fit_scales(raw)
 
 **Refitted on 83 matches (D36).** Until 2026-12-01 the scales were fitted on the first 50
 matches (5,831 situations), and every result in this note was measured on those matches with
-those scales. Refitting on all 83 changed 15 of the 37 rounded scales, most by 3% or less.
+those scales, except the 83-match evaluation ("The official evaluation", below). Refitting on
+all 83 changed 15 of the 37 rounded scales, most by 3% or less.
 The largest changes are `nearest_attacker_distance` (3.5 to 4.1 m), `closing_speed` (2.1 to
 1.9 m/s) and `nearest_defender_distance` (5.2 to 5.6 m). The undefined values of pressure
 and closing speed became 7.5 m and 1.1 m/s. On the 83 matches, 95.9% of each situation's 20
@@ -107,8 +108,10 @@ interpolated. The evaluation corpus already guarantees this (`evaluation.corpus`
 
 The features and every setting were chosen on 26 **development** matches, half of each
 dataset's, drawn at random. The other 24 **test** matches were scored once, with the
-final design. The full log, with every experiment, the negative results, the match lists
-and the checks, is [end_state_development.md](end_state_development.md).
+final design. These were the 50 matches before D36; the 33 PFF matches it added are in
+neither set (an open question in `docs/decisions.md`). The full log, with every experiment,
+the negative results, the match lists and the checks, is
+[end_state_development.md](end_state_development.md).
 
 | distance (leave one match out within the test matches, k = 20) | next action | possession end | final third | mean Brier gain |
 |---|---|---|---|---|
@@ -121,7 +124,7 @@ and the checks, is [end_state_development.md](end_state_development.md).
 On the test matches `end_state` minus `ball` is -0.016 in mean Brier score (95% interval
 -0.022 to -0.011, bootstrap over matches), and log-loss is lower on all three targets.
 
-`stratalign evaluate` reports leave one match out over all 50 matches, so the development
+`stratalign evaluate` reports leave one match out over all 83 matches, so the 26 development
 matches are queries there too. Their design was chosen on their own labels, so read the
 test-match figures as the clean estimate.
 
@@ -139,7 +142,70 @@ In short, from the log:
   distances' and each dataset's share of the corpus, and it beats `ball` on every dataset,
   at every k, and without SoccerTrack.
 
-## The official evaluation (all 50 matches)
+## The official evaluation (all 83 matches)
+
+`stratalign evaluate`, every method, D16 record `2026-12-01_14-50-59_corpus-83` (commit
+a5f2f29, clean checkout, 1 h 47 min on 14 workers; `--retriever cascade`, whose rankings
+equal brute force's). k = 20, Brier / log-loss:
+
+| method | next action | possession end | final third | mean Brier gain |
+|---|---|---|---|---|
+| base rate | 0.3746 / 0.683 | 0.5106 / 0.965 | 0.5002 / 0.693 | |
+| `play2vec` | 0.3640 / 0.690 | 0.5173 / 1.033 | 0.3887 / 0.571 | +0.038 |
+| `interaction` | 0.3506 / 0.658 | 0.5130 / 1.025 | 0.3730 / 0.548 | +0.050 |
+| `multi_agent` | 0.3478 / 0.657 | 0.5126 / 1.033 | 0.3689 / 0.542 | +0.052 |
+| `ball` | 0.3495 / 0.664 | 0.5083 / 1.020 | 0.3639 / 0.533 | +0.055 |
+| `gradient_boosting` | 0.3386 / 0.683 | 0.5019 / 0.981 | 0.3424 / 0.498 | +0.068 |
+| **`end_state`** | **0.3292 / 0.622** | **0.4977 / 0.992** | **0.3454 / 0.511** | **+0.071** |
+
+Paired differences in Brier score (95% bootstrap intervals):
+
+| `end_state` against | next action | possession end | final third |
+|---|---|---|---|
+| base rate | -0.045 (-0.051, -0.040) | -0.013 (-0.018, -0.008) | -0.155 (-0.163, -0.147) |
+| `ball` | -0.020 (-0.025, -0.016) | -0.011 (-0.015, -0.006) | -0.018 (-0.024, -0.013) |
+| `gradient_boosting` | -0.009 (-0.014, -0.004) | -0.004 (-0.009, +0.001) | +0.003 (-0.002, +0.008) |
+
+It is still the only retrieval method with a clearly better possession-end Brier score than
+the base rate, and it beats `ball` on every target. Against gradient boosting it is better on
+next action and level on possession end and final third. In log-loss it beats `ball` on every
+target and gradient boosting on next action (-0.061, -0.077 to -0.046); on possession end
+they are level (+0.012, -0.002 to +0.026), and on final third gradient boosting is better
+(+0.013, +0.007 to +0.020). Like every retrieval method and gradient boosting, its
+possession-end log-loss is worse than the base rate's (+0.027, +0.014 to +0.042), a property
+of the forecast rule (`end_state_development.md`, section 11).
+
+Without SoccerTrack (D8, 73 matches, 7,415 situations) its mean Brier gain is +0.073, against
+`ball` +0.053 and gradient boosting +0.061. It is better than `ball` on every target (next
+action -0.024, possession end -0.014, final third -0.021), and better than gradient boosting
+on next action (-0.017) and possession end (-0.014), level on final third (-0.005, -0.011 to
++0.002). At k = 5, 10, 20 and 40 its mean gain over all 83 matches is +0.036, +0.057, +0.071
+and +0.078 (`ball`: +0.019, +0.041, +0.055, +0.060).
+
+**Against the 50-match evaluation.** Raw scores do not compare across the two corpora,
+because the outcome mix changed (the next-action base rate's Brier score went from 0.361 to
+0.375), so compare gains over the base rate. Mean Brier gain at k = 20:
+
+| method | 50 matches | 83 matches |
+|---|---|---|
+| `play2vec` | +0.039 | +0.038 |
+| `interaction` | +0.049 | +0.050 |
+| `multi_agent` | +0.052 | +0.052 |
+| `ball` | +0.053 | +0.055 |
+| `gradient_boosting` | +0.055 | +0.068 |
+| **`end_state`** | **+0.069** | **+0.071** |
+
+The retrieval methods' gains barely moved; `end_state`'s change also includes its refitted
+scales (above). Gradient boosting gained the most: it is fitted for each held-out match on
+the other matches, now 82 instead of 49. It now beats `ball` on every target, where it was
+level on next action and possession end, and its next-action log-loss is level with the
+base rate's (+0.001), where it was clearly worse (+0.085). So `end_state`'s lead over it
+narrowed: `end_state` minus gradient boosting went from -0.023 to -0.009 on next action and
+from -0.019 (better) to -0.004 (level) on possession end, and stayed level on final third
+(-0.000, then +0.003). Without SoccerTrack, gradient boosting's gain went from +0.037 to
++0.061, and `end_state` still beats it on next action and possession end.
+
+### The first official evaluation (50 matches, before D36)
 
 `stratalign evaluate`, every method, D16 record `2026-11-29_15-55-58_end-state` (commit
 e11ee07, clean checkout, 51 min on 14 workers). k = 20, Brier / log-loss:
@@ -188,7 +254,8 @@ a one-cell DTW is exactly that cell's cost. So `FeatureIndex` and `stratalign be
 for it unchanged, and the index's results equal brute force exactly (tested). Moving
 `distances_to` onto the kernel left `stratalign evaluate`'s `end_state` rows byte-identical
 (`scores.csv` and the base-rate comparisons, both runs). Ranking the whole evaluation
-corpus with `end_state` alone, both runs, takes 50 s on 14 workers.
+corpus with `end_state` alone, both runs, takes 50 s on 14 workers with the 50 matches; in
+the 83-match record its rankings took 98 s.
 
 It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force.
 
@@ -200,7 +267,7 @@ state after every frame of a situation at once (row t is `end_state_features` of
 t + 1 frames, checked exactly by a test), and `StateIndex`
 (`nearest_neighbor_retrieval_algorithms/state_index.py`) stores it, so `prefix(frames)` is
 an ordinary one-frame `FeatureIndex` over row `frames - 1`. At 5 s it is the evaluation's
-`end_state`. On the full corpus (5,831 situations) the states take 216 MB (125 x 37
+`end_state`. On the 50-match corpus (5,831 situations) the states take 216 MB (125 x 37
 numbers per situation) and 6.4 s to compute, and a live search takes about 2 ms (median,
 95th percentile 3 ms; M4 Max, every core).
 

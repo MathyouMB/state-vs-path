@@ -827,7 +827,7 @@ Not decided yet. Do not act on these without asking the user.
 - **The end-state distance (`end_state`).** It was designed on 26 development matches and
   checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
   it: as the main method, with the test-match figures as the clean estimate beside
-  `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
+  `stratalign evaluate`'s leave-one-match-out over all 83, or as an exploratory result?
   Its scales are standard deviations over all 83 matches (no labels, D36). Should they come
   from the development matches only? (Whether the live search gets it: D32.)
 - **The 33 PFF matches added by D36 and `end_state`'s split.** `end_state` was designed on 26
