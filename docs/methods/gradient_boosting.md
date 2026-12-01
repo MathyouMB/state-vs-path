@@ -74,6 +74,10 @@ added matches, with 82 training matches per fold instead of 49. On the first 50 
 +0.055 (`ball` +0.053, `end_state` +0.069), and its next-action log-loss has gone from
 clearly worse than the base rate's (+0.085) to level with it (+0.001).
 
+Within `end_state`'s 41 test matches (D39; `end_state.md`, "How it was developed"), where
+each fold trains on 40 matches, its gain is +0.041: below every retrieval method except
+`play2vec`, and worse than `ball` on next action and possession end.
+
 ## Caveats
 
 - On a tiny corpus the classifier overfits badly. With Metrica alone (2 matches, 275
