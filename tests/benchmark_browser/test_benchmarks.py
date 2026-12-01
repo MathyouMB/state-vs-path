@@ -103,6 +103,20 @@ def test_a_benchmark_of_query_lengths_lists_each_size_once_and_its_lengths(
     ]
 
 
+def test_a_growing_benchmark_is_listed_as_growing(tmp_path: Path) -> None:
+    config = {**record(None, "2026-12-01T10:00:00-05:00")["config"], "growing": True}
+    write_benchmark(
+        tmp_path / "2026-12-01_10-00-00",
+        record(None, "2026-12-01T10:00:00-05:00", config=config),
+    )
+    write_benchmark(tmp_path / "2026-11-30_10-00-00", record(None, "2026-11-30T10:00:00-05:00"))
+
+    growing, fresh = Benchmarks(tmp_path).listing()
+
+    assert growing["growing"] is True
+    assert fresh["growing"] is False
+
+
 def test_results_cells_are_parsed(tmp_path: Path) -> None:
     path = tmp_path / "results.csv"
     path.write_text("size,latency_ms_median,verified_identical,note\n10,nan,False,x\n2,,True,\n")

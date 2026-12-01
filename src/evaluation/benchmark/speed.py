@@ -19,7 +19,10 @@ such as Google Research Football games, which are never indexed (D35). With
 ``config.prefix_frames`` the queries are searched at each of those lengths instead: cut
 to their first frames and searched in the index's ``prefix``, as the live search searches
 a possession in progress (D19); for ``end_state`` the index is then a ``StateIndex``
-(D32). There is one row of results per corpus size and query length.
+(D32). There is one row of results per corpus size and query length. With
+``config.growing`` each query is instead followed a frame at a time, from the first of
+those lengths to the last, by a ``GrowingSearch`` that updates its answer (D37): a row
+times the updates that reach its length, and every update is kept (``updates.csv``).
 
 Latency is one query at a time. Bounding every candidate (most of a query's time on a
 large index) runs on ``config.threads`` threads; the rest of a query is single-threaded.
@@ -55,7 +58,12 @@ from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from evaluation.forecasting.prediction import PRIMARY_K
 from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexSearchStats
+from nearest_neighbor_retrieval_algorithms.feature_index import (
+    FeatureIndex,
+    IndexHit,
+    IndexSearchStats,
+)
+from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch, GrowingSearchStats
 from nearest_neighbor_retrieval_algorithms.prefix_signature_index import PrefixSignatureIndex
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from segmentation.possessions import slice_tracking
@@ -103,6 +111,7 @@ class BenchmarkConfig:
     threads: int = 1  # threads for bounding each query (results are the same for any)
     index: IndexKind = "flat"  # FeatureIndex, or a tree of boxes (identical results)
     prefix_frames: tuple[int, ...] = ()  # query lengths searched as live (D35); () is whole
+    growing: bool = False  # follow each query a frame at a time over prefix_frames (D37)
 
     def __post_init__(self) -> None:
         if self.index not in INDEX_KINDS:
@@ -121,7 +130,17 @@ class BenchmarkConfig:
             raise ValueError("prefix lengths must be distinct and increasing")
         if self.prefix_frames and self.method == "end_state" and self.index != "flat":
             raise ValueError("end_state's prefixes are searched in a StateIndex, never clustered")
+        if self.growing:
+            self._check_growing()
         check_threads(self.threads)
+
+    def _check_growing(self) -> None:
+        if not self.prefix_frames:
+            raise ValueError("a growing search needs the prefix lengths to report")
+        if self.method == "end_state":
+            raise ValueError("end_state compares one state, not a sequence: nothing to grow")
+        if self.index != "flat":
+            raise ValueError("a growing search runs over the flat index")
 
 
 @dataclass(frozen=True)
@@ -148,10 +167,27 @@ class SizeResult:
 
 
 @dataclass(frozen=True)
+class GrowingUpdate:
+    """One update of a growing search (``BenchmarkConfig.growing``): a query one frame
+    longer than the last, or, at the first length, the search's start."""
+
+    size: int
+    query: int  # the query's position among the queries
+    frames: int
+    latency_ms: float
+    bound_ms: float
+    refine_ms: float
+    scored: int  # exact distances computed: tables grown and started
+    started: int  # tables started from the first frame
+    tables: int  # tables kept after the update
+
+
+@dataclass(frozen=True)
 class BenchmarkResult:
     config: BenchmarkConfig
     hardware: dict[str, Any]
     sizes: list[SizeResult] = field(default_factory=list)
+    updates: list[GrowingUpdate] = field(default_factory=list)  # every update, when growing
 
 
 def hardware_info(threads: int = 1) -> dict[str, Any]:
@@ -231,9 +267,8 @@ def run_benchmark(
     if query_pool is not None:
         all_teams.update(query_pool.teams)
     picked = _pick_queries(situations if query_pool is None else query_pool.situations, config)
-    queries = {
-        frames: _cut_queries(picked, frames, all_teams) for frames in _query_lengths(picked, config)
-    }
+    lengths = _query_lengths(picked, config)
+    queries = {} if config.growing else {f: _cut_queries(picked, f, all_teams) for f in lengths}
     distance = benchmark_distance(config.method, all_teams)
     result = BenchmarkResult(config, hardware_info(config.threads))
 
@@ -241,23 +276,19 @@ def run_benchmark(
         say(f"size {size:,}: building the index")
         index, build_seconds = _build_index(distance, situations, teams, all_teams, size, config)
         say(f"size {size:,}: built in {build_seconds:.1f}s")
+        built = BuiltIndex(size, min(size, len(situations)), build_seconds, index.nbytes)
+        if config.growing:
+            assert isinstance(index, FeatureIndex)  # a StateIndex is never grown
+            growing = GrowingQueries(index, picked, lengths, all_teams, config)
+            result.sizes.extend(growing.rows(built, say, result.updates))
         for frames, length_queries in queries.items():
             searched = _searched_index(index, frames, config)
             say(f"size {size:,}: searching {len(length_queries)} queries of {_seconds(frames)} s")
             latencies, searches = _time_searches(searched, length_queries, config.k)
             identical = _verified(searched, length_queries[: config.verify], config.k, say)
+            verified = min(config.verify, len(length_queries))
             result.sizes.append(
-                _size_result(
-                    size=size,
-                    frames=frames,
-                    real=min(size, len(situations)),
-                    build_seconds=build_seconds,
-                    index_bytes=index.nbytes,
-                    latencies=latencies,
-                    searches=searches,
-                    verified=min(config.verify, len(length_queries)),
-                    identical=identical,
-                )
+                _size_result(built, frames, latencies, searches, verified, identical)
             )
         del index
     return result
@@ -367,13 +398,120 @@ def _verified(
     return identical
 
 
+@dataclass(frozen=True)
+class BuiltIndex:
+    """What a row of results says about the index its queries were searched in."""
+
+    size: int
+    real: int  # real situations in it
+    build_seconds: float
+    index_bytes: int
+
+
+class GrowingQueries:
+    """The queries followed a frame at a time by a ``GrowingSearch`` (D37), from the first
+    of ``lengths`` to the last: every update is recorded, and those reaching one of
+    ``lengths`` are reported as its row, the first of them being the search's start."""
+
+    def __init__(
+        self,
+        index: FeatureIndex,
+        queries: Sequence[Situation],
+        lengths: Sequence[int],
+        all_teams: dict[SituationKey, str],
+        config: BenchmarkConfig,
+    ) -> None:
+        self.index = index
+        self.queries = queries
+        self.lengths = lengths
+        self.all_teams = all_teams  # gains the team of every cut query
+        self.config = config
+
+    def rows(
+        self, built: BuiltIndex, say: Callable[[str], None], updates: list[GrowingUpdate]
+    ) -> list[SizeResult]:
+        """One row per length, after following every query; each update goes in ``updates``."""
+
+        first, last = self.lengths[0], self.lengths[-1]
+        say(
+            f"size {built.size:,}: following {len(self.queries)} queries from {_seconds(first)} s "
+            f"to {_seconds(last)} s, a frame at a time"
+        )
+        self._warm_up()
+        latencies: dict[int, list[float]] = {frames: [] for frames in self.lengths}
+        searches: dict[int, list[IndexSearchStats]] = {frames: [] for frames in self.lengths}
+        checked: dict[int, list[tuple[Situation, list[IndexHit]]]] = {f: [] for f in self.lengths}
+        for number, query in enumerate(self.queries):
+            search = GrowingSearch(self.index, self.config.k, query.match_id)
+            for frames in range(first, last + 1):
+                part = _cut_queries([query], frames, self.all_teams)[0]
+                start = time.perf_counter()
+                hits, stats = search.search_with_stats(part)
+                latency = time.perf_counter() - start
+                updates.append(_update(built.size, number, frames, latency, stats, search.tables))
+                if frames in latencies:
+                    latencies[frames].append(latency)
+                    searches[frames].append(stats)
+                    if number < self.config.verify:
+                        checked[frames].append((part, hits))
+        return [
+            _size_result(
+                built,
+                frames,
+                latencies[frames],
+                searches[frames],
+                len(checked[frames]),
+                self._exact(frames, checked[frames], say),
+            )
+            for frames in self.lengths
+        ]
+
+    def _warm_up(self) -> None:
+        """Compile the kernels before anything is timed: a few updates of one query."""
+
+        query = self.queries[0]
+        search = GrowingSearch(self.index, self.config.k, query.match_id)
+        for frames in range(self.lengths[0], min(self.lengths[0] + 2, self.lengths[-1]) + 1):
+            search.search(_cut_queries([query], frames, self.all_teams)[0])
+
+    def _exact(
+        self,
+        frames: int,
+        checked: list[tuple[Situation, list[IndexHit]]],
+        say: Callable[[str], None],
+    ) -> bool:
+        """Whether each checked update found exactly what an exhaustive search of the
+        index cut to ``frames`` frames finds."""
+
+        identical = True
+        for part, hits in checked:
+            say(f"verifying {part.match_id}/{part.id} against every candidate")
+            expected = self.index.prefix(frames).exhaustive_search(
+                part, self.config.k, part.match_id
+            )
+            identical &= hits == expected
+        return identical
+
+
+def _update(
+    size: int, number: int, frames: int, latency: float, stats: GrowingSearchStats, tables: int
+) -> GrowingUpdate:
+    return GrowingUpdate(
+        size=size,
+        query=number,
+        frames=frames,
+        latency_ms=latency * 1e3,
+        bound_ms=stats.bound_seconds * 1e3,
+        refine_ms=stats.refine_seconds * 1e3,
+        scored=stats.scored,
+        started=stats.started,
+        tables=tables,
+    )
+
+
 def _size_result(
-    *,
-    size: int,
+    built: BuiltIndex,
     frames: int,
-    real: int,
-    build_seconds: float,
-    index_bytes: int,
     latencies: list[float],
     searches: list[IndexSearchStats],
     verified: int,
@@ -387,12 +525,12 @@ def _size_result(
     ]
     pruned = [search.pruned_fraction for search in searches]
     return SizeResult(
-        size=size,
+        size=built.size,
         frames=frames,
-        real=real,
-        augmented=size - real,
-        build_seconds=build_seconds,
-        index_bytes=index_bytes,
+        real=built.real,
+        augmented=built.size - built.real,
+        build_seconds=built.build_seconds,
+        index_bytes=built.index_bytes,
         latency_ms_median=float(np.median(latencies)) * 1e3,
         latency_ms_p95=float(np.percentile(latencies, 95)) * 1e3,
         latency_ms_max=float(np.max(latencies)) * 1e3,
@@ -435,15 +573,18 @@ def format_results(result: BenchmarkResult) -> str:
 
 def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
     """``results.csv`` (one row per size and query length) and ``run.json`` (settings,
-    hardware, results)."""
+    hardware, results); for a growing search also ``updates.csv``, one row per update."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     rows = [asdict(size_result) for size_result in result.sizes]
     csv_path = output_dir / "results.csv"
-    with csv_path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(SizeResult.__dataclass_fields__))
-        writer.writeheader()
-        writer.writerows(rows)
+    _write_csv(csv_path, list(SizeResult.__dataclass_fields__), rows)
+    written = [csv_path]
+    if result.updates:
+        updates_path = output_dir / "updates.csv"
+        updates = [asdict(update) for update in result.updates]
+        _write_csv(updates_path, list(GrowingUpdate.__dataclass_fields__), updates)
+        written.append(updates_path)
     json_path = output_dir / "run.json"
     record = {
         "config": asdict(result.config),
@@ -452,4 +593,11 @@ def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
         "note": "augmented situations: speed and pruning only, never quality (D15)",
     }
     json_path.write_text(json.dumps(record, indent=2) + "\n")
-    return [csv_path, json_path]
+    return [*written, json_path]
+
+
+def _write_csv(path: Path, fields: list[str], rows: list[dict[str, Any]]) -> None:
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)

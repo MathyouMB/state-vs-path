@@ -249,7 +249,7 @@ class FeatureIndex:
         )
 
         rows = np.concatenate(scored_rows)
-        hits = self._nearest(rows, np.concatenate(scored_values), k)
+        hits = self.nearest(rows, np.concatenate(scored_values), k)
         stats = IndexSearchStats(
             candidates=len(candidates),
             scored=len(rows),
@@ -310,7 +310,7 @@ class FeatureIndex:
         rows: list[NDArray[np.int64]] = []
         values: list[NDArray[np.float64]] = []
         self._score(versions, query_flags, candidates, rows, values)
-        return self._nearest(np.concatenate(rows), np.concatenate(values), k)
+        return self.nearest(np.concatenate(rows), np.concatenate(values), k)
 
     def _query(
         self, query: Situation, exclude_match: str | None
@@ -318,16 +318,28 @@ class FeatureIndex:
         """The query's features (and its mirror image's, for a mirror-invariant distance),
         its flags (None without), and the rows it is searched against."""
 
-        versions, query_flags = self._query_features(query)
-        allowed = np.ones(len(self), dtype=np.bool_)
-        if exclude_match is not None and exclude_match in self._match_code:
-            allowed &= self._matches != self._match_code[exclude_match]
-        own = self._row.get(situation_key(query))
+        versions, query_flags = self.query_features(query)
+        allowed = self.outside_match(exclude_match)
+        own = self.row_of(situation_key(query))
         if own is not None:
             allowed[own] = False
         return versions, query_flags, np.flatnonzero(allowed)
 
-    def _query_features(
+    def outside_match(self, match_id: str | None) -> NDArray[np.bool_]:
+        """(N,) whether each stored situation is from a match other than ``match_id``
+        (every one, for None)."""
+
+        allowed = np.ones(len(self), dtype=np.bool_)
+        if match_id is not None and match_id in self._match_code:
+            allowed &= self._matches != self._match_code[match_id]
+        return allowed
+
+    def row_of(self, key: SituationKey) -> int | None:
+        """Where the situation ``key`` is stored, or None if it is not."""
+
+        return self._row.get(key)
+
+    def query_features(
         self, query: Situation
     ) -> tuple[list[NDArray[np.float64]], NDArray[np.bool_] | None]:
         """The query's features (and its mirror image's, for a mirror-invariant distance)
@@ -398,7 +410,7 @@ class FeatureIndex:
             ]
         )
 
-    def _nearest(
+    def nearest(
         self, rows: NDArray[np.int64], values: NDArray[np.float64], k: int
     ) -> list[IndexHit]:
         """The k best scored rows: ascending distance, ties by (match_id, id)."""
@@ -421,7 +433,7 @@ class FeatureIndex:
             gathered = (
                 self.features[:, :, chunk]
                 if self.threads == 1
-                else _gather_parallel(self.features, np.ascontiguousarray(chunk, np.int64))
+                else gather_rows(self.features, np.ascontiguousarray(chunk, np.int64))
             )
             values = nearer(
                 [
@@ -480,7 +492,7 @@ def kth_distance(values: list[NDArray[np.float64]], k: int) -> float:
 
 
 @numba.njit(cache=True, parallel=True)
-def _gather_parallel(features: NDArray[np.float64], rows: NDArray[np.int64]) -> NDArray[np.float64]:
+def gather_rows(features: NDArray[np.float64], rows: NDArray[np.int64]) -> NDArray[np.float64]:
     """``features[:, :, rows]``, copied on several threads.
 
     A stored situation's values are a whole index-width apart in memory, so gathering one

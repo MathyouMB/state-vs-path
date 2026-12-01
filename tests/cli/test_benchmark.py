@@ -74,6 +74,31 @@ def test_prefix_seconds_reach_the_config_as_frames() -> None:
     assert config.prefix_frames == (25, 50, 125)
 
 
+def test_growing_reaches_the_config() -> None:
+    args = build_parser().parse_args(["benchmark", "--prefix-seconds", "1", "5", "--growing"])
+
+    config = cli_benchmark.to_config(args)
+
+    assert config.growing and config.prefix_frames == (25, 125)
+    assert not cli_benchmark.to_config(build_parser().parse_args(["benchmark"])).growing
+
+
+def test_a_growing_benchmark_keeps_every_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
+    lengths = ["--prefix-seconds", "0.2", "0.4", "--growing"]
+
+    exit_code = main([*SMALL_RUN, *lengths, "--output-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    record = json.loads((tmp_path / "benchmark.json").read_text())
+
+    assert exit_code == 0
+    assert (tmp_path / "updates.csv").exists()
+    assert record["config"]["growing"] is True
+    assert "Growing" in out and "2/2 identical" in out
+
+
 def synthetic_corpus() -> EvaluationCorpus:
     rng = np.random.default_rng(0)
     situations = []
@@ -179,6 +204,9 @@ def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.Monke
 
     with pytest.raises(ValueError, match="at most 5 s"):
         main(["benchmark", "--prefix-seconds", "1", "6"])
+
+    with pytest.raises(ValueError, match="prefix lengths to report"):
+        main(["benchmark", "--growing"])
 
 
 def synthetic_pool() -> EvaluationCorpus:

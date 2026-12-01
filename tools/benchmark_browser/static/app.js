@@ -206,6 +206,7 @@ function benchmarkSummary(b) {
   const parts = [];
   if (b.started_at) parts.push(when(b.started_at));
   if (b.method) parts.push(methodName(b.method));
+  if (b.growing) parts.push("growing");
   return parts.join(" · ");
 }
 
@@ -288,7 +289,9 @@ function renderTiles() {
   }
   const at = sizeName(last.size);
   const met = last.latency_ms_median < TARGET_MS;
-  const query = bench.lengths.length > 1 ? `${lengthName(bench.length)} query` : "query";
+  // A growing benchmark's first length starts each search; the later ones are updates.
+  const noun = !bench.config.growing ? "query" : bench.length === bench.lengths[0] ? "start" : "update";
+  const query = bench.lengths.length > 1 ? `${lengthName(bench.length)} ${noun}` : noun;
   tiles.append(
     tile(
       `Median ${query} at ${at}`,
@@ -396,7 +399,10 @@ function renderLatency() {
   const sizes = unionSizes(bench, other);
   const visible = SERIES.filter((s) => !state.hidden.has(s.id));
   const sub = `${bench.results.length} sizes, ${bench.config.queries || "?"} queries each, k = ${bench.config.k || "?"}`;
-  $("latency-sub").textContent = `${sub}. One query at a time, bounded on ${threadsText(bench)}${bench.cpu ? ` (${bench.cpu})` : ""}; the dashed red line is the 1 s target.`;
+  const how = bench.config.growing
+    ? "Each query followed a frame at a time, its answer updated (D37): a length's latency is the update reaching it, the first length's the search's start"
+    : "One query at a time";
+  $("latency-sub").textContent = `${sub}. ${how}, bounded on ${threadsText(bench)}${bench.cpu ? ` (${bench.cpu})` : ""}; the dashed red line is the 1 s target.`;
   if (!sizes.length) return;
 
   const values = [];

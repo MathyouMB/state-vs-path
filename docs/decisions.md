@@ -750,6 +750,40 @@ decisions at the end of the log, and move an open question into the log once it 
   - Anyone with the earlier download must re-run the README's `hf download`, which fetches
     only the missing files.
 
+### D37. A search can follow a possession as it grows, updating its answer each frame
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("can we do this now", on the research program's "incremental
+  maintenance of the result set as the live prefix grows" and its prefix signatures).
+- **Decision:** `GrowingSearch` (`nearest_neighbor_retrieval_algorithms/growing_search.py`,
+  `docs/methods/growing_search.md`) answers a query of m frames exactly as
+  `FeatureIndex.prefix(m).search` does. When the next query continues the last one, it
+  updates that answer instead of searching again. Every stored situation keeps the final
+  terms of its lower bound, which grow by one term per frame. The situations scored so far
+  keep the last row and column of their DTW tables (`dtw/growing.py`), which grow by
+  `2 * window + 1` cells per frame. `stratalign benchmark --prefix-seconds ... --growing`
+  measures it by following each query a frame at a time. It is opt-in: the live browser and
+  `stratalign search` still search afresh at each frame, and `end_state`, whose state a new
+  frame replaces rather than extends, is not grown.
+- **Why:** the research program asks for "incremental maintenance of the result set as the
+  live prefix grows" (Project 4, problem statement (iv)), and for the live demo's "DTW
+  matrices [to] extend by columns" while "candidates prune monotonically" (P4-c). A fresh
+  search per frame took 48-263 ms at 10^6 situations under `multi_agent` and 112-1,072 ms
+  under `interaction` (D35), and a frame arrives every 40 ms.
+- **Measured** (`docs/methods/growing_search.md`, "Measured"): on the same 50 GRF
+  possessions and the same corpus as D35 (the 5,831 situations of the 50 matches before
+  D36), followed from 1 s to 5 s at 10^6 situations, an update takes a
+  median of 3.2 ms under `ball`, 8.8 ms under `multi_agent` and 38 ms under
+  `interaction`, 7 to 27 times faster than a fresh search of the same length;
+  every `ball` update and 97% of `multi_agent` updates take less than the 40 ms between
+  frames. Starting a search costs 1.2-2.5 times a fresh one. Every
+  exhaustive check was exact.
+- **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
+  `scores.csv`, `comparisons.csv` and `calibration.png` before (master, dfc4b8e) and
+  after. The change to code P4-a runs is a rename (`banded.frame_costs`, `banded.min3`).
+- **Not in it:** prefix signatures (P4-b), in a change of their own; using `GrowingSearch`
+  in the live browser and `stratalign search`.
+
 ### D38. Prefix signatures order the clustered index's tree, as a third benchmark index
 
 - **Date:** 2026-12-01
