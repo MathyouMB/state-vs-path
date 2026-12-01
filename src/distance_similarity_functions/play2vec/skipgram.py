@@ -38,8 +38,8 @@ def context_pairs(sentences: Sequence[NDArray[np.int64]], window: int) -> NDArra
     for tokens in sentences:
         for offset in range(1, window + 1):
             if len(tokens) > offset:
-                a, b = tokens[:-offset], tokens[offset:]
-                pairs += [np.column_stack([a, b]), np.column_stack([b, a])]
+                earlier, later = tokens[:-offset], tokens[offset:]
+                pairs += [np.column_stack([earlier, later]), np.column_stack([later, earlier])]
     if not pairs:
         return np.zeros((0, 2), dtype=np.int64)
     return np.concatenate(pairs).astype(np.int64)
@@ -68,12 +68,13 @@ def train_skipgram(
     noise = counts.astype(np.float64) ** NOISE_POWER
     noise /= noise.sum()
 
-    total_steps = epochs * -(-len(pairs) // batch_size)
+    batches_per_epoch = -(-len(pairs) // batch_size)  # rounded up
+    total_steps = epochs * batches_per_epoch
     step = 0
     for _ in range(epochs):
         order = rng.permutation(len(pairs))
         for start in range(0, len(pairs), batch_size):
-            lr = learning_rate * max(MIN_LEARNING_RATE_SHARE, 1.0 - step / total_steps)
+            rate = learning_rate * max(MIN_LEARNING_RATE_SHARE, 1.0 - step / total_steps)
             step += 1
             batch = pairs[order[start : start + batch_size]]
             centre, positive = batch[:, 0], batch[:, 1]
@@ -88,6 +89,6 @@ def train_skipgram(
             grad_score = -sign * _sigmoid(-sign * score)  # (B, 1 + n)
             grad_v = np.einsum("bk,bkd->bd", grad_score, u)
             grad_u = grad_score[:, :, None] * v[:, None, :]
-            np.add.at(centre_vectors, centre, -lr * grad_v)
-            np.add.at(context_vectors, context, -lr * grad_u)
+            np.add.at(centre_vectors, centre, -rate * grad_v)
+            np.add.at(context_vectors, context, -rate * grad_u)
     return centre_vectors
