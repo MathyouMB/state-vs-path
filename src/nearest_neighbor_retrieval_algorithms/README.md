@@ -47,6 +47,17 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   generator and its `size` for large generated corpora (the speed benchmark's), writing
   the states into one preallocated array in blocks of `BUILD_BLOCK` situations.
 
+- `growing_search.py`: `GrowingSearch`, the k nearest situations to a query that grows a
+  frame at a time, such as the possession in progress (problem statement (iv), D36). Its
+  answer at every length is exactly `FeatureIndex.prefix(m).search`'s. When a query
+  continues the last one, it updates that answer instead of searching again: every stored
+  situation keeps the final terms of its lower bound, which grow by one term per frame, and
+  the situations scored so far keep the edges of their DTW tables
+  (`distance_similarity_functions.dtw.growing`), which grow by 21 cells per frame. A query
+  that does not continue the last one starts again. Not for `end_state`, whose state is
+  replaced, not extended, by a new frame. Only the speed benchmark uses it
+  (`stratalign benchmark --growing`). Why and how: `docs/methods/growing_search.md`.
+
 - `clustered_index.py`: `ClusteredFeatureIndex`, a `FeatureIndex` that also groups similar
   situations into a tree of boxes (per frame and feature, the min and max over the
   situations a box covers: 16 situations per smallest box, 8 boxes per box above). A box's
