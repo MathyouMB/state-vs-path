@@ -63,9 +63,6 @@ SMALL = EvaluationConfig(
 )
 
 
-# --- config --------------------------------------------------------------------------------
-
-
 def test_defaults_are_the_d6_protocol() -> None:
     config = EvaluationConfig()
 
@@ -96,9 +93,6 @@ def test_primary_k_joins_the_grid() -> None:
 def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         make()
-
-
-# --- methods and targets -------------------------------------------------------------------
 
 
 def test_methods_are_the_seven_distances_and_play2vec() -> None:
@@ -142,9 +136,6 @@ def test_unknown_targets_are_rejected() -> None:
         targets(outcomes, ["goal"])
 
 
-# --- corpus and D8 -------------------------------------------------------------------------
-
-
 def test_without_dataset_drops_its_matches_everywhere() -> None:
     full = corpus({"A": "metrica", "B": "soccertrack", "C": "idsse"})
 
@@ -167,9 +158,6 @@ def test_soccertrack_means_a_second_run_without_it() -> None:
 
     assert [label for label, _ in runs] == ["", WITHOUT_SOCCERTRACK]
     assert runs[1][1].matches == ["A", "C"]
-
-
-# --- a whole run ---------------------------------------------------------------------------
 
 
 def test_evaluate_scores_every_target_k_and_method() -> None:
@@ -252,9 +240,6 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     names = [p.name for p in write_result(result, tmp_path)]
 
     assert "calibration.png" not in names
-
-
-# --- report --------------------------------------------------------------------------------
 
 
 def test_planned_comparisons_include_ball_and_ablations() -> None:
