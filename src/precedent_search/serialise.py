@@ -20,12 +20,14 @@ def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | Non
     return {
         "next_action": None if outcome.next_action is None else outcome.next_action.value,
         "possession_end": None if outcome.possession_end is None else outcome.possession_end.value,
-        "final_third": (
-            None
-            if outcome.reaches_final_third is None
-            else ("yes" if outcome.reaches_final_third else "no")
-        ),
+        "final_third": _yes_or_no(outcome.reaches_final_third),
     }
+
+
+def _yes_or_no(answer: bool | None) -> str | None:
+    if answer is None:
+        return None
+    return "yes" if answer else "no"
 
 
 def query_dict(query: LiveQuery | NoQuery) -> dict[str, Any]:
