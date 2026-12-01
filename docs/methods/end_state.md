@@ -206,6 +206,13 @@ At 10^6 situations an `end_state` query takes 13.3 ms (95th percentile 15.7 ms, 
 `interaction`. Its index is 7 to 57 times smaller (37 numbers per situation, against 125
 frames of 2 to 17). Every exhaustive check (3 queries per size) returned identical results.
 
+A re-run on 2026-11-30 at commit 0e704cc (record
+`outputs/benchmarks/2026-11-30_21-21-03_m4-max-end-state-12t-rerun`; the working tree's
+uncommitted changes were outside the code the benchmark runs, and another session's figure
+script was running) reproduced it: the same index sizes, pruning and exhaustive checks,
+median latency 2.0 / 2.9 / 13.2 ms at 10^4 / 10^5 / 10^6, and builds 3 to 4% slower
+(10.5 / 111.5 / 1,129 s), 1,256 s for the whole run against 1,207 s.
+
 Two things to read with it:
 
 - **The "pruning" is not pruning.** With one frame and no band, the index's lower bound is the
