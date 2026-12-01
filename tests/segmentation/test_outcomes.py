@@ -24,7 +24,7 @@ PREFIX_END = 125  # the window covers frames 1..125
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
 
-def ev(type_: str, start: int, team: str = "Home") -> MatchEvent:
+def make_event(type_: str, start: int, team: str = "Home") -> MatchEvent:
     return MatchEvent(
         team=team,
         type=EventType(type_),
@@ -34,22 +34,24 @@ def ev(type_: str, start: int, team: str = "Home") -> MatchEvent:
     )
 
 
-def tracking(ball_x: list[float]) -> TrackingSequence:
-    n = len(ball_x)
-    ball = np.column_stack([ball_x, np.zeros(n)])
+def make_tracking(ball_x: list[float]) -> TrackingSequence:
+    frames = len(ball_x)
+    ball = np.column_stack([ball_x, np.zeros(frames)])
     return TrackingSequence(
-        timestamps=np.asarray(np.arange(n) * FRAME_SECONDS, dtype=np.float64),
+        timestamps=np.asarray(np.arange(frames) * FRAME_SECONDS, dtype=np.float64),
         ball=ball,
-        home_players=np.zeros((n, 1, 2)),
-        away_players=np.zeros((n, 1, 2)),
+        home_players=np.zeros((frames, 1, 2)),
+        away_players=np.zeros((frames, 1, 2)),
     )
 
 
-def window(
+def make_window(
     events: list[MatchEvent], end_reason: str, continuation_ball_x: list[float] | None = None
 ) -> SituationWindow:
-    seq = tracking([0.0] * PREFIX_END)
-    possession = Possession(id="P", match_id="M", period=1, team_id="Home", tracking=seq)
+    prefix_tracking = make_tracking([0.0] * PREFIX_END)
+    possession = Possession(
+        id="P", match_id="M", period=1, team_id="Home", tracking=prefix_tracking
+    )
     segment = PossessionSegment(
         possession=possession,
         start_frame=1,
@@ -58,10 +60,12 @@ def window(
         start_reason="RECOVERY",
         end_reason=end_reason,
     )
-    situation = Situation(id="S", match_id="M", period=1, tracking=seq)
+    situation = Situation(id="S", match_id="M", period=1, tracking=prefix_tracking)
     return SituationWindow(
         situation=situation,
-        continuation=tracking(continuation_ball_x if continuation_ball_x is not None else [0.0]),
+        continuation=make_tracking(
+            continuation_ball_x if continuation_ball_x is not None else [0.0]
+        ),
         segment=segment,
         prefix_start_frame=1,
         prefix_end_frame=PREFIX_END,
@@ -70,20 +74,23 @@ def window(
 
 @pytest.mark.parametrize("closing", ["BALL LOST", "BALL OUT", "SHOT", "FAULT RECEIVED"])
 def test_closing_event_inside_window_means_no_labels(closing: str) -> None:
-    w = window([ev("RECOVERY", 1), ev("PASS", 40), ev(closing, PREFIX_END)], closing)
+    window = make_window(
+        [make_event("RECOVERY", 1), make_event("PASS", 40), make_event(closing, PREFIX_END)],
+        closing,
+    )
 
-    ended = ended_inside_window(w)
-    labels = label_window(w)
+    ended = ended_inside_window(window)
+    labels = label_window(window)
 
     assert ended
     assert labels is None
 
 
 def test_closing_event_after_window_is_labelled() -> None:
-    w = window([ev("RECOVERY", 1), ev("SHOT", PREFIX_END + 1)], "SHOT")
+    window = make_window([make_event("RECOVERY", 1), make_event("SHOT", PREFIX_END + 1)], "SHOT")
 
-    ended = ended_inside_window(w)
-    labels = label_window(w)
+    ended = ended_inside_window(window)
+    labels = label_window(window)
 
     assert not ended
     assert labels is not None
@@ -91,9 +98,9 @@ def test_closing_event_after_window_is_labelled() -> None:
 
 @pytest.mark.parametrize("reason", ["unmarked_turnover", "next_restart", "period_end"])
 def test_possessions_without_closing_event_never_count_as_ended(reason: str) -> None:
-    w = window([ev("PASS", 10)], reason)
+    window = make_window([make_event("PASS", 10)], reason)
 
-    ended = ended_inside_window(w)
+    ended = ended_inside_window(window)
 
     assert not ended
 
@@ -109,42 +116,53 @@ def test_possessions_without_closing_event_never_count_as_ended(reason: str) -> 
     ],
 )
 def test_next_action_is_first_event_after_window(type_: str, expected: NextAction) -> None:
-    w = window([ev("PASS", 50), ev(type_, PREFIX_END + 10), ev("SHOT", PREFIX_END + 90)], "SHOT")
+    window = make_window(
+        [
+            make_event("PASS", 50),
+            make_event(type_, PREFIX_END + 10),
+            make_event("SHOT", PREFIX_END + 90),
+        ],
+        "SHOT",
+    )
 
-    action = next_action(w)
+    action = next_action(window)
 
     assert action is expected
 
 
 def test_events_inside_window_are_not_the_next_action() -> None:
-    w = window([ev("SHOT", PREFIX_END), ev("PASS", PREFIX_END + 1)], "BALL LOST")
+    window = make_window(
+        [make_event("SHOT", PREFIX_END), make_event("PASS", PREFIX_END + 1)], "BALL LOST"
+    )
 
-    action = next_action(w)
+    action = next_action(window)
 
     assert action is NextAction.PASS
 
 
 def test_unknown_event_types_are_skipped() -> None:
-    w = window([ev("CHALLENGE", PREFIX_END + 1), ev("PASS", PREFIX_END + 5)], "BALL LOST")
+    window = make_window(
+        [make_event("CHALLENGE", PREFIX_END + 1), make_event("PASS", PREFIX_END + 5)], "BALL LOST"
+    )
 
-    action = next_action(w)
+    action = next_action(window)
 
     assert action is NextAction.PASS
 
 
 def test_no_later_event_and_unmarked_turnover_is_a_loss() -> None:
-    w = window([ev("PASS", 60)], "unmarked_turnover")
+    window = make_window([make_event("PASS", 60)], "unmarked_turnover")
 
-    action = next_action(w)
+    action = next_action(window)
 
     assert action is NextAction.LOSS
 
 
 @pytest.mark.parametrize("reason", ["next_restart", "period_end"])
 def test_no_later_event_otherwise_is_undefined(reason: str) -> None:
-    w = window([ev("PASS", 60)], reason)
+    window = make_window([make_event("PASS", 60)], reason)
 
-    action = next_action(w)
+    action = next_action(window)
 
     assert action is None
 
@@ -162,9 +180,9 @@ def test_no_later_event_otherwise_is_undefined(reason: str) -> None:
     ],
 )
 def test_possession_end_maps_end_reason(reason: str, expected: PossessionEnd | None) -> None:
-    w = window([ev("PASS", PREFIX_END + 1)], reason)
+    window = make_window([make_event("PASS", PREFIX_END + 1)], reason)
 
-    end = possession_end(w)
+    end = possession_end(window)
 
     assert end is expected
 
@@ -181,18 +199,22 @@ def test_possession_end_maps_end_reason(reason: str, expected: PossessionEnd | N
     ],
 )
 def test_reaches_final_third(ball_x: list[float], expected: bool | None) -> None:
-    w = window([ev("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=ball_x)
+    window = make_window(
+        [make_event("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=ball_x
+    )
 
-    reached = reaches_final_third(w)
+    reached = reaches_final_third(window)
 
     assert reached is expected
 
 
 def test_window_itself_does_not_count_for_final_third() -> None:
-    w = window([ev("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=[0.0])
-    w.situation.tracking.ball[:, 0] = 40.0  # deep in the final third, but inside the window
+    window = make_window(
+        [make_event("PASS", PREFIX_END + 1)], "BALL LOST", continuation_ball_x=[0.0]
+    )
+    window.situation.tracking.ball[:, 0] = 40.0  # deep in the final third, but inside the window
 
-    reached = reaches_final_third(w)
+    reached = reaches_final_third(window)
 
     assert reached is False
 
@@ -202,11 +224,11 @@ def test_real_labels_cover_every_situation_that_did_not_end_inside_its_window() 
     match = load_match(REAL_GAMES / "Sample_Game_1")
     directions = infer_attacking_directions(match.tracking)
     windows = [
-        normalize_window(w, directions)
-        for w in extract_situations(segment_possessions(match)).windows
+        normalize_window(window, directions)
+        for window in extract_situations(segment_possessions(match)).windows
     ]
 
-    labels = [label_window(w) for w in windows]
+    labels = [label_window(window) for window in windows]
     kept = [lab for lab in labels if lab is not None]
 
     assert 0 < len(kept) < len(windows)
