@@ -37,9 +37,6 @@ def rows(methods=("Ball-only", "Multi-agent", "Interaction-aware"), k=3):
     ]
 
 
-# --- figure -----------------------------------------------------------------------------------
-
-
 def test_one_query_and_a_row_per_method() -> None:
     fig = comparison_figure(PanelSpec(window("q"), "Query"), rows())
     visible = [ax for ax in fig.axes if ax.get_visible()]
