@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.gridspec import GridSpec
 from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
 
@@ -239,6 +240,28 @@ def _legend_handles() -> list[Line2D]:
     ]
 
 
+def _draw_panel(ax: Axes, spec: PanelSpec, title_font_size: float) -> None:
+    """One situation on its own pitch, titled with what it is."""
+
+    draw_pitch(ax)
+    plot_window(ax, spec.window)
+    ax.set_title(panel_title(spec), fontsize=title_font_size, loc="left")
+
+
+def _add_legend_and_title(fig: Figure, legend_columns: int, title: str) -> None:
+    """The legend under the panels, and ``title`` above them unless it is empty."""
+
+    fig.legend(
+        handles=_legend_handles(),
+        loc="outside lower center",
+        ncols=legend_columns,
+        frameon=False,
+        fontsize=LEGEND_FONT_SIZE,
+    )
+    if title:
+        fig.suptitle(title, fontsize=FIGURE_TITLE_FONT_SIZE)
+
+
 def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: str = "") -> Figure:
     """2x2 figure: the query (top-left) and up to three neighbours, identical axes."""
 
@@ -249,21 +272,10 @@ def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: s
     fig = Figure(figsize=(15, 10.5), layout="constrained")
     axes = fig.subplots(*RETRIEVAL_GRID, sharex=True, sharey=True).ravel()
     for ax, spec in zip(axes, [query, *neighbours], strict=False):
-        draw_pitch(ax)
-        plot_window(ax, spec.window)
-        ax.set_title(panel_title(spec), fontsize=PANEL_TITLE_FONT_SIZE, loc="left")
+        _draw_panel(ax, spec, PANEL_TITLE_FONT_SIZE)
     for ax in axes[1 + len(neighbours) :]:
         ax.set_visible(False)
-
-    fig.legend(
-        handles=_legend_handles(),
-        loc="outside lower center",
-        ncols=3,
-        frameon=False,
-        fontsize=LEGEND_FONT_SIZE,
-    )
-    if title:
-        fig.suptitle(title, fontsize=FIGURE_TITLE_FONT_SIZE)
+    _add_legend_and_title(fig, legend_columns=3, title=title)
     return fig
 
 
@@ -282,33 +294,24 @@ def comparison_figure(
     n_rows = len(rows)
     fig = Figure(figsize=(21, 4.6 * n_rows + 1.2), layout="constrained")
     grid = fig.add_gridspec(n_rows, 1 + MAX_NEIGHBOURS_PER_ROW)
-
-    query_ax = fig.add_subplot(grid[:, 0])
-    draw_pitch(query_ax)
-    plot_window(query_ax, query.window)
-    query_ax.set_title(panel_title(query), fontsize=PANEL_TITLE_FONT_SIZE, loc="left")
-
+    _draw_panel(fig.add_subplot(grid[:, 0]), query, PANEL_TITLE_FONT_SIZE)
     for row, (method, neighbours) in enumerate(rows):
-        for col in range(MAX_NEIGHBOURS_PER_ROW):
-            ax = fig.add_subplot(grid[row, col + 1])
-            if col >= len(neighbours):
-                ax.set_visible(False)
-                continue
-            draw_pitch(ax)
-            plot_window(ax, neighbours[col].window)
-            ax.set_title(
-                panel_title(neighbours[col]), fontsize=NEIGHBOUR_TITLE_FONT_SIZE, loc="left"
-            )
-            if col == 0:
-                ax.set_ylabel(method, fontsize=12, fontweight="bold")
-
-    fig.legend(
-        handles=_legend_handles(),
-        loc="outside lower center",
-        ncols=6,
-        frameon=False,
-        fontsize=LEGEND_FONT_SIZE,
-    )
-    if title:
-        fig.suptitle(title, fontsize=FIGURE_TITLE_FONT_SIZE)
+        _draw_method_row(fig, grid, row, method, neighbours)
+    _add_legend_and_title(fig, legend_columns=6, title=title)
     return fig
+
+
+def _draw_method_row(
+    fig: Figure, grid: GridSpec, row: int, method: str, neighbours: Sequence[PanelSpec]
+) -> None:
+    """Row ``row`` of the grid, right of the query: ``method``'s neighbours, the method named
+    on the left, and the cells it has no neighbour for hidden."""
+
+    for col in range(MAX_NEIGHBOURS_PER_ROW):
+        ax = fig.add_subplot(grid[row, col + 1])
+        if col >= len(neighbours):
+            ax.set_visible(False)
+            continue
+        _draw_panel(ax, neighbours[col], NEIGHBOUR_TITLE_FONT_SIZE)
+        if col == 0:
+            ax.set_ylabel(method, fontsize=12, fontweight="bold")
