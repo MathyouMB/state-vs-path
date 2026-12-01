@@ -20,6 +20,9 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+NOISE_POWER = 0.75  # negatives are drawn from the unigram counts raised to this power
+MIN_LEARNING_RATE_SHARE = 1e-4  # the decaying learning rate never falls below this share
+
 
 def _sigmoid(x: NDArray[np.float64]) -> NDArray[np.float64]:
     out: NDArray[np.float64] = 0.5 * (1.0 + np.tanh(0.5 * x))
@@ -62,7 +65,7 @@ def train_skipgram(
         return centre_vectors
 
     counts = np.bincount(np.concatenate(list(sentences)), minlength=vocabulary_size)
-    noise = counts.astype(np.float64) ** 0.75
+    noise = counts.astype(np.float64) ** NOISE_POWER
     noise /= noise.sum()
 
     total_steps = epochs * -(-len(pairs) // batch_size)
@@ -70,7 +73,7 @@ def train_skipgram(
     for _ in range(epochs):
         order = rng.permutation(len(pairs))
         for start in range(0, len(pairs), batch_size):
-            lr = learning_rate * max(1e-4, 1.0 - step / total_steps)
+            lr = learning_rate * max(MIN_LEARNING_RATE_SHARE, 1.0 - step / total_steps)
             step += 1
             batch = pairs[order[start : start + batch_size]]
             centre, positive = batch[:, 0], batch[:, 1]
