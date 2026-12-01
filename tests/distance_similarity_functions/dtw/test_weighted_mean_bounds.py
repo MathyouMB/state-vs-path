@@ -162,9 +162,6 @@ def test_bad_inputs_are_rejected() -> None:
         variable_weight_envelope(query, TERMS, -1)
 
 
-# --- the interaction distance's lower_bounds_to ---------------------------------------------
-
-
 def players(rng: np.random.Generator, keeper_x: float, n: int) -> NDArray[np.float64]:
     outfield = rng.uniform(-25, 25, (10, 2)) + np.cumsum(rng.normal(0, 0.3, (n, 10, 2)), axis=0)
     return np.concatenate([np.tile([keeper_x, 0.0], (n, 1, 1)), outfield], axis=1)
