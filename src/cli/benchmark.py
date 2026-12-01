@@ -6,12 +6,14 @@
     stratalign benchmark --index clustered --threads 12        # ClusteredFeatureIndex
     stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
     stratalign benchmark --prefix-seconds 1 2 3 4 5 --queries-from outputs/synthetic
+    stratalign benchmark --prefix-seconds 1 2 3 4 5 --growing     # GrowingSearch updates
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
 only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches at each
 size. ``--prefix-seconds`` searches the queries cut to each length, as the live search
 does, and ``--queries-from`` draws them from other prepared matches, such as Google
-Research Football games, which are never indexed (D35). The work is done by
+Research Football games, which are never indexed (D35). ``--growing`` follows each query
+a frame at a time instead, updating a ``GrowingSearch`` (D36). The work is done by
 ``evaluation.benchmark.speed``.
 
 Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17)::
@@ -19,6 +21,7 @@ Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17):
     outputs/benchmarks/2026-11-28_10-15-02/           (``--name m4`` adds ``_m4``)
         benchmark.json                                status, times, command, git, settings
         results.csv, run.json                         one row per size; hardware and results
+        updates.csv                                   with --growing: one row per update
 
 ``benchmark.json`` is the same record as an evaluation's ``evaluation.json``
 (``evaluation.folders``), with the benchmark's settings as ``config``, plus the method,
@@ -145,6 +148,15 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         ),
     )
     parser.add_argument(
+        "--growing",
+        action="store_true",
+        help=(
+            "follow each query a frame at a time from the first --prefix-seconds length to "
+            "the last, updating its answer instead of searching again (D36); each length's "
+            "row times the updates that reach it (not for end_state)"
+        ),
+    )
+    parser.add_argument(
         "--k",
         type=int,
         default=BenchmarkConfig.k,
@@ -215,6 +227,7 @@ def to_config(args: argparse.Namespace) -> BenchmarkConfig:
         threads=args.threads,
         index=args.index,
         prefix_frames=prefix_frames(args.prefix_seconds or []),
+        growing=args.growing,
     )
 
 
@@ -276,6 +289,8 @@ def _print_results(config: BenchmarkConfig, result: BenchmarkResult) -> None:
     threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
     cpu = result.hardware["cpu"]
     print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
+    if config.growing:
+        print("Growing: each row times the updates reaching its length; the first one starts.")
     print(format_results(result))
 
 
