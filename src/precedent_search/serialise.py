@@ -9,7 +9,7 @@ from typing import Any
 from soccer_situation_domain.events import SituationOutcome
 
 from .live_match import PREFIX_FRAMES, LiveQuery, NoQuery
-from .search import MethodSearch
+from .search import Forecast, MethodSearch, Precedent
 
 
 def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | None] | None:
@@ -63,26 +63,29 @@ def result_dict(result: MethodSearch) -> dict[str, Any]:
         "candidates": result.candidates,
         "scored": result.scored,
         "ms": round(1000 * result.seconds, 2),
-        "forecasts": [
-            {
-                "target": f.target,
-                "classes": list(f.classes),
-                "probabilities": list(f.probabilities),
-                "base_rate": list(f.base_rate),
-                "labelled": f.labelled,
-            }
-            for f in result.forecasts
-        ],
-        "precedents": [
-            {
-                "match_id": p.key[0],
-                "id": p.key[1],
-                "dataset": p.dataset,
-                "period": p.period,
-                "start_row": p.start_row,
-                "distance": p.distance,
-                "outcome": outcome_dict(p.outcome),
-            }
-            for p in result.precedents
-        ],
+        "forecasts": [_forecast_dict(forecast) for forecast in result.forecasts],
+        "precedents": [_precedent_dict(precedent) for precedent in result.precedents],
+    }
+
+
+def _forecast_dict(forecast: Forecast) -> dict[str, Any]:
+    return {
+        "target": forecast.target,
+        "classes": list(forecast.classes),
+        "probabilities": list(forecast.probabilities),
+        "base_rate": list(forecast.base_rate),
+        "labelled": forecast.labelled,
+    }
+
+
+def _precedent_dict(precedent: Precedent) -> dict[str, Any]:
+    match_id, situation_id = precedent.key
+    return {
+        "match_id": match_id,
+        "id": situation_id,
+        "dataset": precedent.dataset,
+        "period": precedent.period,
+        "start_row": precedent.start_row,
+        "distance": precedent.distance,
+        "outcome": outcome_dict(precedent.outcome),
     }
