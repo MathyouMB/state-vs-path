@@ -20,6 +20,9 @@ recorded in `docs/decisions.md` (D6). The live search over the same corpus is th
 - `prediction.py`: the forecasts. The base rate is add-one-smoothed class frequencies
   of the training matches. A precedent forecast is the k neighbours' outcome
   frequencies, shrunk toward that base rate by `prior_strength` pseudo-observations.
+  The protocol's defaults (D6) are defined here: `PRIMARY_K` = 20 neighbours and
+  `DEFAULT_PRIOR_STRENGTH` = 1. The evaluation and the live search use both, and the
+  speed benchmark searches for `PRIMARY_K` neighbours.
 - `scoring.py`: multi-class Brier score and log-loss (proper scoring rules),
   reliability-diagram bins, and a paired bootstrap for differences between methods.
 
