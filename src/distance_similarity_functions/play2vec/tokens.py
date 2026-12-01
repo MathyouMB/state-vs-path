@@ -35,7 +35,11 @@ from soccer_situation_domain.situation import Situation
 DISPLACEMENT_SCALE_M = 10.0
 GRID_X = 6
 GRID_Y = 4
-FEATURE_SIZE = 4 + 2 * GRID_X * GRID_Y + 4
+BALL_FEATURES = 4  # ball_x, ball_y, ball_dx, ball_dy
+OCCUPANCY_FEATURES = 2 * GRID_X * GRID_Y  # att_occupancy and def_occupancy
+TEAM_SHIFT_FEATURES = 4  # att_dx, att_dy, def_dx, def_dy
+FEATURE_SIZE = BALL_FEATURES + OCCUPANCY_FEATURES + TEAM_SHIFT_FEATURES
+MIN_FEATURE_STD = 1e-9  # a feature with no more spread than this is left unscaled
 
 
 class MissingSegmentObservationError(ValueError):
@@ -185,7 +189,7 @@ class SegmentTokenizer:
     ) -> SegmentTokenizer:
         mean = features.mean(axis=0)
         scale = features.std(axis=0)
-        scale = np.where(scale > 1e-9, scale, 1.0)
+        scale = np.where(scale > MIN_FEATURE_STD, scale, 1.0)
         centres = kmeans((features - mean) / scale, vocabulary_size, rng, iterations)
         return cls(mean=mean, scale=scale, centres=centres)
 
