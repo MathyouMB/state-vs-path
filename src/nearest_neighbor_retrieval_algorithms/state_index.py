@@ -10,7 +10,7 @@ Why it stores every frame: ``docs/methods/precedent_search.md``.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 from numpy.typing import NDArray
@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 from distance_similarity_functions.base import StateTrajectoryDistance
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
-from .feature_index import FeatureIndex
+from .feature_index import BUILD_BLOCK, FeatureIndex
 
 
 class StateIndex:
@@ -45,27 +45,51 @@ class StateIndex:
     def build(
         cls,
         distance: StateTrajectoryDistance,
-        situations: Sequence[Situation],
+        situations: Iterable[Situation],
         threads: int = 1,
+        size: int | None = None,
     ) -> StateIndex:
-        """Compute every situation's states once. Every situation must have the same
-        number of frames."""
+        """Compute every situation's states once. ``size``, if given, is how many there are.
 
-        if not situations:
+        With ``size`` the states are written straight into one preallocated array (use it
+        for large generated corpora); without it the situations are read into a list first.
+        Every situation must have the same number of frames.
+        """
+
+        items = list(situations) if size is None else situations
+        count = len(items) if isinstance(items, list) else size
+        assert count is not None
+        if count < 1:
             raise ValueError("an index needs at least one situation")
+        keys: list[SituationKey] = []
         trajectories: NDArray[np.float64] | None = None
-        for column, situation in enumerate(situations):
+        block: list[NDArray[np.float64]] = []
+
+        def flush() -> None:
+            assert trajectories is not None
+            start = len(keys) - len(block)
+            trajectories[:, :, start : len(keys)] = np.stack(block, axis=-1)
+            block.clear()
+
+        for situation in items:
             trajectory = distance.state_trajectory(situation)
             if trajectories is None:
-                trajectories = np.empty((*trajectory.shape, len(situations)))
+                trajectories = np.empty((*trajectory.shape, count))
             elif trajectory.shape != trajectories.shape[:2]:
                 raise ValueError(
                     f"{situation_key(situation)}: states {trajectory.shape}, expected "
                     f"{trajectories.shape[:2]} (every situation needs the same length)"
                 )
-            trajectories[:, :, column] = trajectory
-        assert trajectories is not None
-        keys = [situation_key(situation) for situation in situations]
+            if len(keys) == count:
+                raise ValueError(f"more than size={count} situations")
+            keys.append(situation_key(situation))
+            block.append(trajectory)
+            if len(block) == BUILD_BLOCK:
+                flush()
+        if block:
+            flush()
+        if trajectories is None or len(keys) != count:
+            raise ValueError(f"expected {count} situations, got {len(keys)}")
         return cls(distance, trajectories, keys, threads)
 
     def __len__(self) -> int:

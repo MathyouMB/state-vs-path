@@ -43,7 +43,9 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   (`state_trajectory`), and `prefix(frames)` is a one-frame `FeatureIndex` over the states
   after `frames` frames (a view, made once per length): the situations cut to the query's
   length, compared as the query is, so it equals brute force over the cut situations. On
-  the full corpus the states take 216 MB.
+  the full corpus the states take 216 MB. Like `FeatureIndex.build`, `build` takes a
+  generator and its `size` for large generated corpora (the speed benchmark's), writing
+  the states into one preallocated array in blocks of `BUILD_BLOCK` situations.
 
 - `clustered_index.py`: `ClusteredFeatureIndex`, a `FeatureIndex` that also groups similar
   situations into a tree of boxes (per frame and feature, the min and max over the
