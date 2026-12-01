@@ -38,9 +38,6 @@ def ball_situation(sid: str, ball: np.ndarray) -> Situation:
     return Situation(sid, "M", 1, tracking)
 
 
-# --- band cells ------------------------------------------------------------------------------
-
-
 def test_band_cells_are_the_cells_dtw_visits_in_visiting_order() -> None:
     rows, cols = band_cells(4, 1)
 
@@ -75,9 +72,6 @@ def test_band_cells_reject_bad_arguments() -> None:
         band_cells(0, 1)
 
 
-# --- batched recursion equals the per-pair recursion exactly ---------------------------------
-
-
 @pytest.mark.parametrize("window", [0, 1, 3, 10])
 def test_banded_dtw_equals_per_pair_dtw_exactly(window: int) -> None:
     rng = np.random.default_rng(window)
@@ -94,9 +88,6 @@ def test_banded_dtw_equals_per_pair_dtw_exactly(window: int) -> None:
 def test_banded_dtw_checks_the_cost_shape() -> None:
     with pytest.raises(ValueError, match="cost shape"):
         banded_dtw(np.zeros((3, 2)), 4, 1)
-
-
-# --- ball distance ---------------------------------------------------------------------------
 
 
 def test_ball_distances_to_equals_per_pair_exactly() -> None:
@@ -132,9 +123,6 @@ def test_ball_distances_to_no_candidates() -> None:
     distances = BallDTWDistance().distances_to(query, [])
 
     assert distances.shape == (0,)
-
-
-# --- chunking ---------------------------------------------------------------------------------
 
 
 def test_in_chunks_concatenates_in_order() -> None:
@@ -183,9 +171,6 @@ def test_banded_dtw_scores_a_candidate_with_any_nan_cost_as_nan() -> None:
 
     assert np.isnan(scores[1])
     assert np.isfinite(scores[[0, 2]]).all()
-
-
-# --- grouped frame costs + DTW in one pass ---------------------------------------------------
 
 
 def reference_costs(
