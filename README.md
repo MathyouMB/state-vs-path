@@ -141,7 +141,7 @@ Rules for AI coding agents, and the guardrails that enforce them, are in
 The raw datasets are not in Git (`data/raw/` is ignored). They are stored in a
 private Hugging Face dataset,
 [`MathyouMB/p4a-raw`](https://huggingface.co/datasets/MathyouMB/p4a-raw)
-(~71 GB). You need a Hugging Face account that has been given access to it.
+(~73 GB). You need a Hugging Face account that has been given access to it.
 
 ```bash
 pip install -U huggingface_hub   # provides the `hf` CLI
@@ -155,7 +155,7 @@ re-run the same command. The result is one folder per dataset:
 | Folder | Size |
 |---|---|
 | `soccertrack-v2` | 62 GB |
-| `pff-world-cup-2022` | 4.0 GB |
+| `pff-world-cup-2022` | 5.7 GB |
 | `idsse` | 2.6 GB |
 | `skillcorner` | 1.9 GB |
 | `metrica` | 180 MB |
