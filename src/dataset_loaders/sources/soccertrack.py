@@ -99,8 +99,13 @@ class _Files:
 
 def _match_files(root: Path, match_id: str) -> _Files:
     return _Files(
-        gsr={p: root / "gsr" / match_id / f"{match_id}_{h}.json" for p, h in HALVES.items()},
-        ball={p: root / "ball" / f"{match_id}_{h}_ball.npz" for p, h in HALVES.items()},
+        gsr={
+            period: root / "gsr" / match_id / f"{match_id}_{half}.json"
+            for period, half in HALVES.items()
+        },
+        ball={
+            period: root / "ball" / f"{match_id}_{half}_ball.npz" for period, half in HALVES.items()
+        },
         events=root / "bas" / match_id / f"{match_id}_12_class_events.json",
         metadata=root / "raw" / match_id / f"{match_id}_tracker_box_metadata.xml",
     )
@@ -112,8 +117,12 @@ def list_matches(root: Path) -> list[str]:
     gsr = Path(root) / "gsr"
     if not gsr.is_dir():
         return []
-    ids = (p.name for p in gsr.iterdir() if p.is_dir())
-    return sorted(i for i in ids if all(p.is_file() for p in _match_files(Path(root), i).all()))
+    ids = (folder.name for folder in gsr.iterdir() if folder.is_dir())
+    return sorted(
+        match_id
+        for match_id in ids
+        if all(path.is_file() for path in _match_files(Path(root), match_id).all())
+    )
 
 
 @dataclass(frozen=True)
@@ -146,7 +155,11 @@ def read_roster(path: Path) -> _Roster:
     periods = match.findall("period") if match is not None else []
     for number, name in PERIOD_NAMES.items():
         start = next(
-            (p.attrib.get("matchTimeStart") for p in periods if p.attrib.get("period") == name),
+            (
+                period.attrib.get("matchTimeStart")
+                for period in periods
+                if period.attrib.get("period") == name
+            ),
             None,
         )
         value = float(start) / MILLISECONDS_PER_SECOND if start not in (None, "nan") else math.nan
@@ -165,8 +178,8 @@ class _Half:
 def scan_half(path: Path, roster: _Roster) -> _Half:
     """Player positions from one GSR half, y negated to the shared convention."""
 
-    slot = {pid: (HOME, i) for i, pid in enumerate(roster.home_ids)}
-    slot |= {pid: (AWAY, i) for i, pid in enumerate(roster.away_ids)}
+    slot = {player_id: (HOME, i) for i, player_id in enumerate(roster.home_ids)}
+    slot |= {player_id: (AWAY, i) for i, player_id in enumerate(roster.away_ids)}
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
         head = data[:_INFO_BLOCK_BYTES]
         length, rate = _SEQ_LENGTH.search(head), _FRAME_RATE.search(head)
@@ -174,22 +187,22 @@ def scan_half(path: Path, roster: _Roster) -> _Half:
             raise ValueError(f"{path.name}: no seq_length/frame_rate in the GSR info block")
         if float(rate.group(1)) != FRAME_RATE_HZ:
             raise ValueError(f"{path.name}: frame rate {rate.group(1).decode()}, expected 25")
-        n = int(length.group(1))
+        frame_count = int(length.group(1))
         players = {
-            HOME: np.full((n, len(roster.home_ids), 2), np.nan),
-            AWAY: np.full((n, len(roster.away_ids), 2), np.nan),
+            HOME: np.full((frame_count, len(roster.home_ids), 2), np.nan),
+            AWAY: np.full((frame_count, len(roster.away_ids), 2), np.nan),
         }
         labels: Counter[tuple[str, str]] = Counter()
         matched = 0
         for frame, label, player, x, y in OBJECT.findall(data):
             matched += 1
-            pid = player.decode()
-            if pid not in slot:
-                raise ValueError(f"{path.name}: player {pid} is not in the match metadata")
-            side, index = slot[pid]
+            player_id = player.decode()
+            if player_id not in slot:
+                raise ValueError(f"{path.name}: player {player_id} is not in the match metadata")
+            side, index = slot[player_id]
             row = int(frame) - 1
-            if not 0 <= row < n:
-                raise ValueError(f"{path.name}: frame {int(frame)} outside 1..{n}")
+            if not 0 <= row < frame_count:
+                raise ValueError(f"{path.name}: frame {int(frame)} outside 1..{frame_count}")
             players[side][row, index] = float(x), -float(y)
             labels[(label.decode(), side)] += 1
         expected = len(_ANY_OBJECT.findall(data))
@@ -202,7 +215,9 @@ def scan_half(path: Path, roster: _Roster) -> _Half:
         side_of_label[label] = HOME if home >= away else AWAY
     if sorted(side_of_label.values()) != [AWAY, HOME]:
         raise ValueError(f"{path.name}: team labels {dict(labels)} do not split into home/away")
-    return _Half(np.arange(1, n + 1, dtype=np.int64), players[HOME], players[AWAY], side_of_label)
+    return _Half(
+        np.arange(1, frame_count + 1, dtype=np.int64), players[HOME], players[AWAY], side_of_label
+    )
 
 
 def read_ball(path: Path, n: int) -> NDArray[np.float64]:
@@ -306,7 +321,7 @@ def load_match(root: Path, match_id: str) -> Match:
     """
 
     files = _match_files(Path(root), str(match_id))
-    missing = [p.name for p in files.all() if not p.is_file()]
+    missing = [path.name for path in files.all() if not path.is_file()]
     if missing:
         raise FileNotFoundError(
             f"SoccerTrack v2 match {match_id} is missing {missing} under {root}"
