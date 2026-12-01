@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from numpy.typing import NDArray
 
@@ -41,31 +42,36 @@ def calibration_figure(curves: Mapping[str, ReliabilityCurve], title: str) -> Fi
     for ax in grid.flat[len(methods) :]:
         ax.set_visible(False)
     for ax, method in zip(grid.flat, methods, strict=False):
-        curve = curves[method]
-        filled = curve.count > 0
-        predicted, observed = curve.mean_predicted[filled], curve.observed_rate[filled]
-        ax.plot([0, 1], [0, 1], color=GRID, linewidth=1.5, zorder=1)
-        ax.plot(predicted, observed, color=CURVE, linewidth=2, zorder=2)
-        # Dot area is proportional to the number of forecasts in the bin, so bins holding
-        # one or two forecasts (and their noisy observed rates) read as small.
-        ax.scatter(
-            predicted,
-            observed,
-            s=MIN_DOT_AREA + DOT_AREA_PER_SHARE * curve.count[filled] / int(curve.count.sum()),
-            color=CURVE,
-            edgecolors="white",
-            linewidths=1.5,
-            zorder=3,
-        )
-        ax.set_title(method.replace("_", " "), color=INK, fontsize=9, loc="left")
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-        ax.tick_params(colors=MUTED, labelsize=7)
-        for spine in ax.spines.values():
-            spine.set_color(GRID)
+        _draw_reliability_diagram(ax, method, curves[method])
     for ax in grid[-1]:
         ax.set_xlabel("forecast P(yes)", color=MUTED, fontsize=8)
     for ax in grid[:, 0]:
         ax.set_ylabel("observed frequency", color=MUTED, fontsize=8)
     fig.suptitle(title, color=INK, fontsize=10, x=0.01, ha="left")
     return fig
+
+
+def _draw_reliability_diagram(ax: Axes, method: str, curve: ReliabilityCurve) -> None:
+    """``method``'s panel: the diagonal, then its filled bins as a line and dots."""
+
+    filled = curve.count > 0
+    predicted, observed = curve.mean_predicted[filled], curve.observed_rate[filled]
+    ax.plot([0, 1], [0, 1], color=GRID, linewidth=1.5, zorder=1)
+    ax.plot(predicted, observed, color=CURVE, linewidth=2, zorder=2)
+    # Dot area is proportional to the number of forecasts in the bin, so bins holding
+    # one or two forecasts (and their noisy observed rates) read as small.
+    ax.scatter(
+        predicted,
+        observed,
+        s=MIN_DOT_AREA + DOT_AREA_PER_SHARE * curve.count[filled] / int(curve.count.sum()),
+        color=CURVE,
+        edgecolors="white",
+        linewidths=1.5,
+        zorder=3,
+    )
+    ax.set_title(method.replace("_", " "), color=INK, fontsize=9, loc="left")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.tick_params(colors=MUTED, labelsize=7)
+    for spine in ax.spines.values():
+        spine.set_color(GRID)
