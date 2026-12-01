@@ -56,7 +56,9 @@ belongs in those packages, not here, so it can be tested and reused without the 
   searches the queries cut to each length, as the live search does, with one row of
   results per size and length; `--queries-from outputs/synthetic` draws the queries from
   that folder's prepared matches (Google Research Football games), which are only ever
-  queries, never indexed (D35).
+  queries, never indexed (D35). `--index flat|clustered|signatures` picks the index (the
+  answers are the same): the flat one, the tree of boxes, or the tree ordered by prefix
+  signatures (D37).
 
 - `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
   `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.

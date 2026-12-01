@@ -4,6 +4,7 @@
     stratalign benchmark --method ball --sizes 10000 100000
     stratalign benchmark --method interaction --threads 12
     stratalign benchmark --index clustered --threads 12        # ClusteredFeatureIndex
+    stratalign benchmark --index signatures --prefix-seconds 1 2 3 4 5   # PrefixSignatureIndex
     stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
     stratalign benchmark --prefix-seconds 1 2 3 4 5 --queries-from outputs/synthetic
 
@@ -174,7 +175,8 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         default=BenchmarkConfig.index,
         help=(
             "flat: bound every stored situation; clustered: skip boxes of similar situations "
-            f"first (results are identical; default: {BenchmarkConfig.index})"
+            "first; signatures: the same boxes, ordered by prefix signatures for queries that "
+            f"are only a prefix so far, D37 (results are identical; default: {BenchmarkConfig.index})"
         ),
     )
     parser.add_argument(

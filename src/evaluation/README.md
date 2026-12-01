@@ -79,7 +79,8 @@ seeded random variants up to a given size. **For speed benchmarks only, never fo
 quality claims (D15).** Variants keep their source's match and get ids containing `+aug`.
 
 `speed.py`: `run_benchmark` builds a `FeatureIndex` (or with `index="clustered"` a
-`ClusteredFeatureIndex`; the results are identical) at each corpus size (real
+`ClusteredFeatureIndex`, and with `index="signatures"` a `PrefixSignatureIndex`, D37; the
+results are identical) at each corpus size (real
 situations, then augmented ones) and times the same real queries, each excluding its own
 match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
 exhaustive-search check of a few queries per size. Latency is one query at a time, with
