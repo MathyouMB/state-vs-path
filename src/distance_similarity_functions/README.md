@@ -90,6 +90,14 @@ bound on the same distance (the always-active terms' bound, scaled by their shar
 largest possible weight), computed by the fast kernel; an index uses it first.
 `banded.grouped_cost_dtw` also takes `threads` (identical scores for any count).
 
+`dtw/growing.py`: `grow_tables` extends DTW tables as the query and the candidates gain
+frames together, for a search that follows a possession as it grows
+(`nearest_neighbor_retrieval_algorithms.growing_search`, D36). A table of m frames is the
+top-left corner of the table of m + 1, so it keeps only each table's last row and column of
+the band (`TableEdges`, `2 * window + 1` cells) and adds the new ones. It uses `banded`'s
+frame cost and recursion (`frame_costs`, `min3`), so a grown distance equals
+`grouped_cost_dtw` of the two prefixes exactly, which the tests check at every length.
+
 `dtw/threads.py`: `max_threads` and `check_threads`, the thread limit every compiled
 kernel shares (used by the retrievers and the CLI as well).
 

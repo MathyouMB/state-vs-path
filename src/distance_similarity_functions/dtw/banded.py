@@ -196,7 +196,7 @@ def _banded_dtw_kernel(cost: NDArray[np.float64], n: int, window: int) -> NDArra
                 c += 1
                 if np.isnan(value):
                     has_nan = True
-                acc[i, j] = value + _min3(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
+                acc[i, j] = value + min3(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
         result[b] = np.nan if has_nan else acc[n, n] / n
     return result
 
@@ -233,7 +233,7 @@ def _grouped_cost_dtw_kernel(
     for i in range(1, n + 1):
         cur[:, :] = np.inf
         for j in range(max(1, i - window), min(n, i + window) + 1):
-            _frame_costs(
+            frame_costs(
                 query[i - 1],
                 candidates[j - 1],
                 columns,
@@ -254,7 +254,7 @@ def _grouped_cost_dtw_kernel(
                 value = total[b] / weight[b]
                 if value != value:
                     has_nan[b] = True
-                cur[j, b] = value + _min3(prev[j, b], cur[j - 1, b], prev[j - 1, b])
+                cur[j, b] = value + min3(prev[j, b], cur[j - 1, b], prev[j - 1, b])
         prev, cur = cur, prev
     result: NDArray[np.float64] = prev[n] / n
     for b in range(batch):
@@ -305,7 +305,7 @@ def _parallel_grouped_cost_dtw_kernel(
 
 
 @numba.njit(cache=True)
-def _frame_costs(
+def frame_costs(
     query_frame: NDArray[np.float64],
     candidate_frames: NDArray[np.float64],
     columns: NDArray[np.int64],
@@ -350,7 +350,7 @@ def _frame_costs(
 
 
 @numba.njit(cache=True)
-def _min3(a: float, b: float, c: float) -> float:
+def min3(a: float, b: float, c: float) -> float:
     """min(a, b, c) for non-NaN values (NaN costs are handled by the callers)."""
 
     m = min(a, b)
