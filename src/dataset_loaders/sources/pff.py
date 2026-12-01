@@ -13,7 +13,7 @@ and cannot be loaded (``list_matches`` only returns complete matches).
 Output types
 ------------
 ``soccer_situation_domain.match.Match``, the type every loader returns. Events are
-translated into the shared ``EventType`` vocabulary (see ``_translate``).
+translated into the shared ``EventType`` vocabulary (see ``translate``).
 
 Positions (docs/decisions.md, D4 and D7)
 ----------------------------------------
@@ -74,7 +74,7 @@ SET_PIECES = frozenset({"K", "T", "F", "G", "C", "P", "D"})
 PASSES = {"PA": "passOutcomeType", "CR": "crossOutcomeType"}
 PASS_LOST = {"D", "B"}  # defended (intercepted), blocked
 TOUCHES = {"IT", "RE", "TC", "BC", "CL"}  # initial touch, rebound, touch, ball carry, clearance
-# Event types after which the acting team is on the ball (``on_ball`` in ``_translate``).
+# Event types after which the acting team is on the ball (``on_ball`` in ``translate``).
 _ON_BALL = frozenset(
     {EventType.PASS, EventType.BALL_LOST, EventType.SHOT, EventType.RECOVERY, EventType.SET_PIECE}
 )
@@ -286,7 +286,7 @@ def _other(side: str) -> str:
     return AWAY if side == HOME else HOME
 
 
-def _translate(
+def translate(
     event: Mapping[str, Any], on_ball: str | None, side_of_player: Mapping[str, str]
 ) -> list[_Record]:
     """Shared-vocabulary records for one PFF event record.
@@ -360,7 +360,7 @@ def _convert_events(
             continue
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(round(float(event["startTime"]) * FRAME_RATE_HZ), first), last)
-        for record in _translate(event, on_ball, side_of_player):
+        for record in translate(event, on_ball, side_of_player):
             if record.type in _ON_BALL:
                 on_ball = record.team
             converted.append(
