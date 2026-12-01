@@ -22,8 +22,6 @@ MATCH = "DFL-MAT-J03WMX"
 real_data = pytest.mark.skipif(not IDSSE_DIR.is_dir(), reason="IDSSE raw data not downloaded")
 
 
-# --- period clock: event time -> tracking frame ---------------------------------------------
-
 T0 = datetime(2023, 5, 27, 13, 30, 12, 600000, tzinfo=UTC)
 
 
@@ -47,9 +45,6 @@ def test_frame_at_clips_to_the_period() -> None:
 
     assert too_early == 10000
     assert too_late == 10100
-
-
-# --- raw period starts --------------------------------------------------------------------
 
 
 def _frameset(section: str, person: str, first_n: int, t: str) -> str:
@@ -87,9 +82,6 @@ def test_period_starts_reject_unknown_sections(tmp_path: Path) -> None:
         _period_starts(xml)
 
 
-# --- files ----------------------------------------------------------------------------------
-
-
 def test_list_matches_needs_all_three_files(tmp_path: Path) -> None:
     for kind in ("02_01_matchinformation", "03_02_events_raw", "04_03_positions_raw_observed"):
         (tmp_path / f"DFL_{kind}_DFL-COM-000001_DFL-MAT-AAA.xml").touch()
@@ -103,9 +95,6 @@ def test_list_matches_needs_all_three_files(tmp_path: Path) -> None:
 def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="DFL-MAT-NOPE"):
         load_match(tmp_path, "DFL-MAT-NOPE")
-
-
-# --- real data ------------------------------------------------------------------------------
 
 
 @real_data
