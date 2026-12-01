@@ -743,8 +743,8 @@ decisions at the end of the log, and move an open question into the log once it 
   - `end_state`'s scales and undefined-carrier values were fitted on the 50 matches. Over the
     83, 15 of its 37 rounded scales change, most by 3% or less (the largest:
     `nearest_attacker_distance` +17%, `closing_speed` -9%, `nearest_defender_distance` +9%),
-    and 96% of each situation's 20 nearest neighbours stay the same. They are recomputed in a
-    follow-up.
+    and 96% of each situation's 20 nearest neighbours stay the same. They were recomputed
+    over the 83 with `fit_scales` (`docs/methods/end_state.md`, "Scales").
   - Which side of `end_state`'s development/test split the 33 matches join is an open
     question (below).
   - Anyone with the earlier download must re-run the README's `hf download`, which fetches
@@ -764,7 +764,7 @@ Not decided yet. Do not act on these without asking the user.
   checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
   it: as the main method, with the test-match figures as the clean estimate beside
   `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
-  Its scales are standard deviations over all 50 matches (no labels). Should they come
+  Its scales are standard deviations over all 83 matches (no labels, D36). Should they come
   from the development matches only? (Whether the live search gets it: D32.)
 - **The 33 PFF matches added by D36 and `end_state`'s split.** `end_state` was designed on 26
   development matches and checked once on 24 test matches (D6, `docs/methods/end_state.md`);
