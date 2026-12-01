@@ -63,9 +63,6 @@ def corpus(per_match: int = 12) -> EvaluationCorpus:
     )
 
 
-# --- summary features ----------------------------------------------------------------------
-
-
 def test_summary_is_block_means_then_the_last_frame() -> None:
     frames = np.arange(SUMMARY_BLOCKS * 2, dtype=np.float64)[:, None]
     assigned = np.ones(len(frames), dtype=bool)
@@ -105,9 +102,6 @@ def test_every_situation_gets_a_vector_of_the_same_length() -> None:
     assert len({len(vector) for vector in features.values()}) == 1
 
 
-# --- one fold ------------------------------------------------------------------------------
-
-
 def test_a_class_missing_from_training_gets_the_prior() -> None:
     rng = np.random.default_rng(0)
     training = rng.normal(size=(40, 3))
@@ -129,9 +123,6 @@ def test_a_single_training_class_takes_everything_the_prior_leaves() -> None:
     probs = fold_probabilities(training, labels, training[:3], prior, GradientBoostingConfig())
 
     np.testing.assert_allclose(probs, [[0.8, 0.2]] * 3)
-
-
-# --- leave one match out -------------------------------------------------------------------
 
 
 def test_forecasts_cover_the_base_rate_queries_in_order() -> None:
@@ -165,9 +156,6 @@ def test_a_match_never_informs_its_own_forecasts() -> None:
 
     in_a = [i for i, k in enumerate(original.keys) if k[0] == "A"]
     np.testing.assert_array_equal(original.probs[in_a], changed.probs[in_a])
-
-
-# --- a whole run ---------------------------------------------------------------------------
 
 
 CONFIG = EvaluationConfig(methods=(BALL,), k=3, k_grid=(1, 3), max_neighbours=6, workers=1)
