@@ -714,6 +714,26 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not in it:** prefix signatures (P4-b's "coarse zone-sequence signatures so a growing
   prefix maps to a stable, refinable candidate set"). They come next, timed with this.
 
+### D37. Prefix signatures order the clustered index's tree, as a third benchmark index
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("can we do this now", on the research program's prefix-signature
+  indexing and its incremental maintenance of the result set, D36).
+- **Decision:** `PrefixSignatureIndex` (`nearest_neighbor_retrieval_algorithms/
+  prefix_signature_index.py`, `docs/methods/prefix_signatures.md`) is a
+  `ClusteredFeatureIndex` whose situations are put in order by their prefix signatures:
+  their features averaged over 0.4 s blocks, each block scaled by the share of query
+  lengths that include it, so the tree splits first on how situations start. It is the
+  benchmark's third index, `stratalign benchmark --index signatures`. The flat index stays
+  the default everywhere (D30), and the answers are identical whichever index is used.
+- **Why:** P4-b asks for "cluster-based and prefix-signature indexing (coarse zone-sequence
+  signatures so a growing prefix maps to a stable, refinable candidate set)". The live
+  search's queries are prefixes (D19, D35), and the clustered index, ordered by frames of
+  the whole 5 s, was hardly faster than the flat one for prefixes of 1-4 s in a prototype
+  at 10^5. Of five orders tried there, the weighted 0.4 s blocks were the fastest at every
+  length. A literal pitch-zone sequence of the ball, sorted lexicographically, was the
+  slowest: the distance also compares the team shape.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
