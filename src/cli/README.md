@@ -70,7 +70,9 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
 - `moments.py`: what `search` and `figure` share. `add_moment_arguments` registers the
   options that pick the moment and the corpus, `clock_row` and `clock` convert between
   `MM:SS` and a row of the period, and `find_match` finds the prepared match (exiting
-  with a message when the ID is missing or needs `--dataset`).
+  with a message when the ID is missing or needs `--dataset`). `load_moment_match` finds
+  and loads the match the options name (exiting if it has no such period), and
+  `describe_moment` is the moment as both commands print it.
 - `figure.py`: `stratalign figure`. The same query and search as `search`, saved as a PNG
   (`visualization.pitch.comparison_figure`): the query once, then one row per distance with
   its three nearest precedents. Each panel is cut from its prepared match with

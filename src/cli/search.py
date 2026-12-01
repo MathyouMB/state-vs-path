@@ -21,7 +21,7 @@ import json
 import time
 from typing import Any
 
-from precedent_search.live_match import LiveMatch, LiveQuery
+from precedent_search.live_match import LiveMatch, LiveQuery, NoQuery
 from precedent_search.search import (
     DEFAULT_K,
     MethodSearch,
@@ -30,7 +30,7 @@ from precedent_search.search import (
 from precedent_search.serialise import outcome_dict, query_dict, result_dict
 from soccer_situation_domain.tracking import FRAME_RATE_HZ
 
-from .moments import add_moment_arguments, clock, find_match
+from .moments import add_moment_arguments, clock, describe_moment, load_moment_match
 
 PRECEDENTS_SHOWN = 5
 
@@ -113,26 +113,15 @@ def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -
     return "\n".join(lines)
 
 
-def run(args: argparse.Namespace) -> int:
-    prepared = find_match(args.corpus, args.match, args.dataset)
-    match = prepared.load()
-    if args.period not in match.tracking:
-        raise SystemExit(f"{args.match} has periods {sorted(match.tracking)}, not {args.period}")
-    live = LiveMatch(match)
-    if args.possessions:
-        _print_possessions(live, args.period)
-        return 0
-    if args.at is None:
-        raise SystemExit("give --at MM:SS (or --possessions to list the possessions)")
+def _print_nothing_to_search(query: NoQuery, where: str, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps({"query": query_dict(query), "results": []}, indent=2))
+    else:
+        print(f"{where}\nNothing to search: {query.reason}")
 
-    query = live.query_at(args.period, args.at)
-    where = f"{prepared.dataset}/{args.match} · period {args.period} · {clock(args.at)}"
-    if not isinstance(query, LiveQuery):
-        if args.json:
-            print(json.dumps({"query": query_dict(query), "results": []}, indent=2))
-        else:
-            print(f"{where}\nNothing to search: {query.reason}")
-        return 1
+
+def _load_search(args: argparse.Namespace) -> PrecedentSearch:
+    """The corpus indexed for every distance searched; with ``--json``, without progress."""
 
     started = time.perf_counter()
     quiet = args.json
@@ -144,16 +133,24 @@ def run(args: argparse.Namespace) -> int:
     )
     if not quiet:
         print(f"ready in {time.perf_counter() - started:.1f} s\n")
-    results = search.search(query, k=args.k, exclude_own_match=not args.include_own_match)
-    actual = outcome_dict(search.outcome(query.corpus_key))
-    if args.json:
-        payload = {
-            "query": query_dict(query),
-            "actual": actual,
-            "results": [result_dict(result) for result in results],
-        }
-        print(json.dumps(payload, indent=2))
-        return 0
+    return search
+
+
+def _print_json(
+    query: LiveQuery, actual: dict[str, Any] | None, results: list[MethodSearch]
+) -> None:
+    payload = {
+        "query": query_dict(query),
+        "actual": actual,
+        "results": [result_dict(result) for result in results],
+    }
+    print(json.dumps(payload, indent=2))
+
+
+def _print_report(
+    where: str, query: LiveQuery, actual: dict[str, Any] | None, results: list[MethodSearch]
+) -> None:
+    """The query, the forecasts and precedents under each distance, and what happened."""
 
     seconds = query.frames / FRAME_RATE_HZ
     state = "the whole 5 s situation" if query.complete else f"its first {seconds:.1f} s of 5 s"
@@ -161,4 +158,28 @@ def run(args: argparse.Namespace) -> int:
     print(f"{query.team} in possession since {clock(query.start_row)}: searching with {state}\n")
     print(format_results(results))
     print(f"\nwhat happened (next action / possession end / final third): {_labels(actual)}")
+
+
+def run(args: argparse.Namespace) -> int:
+    prepared, match = load_moment_match(args)
+    live = LiveMatch(match)
+    if args.possessions:
+        _print_possessions(live, args.period)
+        return 0
+    if args.at is None:
+        raise SystemExit("give --at MM:SS (or --possessions to list the possessions)")
+
+    query = live.query_at(args.period, args.at)
+    where = describe_moment(prepared.dataset, args)
+    if not isinstance(query, LiveQuery):
+        _print_nothing_to_search(query, where, args.json)
+        return 1
+
+    search = _load_search(args)
+    results = search.search(query, k=args.k, exclude_own_match=not args.include_own_match)
+    actual = outcome_dict(search.outcome(query.corpus_key))
+    if args.json:
+        _print_json(query, actual, results)
+    else:
+        _print_report(where, query, actual, results)
     return 0

@@ -19,12 +19,14 @@ import time
 from pathlib import Path
 from typing import Any
 
+from matplotlib.figure import Figure
+
 from precedent_search.live_match import LiveMatch, LiveQuery
 from precedent_search.search import MethodSearch, PrecedentSearch
 from segmentation.situations import SituationWindow
 from visualization.pitch import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 
-from .moments import add_moment_arguments, clock, find_match
+from .moments import add_moment_arguments, clock, describe_moment, find_match, load_moment_match
 
 DEFAULT_FIGURES_DIR = Path("outputs/figures")
 FIGURE_DPI = 130
@@ -109,40 +111,54 @@ def method_rows(
     return rows
 
 
-def run(args: argparse.Namespace) -> int:
-    prepared = find_match(args.corpus, args.match, args.dataset)
-    match = prepared.load()
-    if args.period not in match.tracking:
-        raise SystemExit(f"{args.match} has periods {sorted(match.tracking)}, not {args.period}")
-    if args.at is None:
-        raise SystemExit("give --at MM:SS (`stratalign search --possessions` lists them)")
-    live = LiveMatch(match)
-    query = live.query_at(args.period, args.at)
-    where = f"{prepared.dataset}/{args.match} · period {args.period} · {clock(args.at)}"
-    if not isinstance(query, LiveQuery):
-        print(f"{where}\nNothing to draw: {query.reason}")
-        return 1
+def _search(args: argparse.Namespace, query: LiveQuery) -> list[MethodSearch]:
+    """The query's nearest precedents under each distance, as many as a row of panels holds."""
 
     started = time.perf_counter()
     search = PrecedentSearch.load(args.corpus, args.datasets, args.methods)
     print(f"corpus indexed in {time.perf_counter() - started:.1f} s")
-    results = search.search(
+    return search.search(
         query, k=MAX_NEIGHBOURS_PER_ROW, exclude_own_match=not args.include_own_match
     )
-    rows = method_rows(results, query.frames, PrecedentWindows(args.corpus))
-    if not rows:
-        return 1
+
+
+def _draw_figure(
+    live: LiveMatch,
+    query: LiveQuery,
+    rows: list[tuple[str, list[PanelSpec]]],
+    where: str,
+    include_own_match: bool,
+) -> Figure:
+    """The query, then a row of precedents per distance, under a title saying where it is."""
 
     query_panel = PanelSpec(live.window(query.period, query.start_row, query.frames), "Query")
-    figure = comparison_figure(
+    return comparison_figure(
         query_panel,
         rows,
         title=(
             f"{where}: {query.team} in possession. The nearest situations from "
-            f"{'any' if args.include_own_match else 'other'} matches under each distance; "
+            f"{'any' if include_own_match else 'other'} matches under each distance; "
             "scores are not comparable across rows."
         ),
     )
+
+
+def run(args: argparse.Namespace) -> int:
+    prepared, match = load_moment_match(args)
+    if args.at is None:
+        raise SystemExit("give --at MM:SS (`stratalign search --possessions` lists them)")
+    live = LiveMatch(match)
+    query = live.query_at(args.period, args.at)
+    where = describe_moment(prepared.dataset, args)
+    if not isinstance(query, LiveQuery):
+        print(f"{where}\nNothing to draw: {query.reason}")
+        return 1
+
+    results = _search(args, query)
+    rows = method_rows(results, query.frames, PrecedentWindows(args.corpus))
+    if not rows:
+        return 1
+    figure = _draw_figure(live, query, rows, where, args.include_own_match)
     output = args.out or default_output(args.match, args.period, args.at)
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=FIGURE_DPI)
