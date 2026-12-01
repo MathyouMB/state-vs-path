@@ -25,9 +25,6 @@ NAN = float("nan")
 SOURCE_HZ = 29.97
 
 
-# --- resampling to 25 Hz ----------------------------------------------------------------
-
-
 def test_resample_grid_is_25hz_on_the_same_clock() -> None:
     times = np.arange(0, 31) / SOURCE_HZ  # just over 1 s of 29.97 Hz frames
 
@@ -80,9 +77,6 @@ def test_resample_marks_gaps_in_the_source_as_missing() -> None:
 def test_resample_needs_increasing_times() -> None:
     with pytest.raises(ValueError, match="increasing"):
         resample(np.array([0.0, 0.0, 0.1]), np.zeros((3, 2)), SOURCE_HZ)
-
-
-# --- event translation ------------------------------------------------------------------
 
 
 def _event(
@@ -191,9 +185,6 @@ def test_substitutions_and_period_ends_are_dropped() -> None:
     assert records == []
 
 
-# --- files ----------------------------------------------------------------------------
-
-
 def test_list_matches_needs_all_four_files(tmp_path: Path) -> None:
     for sub, suffix in (
         ("Metadata", ".json"),
@@ -214,9 +205,6 @@ def test_list_matches_needs_all_four_files(tmp_path: Path) -> None:
 def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="999"):
         load_match(tmp_path, "999")
-
-
-# --- real data --------------------------------------------------------------------------
 
 
 @real_data
