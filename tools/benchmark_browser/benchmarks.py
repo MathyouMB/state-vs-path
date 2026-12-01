@@ -2,8 +2,7 @@
 
 ``stratalign benchmark`` writes each **benchmark** into its own timestamped folder under
 ``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size and query
-length),
-``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
+length), ``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
 record: status, start and end time, command, git commit, versions, settings, method,
 hardware and a per-size summary; written by ``evaluation.folders``).
 
@@ -75,7 +74,7 @@ class Benchmark:
 
     @property
     def growing(self) -> bool:
-        """Whether it followed each query a frame at a time (``--growing``, D36)."""
+        """Whether it followed each query a frame at a time (``--growing``, D37)."""
 
         return bool(self.config.get("growing"))
 
@@ -112,8 +111,11 @@ def read_results(path: Path) -> list[dict[str, str | int | float | bool | None]]
     then query length (``frames``, which older benchmarks do not have: their queries were
     all whole situations)."""
 
-    with path.open(newline="") as f:
-        rows = [{c: _cell(v) for c, v in row.items()} for row in csv.DictReader(f)]
+    with path.open(newline="") as csv_file:
+        rows = [
+            {column: _cell(value) for column, value in row.items()}
+            for row in csv.DictReader(csv_file)
+        ]
 
     def size_then_length(row: dict[str, Any]) -> tuple[float, float]:
         size, frames = row.get("size"), row.get("frames")
@@ -188,17 +190,23 @@ class Benchmarks:
             [root]
             if self.single
             else [
-                sub
-                for sub in root.iterdir()
-                if sub.is_dir()
-                and ((sub / BENCHMARK_RECORD).is_file() or (sub / RESULTS).is_file())
+                folder
+                for folder in root.iterdir()
+                if folder.is_dir()
+                and ((folder / BENCHMARK_RECORD).is_file() or (folder / RESULTS).is_file())
             ]
         )
         found = [
-            Benchmark(f.name, f, _json(f / BENCHMARK_RECORD), _json(f / RUN_RECORD))
-            for f in folders
+            Benchmark(
+                folder.name, folder, _json(folder / BENCHMARK_RECORD), _json(folder / RUN_RECORD)
+            )
+            for folder in folders
         ]
-        return sorted(found, key=lambda b: (b.started_at, b.benchmark_id), reverse=True)
+
+        def newest_first(benchmark: Benchmark) -> tuple[str, str]:
+            return (benchmark.started_at, benchmark.benchmark_id)
+
+        return sorted(found, key=newest_first, reverse=True)
 
     def _find(self, benchmark_id: str) -> Benchmark:
         # Look the benchmark up in the listing rather than joining the name into a path, so
@@ -211,7 +219,7 @@ class Benchmarks:
     def listing(self) -> list[dict[str, Any]]:
         """Every benchmark, newest first, with enough to describe it in the sidebar."""
 
-        return [summary(b, _results(b.path)) for b in self.benchmarks()]
+        return [summary(benchmark, _results(benchmark.path)) for benchmark in self.benchmarks()]
 
     def benchmark(self, benchmark_id: str) -> dict[str, Any]:
         """One benchmark's results (``[]`` while it is still running) and records."""

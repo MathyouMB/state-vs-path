@@ -70,9 +70,6 @@ def approaching_defender(n: int, step: float) -> np.ndarray:
     return away
 
 
-# --- hand-computed features ------------------------------------------------------------------
-
-
 def test_pressure_and_support_match_hand_calculation() -> None:
     f = interaction_features(scene(), "Home")
 
@@ -141,9 +138,6 @@ def test_only_past_frames_are_used() -> None:
     partial = interaction_features(scene(n, away=changed_future), "Home")
 
     np.testing.assert_array_equal(full.values[:7], partial.values[:7])
-
-
-# --- uncertain carrier ------------------------------------------------------------------------
 
 
 def test_ball_far_from_attackers_is_unassigned_not_zero() -> None:
@@ -222,9 +216,6 @@ def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
 
     assert np.isfinite(costs).all()
     np.testing.assert_allclose(np.diag(costs), 0.0)
-
-
-# --- distance ----------------------------------------------------------------------------------
 
 
 def test_satisfies_distance_function_protocol() -> None:
@@ -369,9 +360,6 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
     assert fn(a, b) == pytest.approx(0.0)
 
 
-# --- validation / missing data ------------------------------------------------------------------
-
-
 def test_missing_player_observations_are_rejected() -> None:
     seq = scene()
     seq.home_players[4, 2] = NAN
@@ -419,9 +407,6 @@ def test_real_situations_have_finite_distances() -> None:
         assert np.isfinite(fn(w.situation, windows[0].situation))
 
 
-# --- normalisation scales --------------------------------------------------------------------
-
-
 def test_default_scales_are_local() -> None:
     scales = InteractionScales()
 
@@ -459,9 +444,6 @@ def test_invalid_scales_rejected(bad) -> None:
         InteractionScales(**bad)
 
 
-# --- representation cache -----------------------------------------------------------------
-
-
 def test_cache_computes_each_representation_once_and_changes_no_distance() -> None:
     a, b = situation("a", scene()), situation("b", scene(home=HOME + np.array([1.0, 0.0])))
     cached, uncached = distance(cache=True), distance()
@@ -479,9 +461,6 @@ def test_cache_is_off_by_default() -> None:
     fn = distance()
 
     assert fn.cache is False
-
-
-# --- batched distances ---------------------------------------------------------------------
 
 
 def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> None:

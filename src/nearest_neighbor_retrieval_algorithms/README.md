@@ -48,7 +48,7 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   the states into one preallocated array in blocks of `BUILD_BLOCK` situations.
 
 - `growing_search.py`: `GrowingSearch`, the k nearest situations to a query that grows a
-  frame at a time, such as the possession in progress (problem statement (iv), D36). Its
+  frame at a time, such as the possession in progress (problem statement (iv), D37). Its
   answer at every length is exactly `FeatureIndex.prefix(m).search`'s. When a query
   continues the last one, it updates that answer instead of searching again: every stored
   situation keeps the final terms of its lower bound, which grow by one term per frame, and

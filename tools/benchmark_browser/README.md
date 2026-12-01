@@ -41,7 +41,7 @@ is listed before it has results.
   A benchmark that timed several query lengths (`stratalign benchmark --prefix-seconds`,
   D35) also has a picker of lengths (1 s ... 5 s): the whole page then shows that length's
   rows, and an overlaid benchmark its rows of the same length (older benchmarks' queries
-  are all 5 s). A growing benchmark (`--growing`, D36) is marked "growing" in the list; its
+  are all 5 s). A growing benchmark (`--growing`, D37) is marked "growing" in the list; its
   rows time the updates that reach each length, the first length's being the search's
   start, so overlaying it on a benchmark of fresh searches compares the two.
 - **Tiles**, at the largest size: the median query (green under the 1 s target, red over)

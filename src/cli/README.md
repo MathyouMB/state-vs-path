@@ -58,7 +58,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   that folder's prepared matches (Google Research Football games), which are only ever
   queries, never indexed (D35). `--growing` (with `--prefix-seconds`) follows each query a
   frame at a time instead, updating a `GrowingSearch`, and also writes every update to
-  `updates.csv` (D36).
+  `updates.csv` (D37).
 
 - `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
   `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.

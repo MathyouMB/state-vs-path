@@ -400,7 +400,7 @@ function renderLatency() {
   const visible = SERIES.filter((s) => !state.hidden.has(s.id));
   const sub = `${bench.results.length} sizes, ${bench.config.queries || "?"} queries each, k = ${bench.config.k || "?"}`;
   const how = bench.config.growing
-    ? "Each query followed a frame at a time, its answer updated (D36): a length's latency is the update reaching it, the first length's the search's start"
+    ? "Each query followed a frame at a time, its answer updated (D37): a length's latency is the update reaching it, the first length's the search's start"
     : "One query at a time";
   $("latency-sub").textContent = `${sub}. ${how}, bounded on ${threadsText(bench)}${bench.cpu ? ` (${bench.cpu})` : ""}; the dashed red line is the 1 s target.`;
   if (!sizes.length) return;

@@ -62,8 +62,16 @@ forecasts.
     outcome* (key `O`) marks what actually happened, when the possession is in the corpus.
   - **Precedents** for one distance (tabs, keys `1` to `4`): match, time, distance and
     outcome. Click one to **preview** its first 5 s, turned so the team in possession
-    attacks right, with the query's ball path overlaid. **Watch it in the replay** opens
-    that match at that moment; **Back** in the header returns.
+    attacks right, with the query's ball path overlaid. **End state** compares one moment,
+    each situation's state after as many frames as the query has, not the path there, so
+    its preview pauses at that moment, rings the precedent's ball and the query's ball
+    there, and draws the query's path faint; its list says "by their state at … s".
+    Every distance is mirror-invariant (D29), and the preview does not flip a precedent
+    that matched the query's mirror image (y -> -y). That is about half of them: 49% of
+    End state's precedents, over 10,000 from 500 random live queries (2026-12-01), with
+    the ball on the other side of the pitch's long axis from the query's.
+    **Watch it in the replay** opens that match at that moment; **Back** in the header
+    returns.
   - `k` (5 to 40) is the number of precedents per distance.
 - Precedents never come from the match being watched, as in the evaluation.
 - **Keys**: Space play/pause, ←/→ 5 s (Shift 30 s), `,`/`.` one frame, `N`/`P`

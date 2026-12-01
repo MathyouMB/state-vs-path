@@ -10,3 +10,4 @@ Rotates situations so the team in possession always attacks toward +x.
   rotates tracking 180° (x, y → -x, -y) when needed, and `normalize_window`
   applies it to a situation and its continuation. Source arrays are never
   modified.
+  Why: `docs/methods/attacking_direction.md`.

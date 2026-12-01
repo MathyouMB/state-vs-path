@@ -257,7 +257,7 @@ prepared matches (`list_prepared`, then `build_corpus` from section 2) and the q
 come from them instead, never indexed (D35). With `--prefix-seconds`, each query is cut to
 each length and searched in the index's `prefix`, as the live search does; for `end_state`
 the index is then a `StateIndex` (`state_index.py`). With `--growing` as well, each query is
-instead followed a frame at a time by a `GrowingSearch` (`growing_search.py`, D36), which
+instead followed a frame at a time by a `GrowingSearch` (`growing_search.py`, D37), which
 updates its answer by growing DTW tables (`dtw/growing.py`). Results go to
 `outputs/benchmarks/<timestamp>/`, through `evaluation/folders.py`.
 

@@ -24,6 +24,11 @@ const TURNOVERS = new Set(["BALL LOST", "BALL OUT", "RECOVERY"]);
 const SEARCH_EVERY_MS = 140;
 const MIN_FRAMES = 25; // the server searches once 1 s of a possession is seen
 const METHOD_LABELS = { ball: "Ball", multi_agent: "Multi-agent", interaction: "Interaction", end_state: "End state" };
+// Distances that compare one moment, each situation's state after as many frames as the
+// query has, instead of the path to it (D32)
+const STATE_METHODS = new Set(["end_state"]);
+const MOMENT_HOLD_FRAMES = 38; // the preview pauses 1.5 s at the moment a state distance compared
+const END_HOLD_FRAMES = 25; // and 1 s on its last frame before looping
 const TARGET_LABELS = { next_action: "Next action", possession_end: "Possession end", final_third: "Reaches the final third" };
 
 const $ = (id) => document.getElementById(id);
@@ -65,6 +70,7 @@ const live = {
   selected: null, // the previewed precedent (its key)
   preview: null, // /api/situations answer
   previewStart: 0,
+  previewMoment: null, // the frame a state distance compared the preview at (null: its path was)
 };
 
 // --- helpers ------------------------------------------------------------------------
@@ -623,12 +629,16 @@ function renderQuery() {
   box.append(bar);
   const searched = answer.results.filter((r) => !r.error);
   const scored = searched.map((r) => `${METHOD_LABELS[r.method] || r.method} ${r.scored}`).join(", ");
+  const seconds = (q.frames / 25).toFixed(1);
+  const stateNote = searched.some((r) => STATE_METHODS.has(r.method))
+    ? ` End state compares only the state at ${seconds} s, not the path there.`
+    : "";
   box.append(
     el(
       "small",
       "",
-      `Query: its first ${(q.frames / 25).toFixed(1)} s of 5 s, compared with the first ${(q.frames / 25).toFixed(1)} s of ` +
-        `${live.status.situations.toLocaleString()} situations from other matches. ` +
+      `Query: its first ${seconds} s of 5 s, compared with the first ${seconds} s of ` +
+        `${live.status.situations.toLocaleString()} situations from other matches.${stateNote} ` +
         `Searched in ${answer.ms.toFixed(0)} ms; scored exactly: ${scored}.`,
     ),
   );
@@ -710,11 +720,16 @@ function outcomePills(outcome) {
   return box;
 }
 
+// the answer of the distance whose precedents are listed
+function listedResult() {
+  const answer = live.local ? null : live.answer;
+  return answer?.results.find((r) => r.method === live.method);
+}
+
 function renderPrecedents() {
   const list = $("precedent-list");
   list.replaceChildren();
-  const answer = live.local ? null : live.answer;
-  const result = answer?.results.find((r) => r.method === live.method);
+  const result = listedResult();
   const sub = $("method-sub");
   if (!result) {
     sub.textContent = "";
@@ -726,9 +741,14 @@ function renderPrecedents() {
     list.append(el("li", "empty", `Could not search: ${result.error}`));
     return;
   }
-  sub.textContent =
-    `The ${result.precedents.length} nearest by their first ${(result.frames / 25).toFixed(1)} s. ` +
-    `${result.scored.toLocaleString()} of ${result.candidates.toLocaleString()} scored exactly (the rest pruned by the lower bound), ${result.ms.toFixed(1)} ms. Click one to preview it.`;
+  const seconds = (result.frames / 25).toFixed(1);
+  // One moment's lower bound is its distance, so a state distance prunes nothing.
+  sub.textContent = STATE_METHODS.has(result.method)
+    ? `The ${result.precedents.length} nearest by their state at ${seconds} s: where the ball and both teams are ` +
+      `and how they move then, not how they got there. All ${result.candidates.toLocaleString()} compared, ` +
+      `${result.ms.toFixed(1)} ms. Click one to preview it; it pauses at that moment.`
+    : `The ${result.precedents.length} nearest by their first ${seconds} s. ` +
+      `${result.scored.toLocaleString()} of ${result.candidates.toLocaleString()} scored exactly (the rest pruned by the lower bound), ${result.ms.toFixed(1)} ms. Click one to preview it.`;
   result.precedents.forEach((p, i) => {
     const key = `${p.match_id}/${p.id}`;
     const li = el("li", key === live.selected ? "selected" : "");
@@ -748,7 +768,9 @@ let previewView = { scale: 1, cx: 0, cy: 0, width: 1, height: 1 };
 
 async function openPreview(precedent) {
   const key = `${precedent.match_id}/${precedent.id}`;
+  const result = listedResult();
   live.selected = key;
+  live.previewMoment = result && STATE_METHODS.has(result.method) ? result.frames - 1 : null;
   renderPrecedents();
   $("preview").hidden = false;
   $("preview-title").textContent = `${precedent.dataset}/${precedent.match_id} · P${precedent.period} ${clock(precedent.start_row)}`;
@@ -776,6 +798,27 @@ function closePreview() {
   renderPrecedents();
 }
 
+// The preview's frame `elapsed` frames after it opened: its 5 s at real speed, pausing at the
+// compared moment (if there is one) and on the last frame, then looping.
+function previewRow(elapsed, n, moment) {
+  const hold = moment === null ? 0 : MOMENT_HOLD_FRAMES;
+  const t = elapsed % (n + hold + END_HOLD_FRAMES);
+  if (moment === null || t <= moment) return Math.min(n - 1, Math.floor(t));
+  if (t <= moment + hold) return moment;
+  return Math.min(n - 1, Math.floor(t - hold));
+}
+
+function strokeRing(ctx, v, [x, y], color, radius) {
+  if (x === null || y === null || Number.isNaN(x) || Number.isNaN(y)) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px(v, x), py(v, y), radius, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawPreview(now) {
   const s = live.preview;
   if (!s || $("preview").hidden) return;
@@ -783,18 +826,29 @@ function drawPreview(now) {
   ctx.clearRect(0, 0, previewView.width, previewView.height);
   drawPitch(ctx, previewView);
   const n = s.frames.length;
-  // 5 s at real speed, then hold the last frame for 1 s before looping
-  const t = (((now - live.previewStart) / 1000) * 25) % (n + 25);
-  const row = Math.min(n - 1, Math.floor(t));
+  const moment = live.previewMoment === null ? null : Math.min(n - 1, live.previewMoment);
+  const row = previewRow(((now - live.previewStart) / 1000) * 25, n, moment);
   const frame = s.frames[row];
   const ball = s.frames.slice(0, row + 1).map((f) => f[0]);
   strokePath(ctx, previewView, ball, "rgba(255,255,255,0.75)", Math.max(1.5, 0.25 * previewView.scale), []);
   const query = live.answer && !live.local ? live.answer.query_ball : [];
-  if (query.length) strokePath(ctx, previewView, query, css("--accent"), Math.max(1.5, 0.3 * previewView.scale), [5, 4]);
+  if (query.length) {
+    // a state distance does not compare the query's route, only where it has got to
+    ctx.save();
+    if (moment !== null) ctx.globalAlpha = 0.35;
+    strokePath(ctx, previewView, query, css("--accent"), Math.max(1.5, 0.3 * previewView.scale), [5, 4]);
+    ctx.restore();
+  }
   drawPlayers(ctx, previewView, (i) => frame[i] || [null, null], s.n_home, 1 + s.n_home + s.n_away, Math.max(2.5, 0.8 * previewView.scale));
+  if (moment !== null) {
+    const ring = Math.max(6, 2.2 * previewView.scale);
+    strokeRing(ctx, previewView, s.frames[moment][0], "rgba(255,255,255,0.9)", ring);
+    if (query[moment]) strokeRing(ctx, previewView, query[moment], css("--accent"), ring);
+  }
   ctx.fillStyle = "rgba(255,255,255,0.8)";
   ctx.font = "600 11px system-ui, sans-serif";
-  ctx.fillText(`attacking →   ${(row / 25).toFixed(1)} s`, 10, 16);
+  const compared = moment !== null && row === moment ? "   · the moment End state compared" : "";
+  ctx.fillText(`attacking →   ${(row / 25).toFixed(1)} s${compared}`, 10, 16);
 }
 
 function openInReplay() {

@@ -220,11 +220,10 @@ def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
 
 
 @real_data
-def test_31_matches_have_tracking_and_events() -> None:
+def test_all_64_world_cup_matches_have_tracking_and_events() -> None:
     ids = list_matches(PFF_DIR)
 
-    assert len(ids) == 31
-    assert "10503" not in ids and "10508" not in ids  # tracking but no event file
+    assert len(ids) == 64
 
 
 @real_data

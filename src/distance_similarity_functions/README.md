@@ -26,8 +26,8 @@ swapped and compared.
 - `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
   features of the ball, both teams and the ball carrier in the last 0.2 s of the window
   (positions, velocities, goal geometry, players around the ball, pressure and support),
-  each divided by its spread over the corpus, and the distance is the Euclidean distance
-  between the two vectors. Same team lookup, orientation and completeness rules as
+  each divided by its spread over the corpus (`fit_scales` recomputes the spreads), and the
+  distance is the Euclidean distance between the two vectors. Same team lookup, orientation and completeness rules as
   `MultiAgentDistance`; `cache=True` as for it. It is a `GroupedCostDistance` of one frame
   (the end state) with no warping band and one `norm` cost term, so `distances_to`, the
   feature index and the speed benchmark use the same kernel as the DTW distances. It has
@@ -92,7 +92,7 @@ largest possible weight), computed by the fast kernel; an index uses it first.
 
 `dtw/growing.py`: `grow_tables` extends DTW tables as the query and the candidates gain
 frames together, for a search that follows a possession as it grows
-(`nearest_neighbor_retrieval_algorithms.growing_search`, D36). A table of m frames is the
+(`nearest_neighbor_retrieval_algorithms.growing_search`, D37). A table of m frames is the
 top-left corner of the table of m + 1, so it keeps only each table's last row and column of
 the band (`TableEdges`, `2 * window + 1` cells) and adds the new ones. It uses `banded`'s
 frame cost and recursion (`frame_costs`, `min3`), so a grown distance equals

@@ -13,7 +13,7 @@ only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches
 size. ``--prefix-seconds`` searches the queries cut to each length, as the live search
 does, and ``--queries-from`` draws them from other prepared matches, such as Google
 Research Football games, which are never indexed (D35). ``--growing`` follows each query
-a frame at a time instead, updating a ``GrowingSearch`` (D36). The work is done by
+a frame at a time instead, updating a ``GrowingSearch`` (D37). The work is done by
 ``evaluation.benchmark.speed``.
 
 Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17)::
@@ -152,7 +152,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help=(
             "follow each query a frame at a time from the first --prefix-seconds length to "
-            "the last, updating its answer instead of searching again (D36); each length's "
+            "the last, updating its answer instead of searching again (D37); each length's "
             "row times the updates that reach it (not for end_state)"
         ),
     )

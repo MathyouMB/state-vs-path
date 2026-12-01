@@ -1,7 +1,7 @@
 # Searching a possession as it grows
 
 Code: `src/nearest_neighbor_retrieval_algorithms/growing_search.py` (`GrowingSearch`),
-`src/distance_similarity_functions/dtw/growing.py` (`grow_tables`). Decision: D36.
+`src/distance_similarity_functions/dtw/growing.py` (`grow_tables`). Decision: D37.
 
 ## Why
 
@@ -123,7 +123,8 @@ The benchmark checks it against an exhaustive search at 10^4-10^6.
 `stratalign benchmark --prefix-seconds 1 2 3 4 5 --growing --queries-from outputs/synthetic
 --threads 12`: the same 50 Google Research Football possessions as D35's fresh searches,
 each followed a frame at a time from 1 s to 5 s (101 updates), against corpora of 10^4,
-10^5 and 10^6 situations grown with augmented variants (speed only, D15); k = 20, 12
+10^5 and 10^6 situations grown with augmented variants (speed only, D15) of the same 5,831
+real situations as D35's (the 50 matches before D36 added PFF's other 33); k = 20, 12
 threads, Apple M4 Max. Every exhaustive check (3 possessions per size and length, 135 in
 all) found exactly the neighbours brute force finds. Records:
 `outputs/benchmarks/2026-12-01_12-55-49_m4-max-ball-12t-grf-growing-db0892f`,

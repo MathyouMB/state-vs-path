@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 DEFAULT_PRIOR_STRENGTH = 1.0
+PRIMARY_K = 20  # precedents per forecast, fixed in advance (D6)
 
 
 def _counts(labels: NDArray[np.int64], n_classes: int) -> NDArray[np.float64]:

@@ -20,7 +20,7 @@ to their first frames and searched in the index's ``prefix``, as the live search
 a possession in progress (D19); for ``end_state`` the index is then a ``StateIndex``
 (D32). There is one row of results per corpus size and query length. With
 ``config.growing`` each query is instead followed a frame at a time, from the first of
-those lengths to the last, by a ``GrowingSearch`` that updates its answer (D36): a row
+those lengths to the last, by a ``GrowingSearch`` that updates its answer (D37): a row
 times the updates that reach its length, and every update is kept (``updates.csv``).
 
 Latency is one query at a time. Bounding every candidate (most of a query's time on a
@@ -55,6 +55,7 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, build_corpus
+from evaluation.forecasting.prediction import PRIMARY_K
 from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
 from nearest_neighbor_retrieval_algorithms.feature_index import (
     FeatureIndex,
@@ -97,13 +98,13 @@ class BenchmarkConfig:
     method: BenchmarkMethod = "multi_agent"
     sizes: tuple[int, ...] = DEFAULT_SIZES
     queries: int = 50
-    k: int = 20  # the primary k (D6)
+    k: int = PRIMARY_K
     verify: int = 3  # queries also checked against an exhaustive search, per size
     seed: int = 0
     threads: int = 1  # threads for bounding each query (results are the same for any)
     index: IndexKind = "flat"  # FeatureIndex, or ClusteredFeatureIndex (identical results)
     prefix_frames: tuple[int, ...] = ()  # query lengths searched as live (D35); () is whole
-    growing: bool = False  # follow each query a frame at a time over prefix_frames (D36)
+    growing: bool = False  # follow each query a frame at a time over prefix_frames (D37)
 
     def __post_init__(self) -> None:
         if self.index not in INDEX_KINDS:
@@ -401,7 +402,7 @@ class BuiltIndex:
 
 
 class GrowingQueries:
-    """The queries followed a frame at a time by a ``GrowingSearch`` (D36), from the first
+    """The queries followed a frame at a time by a ``GrowingSearch`` (D37), from the first
     of ``lengths`` to the last: every update is recorded, and those reaching one of
     ``lengths`` are reported as its row, the first of them being the search's start."""
 

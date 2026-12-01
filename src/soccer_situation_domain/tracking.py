@@ -20,9 +20,9 @@ def mirrored(tracking: TrackingSequence) -> TrackingSequence:
     """The same tracking reflected across the pitch's long axis (y -> -y)."""
 
     def flip(values: NDArray[np.float64]) -> NDArray[np.float64]:
-        out = values.copy()
-        out[..., 1] = -out[..., 1]
-        return out
+        flipped = values.copy()
+        flipped[..., 1] = -flipped[..., 1]
+        return flipped
 
     return replace(
         tracking,

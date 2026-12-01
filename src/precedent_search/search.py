@@ -31,17 +31,21 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, load_corpus
-from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from evaluation.forecasting.prediction import (
+    DEFAULT_PRIOR_STRENGTH,
+    PRIMARY_K,
+    precedent_distribution,
+)
 from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
 from .live_match import LiveQuery
 
-DEFAULT_K = 20  # the evaluation's k (D6)
+DEFAULT_K = PRIMARY_K
 
 # The distances that can be searched live, with the evaluation's settings (``methods``),
 # but without feature caching: live queries are new situations every time.
@@ -117,7 +121,7 @@ class PrecedentSearch:
         threads: int = 1,
         on_progress: Progress | None = None,
     ) -> None:
-        unknown = [m for m in methods if m not in SEARCH_METHODS]
+        unknown = [method for method in methods if method not in SEARCH_METHODS]
         if unknown:
             raise ValueError(f"unknown methods {unknown}; choose from {list(SEARCH_METHODS)}")
         if not methods:
@@ -127,7 +131,7 @@ class PrecedentSearch:
         self.corpus = corpus
         self.methods = tuple(methods)
         self.threads = threads
-        self._situations = {situation_key(s): s for s in corpus.situations}
+        self._situations = {situation_key(situation): situation for situation in corpus.situations}
         self._targets: list[Target] = targets(corpus.outcomes)
         # The distances read the possessing team of every situation they see, queries
         # included: a query's team is added here for the length of its search.
@@ -159,8 +163,8 @@ class PrecedentSearch:
         every core."""
 
         if datasets is None:
-            present = {m.dataset for m in list_prepared(corpus_dir)}
-            datasets = [d for d in DATASETS if d in present]
+            present = {prepared.dataset for prepared in list_prepared(corpus_dir)}
+            datasets = [dataset for dataset in DATASETS if dataset in present]
 
         def loaded(dataset: str, match_id: str) -> None:
             if on_progress is not None:
@@ -211,18 +215,17 @@ class PrecedentSearch:
         """
 
         chosen = self.methods if methods is None else tuple(methods)
-        unknown = [m for m in chosen if m not in self.indexes]
+        unknown = [method for method in chosen if method not in self.indexes]
         if unknown:
             raise ValueError(f"not indexed: {unknown}; this search has {list(self.methods)}")
-        match_id = query.situation.match_id
-        exclude = match_id if exclude_own_match else None
+        exclude_match = query.situation.match_id if exclude_own_match else None
         key = situation_key(query.situation)
         with self._lock:
-            rates = self._rates(exclude)
+            base_rates = self._held_out_base_rates(exclude_match)
             self._teams[key] = query.team
             try:
                 return [
-                    self._search_one(name, query, k, exclude, rates, prior_strength)
+                    self._search_one(name, query, k, exclude_match, base_rates, prior_strength)
                     for name in chosen
                 ]
             finally:
@@ -233,47 +236,56 @@ class PrecedentSearch:
         name: str,
         query: LiveQuery,
         k: int,
-        exclude: str | None,
-        rates: list[tuple[float, ...]],
+        exclude_match: str | None,
+        base_rates: list[tuple[float, ...]],
         prior_strength: float,
     ) -> MethodSearch:
         index = self.indexes[name].prefix(query.frames)
         try:
-            hits, stats = index.search_with_stats(query.situation, k, exclude)
+            hits, stats = index.search_with_stats(query.situation, k, exclude_match)
         except ValueError as error:  # e.g. too few players tracked for the team shape
             return MethodSearch(name, query.frames, error=str(error))
-        precedents = tuple(self.precedent(h.key, h.distance) for h in hits)
-        forecasts = []
-        for target, rate in zip(self._targets, rates, strict=True):
-            labels = [target.labels[h.key] for h in hits]
-            known = np.array([v for v in labels if v is not None], dtype=np.int64)
-            prior = np.array(rate)
-            forecast = precedent_distribution(known, prior, prior_strength)
-            forecasts.append(
-                Forecast(
-                    target=target.name,
-                    classes=target.classes,
-                    probabilities=tuple(float(p) for p in forecast),
-                    base_rate=rate,
-                    labelled=len(known),
-                )
-            )
         return MethodSearch(
             method=name,
             frames=query.frames,
-            precedents=precedents,
-            forecasts=tuple(forecasts),
+            precedents=tuple(self.precedent(hit.key, hit.distance) for hit in hits),
+            forecasts=self._forecasts(hits, base_rates, prior_strength),
             candidates=stats.candidates,
             scored=stats.scored,
             seconds=stats.bound_seconds + stats.refine_seconds,
         )
 
-    def _rates(self, exclude: str | None) -> list[tuple[float, ...]]:
-        """Each target's base rate over the corpus without ``exclude``'s situations."""
+    def _forecasts(
+        self,
+        hits: Sequence[IndexHit],
+        base_rates: list[tuple[float, ...]],
+        prior_strength: float,
+    ) -> tuple[Forecast, ...]:
+        """Each target's forecast from the outcomes of the precedents found."""
 
-        if exclude not in self._base_rates:
-            self._base_rates[exclude] = [
-                tuple(float(p) for p in held_out_base_rate(target, exclude))
+        forecasts = []
+        for target, base_rate in zip(self._targets, base_rates, strict=True):
+            labels = [target.labels[hit.key] for hit in hits]
+            known = np.array([label for label in labels if label is not None], dtype=np.int64)
+            prior = np.array(base_rate)
+            forecast = precedent_distribution(known, prior, prior_strength)
+            forecasts.append(
+                Forecast(
+                    target=target.name,
+                    classes=target.classes,
+                    probabilities=tuple(float(probability) for probability in forecast),
+                    base_rate=base_rate,
+                    labelled=len(known),
+                )
+            )
+        return tuple(forecasts)
+
+    def _held_out_base_rates(self, held_out_match: str | None) -> list[tuple[float, ...]]:
+        """Each target's base rate over the corpus without ``held_out_match``'s situations."""
+
+        if held_out_match not in self._base_rates:
+            self._base_rates[held_out_match] = [
+                tuple(float(rate) for rate in held_out_base_rate(target, held_out_match))
                 for target in self._targets
             ]
-        return self._base_rates[exclude]
+        return self._base_rates[held_out_match]
