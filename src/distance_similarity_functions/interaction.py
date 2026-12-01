@@ -117,12 +117,7 @@ def interaction_features(
 ) -> InteractionFeatures:
     """Per-frame interaction features (docs/methods/interaction.md). Raises like team_shape_features."""
 
-    if not (np.isfinite(max_carrier_distance) and max_carrier_distance > 0):
-        raise ValueError(f"max_carrier_distance must be > 0, got {max_carrier_distance!r}")
-    if isinstance(velocity_lag_frames, bool) or not isinstance(velocity_lag_frames, int):
-        raise ValueError(f"velocity_lag_frames must be an integer, got {velocity_lag_frames!r}")
-    if velocity_lag_frames < 1:
-        raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
+    _check_settings(max_carrier_distance, velocity_lag_frames)
     team_shape_features(tracking, possessing_team)  # shared validation (ball, completeness)
 
     home = observed_players(tracking.home_players, HOME)
@@ -130,14 +125,46 @@ def interaction_features(
     attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
-    n_frames = len(ball)
+    carrier, carrier_distance = _assign_carrier(attackers, ball, max_carrier_distance)
+    values = _carrier_interactions(attackers, defenders, times, carrier, velocity_lag_frames)
+    return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
+
+
+def _check_settings(max_carrier_distance: float, velocity_lag_frames: int) -> None:
+    """A ValueError unless the carrier distance is positive and the lag a positive integer."""
+
+    if not (np.isfinite(max_carrier_distance) and max_carrier_distance > 0):
+        raise ValueError(f"max_carrier_distance must be > 0, got {max_carrier_distance!r}")
+    if isinstance(velocity_lag_frames, bool) or not isinstance(velocity_lag_frames, int):
+        raise ValueError(f"velocity_lag_frames must be an integer, got {velocity_lag_frames!r}")
+    if velocity_lag_frames < 1:
+        raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
+
+
+def _assign_carrier(
+    attackers: NDArray[np.float64], ball: NDArray[np.float64], max_carrier_distance: float
+) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
+    """Each frame's carrier, the possessing player nearest the ball if within
+    ``max_carrier_distance`` (else -1), and that player's distance to the ball."""
 
     attacker_to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
     nearest_attacker = attacker_to_ball.argmin(axis=1)
-    carrier_distance = attacker_to_ball[np.arange(n_frames), nearest_attacker]
+    carrier_distance = attacker_to_ball[np.arange(len(ball)), nearest_attacker]
     carrier = np.where(carrier_distance <= max_carrier_distance, nearest_attacker, -1)
+    return carrier, carrier_distance
 
-    values = np.full((n_frames, len(INTERACTION_FEATURE_NAMES)), np.nan)
+
+def _carrier_interactions(
+    attackers: NDArray[np.float64],
+    defenders: NDArray[np.float64],
+    times: NDArray[np.float64],
+    carrier: NDArray[np.intp],
+    velocity_lag_frames: int,
+) -> NDArray[np.float64]:
+    """Pressure, support and closing speed in each frame with a carrier, in
+    ``INTERACTION_FEATURE_NAMES`` order; NaN where they are undefined."""
+
+    values = np.full((len(carrier), len(INTERACTION_FEATURE_NAMES)), np.nan)
     for frame in np.flatnonzero(carrier >= 0):
         carrier_index = carrier[frame]
         carrier_position = attackers[frame, carrier_index]
@@ -161,7 +188,7 @@ def interaction_features(
             )
             distance_now = opponent_distances[nearest_opponent]
             values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
-    return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
+    return values
 
 
 INTERACTION_GROUPS = group_columns(list(INTERACTION_FEATURES.values()))
