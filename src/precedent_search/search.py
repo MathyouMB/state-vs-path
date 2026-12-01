@@ -34,7 +34,7 @@ from evaluation.corpus import EvaluationCorpus, load_corpus
 from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
 from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
@@ -241,7 +241,24 @@ class PrecedentSearch:
             hits, stats = index.search_with_stats(query.situation, k, exclude_match)
         except ValueError as error:  # e.g. too few players tracked for the team shape
             return MethodSearch(name, query.frames, error=str(error))
-        precedents = tuple(self.precedent(hit.key, hit.distance) for hit in hits)
+        return MethodSearch(
+            method=name,
+            frames=query.frames,
+            precedents=tuple(self.precedent(hit.key, hit.distance) for hit in hits),
+            forecasts=self._forecasts(hits, base_rates, prior_strength),
+            candidates=stats.candidates,
+            scored=stats.scored,
+            seconds=stats.bound_seconds + stats.refine_seconds,
+        )
+
+    def _forecasts(
+        self,
+        hits: Sequence[IndexHit],
+        base_rates: list[tuple[float, ...]],
+        prior_strength: float,
+    ) -> tuple[Forecast, ...]:
+        """Each target's forecast from the outcomes of the precedents found."""
+
         forecasts = []
         for target, base_rate in zip(self._targets, base_rates, strict=True):
             labels = [target.labels[hit.key] for hit in hits]
@@ -257,15 +274,7 @@ class PrecedentSearch:
                     labelled=len(known),
                 )
             )
-        return MethodSearch(
-            method=name,
-            frames=query.frames,
-            precedents=precedents,
-            forecasts=tuple(forecasts),
-            candidates=stats.candidates,
-            scored=stats.scored,
-            seconds=stats.bound_seconds + stats.refine_seconds,
-        )
+        return tuple(forecasts)
 
     def _held_out_base_rates(self, held_out_match: str | None) -> list[tuple[float, ...]]:
         """Each target's base rate over the corpus without ``held_out_match``'s situations."""
