@@ -16,18 +16,18 @@ from evaluation.forecasting.scoring import (
 Score = Callable[[NDArray[np.float64], NDArray[np.int64]], NDArray[np.float64]]
 
 
-def arr(rows: object) -> NDArray[np.float64]:
+def float_array(rows: object) -> NDArray[np.float64]:
     return np.array(rows, dtype=np.float64)
 
 
-def idx(values: list[int]) -> NDArray[np.int64]:
+def label_array(values: list[int]) -> NDArray[np.int64]:
     return np.array(values, dtype=np.int64)
 
 
 def test_brier_perfect_worst_and_uniform() -> None:
-    probs = arr([[1, 0, 0], [1, 0, 0], [0.5, 0.5, 0]])
+    probs = float_array([[1, 0, 0], [1, 0, 0], [0.5, 0.5, 0]])
 
-    scores = brier_scores(probs, idx([0, 1, 0]))
+    scores = brier_scores(probs, label_array([0, 1, 0]))
 
     np.testing.assert_allclose(scores, [0.0, 2.0, 0.5])
 
@@ -35,44 +35,44 @@ def test_brier_perfect_worst_and_uniform() -> None:
 def test_brier_of_two_classes_is_twice_binary_brier() -> None:
     p = 0.7
 
-    (score,) = brier_scores(arr([[1 - p, p]]), idx([1]))
+    (score,) = brier_scores(float_array([[1 - p, p]]), label_array([1]))
 
     assert score == pytest.approx(2 * (p - 1) ** 2)
 
 
 def test_brier_is_proper() -> None:
     """Reporting the true distribution minimises expected Brier score."""
-    truth = arr([0.6, 0.3, 0.1])
+    truth = float_array([0.6, 0.3, 0.1])
 
     def expected(report: NDArray[np.float64]) -> float:
-        return float(truth @ brier_scores(np.tile(report, (3, 1)), idx([0, 1, 2])))
+        return float(truth @ brier_scores(np.tile(report, (3, 1)), label_array([0, 1, 2])))
 
     for report in ([1.0, 0.0, 0.0], [0.5, 0.4, 0.1], [1 / 3] * 3, [0.6, 0.2, 0.2]):
-        assert expected(truth) < expected(arr(report))
+        assert expected(truth) < expected(float_array(report))
 
 
 def test_log_loss_values() -> None:
-    probs = arr([[1, 0, 0, 0], [0.25, 0.25, 0.25, 0.25]])
+    probs = float_array([[1, 0, 0, 0], [0.25, 0.25, 0.25, 0.25]])
 
-    losses = log_losses(probs, idx([0, 3]))
+    losses = log_losses(probs, label_array([0, 3]))
 
     np.testing.assert_allclose(losses, [0.0, math.log(4)])
 
 
 def test_log_loss_of_impossible_outcome_is_large_but_finite() -> None:
-    (loss,) = log_losses(arr([[1, 0]]), idx([1]))
+    (loss,) = log_losses(float_array([[1, 0]]), label_array([1]))
 
     assert loss == pytest.approx(-math.log(LOG_LOSS_FLOOR))
 
 
 def test_log_loss_is_proper() -> None:
-    truth = arr([0.2, 0.8])
+    truth = float_array([0.2, 0.8])
 
     def expected(report: NDArray[np.float64]) -> float:
-        return float(truth @ log_losses(np.tile(report, (2, 1)), idx([0, 1])))
+        return float(truth @ log_losses(np.tile(report, (2, 1)), label_array([0, 1])))
 
     for report in ([0.5, 0.5], [0.1, 0.9], [0.3, 0.7]):
-        assert expected(truth) < expected(arr(report))
+        assert expected(truth) < expected(float_array(report))
 
 
 @pytest.mark.parametrize("score", [brier_scores, log_losses])
@@ -89,14 +89,14 @@ def test_invalid_forecasts_are_rejected(
     score: Score, probs: list[list[float]], y: list[int], message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        score(arr(probs), idx(y))
+        score(float_array(probs), label_array(y))
 
 
 def test_calibration_bins() -> None:
     p_pos = [0.05, 0.08, 0.55, 0.95, 1.0]
-    probs = arr([[1 - p, p] for p in p_pos])
+    probs = float_array([[1 - p, p] for p in p_pos])
 
-    bins = calibration_bins(probs, idx([0, 1, 1, 1, 0]), cls=1, n_bins=10)
+    bins = calibration_bins(probs, label_array([0, 1, 1, 1, 0]), cls=1, n_bins=10)
 
     np.testing.assert_array_equal(bins.count, [2, 0, 0, 0, 0, 1, 0, 0, 0, 2])  # p = 1 -> last bin
     assert bins.mean_predicted[0] == pytest.approx(0.065)
@@ -107,29 +107,32 @@ def test_calibration_bins() -> None:
 
 
 def test_bootstrap_of_identical_scores_is_zero() -> None:
-    a = arr([0.1, 0.5, 0.9, 0.3])
+    scores_a = float_array([0.1, 0.5, 0.9, 0.3])
 
-    ci = paired_bootstrap(a, a.copy())
+    interval = paired_bootstrap(scores_a, scores_a.copy())
 
-    assert (ci.mean, ci.low, ci.high) == (0.0, 0.0, 0.0)
-    assert not ci.excludes_zero()
+    assert (interval.mean, interval.low, interval.high) == (0.0, 0.0, 0.0)
+    assert not interval.excludes_zero()
 
 
 def test_bootstrap_of_constant_difference_is_that_difference() -> None:
-    a = arr([0.2, 0.4, 0.6])
+    scores_a = float_array([0.2, 0.4, 0.6])
 
-    ci = paired_bootstrap(a - 0.1, a)
+    interval = paired_bootstrap(scores_a - 0.1, scores_a)
 
-    assert ci.mean == pytest.approx(-0.1)
-    assert ci.low == pytest.approx(-0.1) and ci.high == pytest.approx(-0.1)
-    assert ci.excludes_zero()
+    assert interval.mean == pytest.approx(-0.1)
+    assert interval.low == pytest.approx(-0.1) and interval.high == pytest.approx(-0.1)
+    assert interval.excludes_zero()
 
 
 def test_bootstrap_is_seeded_and_brackets_the_mean() -> None:
     rng = np.random.default_rng(1)
-    a, b = rng.random(200), rng.random(200)
+    scores_a, scores_b = rng.random(200), rng.random(200)
 
-    first, second = paired_bootstrap(a, b, seed=3), paired_bootstrap(a, b, seed=3)
+    first, second = (
+        paired_bootstrap(scores_a, scores_b, seed=3),
+        paired_bootstrap(scores_a, scores_b, seed=3),
+    )
 
     assert first == second
     assert first.low < first.mean < first.high
@@ -137,4 +140,4 @@ def test_bootstrap_is_seeded_and_brackets_the_mean() -> None:
 
 def test_bootstrap_rejects_mismatched_inputs() -> None:
     with pytest.raises(ValueError, match="equal"):
-        paired_bootstrap(arr([0.1, 0.2]), arr([0.1]))
+        paired_bootstrap(float_array([0.1, 0.2]), float_array([0.1]))
