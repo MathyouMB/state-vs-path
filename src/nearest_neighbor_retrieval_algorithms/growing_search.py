@@ -14,6 +14,9 @@ live prefix grows" (Project 4, problem statement (iv)).
 - The situations scored so far keep the last row and column of their DTW table
   (``distance_similarity_functions.dtw.growing``), so a new frame costs each of them
   ``2 * window + 1`` cells, not a new table.
+- A table whose smallest edge cell (its floor, a bound at every later length) puts it out
+  of reach is set aside rather than grown. It comes back, catching up on the frames it
+  missed, once its bounds are within reach again.
 
 A query that does not continue the last one (another possession, or a shorter query)
 starts a new search. Why the answer is exact, and what it costs:
@@ -61,11 +64,62 @@ PARALLEL_AT_LEAST = 1024  # situations in a kernel call before it runs on severa
 
 @dataclass(frozen=True)
 class GrowingSearchStats(IndexSearchStats):
-    """One update's ``IndexSearchStats``. Its ``scored`` are the tables grown and started,
-    and ``second_stage`` the situations given the rest of their bound."""
+    """One update's ``IndexSearchStats``. Its ``scored`` are the tables grown (resumed ones
+    included) and started, and ``second_stage`` the situations given the rest of their
+    bound."""
 
-    grown: int = 0  # tables of situations scored before, grown by the new frames
+    grown: int = 0  # tables grown by the new frames, resumed ones included
     started: int = 0  # tables started from the first frame
+    resumed: int = 0  # tables set aside earlier that caught up and came back
+
+
+class SetAsideTables:
+    """Tables not grown for now: each one's row, its edges per query version at the length
+    it stopped at, that length, and its floor (its smallest edge cell over the versions)."""
+
+    def __init__(self, versions: int, window: int) -> None:
+        self.rows = np.empty(0, dtype=np.int64)
+        self.cells = np.empty((versions, 2 * window + 1, 0))
+        self.lengths = np.empty(0, dtype=np.int64)
+        self.floors = np.empty(0)
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def add(
+        self, rows: NDArray[np.int64], tables: list[TableEdges], floors: NDArray[np.float64]
+    ) -> None:
+        """Set aside ``rows``' tables, all as long as ``tables``."""
+
+        self.rows = np.concatenate([self.rows, rows])
+        self.cells = np.concatenate([self.cells, np.stack([t.cells for t in tables])], axis=2)
+        self.lengths = np.concatenate([self.lengths, np.full(len(rows), tables[0].frames)])
+        self.floors = np.concatenate([self.floors, floors])
+
+    def take_back(
+        self, back: NDArray[np.bool_]
+    ) -> list[tuple[NDArray[np.int64], list[TableEdges]]]:
+        """Remove the tables ``back`` and return them, by length: rows and one
+        ``TableEdges`` per version. A set-aside table never has a NaN cost (it would have
+        raised when scored)."""
+
+        groups = []
+        for length in np.unique(self.lengths[back]):
+            positions = np.flatnonzero(back & (self.lengths == length))
+            no_nan = np.zeros(len(positions), dtype=np.bool_)
+            tables = [
+                TableEdges(version[:, positions], no_nan.copy(), int(length))
+                for version in self.cells
+            ]
+            groups.append((self.rows[positions], tables))
+        kept = np.flatnonzero(~back)
+        self.rows, self.lengths, self.floors = (
+            self.rows[kept],
+            self.lengths[kept],
+            self.floors[kept],
+        )
+        self.cells = self.cells[:, :, kept]
+        return groups
 
 
 class GrowingSearch:
@@ -79,13 +133,14 @@ class GrowingSearch:
     _own: int | None  # its row in the index, if it is stored
     _closed: NDArray[np.bool_]  # (N,) never opened: excluded, or already scored
     _candidates: int  # stored situations it is searched against
-    _complete: NDArray[np.float64]  # (V, N) the bound terms of its complete frames
+    _complete_terms: NDArray[np.float64]  # (V, N) the bound terms of the complete frames
     _completed_frames: int
     _envelopes: list[tuple[NDArray[np.float64], NDArray[np.float64]]]
     _variable_envelopes: list[VariableWeightEnvelope]
-    _rows: NDArray[np.int64]  # the scored situations, with
+    _rows: NDArray[np.int64]  # the situations whose tables are grown, with
     _distances: NDArray[np.float64]  # their distances and
-    _tables: list[TableEdges]  # their DTW tables, one list per version
+    _tables: list[TableEdges]  # their DTW tables, one TableEdges per version
+    _set_aside: SetAsideTables  # tables not grown for now
 
     def __init__(self, index: FeatureIndex, k: int, exclude_match: str | None = None) -> None:
         check_k(k)
@@ -106,7 +161,13 @@ class GrowingSearch:
     def tables(self) -> int:
         """How many situations have a DTW table: every one scored since the search began."""
 
-        return len(self._rows)
+        return len(self._rows) + self.set_aside
+
+    @property
+    def set_aside(self) -> int:
+        """How many of those tables are set aside, not grown for now."""
+
+        return len(self._set_aside)
 
     def search(self, query: Situation) -> list[IndexHit]:
         return self.search_with_stats(query)[0]
@@ -122,7 +183,7 @@ class GrowingSearch:
         own = self.index.row_of(situation_key(query))
         continues = self._starts_with_last(versions, flags, own)
         if continues and frames == self._frames:
-            return self._hits, GrowingSearchStats(self._candidates, 0, 0.0, 0.0)
+            return self._hits, GrowingSearchStats(self._candidates, 0, 0.0, 0.0, bounded=0)
         if not continues:
             self._begin(own)
         previous = self._frames
@@ -133,21 +194,24 @@ class GrowingSearch:
         bound_seconds = time.perf_counter() - start
         grow_start = time.perf_counter()
         grown = self._grow(previous, frames)
+        resumed = self._resume(frames)
         refine_seconds = time.perf_counter() - grow_start
         started, second_stage, seconds = self._open(frames)
         bound_seconds += seconds[0]
         refine_seconds += seconds[1]
+        self._set_aside_out_of_reach(frames)
 
         self._frames = frames
         self._hits = self.index.nearest(self._rows, self._distances, self.k)
         stats = GrowingSearchStats(
             candidates=self._candidates,
-            scored=grown + started,
+            scored=grown + resumed + started,
             bound_seconds=bound_seconds,
             refine_seconds=refine_seconds,
             second_stage=second_stage,
-            grown=grown,
+            grown=grown + resumed,
             started=started,
+            resumed=resumed,
         )
         return self._hits, stats
 
@@ -187,7 +251,7 @@ class GrowingSearch:
         if own is not None:
             self._closed[own] = True
         self._candidates = int(len(index) - self._closed.sum())
-        self._complete = np.zeros((self._version_count, len(index)))
+        self._complete_terms = np.zeros((self._version_count, len(index)))
         self._completed_frames = 0
         self._envelopes = []
         self._variable_envelopes = []
@@ -209,6 +273,7 @@ class GrowingSearch:
         self._rows = np.empty(0, dtype=np.int64)
         self._distances = np.empty(0)
         self._tables = [empty_edges(0, index.distance.window) for _ in range(self._version_count)]
+        self._set_aside = SetAsideTables(self._version_count, index.distance.window)
 
     def _update_envelopes(self, previous: int, frames: int) -> None:
         """Each version's envelope for the frames whose band the new query frames reach."""
@@ -241,7 +306,7 @@ class GrowingSearch:
         if complete > self._completed_frames:
             terms = self._bound_terms(self._completed_frames, complete)
             for v, version_terms in enumerate(terms):
-                self._complete[v] += version_terms
+                self._complete_terms[v] += version_terms
             self._completed_frames = complete
 
     def _bound_terms(
@@ -295,8 +360,8 @@ class GrowingSearch:
         return sums
 
     def _grow(self, previous: int, frames: int) -> int:
-        """Grow the tables of the situations scored so far to ``frames`` frames, and keep
-        their distances. Returns how many there are."""
+        """Grow the tables in use to ``frames`` frames, and keep their distances. Returns
+        how many there are."""
 
         if len(self._rows) == 0:
             for tables in self._tables:
@@ -305,6 +370,26 @@ class GrowingSearch:
         first = max(0, previous - self.index.distance.window)
         self._distances = self._scores(self._rows, first, frames, self._tables)
         return len(self._rows)
+
+    def _resume(self, frames: int) -> int:
+        """Bring back the set-aside tables whose bound is now at most the k-th distance:
+        the larger of the table's floor and its complete terms, over the length. They catch
+        up on the frames they missed. Returns how many came back."""
+
+        aside = self._set_aside
+        if len(aside) == 0:
+            return 0
+        threshold = kth_distance([self._distances], self.k)
+        complete = self._complete_terms[:, aside.rows].min(axis=0)
+        back = np.maximum(aside.floors, complete) / frames <= threshold
+        if not back.any():
+            return 0
+        resumed = 0
+        for rows, tables in aside.take_back(back):
+            first = max(0, tables[0].frames - self.index.distance.window)
+            self._add(rows, self._scores(rows, first, frames, tables), tables)
+            resumed += len(rows)
+        return resumed
 
     def _open(self, frames: int) -> tuple[int, int, tuple[float, float]]:
         """Score, in increasing order of bound, every situation not scored yet whose bound
@@ -316,16 +401,16 @@ class GrowingSearch:
 
         bound_start = time.perf_counter()
         threshold = kth_distance([self._distances], self.k)
-        threads = self.index.threads
-        if threads > 1:
-            numba.set_num_threads(threads)
-        chunks = 1 if threads == 1 else threads * CHUNKS_PER_THREAD
-        rows = _unopened_within(self._complete, self._closed, frames, threshold, chunks)
-        if len(rows) == 0:
-            return 0, 0, (time.perf_counter() - bound_start, 0.0)
-        bounds = self._whole_bounds(rows, frames)
-        keep = bounds <= threshold
-        rows, bounds = rows[keep], bounds[keep]
+        if len(self._rows) == 0:  # the first query: everything not excluded, bounded in place
+            rows = np.flatnonzero(~self._closed)
+            bounds = self._bounds_everywhere(frames)[rows]
+            given_rest = len(rows)
+        else:
+            rows = self._within_complete_terms(frames, threshold)
+            given_rest = len(rows)
+            bounds = self._whole_bounds(rows, frames)
+            keep = bounds <= threshold
+            rows, bounds = rows[keep], bounds[keep]
         bound_seconds = time.perf_counter() - bound_start
 
         score_start = time.perf_counter()
@@ -348,18 +433,40 @@ class GrowingSearch:
             self._start(rows[chunk], frames)
             started += len(chunk)
             threshold = kth_distance([self._distances], self.k)
-        return started, len(keep), (bound_seconds, time.perf_counter() - score_start)
+        return started, given_rest, (bound_seconds, time.perf_counter() - score_start)
+
+    def _within_complete_terms(self, frames: int, threshold: float) -> NDArray[np.int64]:
+        """The rows not scored or excluded whose complete terms, as a bound, are at most
+        ``threshold``: one compiled pass over the index."""
+
+        threads = self.index.threads
+        if threads > 1:
+            numba.set_num_threads(threads)
+        chunks = 1 if threads == 1 else threads * CHUNKS_PER_THREAD
+        return _unopened_within(self._complete_terms, self._closed, frames, threshold, chunks)
+
+    def _bounds_everywhere(self, frames: int) -> NDArray[np.float64]:
+        """``FeatureIndex``'s bound at ``frames`` frames for every stored situation: its
+        complete terms plus the terms of the frames whose band is not complete yet."""
+
+        totals = list(self._complete_terms)
+        if self._completed_frames < frames:
+            rest = self._bound_terms(self._completed_frames, frames)
+            totals = [complete + part for complete, part in zip(totals, rest, strict=True)]
+        bounds: NDArray[np.float64] = np.minimum.reduce(totals) / frames
+        return bounds
 
     def _whole_bounds(self, rows: NDArray[np.int64], frames: int) -> NDArray[np.float64]:
         """``FeatureIndex``'s bound for ``rows`` at ``frames`` frames: the complete terms
         kept, plus the terms of the frames whose band is not complete yet."""
 
-        total = self._complete[:, rows]
+        if len(rows) > GATHERED_AT_MOST * len(self.index):
+            return self._bounds_everywhere(frames)[rows]
+        total = self._complete_terms[:, rows]
         if self._completed_frames < frames:
-            gathered = len(rows) <= GATHERED_AT_MOST * len(self.index)
-            rest = self._bound_terms(self._completed_frames, frames, rows if gathered else None)
+            rest = self._bound_terms(self._completed_frames, frames, rows)
             for v, version_rest in enumerate(rest):
-                total[v] += version_rest if gathered else version_rest[rows]
+                total[v] += version_rest
         bounds: NDArray[np.float64] = total.min(axis=0) / frames
         return bounds
 
@@ -367,11 +474,35 @@ class GrowingSearch:
         """Score ``rows`` at ``frames`` frames, keeping their DTW tables to grow later."""
 
         tables = [empty_edges(len(rows), self.index.distance.window) for _ in self._versions]
-        distances = self._scores(rows, 0, frames, tables)
+        self._add(rows, self._scores(rows, 0, frames, tables), tables)
+        self._closed[rows] = True
+
+    def _add(
+        self, rows: NDArray[np.int64], distances: NDArray[np.float64], tables: list[TableEdges]
+    ) -> None:
+        """Put ``rows``, their distances and tables, all at the current length, in use."""
+
         self._rows = np.concatenate([self._rows, rows])
         self._distances = np.concatenate([self._distances, distances])
         self._tables = [old.joined(new) for old, new in zip(self._tables, tables, strict=True)]
-        self._closed[rows] = True
+
+    def _set_aside_out_of_reach(self, frames: int) -> None:
+        """Set aside the tables in use whose floor keeps them above the k-th distance for at
+        least another window of frames. Every cell of a longer table adds a non-negative
+        cost to one of its edge cells, so its distance at any later length is at least its
+        floor over that length. (A table nearer the threshold stays in use, so as not to be
+        set aside and brought back frame after frame.)"""
+
+        threshold = kth_distance([self._distances], self.k)
+        floors = np.minimum.reduce([version.cells.min(axis=0) for version in self._tables])
+        out = floors / (frames + self.index.distance.window) > threshold
+        if not out.any():
+            return
+        aside, kept = np.flatnonzero(out), np.flatnonzero(~out)
+        tables = [version.take(aside) for version in self._tables]
+        self._set_aside.add(self._rows[aside], tables, floors[aside])
+        self._rows, self._distances = self._rows[kept], self._distances[kept]
+        self._tables = [version.take(kept) for version in self._tables]
 
     def _scores(
         self, rows: NDArray[np.int64], first: int, frames: int, tables: list[TableEdges]

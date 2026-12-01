@@ -2,12 +2,13 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.dtw.growing import empty_edges
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms import growing_search
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
-from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch
+from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch, SetAsideTables
 from soccer_situation_domain.situation import Situation
 
 from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut, team_corpus
@@ -117,16 +118,17 @@ def test_the_same_query_again_is_answered_without_scoring() -> None:
     assert stats.scored == 0
 
 
-def test_an_update_grows_every_table_and_reports_it() -> None:
+def test_an_update_grows_every_table_in_use_and_reports_it() -> None:
     index = indexed("interaction", 2)
     query = corpus_of("interaction")[0]
     search = GrowingSearch(index, 5, query.match_id)
     search.search(cut(query, 8))
-    tables = search.tables
+    tables, in_use = search.tables, search.tables - search.set_aside
 
     _, stats = search.search_with_stats(cut(query, 9))
 
-    assert stats.grown == tables and stats.scored == stats.grown + stats.started
+    assert stats.grown == in_use + stats.resumed
+    assert stats.scored == stats.grown + stats.started
     assert search.tables == tables + stats.started
     assert stats.candidates == sum(1 for key in index.keys if key[0] != query.match_id)
 
@@ -141,6 +143,52 @@ def test_updates_score_only_part_of_a_larger_corpus() -> None:
 
     assert all(0 < update.scored < update.candidates for update in updates)
     assert search.tables < updates[-1].candidates
+
+
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction"])
+def test_tables_out_of_reach_are_set_aside_and_brought_back_without_changing_the_answer(
+    method: str,
+) -> None:
+    index = indexed(method, 2, size=300)
+    queries = corpus_of(method, 300)[:6]
+    set_aside, resumed = 0, 0
+
+    for query in queries:
+        search = GrowingSearch(index, 4, query.match_id)
+        started = 0
+        for frames in range(1, FRAMES + 1):
+            hits, stats = search.search_with_stats(cut(query, frames))
+            started += stats.started
+            set_aside, resumed = max(set_aside, search.set_aside), resumed + stats.resumed
+
+            assert hits == fresh(index, query, frames, 4, query.match_id)
+            assert search.tables == started  # set aside, never thrown away
+
+    assert set_aside > 0 and resumed > 0
+
+
+def test_set_aside_tables_come_back_by_the_length_they_stopped_at() -> None:
+    edges = [empty_edges(3, 1), empty_edges(3, 1)]
+    for version in edges:
+        version.cells[:] = np.arange(9.0).reshape(3, 3)
+    later = [version.take(np.array([0, 2])) for version in edges]
+    for version in later:
+        version.frames = 7
+    aside = SetAsideTables(versions=2, window=1)
+    aside.add(
+        np.array([10, 11, 12]), [version.take(np.arange(3)) for version in edges], np.zeros(3)
+    )
+    aside.add(np.array([20, 22]), later, np.ones(2))
+
+    back = aside.take_back(np.array([False, True, False, True, True]))
+
+    assert [(rows.tolist(), tables[0].frames) for rows, tables in back] == [
+        ([11], 0),
+        ([20, 22], 7),
+    ]
+    np.testing.assert_array_equal(back[1][1][1].cells, later[1].cells)
+    assert aside.rows.tolist() == [10, 12] and aside.lengths.tolist() == [0, 0]
+    assert len(aside) == 2 and aside.floors.tolist() == [0.0, 0.0]
 
 
 @pytest.mark.parametrize("share", [0.0, 1.0])
