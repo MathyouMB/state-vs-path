@@ -10,27 +10,31 @@ NAN = float("nan")
 REAL_GAME = Path(__file__).resolve().parents[3] / "data/raw/metrica/data/Sample_Game_1"
 
 
-def _fmt(value: float) -> str:
+def _csv_value(value: float) -> str:
     return "NaN" if np.isnan(value) else repr(value)
 
 
 def _write_team(path: Path, team: str, players: dict[str, list], ball: list, periods: list) -> None:
     """players: {"Player1": [(x, y) per frame]}, ball: [(x, y) per frame], periods: [p per frame]."""
     ids = list(players)
-    team_row = ["", "", ""] + [x for _ in ids for x in (team, "")] + ["", ""]
+    team_row = ["", "", ""] + [cell for _ in ids for cell in (team, "")] + ["", ""]
     jersey_row = (
-        ["", "", ""] + [x for pid in ids for x in (pid.removeprefix("Player"), "")] + ["", ""]
+        ["", "", ""]
+        + [cell for player_id in ids for cell in (player_id.removeprefix("Player"), "")]
+        + ["", ""]
     )
     name_row = (
-        ["Period", "Frame", "Time [s]"] + [x for pid in ids for x in (pid, "")] + ["Ball", ""]
+        ["Period", "Frame", "Time [s]"]
+        + [cell for player_id in ids for cell in (player_id, "")]
+        + ["Ball", ""]
     )
     lines = [",".join(team_row), ",".join(jersey_row), ",".join(name_row)]
     for i, period in enumerate(periods):
         frame = i + 1
         values = [str(period), str(frame), repr(round(frame * FRAME_SECONDS, 2))]
-        for pid in ids:
-            values += [_fmt(players[pid][i][0]), _fmt(players[pid][i][1])]
-        values += [_fmt(ball[i][0]), _fmt(ball[i][1])]
+        for player_id in ids:
+            values += [_csv_value(players[player_id][i][0]), _csv_value(players[player_id][i][1])]
+        values += [_csv_value(ball[i][0]), _csv_value(ball[i][1])]
         lines.append(",".join(values))
     path.write_text("\n".join(lines) + "\n")
 
@@ -50,10 +54,10 @@ def make_game(
     name: str = "Sample_Game_9",
 ) -> Path:
     periods = periods or [1, 1, 2, 2]
-    n = len(periods)
-    home = home or {"Player1": [(0.5, 0.5)] * n, "Player2": [(0.25, 0.75)] * n}
-    away = away or {"Player15": [(0.75, 0.25)] * n}
-    ball = ball or [(0.5, 0.5)] * n
+    frames = len(periods)
+    home = home or {"Player1": [(0.5, 0.5)] * frames, "Player2": [(0.25, 0.75)] * frames}
+    away = away or {"Player15": [(0.75, 0.25)] * frames}
+    ball = ball or [(0.5, 0.5)] * frames
     game = root / name
     game.mkdir()
     _write_team(game / f"{name}_RawTrackingData_Home_Team.csv", "Home", home, ball, periods)
@@ -81,16 +85,16 @@ def make_game(
 def test_to_metres_maps_normalised_pitch_to_centre_origin(
     normalised: tuple[float, float], metres: tuple[float, float]
 ) -> None:
-    out = to_metres(np.array(normalised))
+    converted = to_metres(np.array(normalised))
 
-    np.testing.assert_allclose(out, metres)
+    np.testing.assert_allclose(converted, metres)
 
 
 def test_to_metres_keeps_nan_and_off_pitch_values() -> None:
-    out = to_metres(np.array([[NAN, NAN], [1.05, -0.05]]))
+    converted = to_metres(np.array([[NAN, NAN], [1.05, -0.05]]))
 
-    assert np.isnan(out[0]).all()
-    np.testing.assert_allclose(out[1], [57.75, 37.4])
+    assert np.isnan(converted[0]).all()
+    np.testing.assert_allclose(converted[1], [57.75, 37.4])
 
 
 def test_loaded_positions_are_in_metres(tmp_path: Path) -> None:
@@ -237,9 +241,15 @@ def test_repeated_load_returns_the_cached_match(tmp_path: Path) -> None:
 
 def test_cached_arrays_are_read_only(tmp_path: Path) -> None:
     match = load_match(make_game(tmp_path))
-    seq = match.tracking[1]
+    tracking = match.tracking[1]
 
-    for array in (seq.timestamps, seq.ball, seq.home_players, seq.away_players, match.frames[1]):
+    for array in (
+        tracking.timestamps,
+        tracking.ball,
+        tracking.home_players,
+        tracking.away_players,
+        match.frames[1],
+    ):
         with pytest.raises(ValueError, match="read-only"):
             array[0] = 0
 
@@ -275,14 +285,14 @@ def test_real_first_frame_keeps_metricas_documented_orientation() -> None:
 @pytest.mark.skipif(not REAL_GAME.is_dir(), reason="Metrica raw data not downloaded")
 def test_loads_real_sample_game_1() -> None:
     match = load_match(REAL_GAME)
-    total = sum(len(t.timestamps) for t in match.tracking.values())
+    total = sum(len(tracking.timestamps) for tracking in match.tracking.values())
 
     assert sorted(match.tracking) == [1, 2]
     assert total == 145_006
     assert match.frames[2][0] == match.frames[1][-1] + 1
-    for seq in match.tracking.values():
-        assert seq.home_players.shape[1] == seq.away_players.shape[1] == 14
-        assert np.nanmax(np.abs(seq.home_players[..., 0])) < 60  # within ~105 m pitch + margin
-        assert np.nanmax(np.abs(seq.home_players[..., 1])) < 40  # within ~68 m pitch + margin
-        assert np.isnan(seq.ball).any()  # ball gaps are kept, not zero-filled
+    for tracking in match.tracking.values():
+        assert tracking.home_players.shape[1] == tracking.away_players.shape[1] == 14
+        assert np.nanmax(np.abs(tracking.home_players[..., 0])) < 60  # within ~105 m pitch + margin
+        assert np.nanmax(np.abs(tracking.home_players[..., 1])) < 40  # within ~68 m pitch + margin
+        assert np.isnan(tracking.ball).any()  # ball gaps are kept, not zero-filled
     assert match.events[0].type.value == "SET PIECE"
