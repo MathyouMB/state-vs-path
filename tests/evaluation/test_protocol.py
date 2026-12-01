@@ -48,9 +48,6 @@ def rankings(max_neighbours: int = 10) -> dict[SituationKey, tuple[SituationKey,
     return cross_match_rankings(SITUATIONS, ball_x_distance, BruteForceRetriever(), max_neighbours)
 
 
-# --- rankings -----------------------------------------------------------------------------
-
-
 def test_rankings_exclude_the_query_match_and_are_nearest_first() -> None:
     ranked = rankings()
 
@@ -82,9 +79,6 @@ def test_rankings_report_progress() -> None:
 def test_a_single_match_cannot_be_evaluated() -> None:
     with pytest.raises(ValueError, match=">= 2 matches"):
         cross_match_rankings(SITUATIONS[:2], ball_x_distance, BruteForceRetriever(), 3)
-
-
-# --- forecasts ----------------------------------------------------------------------------
 
 
 def target(labels: Mapping[str, int | None]) -> Target:
@@ -166,9 +160,6 @@ def test_target_rejects_out_of_range_labels() -> None:
         Target(name="t", classes=("no", "yes"), labels={("A", "a1"): 2})
 
 
-# --- per-fold rankings (learned distances) --------------------------------------------------
-
-
 def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankings() -> None:
     fitted_on: list[set[str]] = []
 
@@ -205,9 +196,6 @@ def test_per_fold_rankings_need_two_matches_and_a_worker() -> None:
         per_fold_rankings(
             SITUATIONS, lambda _: ball_x_distance, BruteForceRetriever(), 3, workers=0
         )
-
-
-# --- parallel ranking ---------------------------------------------------------------------
 
 
 def test_parallel_rankings_equal_serial_rankings() -> None:
