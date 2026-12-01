@@ -1,36 +1,14 @@
 """Attacking-direction normalisation: the team in possession always attacks toward +x.
 
-Convention
-----------
-Coordinates are centre-origin metres. A direction is +1 (attacking toward +x) or
--1 (toward -x). Normalising a team with direction -1 applies a 180° rotation about
-the centre spot:
+Coordinates are centre-origin metres. A direction is +1 (attacking toward +x) or -1 (toward
+-x). A team attacking -1 is rotated 180° about the centre spot, (x, y) -> (-x, -y); further
+ball columns, such as height, are unchanged, and +1 is the identity. Missing (NaN) coordinates
+stay missing, and inputs are never modified.
 
-    (x, y) -> (-x, -y)        (any further ball columns, e.g. height, are unchanged)
-
-This is exactly the transformation of teams swapping ends, so each team's left and
-right flanks are preserved (a pure x-reflection would swap them). Direction +1 is
-the identity. NaN (missing) coordinates stay NaN. Inputs are never modified; new
-arrays are always returned.
-
-Direction inference
--------------------
-Per period, each team's goalkeeper is taken to be the player whose mean x is
-furthest from the centre line, among players on the pitch for at least
-MIN_PRESENCE of the period's frames; the team attacks away from that goal. The
-presence rule stops a late substitute who spends a few minutes in the opponents'
-box from being mistaken for the keeper. A keeper always qualifies, even after a
-goalkeeper substitution, because the two keepers' time adds up to the whole
-period. Both goalkeepers must be clearly in their own half (MIN_GOALKEEPER_DEPTH_M).
-
-The two teams must come out opposite. In a one-sided game the dominant team's
-striker can spend a half deeper in the opponents' half than its own keeper (who
-plays high), so the striker is taken for the keeper and both teams appear to attack
-the same way. Then, if exactly one team's keeper is unmistakable (mean |x| at least
-CLEAR_GOALKEEPER_DEPTH_M, inside his own box on average), that team decides and the
-other attacks the opposite way. Otherwise AmbiguousAttackingDirectionError is raised
-rather than guessing. This only applies where the two teams contradict each other,
-so it never changes a period the simple rule already settles.
+In each period a team attacks away from its goalkeeper: the player whose mean x is furthest
+from the centre line, among those on the pitch for at least MIN_PRESENCE of the period. Why a
+half-turn, and how a contradiction between the two teams is settled:
+``docs/methods/attacking_direction.md``.
 """
 
 from __future__ import annotations
