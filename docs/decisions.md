@@ -733,6 +733,14 @@ decisions at the end of the log, and move an open question into the log once it 
   at 10^5. Of five orders tried there, the weighted 0.4 s blocks were the fastest at every
   length. A literal pitch-zone sequence of the ball, sorted lexicographically, was the
   slowest: the distance also compares the team shape.
+- **Measured** (`docs/methods/prefix_signatures.md`, "Measured"): on D35's 50 GRF
+  possessions at 10^6 situations, 1-5 s prefixes take 14-56 ms under `multi_agent`
+  (3.4-4.7 times faster than the flat index, taking 9-17% less time than the clustered
+  index's order for 1-4 s) and 49-646 ms under `interaction` (1.6-2.3 times faster than
+  flat, so its 5 s query meets the 1 s target at the median). At 10^4, and at 10^5 under
+  `interaction`, the flat index is faster. A tree takes 2.1 times the flat index's memory. Every exhaustive
+  check was exact. The clustered index under `interaction` and both trees under `ball` are
+  still to be measured: those runs fell while another job loaded the machine.
 
 ## Open questions
 
