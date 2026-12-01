@@ -50,9 +50,14 @@ in parallel processes.
 Prefixes: `prefix(frames)` is the same index over each stored situation's first `frames`
 frames (a view of the stored features, not a copy, and a shallow copy of the index, so it
 costs nothing at any size), for searching with a query that is only that long so far: a
-possession still unfolding (P4-c, `precedent_search`). It is exact for the
-distances here because their per-frame features are causal: each frame's features depend
-only on that frame and earlier ones (fixed scales, a backward velocity lag), so the first
-`frames` rows of a stored situation's features are the features of its first `frames`
-frames. `tests/nearest_neighbor_retrieval_algorithms/test_feature_index.py` checks this
-against brute force on cut situations for all three distances.
+possession still unfolding (P4-c, `precedent_search`). It is exact when the per-frame
+features are causal: each frame's features depend only on that frame and earlier ones
+(fixed scales, a backward velocity lag), so the first `frames` rows of a stored situation's
+features are the features of its first `frames` frames. `ball`'s are. `multi_agent`'s and
+`interaction`'s are too, except that the team shape leaves out each team's goalkeeper,
+picked over every frame it is given, so for a few situations a stored prefix leaves out a
+different player from the same situation cut to `frames` frames
+([precedent_search.md](precedent_search.md), "Where prefixes are not exact").
+`tests/nearest_neighbor_retrieval_algorithms/test_feature_index.py` checks the prefixes
+against brute force on cut situations for all three distances, on synthetic situations
+whose keepers never change.

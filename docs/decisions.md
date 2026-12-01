@@ -703,3 +703,14 @@ Not decided yet. Do not act on these without asking the user.
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one
   registry in `evaluation/methods.py`. This is a code change, not a move (proposal, F3).
+- **Goalkeepers in prefix searches.** The live search's prefixes are not quite exact for
+  `multi_agent`, `interaction` and `end_state`: the team shape leaves out each team's
+  goalkeeper, picked over every frame it is given, so a stored situation's first frames (or
+  its state after them) can leave out a different player from the same frames cut on their
+  own. 108 of 5,831 situations are affected at one live length or more; in samples of live
+  queries shorter than 5 s, 1.3-1.8% got a different precedent (one of 20, rarely two);
+  complete queries and the evaluation are unaffected (`docs/methods/precedent_search.md`).
+  Leave it and say so; make the live search exact for the affected situations (simple for
+  `end_state`, whose stored states could be replaced by the cut situations'; the other
+  prefixes are views of the full features); or pick the keeper from the frames so far,
+  which changes some evaluation situations' features and so P4-a's results (D14)?

@@ -179,7 +179,10 @@ the other distances compare it with each corpus situation's first `frames` frame
 (`FeatureIndex.prefix`). The end-state analogue is each situation's end state *after* its
 first `frames` frames: its state at the same point. `end_state_trajectory` computes that
 state after every frame of a situation at once (row t is `end_state_features` of the first
-t + 1 frames, checked exactly by a test), and `StateIndex`
+t + 1 frames, except that the goalkeepers the team shape leaves out are picked over the
+whole situation; a test checks it on synthetic situations whose keepers never change, and
+[precedent_search.md](precedent_search.md) measures the difference on the corpus), and
+`StateIndex`
 (`nearest_neighbor_retrieval_algorithms/state_index.py`) stores it, so `prefix(frames)` is
 an ordinary one-frame `FeatureIndex` over row `frames - 1`. At 5 s it is the evaluation's
 `end_state`. On the full corpus (5,831 situations) the states take 216 MB (125 x 37
