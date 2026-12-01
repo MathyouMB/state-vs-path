@@ -121,10 +121,17 @@ class ClusteredFeatureIndex(FeatureIndex):
         terms, _ = bound_terms(
             flat.terms, flat.variable_weights, flat.flag_weight, flat.flags is not None
         )
-        order = similarity_order(ordering_summary(flat.features, terms), leaf_size, fanout)
+        order = similarity_order(cls.summary(flat.features, terms), leaf_size, fanout)
         reorder_in_place(flat.features, flat.flags, order)
         keys = [flat.keys[i] for i in order]
         return cls(distance, flat.features, keys, batch, threads, flat.flags, leaf_size, fanout)
+
+    @staticmethod
+    def summary(features: NDArray[np.float64], terms: Sequence[CostTerm]) -> NDArray[np.float32]:
+        """The coarse features ``build`` puts the situations in order by
+        (``similarity_order``): ``ordering_summary``'s evenly spaced frames."""
+
+        return ordering_summary(features, terms)
 
     def cut_to(self, frames: int) -> None:
         super().cut_to(frames)
@@ -349,19 +356,26 @@ def ordering_summary(
         np.linspace(0, frame_count - 1, min(frame_count, SUMMARY_FRAMES)).round().astype(np.int64)
     )
     columns = [column for term in terms for column in term.columns]
-    scales = np.array(
-        [
-            term.weight / (1.0 if term.kind == "norm" else np.sqrt(len(term.columns)))
-            for term in terms
-            for _ in term.columns
-        ]
-    )
+    scales = column_scales(terms)
     summary = np.empty((count, len(frames) * len(columns)), dtype=np.float32)
     for position, frame in enumerate(frames):
         block = slice(position * len(columns), (position + 1) * len(columns))
         summary[:, block] = (features[frame][columns] * scales[:, None]).T
     np.nan_to_num(summary, copy=False, nan=0.0)
     return summary
+
+
+def column_scales(terms: Sequence[CostTerm]) -> NDArray[np.float64]:
+    """Each column ``terms`` use, in order, scaled by its term's weight per column, so a unit
+    of difference counts as it does in the frame cost."""
+
+    return np.array(
+        [
+            term.weight / (1.0 if term.kind == "norm" else np.sqrt(len(term.columns)))
+            for term in terms
+            for _ in term.columns
+        ]
+    )
 
 
 def similarity_order(
