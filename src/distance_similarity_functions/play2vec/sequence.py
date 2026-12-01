@@ -34,6 +34,12 @@ from numpy.typing import NDArray
 
 Array = NDArray[np.float64]
 CLIP_NORM = 5.0
+# Adam's default decay rates for the gradient's running mean and square, and its epsilon
+# (Kingma and Ba, 2015).
+ADAM_BETA1 = 0.9
+ADAM_BETA2 = 0.999
+ADAM_EPSILON = 1e-8
+MIN_PROBABILITY = 1e-300  # a smaller probability is raised to this before its log is taken
 
 
 def _sigmoid(x: Array) -> Array:
@@ -72,7 +78,7 @@ class _StepCache:
     gh_n: Array
 
 
-def gru_forward(p: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_StepCache]]:
+def gru_forward(params: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_StepCache]]:
     """(B, T, H) hidden states for inputs (B, T, D) from h0 (B, H), plus the caches."""
 
     hidden = h0.shape[1]
@@ -80,8 +86,8 @@ def gru_forward(p: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_StepCac
     states = np.empty((x.shape[0], x.shape[1], hidden))
     caches = []
     for t in range(x.shape[1]):
-        gx = x[:, t] @ p.wx + p.bx
-        gh = h @ p.uh + p.bh
+        gx = x[:, t] @ params.wx + params.bx
+        gh = h @ params.uh + params.bh
         z = _sigmoid(gx[:, :hidden] + gh[:, :hidden])
         r = _sigmoid(gx[:, hidden : 2 * hidden] + gh[:, hidden : 2 * hidden])
         gh_n = gh[:, 2 * hidden :]
@@ -93,31 +99,31 @@ def gru_forward(p: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_StepCac
 
 
 def gru_backward(
-    p: GRUParams, caches: list[_StepCache], d_states: Array
+    params: GRUParams, caches: list[_StepCache], d_states: Array
 ) -> tuple[list[Array], Array, Array]:
     """Gradients (wx, uh, bx, bh), d inputs (B, T, D) and d h0 (B, H) for d loss / d states."""
 
-    grads = [np.zeros_like(a) for a in p.arrays()]
-    d_x = np.empty((d_states.shape[0], len(caches), p.wx.shape[0]))
+    grads = [np.zeros_like(array) for array in params.arrays()]
+    d_x = np.empty((d_states.shape[0], len(caches), params.wx.shape[0]))
     d_h = np.zeros_like(d_states[:, 0])
     for t in range(len(caches) - 1, -1, -1):
-        c = caches[t]
+        cache = caches[t]
         d_out = d_h + d_states[:, t]
-        d_z = d_out * (c.h_prev - c.n)
-        d_n = d_out * (1 - c.z)
-        d_h = d_out * c.z
-        d_an = d_n * (1 - c.n**2)
-        d_r = d_an * c.gh_n
-        d_az = d_z * c.z * (1 - c.z)
-        d_ar = d_r * c.r * (1 - c.r)
+        d_z = d_out * (cache.h_prev - cache.n)
+        d_n = d_out * (1 - cache.z)
+        d_h = d_out * cache.z
+        d_an = d_n * (1 - cache.n**2)
+        d_r = d_an * cache.gh_n
+        d_az = d_z * cache.z * (1 - cache.z)
+        d_ar = d_r * cache.r * (1 - cache.r)
         d_gx = np.concatenate([d_az, d_ar, d_an], axis=1)
-        d_gh = np.concatenate([d_az, d_ar, d_an * c.r], axis=1)
-        grads[0] += c.x.T @ d_gx
-        grads[1] += c.h_prev.T @ d_gh
+        d_gh = np.concatenate([d_az, d_ar, d_an * cache.r], axis=1)
+        grads[0] += cache.x.T @ d_gx
+        grads[1] += cache.h_prev.T @ d_gh
         grads[2] += d_gx.sum(axis=0)
         grads[3] += d_gh.sum(axis=0)
-        d_x[:, t] = d_gx @ p.wx.T
-        d_h = d_h + d_gh @ p.uh.T
+        d_x[:, t] = d_gx @ params.wx.T
+        d_h = d_h + d_gh @ params.uh.T
     return grads, d_x, d_h
 
 
@@ -165,53 +171,55 @@ class SequenceAutoencoder:
         """
 
         batch, steps = targets.shape
-        enc_states, enc_caches = gru_forward(self.encoder, noisy, np.zeros((batch, self.hidden)))
-        code = enc_states[:, -1]
+        encoder_states, encoder_caches = gru_forward(
+            self.encoder, noisy, np.zeros((batch, self.hidden))
+        )
+        code = encoder_states[:, -1]
         shifted = np.concatenate([np.zeros_like(clean[:, :1]), clean[:, :-1]], axis=1)
-        dec_states, dec_caches = gru_forward(self.decoder, shifted, code)
+        decoder_states, decoder_caches = gru_forward(self.decoder, shifted, code)
 
-        logits = dec_states @ self.out_w + self.out_b  # (B, T, V)
+        logits = decoder_states @ self.out_w + self.out_b  # (B, T, V)
         logits -= logits.max(axis=-1, keepdims=True)
         probs = np.exp(logits)
         probs /= probs.sum(axis=-1, keepdims=True)
-        b_idx, t_idx = np.meshgrid(np.arange(batch), np.arange(steps), indexing="ij")
-        picked = probs[b_idx, t_idx, targets]
-        loss = float(-np.log(np.maximum(picked, 1e-300)).mean())
+        batch_index, step_index = np.meshgrid(np.arange(batch), np.arange(steps), indexing="ij")
+        picked = probs[batch_index, step_index, targets]
+        loss = float(-np.log(np.maximum(picked, MIN_PROBABILITY)).mean())
 
         d_logits = probs
-        d_logits[b_idx, t_idx, targets] -= 1.0
+        d_logits[batch_index, step_index, targets] -= 1.0
         d_logits /= batch * steps
-        d_out_w = np.einsum("bth,btv->hv", dec_states, d_logits)
+        d_out_w = np.einsum("bth,btv->hv", decoder_states, d_logits)
         d_out_b = d_logits.sum(axis=(0, 1))
-        d_dec_states = d_logits @ self.out_w.T
+        d_decoder_states = d_logits @ self.out_w.T
 
-        dec_grads, _, d_code = gru_backward(self.decoder, dec_caches, d_dec_states)
-        d_enc_states = np.zeros_like(enc_states)
-        d_enc_states[:, -1] = d_code
-        enc_grads, _, _ = gru_backward(self.encoder, enc_caches, d_enc_states)
-        return loss, [*enc_grads, *dec_grads, d_out_w, d_out_b]
+        decoder_grads, _, d_code = gru_backward(self.decoder, decoder_caches, d_decoder_states)
+        d_encoder_states = np.zeros_like(encoder_states)
+        d_encoder_states[:, -1] = d_code
+        encoder_grads, _, _ = gru_backward(self.encoder, encoder_caches, d_encoder_states)
+        return loss, [*encoder_grads, *decoder_grads, d_out_w, d_out_b]
 
 
 class _Adam:
     def __init__(self, arrays: list[Array], learning_rate: float) -> None:
         self.arrays = arrays
-        self.lr = learning_rate
-        self.m = [np.zeros_like(a) for a in arrays]
-        self.v = [np.zeros_like(a) for a in arrays]
+        self.learning_rate = learning_rate
+        self.m = [np.zeros_like(array) for array in arrays]
+        self.v = [np.zeros_like(array) for array in arrays]
         self.t = 0
 
     def step(self, grads: list[Array]) -> None:
-        norm = float(np.sqrt(sum(float((g * g).sum()) for g in grads)))
+        norm = float(np.sqrt(sum(float((gradient * gradient).sum()) for gradient in grads)))
         if norm > CLIP_NORM:
-            grads = [g * (CLIP_NORM / norm) for g in grads]
+            grads = [gradient * (CLIP_NORM / norm) for gradient in grads]
         self.t += 1
-        b1, b2 = 0.9, 0.999
-        for i, g in enumerate(grads):  # update in place: the arrays are the model's own
-            self.m[i][...] = b1 * self.m[i] + (1 - b1) * g
-            self.v[i][...] = b2 * self.v[i] + (1 - b2) * g * g
-            m_hat = self.m[i] / (1 - b1**self.t)
-            v_hat = self.v[i] / (1 - b2**self.t)
-            self.arrays[i][...] = self.arrays[i] - self.lr * m_hat / (np.sqrt(v_hat) + 1e-8)
+        for i, gradient in enumerate(grads):  # update in place: the arrays are the model's own
+            self.m[i][...] = ADAM_BETA1 * self.m[i] + (1 - ADAM_BETA1) * gradient
+            self.v[i][...] = ADAM_BETA2 * self.v[i] + (1 - ADAM_BETA2) * gradient * gradient
+            m_hat = self.m[i] / (1 - ADAM_BETA1**self.t)
+            v_hat = self.v[i] / (1 - ADAM_BETA2**self.t)
+            update = self.learning_rate * m_hat / (np.sqrt(v_hat) + ADAM_EPSILON)
+            self.arrays[i][...] = self.arrays[i] - update
 
 
 def train_autoencoder(
@@ -234,8 +242,8 @@ def train_autoencoder(
     model = SequenceAutoencoder.init(embeddings.shape[1], hidden, len(embeddings), rng)
     optimiser = _Adam(model.arrays(), learning_rate)
     by_length: dict[int, list[int]] = {}
-    for i, s in enumerate(sequences):
-        by_length.setdefault(len(s), []).append(i)
+    for index, sequence in enumerate(sequences):
+        by_length.setdefault(len(sequence), []).append(index)
 
     history = []
     for _ in range(epochs):
@@ -244,8 +252,8 @@ def train_autoencoder(
             members = rng.permutation(by_length[length])
             batches += [members[i : i + batch_size] for i in range(0, len(members), batch_size)]
         losses, weights = [], []
-        for b in rng.permutation(len(batches)):
-            targets = np.array([sequences[i] for i in batches[b]], dtype=np.int64)
+        for batch_index in rng.permutation(len(batches)):
+            targets = np.array([sequences[index] for index in batches[batch_index]], dtype=np.int64)
             clean = embeddings[targets]
             keep = rng.random(targets.shape) >= mask_probability
             loss, grads = model.loss_and_gradients(clean * keep[..., None], clean, targets)
