@@ -38,6 +38,10 @@ is listed before it has results.
 
 - **Benchmarks** on the left, newest first.
 - **Header**: the benchmark and its method, and the latency chart's scale (log or linear).
+  A benchmark that timed several query lengths (`stratalign benchmark --prefix-seconds`,
+  D35) also has a picker of lengths (1 s ... 5 s): the whole page then shows that length's
+  rows, and an overlaid benchmark its rows of the same length (older benchmarks' queries
+  are all 5 s).
 - **Tiles**, at the largest size: the median query (green under the 1 s target, red over)
   with its p95 and max; the share pruned and how many candidates were scored exactly; how
   many verified queries matched exhaustive search, over every size; the index's memory and
@@ -57,7 +61,8 @@ is listed before it has results.
 - **Keys**: `G` log or linear scale, `J`/`K` next or previous benchmark, `O` overlay on or
   off, `R`/`D` hide or show the benchmark list and the details (also the buttons at either
   end of the header; remembered in this browser).
-- The address bar keeps the benchmark and the view (`#/2026-11-28_10-15-02_m4?scale=log&vs=...`).
+- The address bar keeps the benchmark and the view
+  (`#/2026-11-28_10-15-02_m4?scale=log&len=25&vs=...`; `len` is the query length in frames).
 
 Corpora larger than the real one are grown with augmented situations, which are close to
 their sources, so pruning there is probably easier than on real data of the same size
@@ -67,7 +72,7 @@ their sources, so pruning there is probably easier than on real data of the same
 
 - `benchmarks.py`: what is served. `Benchmarks` finds the benchmark folders and reads one
   benchmark's `results.csv` (numbers and `True`/`False` parsed, NaN as `null`, rows sorted
-  by size), `run.json` and `benchmark.json` into plain data.
+  by size, then query length), `run.json` and `benchmark.json` into plain data.
 - `server.py`: the HTTP routes (listed at the top of the file). A request can only reach a
   benchmark that `Benchmarks.benchmarks` found, and only files directly in `static/`.
 - `__main__.py`: the command line.

@@ -79,6 +79,30 @@ def test_a_missing_folder_lists_no_benchmarks(benchmarks_dir: Path) -> None:
     assert listing == []
 
 
+def test_a_benchmark_of_query_lengths_lists_each_size_once_and_its_lengths(
+    tmp_path: Path,
+) -> None:
+    results = (
+        "size,frames,latency_ms_median,latency_ms_p95,verified_identical\n"
+        "100000,125,40.0,45.0,True\n10000,25,2.0,2.5,True\n"
+        "100000,25,9.0,9.5,True\n10000,125,5.0,5.5,True\n"
+    )
+    write_benchmark(tmp_path / "2026-11-30_21-00-00", record(None, "2026-11-30T21:00:00-05:00"))
+    (tmp_path / "2026-11-30_21-00-00" / "results.csv").write_text(results)
+
+    summary = Benchmarks(tmp_path).listing()[0]
+    rows = Benchmarks(tmp_path).benchmark("2026-11-30_21-00-00")["results"]
+
+    assert summary["sizes"] == [10000, 100000] and summary["lengths"] == [25, 125]
+    assert summary["largest"] == {"size": 100000, "latency_ms_median": 40.0, "latency_ms_p95": 45.0}
+    assert [(r["size"], r["frames"]) for r in rows] == [
+        (10000, 25),
+        (10000, 125),
+        (100000, 25),
+        (100000, 125),
+    ]
+
+
 def test_results_cells_are_parsed(tmp_path: Path) -> None:
     path = tmp_path / "results.csv"
     path.write_text("size,latency_ms_median,verified_identical,note\n10,nan,False,x\n2,,True,\n")

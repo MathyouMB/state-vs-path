@@ -1,7 +1,8 @@
 """What the browser serves: the benchmarks on disk and each one's files.
 
 ``stratalign benchmark`` writes each **benchmark** into its own timestamped folder under
-``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size),
+``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size and query
+length),
 ``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
 record: status, start and end time, command, git commit, versions, settings, method,
 hardware and a per-size summary; written by ``evaluation.folders``).
@@ -32,7 +33,12 @@ RESULTS = "results.csv"
 RUN_RECORD = "run.json"
 BENCHMARK_RECORD = "benchmark.json"  # written by evaluation.folders (D17)
 
-METHOD_NAMES = {"ball": "Ball only", "multi_agent": "Multi-agent", "interaction": "Interaction"}
+METHOD_NAMES = {
+    "ball": "Ball only",
+    "multi_agent": "Multi-agent",
+    "interaction": "Interaction",
+    "end_state": "End state",
+}
 
 
 class UnknownBenchmarkError(KeyError):
@@ -90,16 +96,21 @@ def _cell(value: str) -> str | int | float | bool | None:
 
 
 def read_results(path: Path) -> list[dict[str, str | int | float | bool | None]]:
-    """The rows of ``results.csv``, numbers and booleans parsed, sorted by corpus size."""
+    """The rows of ``results.csv``, numbers and booleans parsed, sorted by corpus size and
+    then query length (``frames``, which older benchmarks do not have: their queries were
+    all whole situations)."""
 
     with path.open(newline="") as f:
         rows = [{c: _cell(v) for c, v in row.items()} for row in csv.DictReader(f)]
 
-    def size(row: dict[str, Any]) -> float:
-        value = row.get("size")
-        return float(value) if isinstance(value, int | float) else math.inf
+    def size_then_length(row: dict[str, Any]) -> tuple[float, float]:
+        size, frames = row.get("size"), row.get("frames")
+        return (
+            float(size) if isinstance(size, int | float) else math.inf,
+            float(frames) if isinstance(frames, int | float) else math.inf,
+        )
 
-    return sorted(rows, key=size)
+    return sorted(rows, key=size_then_length)
 
 
 def summary(benchmark: Benchmark, results: list[dict[str, Any]]) -> dict[str, Any]:
@@ -118,7 +129,8 @@ def summary(benchmark: Benchmark, results: list[dict[str, Any]]) -> dict[str, An
         "duration_seconds": record.get("duration_seconds"),
         "method": benchmark.method,
         "method_label": METHOD_NAMES.get(benchmark.method or "", benchmark.method),
-        "sizes": [row.get("size") for row in results],
+        "sizes": list(dict.fromkeys(row.get("size") for row in results)),
+        "lengths": sorted({row["frames"] for row in results if row.get("frames") is not None}),
         "cpu": hardware.get("cpu"),
         "commit": git.get("commit"),
         "dirty": git.get("dirty"),

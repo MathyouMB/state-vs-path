@@ -2,7 +2,7 @@
 //
 // The server (server.py) lists the benchmarks (one timestamped folder per
 // `stratalign benchmark`, newest first, each with its benchmark.json; D17) and sends one
-// benchmark's results.csv (one row per corpus size, numbers parsed), run.json and
+// benchmark's results.csv (one row per corpus size and query length, numbers parsed), run.json and
 // benchmark.json as JSON. Latency is one exact k-NN query at a time; corpora above the
 // real size are grown with augmented situations, for speed only (D15).
 "use strict";
@@ -10,6 +10,8 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
 const PANELS_KEY = "benchmark-browser-panels";
 const TARGET_MS = 1000; // P4-b: interactive latency, < 1 s per k-NN query
+const FRAME_SECONDS = 0.04; // 25 Hz
+const WHOLE_FRAMES = 125; // a whole 5 s situation: the queries of benchmarks without `frames`
 const SCALES = [
   { id: "log", label: "Log" },
   { id: "linear", label: "Linear" },
@@ -19,7 +21,7 @@ const SERIES = [
   { id: "latency_ms_p95", label: "p95", color: "var(--s2)" },
   { id: "latency_ms_max", label: "Max", color: "var(--s3)" },
 ];
-const METHOD_NAMES = { ball: "Ball only", multi_agent: "Multi-agent", interaction: "Interaction" };
+const METHOD_NAMES = { ball: "Ball only", multi_agent: "Multi-agent", interaction: "Interaction", end_state: "End state" };
 const DATASET_NAMES = { metrica: "Metrica", idsse: "IDSSE", pff: "PFF", soccertrack: "SoccerTrack" };
 const STATUS_NAMES = { running: "Running", complete: "Complete", failed: "Failed", interrupted: "Interrupted" };
 
@@ -30,6 +32,7 @@ const state = {
   cache: new Map(), // benchmark id -> its data (or a Promise while loading)
   bench: null, // the open benchmark's data
   scale: "log", // the latency chart's y scale
+  length: null, // the query length picked, in frames (null: each benchmark's longest)
   overlay: "", // another benchmark's id, or ""
   other: null, // the overlaid benchmark's data
   hidden: new Set(), // latency series hidden in the chart
@@ -41,6 +44,8 @@ const state = {
 const humanize = (s) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const methodName = (m) => METHOD_NAMES[m] || (m ? m.replace(/_/g, " ") : "");
 const datasetName = (d) => DATASET_NAMES[d] || d;
+const framesOf = (row) => (row.frames === null || row.frames === undefined ? WHOLE_FRAMES : row.frames);
+const lengthName = (frames) => `${+(frames * FRAME_SECONDS).toFixed(2)} s`;
 const count = (n) => (n === null || n === undefined ? "–" : Math.round(n).toLocaleString("en-US"));
 
 function ms(value) {
@@ -248,6 +253,10 @@ function renderHeader() {
   chip.textContent = methodName(bench.method);
   chip.hidden = !bench.method;
   document.title = `${bench.label} · Benchmark Browser`;
+  // one button per query length; none (so the empty control is hidden) for a single length
+  const lengths = bench.lengths.length > 1 ? bench.lengths : [];
+  const lengthItems = lengths.map((frames) => ({ id: frames, label: lengthName(frames) }));
+  segmented($("lengths"), lengthItems, bench.length, (length) => update({ length }));
   segmented($("scales"), SCALES, state.scale, (scale) => update({ scale }));
 }
 
@@ -279,9 +288,10 @@ function renderTiles() {
   }
   const at = sizeName(last.size);
   const met = last.latency_ms_median < TARGET_MS;
+  const query = bench.lengths.length > 1 ? `${lengthName(bench.length)} query` : "query";
   tiles.append(
     tile(
-      `Median query at ${at}`,
+      `Median ${query} at ${at}`,
       ms(last.latency_ms_median),
       `p95 ${ms(last.latency_ms_p95)} · max ${ms(last.latency_ms_max)}`,
       met ? "good" : "bad",
@@ -625,6 +635,9 @@ function renderDetails() {
     const d = section("Corpus");
     d.append(keyValues([["Datasets", datasets.map(datasetName).join(", ")], ["Prepared corpus", record && record.corpus_dir]]));
     d.append(el("div", "path", "Sizes above the real corpus are grown with augmented situations: speed only, never quality (D15)."));
+    if (record && record.queries_from) {
+      d.append(el("div", "path", `Queries drawn from ${record.queries_from}: only ever queries, never indexed (D35).`));
+    }
     body.append(d);
   }
 
@@ -651,11 +664,12 @@ function render() {
 
 async function update(changes) {
   Object.assign(state, changes);
-  if ("overlay" in changes) {
+  if ("length" in changes) state.bench = prepare(state.bench.data, state.length);
+  if ("overlay" in changes || "length" in changes) {
     state.other = null;
     if (state.overlay) {
       try {
-        state.other = prepare(await loadBenchmark(state.overlay));
+        state.other = prepare(await loadBenchmark(state.overlay), state.bench.length, true);
       } catch (err) {
         setStatus(`Could not load the overlay: ${err.message}`);
         state.overlay = "";
@@ -665,9 +679,14 @@ async function update(changes) {
   render();
 }
 
-function prepare(data) {
+// A benchmark's rows for one query length: ``length`` if it has it, otherwise (unless
+// ``exact``, for an overlay) its longest. ``data`` keeps every row.
+function prepare(data, length = null, exact = false) {
   const config = (data.record && data.record.config) || (data.run && data.run.config) || {};
-  return { ...data, config };
+  const lengths = [...new Set(data.results.map(framesOf))].sort((a, b) => a - b);
+  const shown = exact || lengths.includes(length) ? length : lengths[lengths.length - 1];
+  const results = data.results.filter((r) => framesOf(r) === shown);
+  return { ...data, data, config, lengths, length: shown, results };
 }
 
 async function openBenchmark(id, view = {}) {
@@ -679,7 +698,8 @@ async function openBenchmark(id, view = {}) {
     setStatus(`Could not load ${id}: ${err.message}`);
     return;
   }
-  state.bench = prepare(data);
+  if (view.length) state.length = view.length;
+  state.bench = prepare(data, state.length);
   if (view.scale && SCALES.some((s) => s.id === view.scale)) state.scale = view.scale;
   const overlay = view.overlay !== undefined ? view.overlay : state.overlay;
   const valid = overlay && overlay !== id && state.benchmarks.some((b) => b.id === overlay);
@@ -690,6 +710,7 @@ async function openBenchmark(id, view = {}) {
 function saveHash() {
   if (!state.bench) return;
   const params = new URLSearchParams({ scale: state.scale });
+  if (state.bench.lengths.length > 1) params.set("len", state.bench.length);
   if (state.overlay) params.set("vs", state.overlay);
   const hash = `#/${encodeURIComponent(state.bench.id)}?${params}`;
   if (location.hash !== hash) history.replaceState(null, "", hash);
@@ -699,7 +720,8 @@ function readHash() {
   const match = location.hash.match(/^#\/([^?]+)(?:\?(.*))?$/);
   if (!match) return null;
   const params = new URLSearchParams(match[2] || "");
-  return { id: decodeURIComponent(match[1]), view: { scale: params.get("scale"), overlay: params.get("vs") || "" } };
+  const length = Number(params.get("len")) || null;
+  return { id: decodeURIComponent(match[1]), view: { scale: params.get("scale"), overlay: params.get("vs") || "", length } };
 }
 
 // --- side panels --------------------------------------------------------------------
