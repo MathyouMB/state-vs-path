@@ -205,11 +205,10 @@ def summary(result: BenchmarkResult) -> list[dict[str, Any]]:
     ]
 
 
-def run(args: argparse.Namespace) -> int:
-    config = to_config(args)  # validate the settings before any slow work
-    print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
-    corpus = load_corpus(args.corpus, args.datasets)
-    print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
+def _start_benchmark(
+    args: argparse.Namespace, config: BenchmarkConfig
+) -> tuple[Path, dict[str, Any]]:
+    """The benchmark's folder and its record, written there with the status ``running``."""
 
     folder = output_folder(args)
     record = start_record(
@@ -226,7 +225,24 @@ def run(args: argparse.Namespace) -> int:
     print(f"Writing this benchmark to {folder}\n")
     if record["git"] and record["git"]["dirty"]:
         print("  note: the working tree has uncommitted changes (recorded in benchmark.json)\n")
+    return folder, record
 
+
+def _print_results(config: BenchmarkConfig, result: BenchmarkResult) -> None:
+    """The settings and machine the benchmark ran with, then its table of results."""
+
+    threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
+    cpu = result.hardware["cpu"]
+    print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
+    print(format_results(result))
+
+
+def run(args: argparse.Namespace) -> int:
+    config = to_config(args)  # validate the settings before any slow work
+    print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
+    corpus = load_corpus(args.corpus, args.datasets)
+    print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
+    folder, record = _start_benchmark(args, config)
     try:
         result = run_benchmark(list(corpus.situations), corpus.teams, config, on_progress=print)
         written = write_benchmark(result, folder)
@@ -239,10 +255,6 @@ def run(args: argparse.Namespace) -> int:
         raise
     record = {**record, "hardware": result.hardware, "results": summary(result)}
     write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
-
-    threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
-    cpu = result.hardware["cpu"]
-    print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
-    print(format_results(result))
+    _print_results(config, result)
     print(f"\nSaved {', '.join(path.name for path in written)} and {BENCHMARK_FILE} to {folder}")
     return 0
