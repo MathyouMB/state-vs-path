@@ -70,9 +70,6 @@ def corpus(n_per_kind: int = 12) -> tuple[list[Situation], dict[tuple[str, str],
     return situations, {(s.match_id, s.id): "Home" for s in situations}
 
 
-# --- tokens ---------------------------------------------------------------------------------
-
-
 def test_segment_features_shape_and_player_order_invariance() -> None:
     situations, _ = corpus(1)
     s = situations[0]
@@ -171,9 +168,6 @@ def test_tokenizer_assigns_each_segment_its_nearest_centre() -> None:
     assert tokens[0] != tokens[-1]
 
 
-# --- skip-gram ------------------------------------------------------------------------------
-
-
 def test_context_pairs_are_symmetric_and_respect_the_window() -> None:
     pairs = {tuple(p) for p in context_pairs([np.array([0, 1, 2])], window=1)}
     lone_token = context_pairs([np.array([5])], window=2)
@@ -194,9 +188,6 @@ def test_skipgram_puts_tokens_with_shared_contexts_close_together() -> None:
         return float(e[a] @ e[b] / np.linalg.norm(e[a]) / np.linalg.norm(e[b]))
 
     assert cos(1, 2) > cos(1, 4) + 0.3
-
-
-# --- sequence autoencoder -------------------------------------------------------------------
 
 
 def test_gradients_match_finite_differences() -> None:
@@ -248,9 +239,6 @@ def test_mask_probability_must_be_below_one() -> None:
         train_autoencoder(
             [np.array([0, 1])], np.eye(2), 2, np.random.default_rng(0), mask_probability=1.0
         )
-
-
-# --- the distance ---------------------------------------------------------------------------
 
 
 def test_distance_is_a_metric_on_play_vectors_and_satisfies_the_protocol() -> None:
