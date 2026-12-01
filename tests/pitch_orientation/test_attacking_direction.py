@@ -43,9 +43,6 @@ def window(
     return SituationWindow(Situation("s", "M", period, tracking), future, segment, 1, 1)
 
 
-# --- direction inference ----------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("home_gk", "away_gk", "expected"),
     [(-45.0, 44.0, {"Home": 1, "Away": -1}), (46.0, -43.0, {"Home": -1, "Away": 1})],
@@ -144,9 +141,6 @@ def test_directions_cover_every_period_and_team() -> None:
     }
 
 
-# --- transformation ------------------------------------------------------------------------
-
-
 def test_negative_direction_rotates_180_degrees() -> None:
     original = seq([[10.0, 5.0], [20.0, -3.0]], team(-45.0, n=2), team(30.0, n=2))
 
@@ -215,9 +209,6 @@ def test_invalid_direction_is_rejected(bad: int) -> None:  # 0.5 is deliberately
         orient_tracking(seq([[0.0, 0.0]], team(-45.0, n=1), team(45.0, n=1)), bad)
 
 
-# --- situations ------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("period", "team_id"), [(1, "Home"), (1, "Away"), (2, "Home"), (2, "Away")]
 )
@@ -278,9 +269,6 @@ def test_missing_direction_is_an_error() -> None:
 
     with pytest.raises(KeyError, match="period 2"):
         normalize_window(window(tracking, 2, "Away", tracking), {(1, "Away"): 1})
-
-
-# --- real data -------------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
