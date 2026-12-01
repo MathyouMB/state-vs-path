@@ -114,9 +114,6 @@ def test_bounds_reject_what_they_cannot_bound_and_bad_inputs() -> None:
         query_envelope(query, -1)
 
 
-# --- the distances' lower_bounds_to ---------------------------------------------------------
-
-
 def ball_situation(sid: str, ball: np.ndarray) -> Situation:
     n = len(ball)
     tracking = TrackingSequence(
