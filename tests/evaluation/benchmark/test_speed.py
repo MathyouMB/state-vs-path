@@ -102,6 +102,53 @@ def test_prefix_lengths_give_a_row_per_size_and_length_each_exact(method: str) -
         assert r.index_bytes == r.size * N * columns * 8  # end_state: a state after every frame
 
 
+@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction"])
+def test_growing_queries_give_a_row_per_length_and_keep_every_update(method: str) -> None:
+    situations, teams = real_situations()
+    lengths = (5, 12, N)
+    config = BenchmarkConfig(
+        method=method,
+        sizes=(30, 200),
+        queries=4,
+        k=5,
+        verify=2,
+        prefix_frames=lengths,
+        growing=True,
+    )
+    messages: list[str] = []
+
+    result = run_benchmark(situations, teams, config, on_progress=messages.append)
+
+    assert [(r.size, r.frames) for r in result.sizes] == [
+        (s, f) for s in (30, 200) for f in lengths
+    ]
+    assert all(r.verified == 2 and r.verified_identical for r in result.sizes)
+    assert [(u.size, u.query, u.frames) for u in result.updates] == [
+        (size, query, frames)
+        for size in (30, 200)
+        for query in range(4)
+        for frames in range(5, N + 1)
+    ]
+    first, later = result.updates[0], result.updates[1]
+    assert first.started == first.tables and first.scored == first.started
+    assert later.scored == later.tables  # every table grown, and any new ones started
+    assert any("a frame at a time" in m for m in messages)
+
+
+def test_growing_updates_are_written_one_per_row(tmp_path: Path) -> None:
+    situations, teams = real_situations(10)
+    config = BenchmarkConfig("ball", (10,), 2, 3, 1, prefix_frames=(15, N), growing=True)
+    result = run_benchmark(situations, teams, config)
+
+    written = write_benchmark(result, tmp_path / "out")
+    with written[1].open() as handle:
+        updates = list(csv.DictReader(handle))
+
+    assert [p.name for p in written] == ["results.csv", "updates.csv", "run.json"]
+    assert [int(u["frames"]) for u in updates] == list(range(15, N + 1)) * 2
+    assert json.loads(written[2].read_text())["config"]["growing"] is True
+
+
 def test_without_prefix_lengths_each_row_is_the_whole_query() -> None:
     situations, teams = real_situations(12)
 
@@ -242,6 +289,9 @@ def test_an_unknown_distance_name_is_rejected() -> None:
         ({"prefix_frames": (10, 5)}, "distinct and increasing"),
         ({"prefix_frames": (5, 5)}, "distinct and increasing"),
         ({"method": "end_state", "index": "clustered", "prefix_frames": (10,)}, "never clustered"),
+        ({"growing": True}, "prefix lengths to report"),
+        ({"growing": True, "method": "end_state", "prefix_frames": (10,)}, "nothing to grow"),
+        ({"growing": True, "index": "clustered", "prefix_frames": (10,)}, "flat index"),
     ],
 )
 def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None:

@@ -61,10 +61,22 @@ class Benchmark:
         return str(name) if name else self.benchmark_id
 
     @property
-    def method(self) -> str | None:
+    def config(self) -> dict[str, Any]:
+        """Its settings: from ``benchmark.json``, else ``run.json``."""
+
         config = (self.record or {}).get("config") or (self.run or {}).get("config") or {}
-        method = (self.record or {}).get("method") or config.get("method")
+        return dict(config)
+
+    @property
+    def method(self) -> str | None:
+        method = (self.record or {}).get("method") or self.config.get("method")
         return str(method) if method else None
+
+    @property
+    def growing(self) -> bool:
+        """Whether it followed each query a frame at a time (``--growing``, D37)."""
+
+        return bool(self.config.get("growing"))
 
     @property
     def started_at(self) -> str:
@@ -131,6 +143,7 @@ def summary(benchmark: Benchmark, results: list[dict[str, Any]]) -> dict[str, An
         "duration_seconds": record.get("duration_seconds"),
         "method": benchmark.method,
         "method_label": METHOD_NAMES.get(benchmark.method or "", benchmark.method),
+        "growing": benchmark.growing,
         "sizes": list(dict.fromkeys(row.get("size") for row in results)),
         "lengths": sorted({row["frames"] for row in results if row.get("frames") is not None}),
         "cpu": hardware.get("cpu"),

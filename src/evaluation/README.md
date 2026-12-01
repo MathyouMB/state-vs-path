@@ -93,7 +93,11 @@ With `config.prefix_frames` the queries are searched at each of those lengths in
 searches a possession in progress; for `end_state` the index is then a `StateIndex`.
 `load_query_pool` draws the queries from other prepared matches instead, such as Google
 Research Football games, which are only ever queries, never indexed (D35). There is one
-row of results per size and query length (`frames`).
+row of results per size and query length (`frames`). With `config.growing` as well, each
+query is followed a frame at a time from the first of those lengths to the last by a
+`GrowingSearch`, which updates its answer instead of searching again (`GrowingQueries`,
+D37): each length's row times the updates that reach it (the first length's, the search's
+start), and every update is kept in `updates.csv`.
 
 Ranking is the expensive step (every situation against every other-match situation,
 per method). `workers=n` spreads it over `n` processes with identical results, and

@@ -142,7 +142,7 @@ class ClusteredFeatureIndex(FeatureIndex):
 
         check_k(k)
         start = time.perf_counter()
-        versions, query_flags = self._query_features(query)
+        versions, query_flags = self.query_features(query)
         excluded = self._match_code.get(exclude_match, -1) if exclude_match is not None else -1
         own = self._row.get(situation_key(query), -1)
         candidates = self._candidate_count(excluded, own)
@@ -167,7 +167,7 @@ class ClusteredFeatureIndex(FeatureIndex):
         scored_rows, scored_values = opener.scored_rows, opener.scored_values
         scored = np.concatenate(scored_rows) if scored_rows else np.empty(0, dtype=np.int64)
         values = np.concatenate(scored_values) if scored_values else np.empty(0)
-        hits = self._nearest(scored, values, k)
+        hits = self.nearest(scored, values, k)
         stats = IndexSearchStats(
             candidates=candidates,
             scored=len(scored),
