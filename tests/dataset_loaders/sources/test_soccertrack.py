@@ -28,8 +28,7 @@ MATCH = "117092"
 real_data = pytest.mark.skipif(not ST_DIR.is_dir(), reason="SoccerTrack v2 raw data not downloaded")
 
 
-# --- synthetic files in the real layout ---------------------------------------------------
-
+# Synthetic SoccerTrack v2 files, laid out like the real ones.
 METADATA = """<?xml version="1.0" encoding="UTF-8"?>
 <root>
   <match matchId="900" matchTitle="A vs B">
@@ -148,9 +147,6 @@ def test_ball_is_placed_by_frame_with_y_negated(tmp_path: Path) -> None:
     assert np.isnan(ball[1]).all() and np.isnan(ball[2, 0])
 
 
-# --- event translation --------------------------------------------------------------------
-
-
 def _types(label: str, team: str = "Home", on_ball: str | None = "Home") -> list[tuple[str, str]]:
     return [(r.type.value, r.team) for r in _translate(label, team, on_ball)]
 
@@ -196,9 +192,6 @@ def test_ball_out_goes_to_the_team_last_on_the_ball() -> None:
     assert with_no_team_on_the_ball == []
 
 
-# --- files --------------------------------------------------------------------------------
-
-
 def test_list_matches_needs_every_file(tmp_path: Path) -> None:
     for match in ("900", "901"):
         (tmp_path / "gsr" / match).mkdir(parents=True)
@@ -220,9 +213,6 @@ def test_list_matches_needs_every_file(tmp_path: Path) -> None:
 def test_missing_files_give_a_clear_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="999"):
         load_match(tmp_path, "999")
-
-
-# --- real data ----------------------------------------------------------------------------
 
 
 @real_data
