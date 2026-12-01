@@ -88,6 +88,16 @@ def add_parser(commands: Any) -> None:
             "against the base rate and ball-only retrieval."
         ),
     )
+    _add_data_options(parser)
+    _add_method_options(parser)
+    _add_protocol_options(parser)
+    _add_speed_options(parser)
+    parser.set_defaults(run=run, resolve=resolve, parser=parser)
+
+
+def _add_data_options(parser: argparse.ArgumentParser) -> None:
+    """The config file, the corpus and datasets, and the folder the evaluation goes into."""
+
     data = parser.add_argument_group("data")
     data.add_argument("--config", type=Path, help="TOML file of option values (see --help)")
     data.add_argument(
@@ -122,6 +132,10 @@ def add_parser(commands: Any) -> None:
         help="write into exactly this folder instead of a new one under --runs-dir",
     )
 
+
+def _add_method_options(parser: argparse.ArgumentParser) -> None:
+    """The retrieval methods and classifiers compared, and the outcomes they forecast."""
+
     method = parser.add_argument_group("methods and targets")
     method.add_argument(
         "--methods",
@@ -144,6 +158,10 @@ def add_parser(commands: Any) -> None:
         default=list(TARGET_NAMES),
         help="outcomes to forecast (default: all)",
     )
+
+
+def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
+    """The evaluation protocol's settings (D6): k, the prior and the bootstrap."""
 
     protocol = parser.add_argument_group("protocol (defaults are fixed in advance, D6)")
     protocol.add_argument(
@@ -178,6 +196,10 @@ def add_parser(commands: Any) -> None:
         "--seed", type=int, default=EvaluationConfig.seed, help="bootstrap seed (default: 0)"
     )
 
+
+def _add_speed_options(parser: argparse.ArgumentParser) -> None:
+    """How the ranking is run, which never changes the results."""
+
     speed = parser.add_argument_group("speed")
     speed.add_argument(
         "--workers",
@@ -194,7 +216,6 @@ def add_parser(commands: Any) -> None:
             "a lower bound rules out (every method but play2vec) (default: brute)"
         ),
     )
-    parser.set_defaults(run=run, resolve=resolve, parser=parser)
 
 
 def config_file_defaults(path: Path, parser: argparse.ArgumentParser) -> dict[str, Any]:
@@ -260,10 +281,10 @@ def _progress_printer() -> Callable[[str, int, int], None]:
     return report
 
 
-def run(args: argparse.Namespace) -> int:
-    config = to_config(args)  # validate the settings before any slow work
-    print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
-    corpus = load_corpus(args.corpus, args.datasets)
+def _start_evaluation(
+    args: argparse.Namespace, config: EvaluationConfig
+) -> tuple[Path, dict[str, Any]]:
+    """The evaluation's folder and its record, written there with the status ``running``."""
 
     folder = output_folder(args)
     record = start_record(
@@ -279,20 +300,40 @@ def run(args: argparse.Namespace) -> int:
     print(f"Writing this evaluation to {folder}")
     if record["git"] and record["git"]["dirty"]:
         print("  note: the working tree has uncommitted changes (recorded in evaluation.json)")
+    return folder, record
 
+
+def _evaluate_run(
+    label: str,
+    corpus: EvaluationCorpus,
+    config: EvaluationConfig,
+    folder: Path,
+    record: dict[str, Any],
+) -> None:
+    """Evaluate one of ``runs_required``'s runs, print its scores, save it into its folder
+    and add it to the record."""
+
+    _print_corpus(label, corpus)
+    print("\nRanking precedents (other matches only):")
+    result = evaluate(corpus, config, on_progress=_progress_printer())
+    for target_result in result.targets.values():
+        print(format_table(target_result.target, target_result.by_k, config.k))
+        print(format_comparisons(target_result.comparisons))
+    output_dir = folder / label if label else folder
+    written = write_result(result, output_dir)
+    record["runs"].append(run_summary(label, result))
+    write_record(folder, record)
+    print(f"\nSaved {', '.join(path.name for path in written)} to {output_dir}")
+
+
+def run(args: argparse.Namespace) -> int:
+    config = to_config(args)  # validate the settings before any slow work
+    print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
+    corpus = load_corpus(args.corpus, args.datasets)
+    folder, record = _start_evaluation(args, config)
     try:
         for label, run_corpus in runs_required(corpus):
-            _print_corpus(label, run_corpus)
-            print("\nRanking precedents (other matches only):")
-            result = evaluate(run_corpus, config, on_progress=_progress_printer())
-            for target_result in result.targets.values():
-                print(format_table(target_result.target, target_result.by_k, config.k))
-                print(format_comparisons(target_result.comparisons))
-            output_dir = folder / label if label else folder
-            written = write_result(result, output_dir)
-            record["runs"].append(run_summary(label, result))
-            write_record(folder, record)
-            print(f"\nSaved {', '.join(path.name for path in written)} to {output_dir}")
+            _evaluate_run(label, run_corpus, config, folder, record)
     except KeyboardInterrupt:
         write_record(folder, finish_record(record, INTERRUPTED))
         raise
