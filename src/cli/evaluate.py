@@ -88,6 +88,16 @@ def add_parser(commands: Any) -> None:
             "against the base rate and ball-only retrieval."
         ),
     )
+    _add_data_options(parser)
+    _add_method_options(parser)
+    _add_protocol_options(parser)
+    _add_speed_options(parser)
+    parser.set_defaults(run=run, resolve=resolve, parser=parser)
+
+
+def _add_data_options(parser: argparse.ArgumentParser) -> None:
+    """The config file, the corpus and datasets, and the folder the evaluation goes into."""
+
     data = parser.add_argument_group("data")
     data.add_argument("--config", type=Path, help="TOML file of option values (see --help)")
     data.add_argument(
@@ -122,6 +132,10 @@ def add_parser(commands: Any) -> None:
         help="write into exactly this folder instead of a new one under --runs-dir",
     )
 
+
+def _add_method_options(parser: argparse.ArgumentParser) -> None:
+    """The retrieval methods and classifiers compared, and the outcomes they forecast."""
+
     method = parser.add_argument_group("methods and targets")
     method.add_argument(
         "--methods",
@@ -144,6 +158,10 @@ def add_parser(commands: Any) -> None:
         default=list(TARGET_NAMES),
         help="outcomes to forecast (default: all)",
     )
+
+
+def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
+    """The evaluation protocol's settings (D6): k, the prior and the bootstrap."""
 
     protocol = parser.add_argument_group("protocol (defaults are fixed in advance, D6)")
     protocol.add_argument(
@@ -178,6 +196,10 @@ def add_parser(commands: Any) -> None:
         "--seed", type=int, default=EvaluationConfig.seed, help="bootstrap seed (default: 0)"
     )
 
+
+def _add_speed_options(parser: argparse.ArgumentParser) -> None:
+    """How the ranking is run, which never changes the results."""
+
     speed = parser.add_argument_group("speed")
     speed.add_argument(
         "--workers",
@@ -194,7 +216,6 @@ def add_parser(commands: Any) -> None:
             "a lower bound rules out (every method but play2vec) (default: brute)"
         ),
     )
-    parser.set_defaults(run=run, resolve=resolve, parser=parser)
 
 
 def config_file_defaults(path: Path, parser: argparse.ArgumentParser) -> dict[str, Any]:
