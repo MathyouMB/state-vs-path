@@ -7,7 +7,7 @@ directly, so no GUI backend is needed.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,9 +16,11 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
+from numpy.typing import NDArray
 
 from segmentation.situations import PREFIX_SECONDS, SituationWindow
 from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
+from soccer_situation_domain.tracking import TrackingSequence
 
 MARGIN = 4.0
 X_LIMITS = (-PITCH_LENGTH_M / 2 - MARGIN, PITCH_LENGTH_M / 2 + MARGIN)
@@ -53,6 +55,14 @@ OBSERVED_LINE_WIDTH = 2.2
 FUTURE_LINE_WIDTH = 1.8
 PLAYER_ALPHA = 0.45
 
+# Every pitch marking is an outline, under the play.
+MARKING_STYLE: Mapping[str, Any] = {
+    "color": LINE_COLOUR,
+    "linewidth": PITCH_LINE_WIDTH,
+    "fill": False,
+    "zorder": 1,
+}
+
 PANEL_TITLE_FONT_SIZE = 9.5
 NEIGHBOUR_TITLE_FONT_SIZE = 8.5  # the smaller panels of comparison_figure
 LEGEND_FONT_SIZE = 9
@@ -70,46 +80,64 @@ class PanelSpec:
 def draw_pitch(ax: Axes) -> None:
     """Draw pitch markings and fix limits/aspect so every panel is identical."""
 
-    half_length, half_width = PITCH_LENGTH_M / 2, PITCH_WIDTH_M / 2
-    style: dict[str, Any] = {
-        "color": LINE_COLOUR,
-        "linewidth": PITCH_LINE_WIDTH,
-        "fill": False,
-        "zorder": 1,
-    }
     ax.set_facecolor(PITCH_COLOUR)
-    ax.add_patch(Rectangle((-half_length, -half_width), PITCH_LENGTH_M, PITCH_WIDTH_M, **style))
+    _draw_outline_and_centre(ax)
+    for side in (-1, 1):
+        _draw_goal_end(ax, side)
+    _fit_axes_to_pitch(ax)
+
+
+def _draw_outline_and_centre(ax: Axes) -> None:
+    """The touchlines and goal lines, the halfway line and the centre circle."""
+
+    half_length, half_width = PITCH_LENGTH_M / 2, PITCH_WIDTH_M / 2
+    ax.add_patch(
+        Rectangle((-half_length, -half_width), PITCH_LENGTH_M, PITCH_WIDTH_M, **MARKING_STYLE)
+    )
     ax.plot(
         [0, 0], [-half_width, half_width], color=LINE_COLOUR, linewidth=PITCH_LINE_WIDTH, zorder=1
     )
-    ax.add_patch(Circle((0, 0), CENTRE_CIRCLE_RADIUS, **style))
-    for side in (-1, 1):
-        goal_line = side * half_length
-        for depth, width in (
-            (PENALTY_AREA_DEPTH, PENALTY_AREA_WIDTH),
-            (GOAL_AREA_DEPTH, GOAL_AREA_WIDTH),
-        ):
-            inner_x = goal_line - side * depth
-            ax.add_patch(Rectangle((min(goal_line, inner_x), -width / 2), depth, width, **style))
-        goal_back_x = goal_line + side * GOAL_DEPTH
+    ax.add_patch(Circle((0, 0), CENTRE_CIRCLE_RADIUS, **MARKING_STYLE))
+
+
+def _draw_goal_end(ax: Axes, side: int) -> None:
+    """The penalty area, goal area, goal, penalty spot and penalty arc at one end: ``side`` is
+    -1 for the end at negative x, 1 for the other."""
+
+    half_length = PITCH_LENGTH_M / 2
+    goal_line = side * half_length
+    for depth, width in (
+        (PENALTY_AREA_DEPTH, PENALTY_AREA_WIDTH),
+        (GOAL_AREA_DEPTH, GOAL_AREA_WIDTH),
+    ):
+        inner_x = goal_line - side * depth
         ax.add_patch(
-            Rectangle(
-                (min(goal_line, goal_back_x), -GOAL_WIDTH / 2), GOAL_DEPTH, GOAL_WIDTH, **style
-            )
+            Rectangle((min(goal_line, inner_x), -width / 2), depth, width, **MARKING_STYLE)
         )
-        spot_x = goal_line - side * PENALTY_SPOT_DISTANCE
-        ax.plot(spot_x, 0, marker="o", markersize=1.5, color=LINE_COLOUR, zorder=1)
-        facing_centre = 0 if side < 0 else 180
-        ax.add_patch(
-            Arc(
-                (spot_x, 0),
-                2 * PENALTY_ARC_RADIUS,
-                2 * PENALTY_ARC_RADIUS,
-                theta1=facing_centre - PENALTY_ARC_HALF_ANGLE_DEGREES,
-                theta2=facing_centre + PENALTY_ARC_HALF_ANGLE_DEGREES,
-                **style,
-            )
+    goal_back_x = goal_line + side * GOAL_DEPTH
+    ax.add_patch(
+        Rectangle(
+            (min(goal_line, goal_back_x), -GOAL_WIDTH / 2), GOAL_DEPTH, GOAL_WIDTH, **MARKING_STYLE
         )
+    )
+    spot_x = goal_line - side * PENALTY_SPOT_DISTANCE
+    ax.plot(spot_x, 0, marker="o", markersize=1.5, color=LINE_COLOUR, zorder=1)
+    facing_centre = 0 if side < 0 else 180
+    ax.add_patch(
+        Arc(
+            (spot_x, 0),
+            2 * PENALTY_ARC_RADIUS,
+            2 * PENALTY_ARC_RADIUS,
+            theta1=facing_centre - PENALTY_ARC_HALF_ANGLE_DEGREES,
+            theta2=facing_centre + PENALTY_ARC_HALF_ANGLE_DEGREES,
+            **MARKING_STYLE,
+        )
+    )
+
+
+def _fit_axes_to_pitch(ax: Axes) -> None:
+    """The same limits and aspect on every panel, without ticks or a frame."""
+
     ax.set_xlim(*X_LIMITS)
     ax.set_ylim(*Y_LIMITS)
     ax.set_aspect("equal")
@@ -123,9 +151,14 @@ def plot_window(ax: Axes, window: SituationWindow) -> None:
     """Observed prefix as a solid line, continuation dashed; players at the prefix end."""
 
     observed = window.situation.tracking.ball[:, :2]
-    future = window.continuation.ball[:, :2]
+    _plot_players(ax, window.situation.tracking)
+    _plot_ball_path(ax, observed, window.continuation.ball[:, :2])
+    _mark_start_and_end(ax, observed)
 
-    tracking = window.situation.tracking
+
+def _plot_players(ax: Axes, tracking: TrackingSequence) -> None:
+    """Each team's players on the pitch at the last frame of ``tracking``."""
+
     for players, colour in (
         (tracking.home_players[-1], HOME_COLOUR),
         (tracking.away_players[-1], AWAY_COLOUR),
@@ -140,6 +173,10 @@ def plot_window(ax: Axes, window: SituationWindow) -> None:
             zorder=2,
             linewidths=0,
         )
+
+
+def _plot_ball_path(ax: Axes, observed: NDArray[np.float64], future: NDArray[np.float64]) -> None:
+    """The observed ball path as a solid line, then the continuation dashed, if there is one."""
 
     ax.plot(
         observed[:, 0],
@@ -158,6 +195,11 @@ def plot_window(ax: Axes, window: SituationWindow) -> None:
             linestyle="--",
             zorder=3,
         )
+
+
+def _mark_start_and_end(ax: Axes, observed: NDArray[np.float64]) -> None:
+    """A dot where the observed ball path starts and a ring where it ends."""
+
     ax.plot(*observed[0], marker="o", markersize=5, color=OBSERVED_COLOUR, zorder=5)
     ax.plot(
         *observed[-1],
