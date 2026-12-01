@@ -714,11 +714,47 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not in it:** prefix signatures (P4-b's "coarse zone-sequence signatures so a growing
   prefix maps to a stable, refinable candidate set"). They come next, timed with this.
 
-### D37. Prefix signatures order the clustered index's tree, as a third benchmark index
+### D36. All 64 PFF World Cup matches are in the corpus
+
+- **Date:** 2026-12-01
+- **Agreed by:** Matthew ("all those pff games should have been in the corpus to begin with
+  and will be included going forward").
+- **Decision:** the corpus has all 64 matches of PFF FC's World Cup 2022 release, not the 31
+  that the Hugging Face copy allowed. With Metrica's 2, IDSSE's 7 and SoccerTrack v2's 10
+  matches, it is 83. This settles the "PFF coverage" question.
+- **Why only 31 before:** the private Hugging Face copy (`MathyouMB/p4a-raw`) held part of
+  the release: tracking for 33 matches and the current event file for 60, so 31 had all four
+  files the loader needs. Its gaps were scattered across every folder of large files. The
+  likeliest cause is an incomplete download of PFF's Google Drive folder, which Drive delivers
+  as several zip files (`FIFA World Cup 2022-<time>-1-001.zip`, `-002`, `-003`), each holding
+  part of every folder. PFF's release covers all 64 matches.
+- **The full release** was downloaded again and checked: every zip checksum matched; each
+  folder (tracking, the three versions of the event data, metadata, rosters) has all 64
+  matches; the 340 files the old copy had are byte-identical to it; and every added tracking
+  file decompresses completely. The 49 added files are tracking for 31 matches, the current
+  event files of 3822, 10503, 10507 and 10508, and 14 older (May 1, 2025) event files. They
+  are in `data/raw/pff-world-cup-2022` and the Hugging Face copy (5.7 GB).
+- **Consequences:**
+  - The evaluation corpus grows from 50 matches and 5,831 situations to 83 and 9,088, and
+    PFF's share of the situations from 53% to 70%. 10503 and 10508 now load.
+  - `stratalign prepare` must be re-run to add the 33 matches. Evaluation and benchmark
+    records from before this decision are on 50 matches; they stay as records, and results
+    are re-run on 83.
+  - `end_state`'s scales and undefined-carrier values were fitted on the 50 matches. Over the
+    83, 15 of its 37 rounded scales change, most by 3% or less (the largest:
+    `nearest_attacker_distance` +17%, `closing_speed` -9%, `nearest_defender_distance` +9%),
+    and 96% of each situation's 20 nearest neighbours stay the same. They were recomputed
+    over the 83 with `fit_scales` (`docs/methods/end_state.md`, "Scales").
+  - Which side of `end_state`'s development/test split the 33 matches join is an open
+    question (below).
+  - Anyone with the earlier download must re-run the README's `hf download`, which fetches
+    only the missing files.
+
+### D38. Prefix signatures order the clustered index's tree, as a third benchmark index
 
 - **Date:** 2026-12-01
 - **Agreed by:** Matthew ("can we do this now", on the research program's prefix-signature
-  indexing and its incremental maintenance of the result set, D36).
+  indexing and its incremental maintenance of the result set, D37).
 - **Decision:** `PrefixSignatureIndex` (`nearest_neighbor_retrieval_algorithms/
   prefix_signature_index.py`, `docs/methods/prefix_signatures.md`) is a
   `ClusteredFeatureIndex` whose situations are put in order by their prefix signatures:
@@ -734,13 +770,15 @@ decisions at the end of the log, and move an open question into the log once it 
   length. A literal pitch-zone sequence of the ball, sorted lexicographically, was the
   slowest: the distance also compares the team shape.
 - **Measured** (`docs/methods/prefix_signatures.md`, "Measured"): on D35's 50 GRF
-  possessions at 10^6 situations, 1-5 s prefixes take 14-56 ms under `multi_agent`
-  (3.4-4.7 times faster than the flat index, taking 9-17% less time than the clustered
-  index's order for 1-4 s) and 49-646 ms under `interaction` (1.6-2.3 times faster than
-  flat, so its 5 s query meets the 1 s target at the median). At 10^4, and at 10^5 under
-  `interaction`, the flat index is faster. A tree takes 2.1 times the flat index's memory. Every exhaustive
-  check was exact. The clustered index under `interaction` and both trees under `ball` are
-  still to be measured: those runs fell while another job loaded the machine.
+  possessions and corpus at 10^6 situations, 1-5 s prefixes take 14-56 ms under
+  `multi_agent`, 3.4-4.7 times less than the flat index. Every exhaustive check was exact. The
+  other runs saw a corpus being rebuilt with D36's matches (the clustered index under
+  `multi_agent` grew from 6,221 real situations, the signature index under `interaction`
+  from 7,133), so they only indicate: the signature tree about 9-17% faster than the
+  clustered one for 1-4 s, and 1.6-2.3 times faster than flat under `interaction`. At 10^4
+  the flat index is faster. A tree takes 2.1 times the flat index's memory. All three
+  indexes are to be measured again on the 83-match corpus, with `ball` and the clustered
+  index under `interaction`, whose runs fell while another job loaded the machine.
 
 ## Open questions
 
@@ -749,8 +787,6 @@ Not decided yet. Do not act on these without asking the user.
 - **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
   short moving average) so that speeds and distances stop jumping, or use them as-is and let the
   with/without-SoccerTrack comparison (D8) show the effect.
-- **PFF coverage.** Only 33 of 64 matches have tracking files locally, and two of those (10503,
-  10508) have no event file, so 31 can be loaded. Can the rest be recovered, or do we use 31?
 - **Module rebalance, a `situation_corpus` layer** (`docs/module-rebalance-proposal.md`,
   section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
   and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
@@ -758,8 +794,12 @@ Not decided yet. Do not act on these without asking the user.
   checked once on the other 24 (`docs/methods/end_state.md`). How should the paper report
   it: as the main method, with the test-match figures as the clean estimate beside
   `stratalign evaluate`'s leave-one-match-out over all 50, or as an exploratory result?
-  Its scales are standard deviations over all 50 matches (no labels). Should they come
+  Its scales are standard deviations over all 83 matches (no labels, D36). Should they come
   from the development matches only? (Whether the live search gets it: D32.)
+- **The 33 PFF matches added by D36 and `end_state`'s split.** `end_state` was designed on 26
+  development matches and checked once on 24 test matches (D6, `docs/methods/end_state.md`);
+  the 33 matches were in neither. Add them all to the test matches, since nothing was designed
+  on them, or redraw the split?
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

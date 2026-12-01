@@ -58,7 +58,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   that folder's prepared matches (Google Research Football games), which are only ever
   queries, never indexed (D35). `--index flat|clustered|signatures` picks the index (the
   answers are the same): the flat one, the tree of boxes, or the tree ordered by prefix
-  signatures (D37).
+  signatures (D38).
 
 - `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
   `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.

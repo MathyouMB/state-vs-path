@@ -45,9 +45,6 @@ def ids(results: list[SearchResult]) -> list[str]:
 retriever = BruteForceRetriever()
 
 
-# --- ranking ------------------------------------------------------------------------
-
-
 def test_returns_k_nearest_in_ascending_distance() -> None:
     corpus = [sit("far", 9), sit("near", 1), sit("mid", 4), sit("next", 2)]
 
@@ -93,9 +90,6 @@ def test_does_not_hardcode_a_distance() -> None:
     assert ids(results) == ["b"]
 
 
-# --- self-exclusion -------------------------------------------------------------------
-
-
 def test_query_is_excluded_by_identity() -> None:
     query = sit("s1", 0, "m1")
     corpus = [query, sit("s2", 3, "m1"), sit("s3", 5, "m1")]
@@ -114,9 +108,6 @@ def test_exclusion_uses_identity_not_object_or_content() -> None:
     results = retriever.search(query, corpus, ball_x_gap, k=5)
 
     assert [(r.situation.match_id, r.situation.id) for r in results] == [("m2", "s1")]
-
-
-# --- edge cases ---------------------------------------------------------------------------
 
 
 def test_empty_corpus_returns_empty_list() -> None:
@@ -161,9 +152,6 @@ def test_distance_errors_propagate() -> None:
         retriever.search(sit("q", 0), [nan_ball], BallDTWDistance(), k=1)
 
 
-# --- protocol compatibility -----------------------------------------------------------
-
-
 def test_satisfies_retriever_and_distance_protocols() -> None:
     r: Retriever = BruteForceRetriever()
     d: DistanceFunction = BallDTWDistance(window=0)
@@ -172,9 +160,6 @@ def test_satisfies_retriever_and_distance_protocols() -> None:
 
     assert isinstance(results[0], SearchResult)
     assert results[0].distance == pytest.approx(3.0)
-
-
-# --- integration: real Metrica situations ------------------------------------------------
 
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
@@ -210,9 +195,6 @@ def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     assert distances == sorted(distances)
     assert all(math.isfinite(d) and d > 0 for d in distances)
     assert ids(results) == [s.id for s in expected]
-
-
-# --- batched distances ------------------------------------------------------------------------
 
 
 class BatchedGap:

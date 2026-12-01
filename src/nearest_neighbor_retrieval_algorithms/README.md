@@ -60,7 +60,7 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   subclass can replace.
 
 - `prefix_signature_index.py`: `PrefixSignatureIndex`, a `ClusteredFeatureIndex` ordered by
-  prefix signatures (P4-b, D37): each situation's features averaged over 0.4 s blocks,
+  prefix signatures (P4-b, D38): each situation's features averaged over 0.4 s blocks,
   every block scaled by the share of query lengths that include it. Its top splits fall on
   the first blocks, so situations that start alike share boxes and a query that is only a
   prefix so far (the live search's) skips more of them. Its answers are exactly the

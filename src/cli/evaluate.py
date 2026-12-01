@@ -54,12 +54,12 @@ from evaluation.folders import (
     start_record,
     write_record,
 )
+from evaluation.forecasting.prediction import PRIMARY_K
 from evaluation.methods import BRUTE, METHODS, RETRIEVERS
 from evaluation.report import format_comparisons, format_table
 from evaluation.run import (
     K_GRID,
     MAX_NEIGHBOURS,
-    PRIMARY_K,
     EvaluationConfig,
     evaluate,
     runs_required,

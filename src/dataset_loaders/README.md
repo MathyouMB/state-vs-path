@@ -30,7 +30,7 @@ what the pipeline uses: team, type, period and start/end frame.
     BALL LOST, ...) and aligned to tracking frames by absolute time.
   - IDSSE's raw events are loosely annotated (`docs/decisions.md`, D2); their
     times are good enough for segmentation.
-- `pff.py`: PFF FC World Cup 2022 (31 matches with tracking and events) →
+- `pff.py`: PFF FC World Cup 2022 (all 64 matches, `docs/decisions.md` D36) →
   `Match`. `load_match(pff_dir, "10517")`; `list_matches(pff_dir)` gives the IDs.
   - Players: PFF's Kalman-smoothed positions, read by kloppy. Ball: PFF's raw
     track, read here, because the smoothed ball is built from the event data

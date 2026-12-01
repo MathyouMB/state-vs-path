@@ -40,32 +40,50 @@ outfield players (`docs/methods/multi_agent.md`).
 
 | Group | Features | Scale |
 |---|---|---|
-| ball | `ball_x`, `ball_y` | 24, 19 m |
-| | `ball_velocity_x`, `ball_velocity_y`, `ball_speed` | 5.5, 6.1, 5.2 m/s |
-| | `goal_distance`: ball to the centre of the goal | 22 m |
-| | `goal_angle`: angle between the ball-to-goal line and the pitch's long axis (0 = straight on) | 0.29 rad |
+| ball | `ball_x`, `ball_y` | 23, 19 m |
+| | `ball_velocity_x`, `ball_velocity_y`, `ball_speed` | 5.5, 6.3, 5.1 m/s |
+| | `goal_distance`: ball to the centre of the goal | 21 m |
+| | `goal_angle`: angle between the ball-to-goal line and the pitch's long axis (0 = straight on) | 0.28 rad |
 | | `touchline_distance`: ball to the nearer touchline | 9.7 m |
 | team shape | the 11 `multi_agent` team features (centroids, compactness, width, depth, deepest outfield defender) | 2.4-17 m |
 | | `att_most_advanced_x`: the most advanced attacker | 15 m |
 | team motion | `att_centroid_velocity_x/y`, `def_centroid_velocity_x/y` (outfield centroids) | 1.2-1.9 m/s |
-| around the ball | `nearest_defender_distance`, `nearest_attacker_distance` | 5.2, 3.5 m |
-| | `defenders_within_5m`, `defenders_within_10m`, `attackers_within_10m` | 0.75, 1.4, 0.98 |
+| around the ball | `nearest_defender_distance`, `nearest_attacker_distance` | 5.6, 4.1 m |
+| | `defenders_within_5m`, `defenders_within_10m`, `attackers_within_10m` | 0.72, 1.4, 0.98 |
 | | `defenders_goal_side`, `attackers_ahead_of_ball`: players with x beyond the ball's | 2.8, 3.0 |
 | | `defenders_in_shooting_cone`: defenders inside the angle between the posts, seen from the ball | 0.82 |
-| ball carrier | `pressure`, `support_nearest`, `support_mean3`, `closing_speed` (`docs/methods/interaction.md`) | 5.1, 4.3, 4.3 m, 2.1 m/s |
+| ball carrier | `pressure`, `support_nearest`, `support_mean3`, `closing_speed` (`docs/methods/interaction.md`) | 5.1, 4.3, 4.3 m, 1.9 m/s |
 | | `carrier_assigned`: share of the last frames with a carrier within 2 m of the ball | 0.48 |
 
 The exact scales are in `FEATURES`.
 
 **Scales.** Each scale is the feature's standard deviation over the situations of the
-evaluation corpus (all 50 matches, 5,831 situations), rounded to two significant figures.
-This uses no outcome labels. Dividing by the standard deviation gives every feature the same
-spread, so the Euclidean distance counts each feature equally. Equal weights were not a
-starting guess left untested: learned weights gained nothing (below).
+evaluation corpus (all 83 matches, 9,088 situations; for the carrier features, the situations
+where they are defined), rounded to two significant figures. This uses no outcome labels.
+Dividing by the standard deviation gives every feature the same spread, so the Euclidean
+distance counts each feature equally. Equal weights were not a starting guess left untested:
+learned weights gained nothing (below). `fit_scales` computes the scales and the
+undefined-carrier values below from raw end states:
+
+```python
+corpus = load_corpus(Path("outputs/corpus"), ["metrica", "idsse", "pff", "soccertrack"])
+raw = np.array(
+    [end_state_features(s.tracking, corpus.teams[situation_key(s)]) for s in corpus.situations]
+)
+scales, undefined_values = fit_scales(raw)
+```
+
+**Refitted on 83 matches (D36).** Until 2026-12-01 the scales were fitted on the first 50
+matches (5,831 situations), and every result in this note was measured on those matches with
+those scales. Refitting on all 83 changed 15 of the 37 rounded scales, most by 3% or less.
+The largest changes are `nearest_attacker_distance` (3.5 to 4.1 m), `closing_speed` (2.1 to
+1.9 m/s) and `nearest_defender_distance` (5.2 to 5.6 m). The undefined values of pressure
+and closing speed became 7.5 m and 1.1 m/s. On the 83 matches, 95.9% of each situation's 20
+nearest neighbours from other matches are the same under both sets of scales.
 
 **Undefined carrier features.** In a frame with no carrier, pressure, support and closing
 speed are undefined (`interaction.md`). Each is averaged over the frames where it is
-defined. If no carrier is assigned in any of the last 5 frames (47% of situations), each takes
+defined. If no carrier is assigned in any of the last 5 frames (48% of situations), each takes
 its mean over the corpus (`UNDEFINED_VALUES`), which adds no difference against a typical
 situation, and `carrier_assigned` = 0 records that no one was on the ball. Filling with
 one standard deviation either side of the mean instead did no better.
@@ -232,4 +250,5 @@ Two things to read with it:
   that costs nothing measurable, but it is a different notion of a "similar situation" from
   the DTW distances'.
 - The scales come from this corpus. A different corpus would give slightly different
-  scales, and so slightly different neighbours.
+  scales, and so slightly different neighbours: growing it from 50 to 83 matches swapped
+  about 1 of each situation's 20 ("Refitted on 83 matches", above).

@@ -36,9 +36,6 @@ def lockstep(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.linalg.norm(a - b, axis=1).mean())
 
 
-# --- identical / shifted ---------------------------------------------------------------
-
-
 def test_identical_trajectories_have_zero_distance() -> None:
     ball = straight_run()
 
@@ -67,9 +64,6 @@ def test_spatially_shifted_trajectory_scores_positive_and_grows_with_shift() -> 
     assert 0 < near < far
 
 
-# --- symmetry ------------------------------------------------------------------------------
-
-
 def test_distance_is_symmetric() -> None:
     rng = np.random.default_rng(0)
     a = np.cumsum(rng.normal(size=(N, 2)), axis=0)
@@ -80,9 +74,6 @@ def test_distance_is_symmetric() -> None:
     backward = metric(situation(b), situation(a))
 
     assert forward == pytest.approx(backward)
-
-
-# --- temporal distortion -----------------------------------------------------------------
 
 
 def test_delay_within_window_costs_less_than_lockstep() -> None:
@@ -129,9 +120,6 @@ def test_result_is_finite_and_non_negative() -> None:
         assert np.isfinite(value) and value >= 0
 
 
-# --- missing observations ----------------------------------------------------------------
-
-
 @pytest.mark.parametrize("frame", [0, 60, N - 1])
 def test_missing_ball_observation_is_rejected(frame: int) -> None:
     a = straight_run()
@@ -144,9 +132,6 @@ def test_missing_ball_observation_is_rejected(frame: int) -> None:
 
 def test_missing_error_is_a_value_error() -> None:
     assert issubclass(MissingBallObservationError, ValueError)
-
-
-# --- invalid inputs ----------------------------------------------------------------------
 
 
 def test_unequal_lengths_are_rejected() -> None:
@@ -199,9 +184,6 @@ def test_extra_columns_such_as_height_are_ignored() -> None:
     distance = dtw_distance(a, with_z)
 
     assert distance == 0.0
-
-
-# --- protocol ------------------------------------------------------------------------------
 
 
 def test_satisfies_distance_function_protocol() -> None:

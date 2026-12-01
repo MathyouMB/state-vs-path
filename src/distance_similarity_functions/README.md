@@ -26,8 +26,8 @@ swapped and compared.
 - `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
   features of the ball, both teams and the ball carrier in the last 0.2 s of the window
   (positions, velocities, goal geometry, players around the ball, pressure and support),
-  each divided by its spread over the corpus, and the distance is the Euclidean distance
-  between the two vectors. Same team lookup, orientation and completeness rules as
+  each divided by its spread over the corpus (`fit_scales` recomputes the spreads), and the
+  distance is the Euclidean distance between the two vectors. Same team lookup, orientation and completeness rules as
   `MultiAgentDistance`; `cache=True` as for it. It is a `GroupedCostDistance` of one frame
   (the end state) with no warping band and one `norm` cost term, so `distances_to`, the
   feature index and the speed benchmark use the same kernel as the DTW distances. It has

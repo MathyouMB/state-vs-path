@@ -25,7 +25,7 @@ from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features
 from .corpus import EvaluationCorpus
-from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH
+from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .methods import BRUTE, METHODS, RETRIEVERS
 from .protocol import Rankings, Target
@@ -40,7 +40,6 @@ from .report import (
 )
 from .targets import TARGET_NAMES, targets
 
-PRIMARY_K = 20  # fixed in advance (D6)
 K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
 MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label
 SOCCERTRACK = "soccertrack"

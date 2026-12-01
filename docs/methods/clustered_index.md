@@ -39,7 +39,7 @@ situations, then runs of 8 boxes, and so on up to at most 8 boxes at the top
 (`DEFAULT_LEAF_SIZE`, `DEFAULT_FANOUT`). Any order and any tree shape is exact; the order and
 shape only change how much is skipped. `PrefixSignatureIndex` orders the same tree by 0.4 s
 blocks weighted towards the start instead, for queries that are only a prefix so far
-([prefix_signatures.md](prefix_signatures.md), D37).
+([prefix_signatures.md](prefix_signatures.md), D38).
 
 ## The search
 

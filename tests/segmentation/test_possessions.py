@@ -15,9 +15,6 @@ PREFIX = 125  # 5 s at 25 Hz
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
 
-# --- builders ---------------------------------------------------------------------
-
-
 def ev(team: str, type_: str, start: int, end: int | None = None, *, period: int = 1):
     return MatchEvent(
         team=team,
@@ -48,9 +45,6 @@ def make_match(events, period_lengths=(1000,), ball_nan_frames=()):
 
 def spans(segments):
     return [(s.possession.team_id, s.start_frame, s.end_frame, s.end_reason) for s in segments]
-
-
-# --- segmentation boundaries ----------------------------------------------------------
 
 
 def test_restart_passes_and_turnover() -> None:
@@ -156,9 +150,6 @@ def test_possessions_do_not_cross_period_boundary() -> None:
     assert [s.possession.period for s in segments] == [1, 2]
 
 
-# --- tracking alignment ----------------------------------------------------------------
-
-
 def test_possession_tracking_matches_its_frames() -> None:
     events = [
         ev("Away", "SET PIECE", 1050, period=2),
@@ -189,9 +180,6 @@ def test_situation_is_prefix_and_continuation_is_the_rest() -> None:
     assert prefix.timestamps[-1] < future.timestamps[0]  # no future observations in the Situation
 
 
-# --- duration -------------------------------------------------------------------------
-
-
 def test_too_short_possession_is_rejected() -> None:
     events = [ev("Home", "SET PIECE", 1), ev("Home", "BALL OUT", 100, PREFIX - 1)]  # 124 frames
 
@@ -208,9 +196,6 @@ def test_exactly_five_seconds_is_accepted_with_empty_continuation() -> None:
 
     assert len(window.situation.tracking.timestamps) == PREFIX
     assert len(window.continuation.timestamps) == 0
-
-
-# --- missing ball -----------------------------------------------------------------------
 
 
 LENIENT = {"max_missing_ball_fraction": 0.1, "max_ball_gap_seconds": 0.4}
@@ -256,9 +241,6 @@ def test_ball_rejection_accepts_complete_track() -> None:
     reason = ball_rejection(np.zeros((PREFIX, 2)))
 
     assert reason is None
-
-
-# --- real data ---------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")

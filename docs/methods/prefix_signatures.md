@@ -1,7 +1,7 @@
 # Prefix signatures: a tree ordered for queries that are only a prefix so far
 
 Code: `src/nearest_neighbor_retrieval_algorithms/prefix_signature_index.py`
-(`PrefixSignatureIndex`, `prefix_signatures`). Decision: D37.
+(`PrefixSignatureIndex`, `prefix_signatures`). Decision: D38.
 
 ## Why
 
@@ -73,9 +73,19 @@ Max. Every exhaustive check (3 possessions per size and length) was exact. Recor
 `outputs/benchmarks/2026-12-01_14-08-20_m4-max-multi-agent-12t-grf-prefixes-signatures-dd518ae`,
 `14-15-57_…multi-agent…-clustered-dd518ae` and `14-23-32_…interaction…-signatures-dd518ae`.
 
-Median latency, 95th percentile in brackets:
+**The runs did not all see the same corpus.** While they ran, the prepared corpus was being
+rebuilt with PFF's other 33 matches (D36), so the real situations each run grew its corpora
+from differ: 5,831 for the signature index under `multi_agent`, as in D35's flat runs; 6,221
+for the clustered index under `multi_agent`; and 7,133 for the signature index under
+`interaction`. Only the first is like for like with the flat runs. The others compare
+corpora of the same sizes grown from different real situations, so their differences are
+indications, not measurements. All three indexes are to be measured again on the 83-match
+corpus. The prototype above compared its orders on one index and is not affected.
 
-| `multi_agent` | flat | clustered | signatures |
+Median latency, 95th percentile in brackets (the real situations each corpus was grown from
+in the header):
+
+| `multi_agent` | flat (5,831) | clustered (6,221) | signatures (5,831) |
 |---|---|---|---|
 | 1 s at 10^5 | 6.6 ms (8) | 8.6 ms (11) | 6.4 ms (9) |
 | 3 s at 10^5 | 17 ms (21) | 19 ms (22) | 14 ms (18) |
@@ -86,7 +96,7 @@ Median latency, 95th percentile in brackets:
 | 4 s at 10^6 | 205 ms (263) | 55 ms (102) | 49 ms (100) |
 | 5 s at 10^6 | 263 ms (371) | 55 ms (127) | 56 ms (134) |
 
-| `interaction` | flat | signatures |
+| `interaction` | flat (5,831) | signatures (7,133) |
 |---|---|---|
 | 1 s at 10^6 | 112 ms (233) | 49 ms (93) |
 | 2 s at 10^6 | 283 ms (488) | 136 ms (266) |
@@ -94,35 +104,32 @@ Median latency, 95th percentile in brackets:
 | 4 s at 10^6 | 753 ms (1,257) | 465 ms (834) |
 | 5 s at 10^6 | 1,072 ms (2,041) | 646 ms (1,431) |
 
-**Not measured yet:** the clustered index under `interaction`, and both trees under `ball`.
-Those runs fell while another long job loaded the machine (a load average of about 20 on
-16 cores), so their timings are not usable. The interrupted run's record,
-`2026-12-01_14-46-26_…interaction…-clustered-dd518ae`, is incomplete and should be
-ignored. `stratalign benchmark --method interaction --index clustered --prefix-seconds 1 2
-3 4 5 --queries-from outputs/synthetic --threads 12`, and the same for `ball` with each
-index, remain to be run on an idle machine.
-
-- **At 10^6 a tree beats the flat index for every prefix.** Under `multi_agent` the
-  signature order is 3.4-4.7 times faster than the flat index, and under `interaction`
-  1.6-2.3 times. D35 timed prefixes on the flat index only; the clustered index is about as
-  fast under `multi_agent` (3.2-4.8 times).
-- **The signature order is faster than the clustered index's for prefixes of 1-4 s.** Under
-  `multi_agent` it takes 9-17% less time at 10^6 and 26-29% less at 10^5 (22% at 5 s).
-  At 10^5 it is faster than the flat index at every length, where the clustered order is
-  slower for 1-4 s. At 10^6 the two orders are equal at 5 s, the whole situation.
-- **`interaction`'s 5 s query now meets the 1 s target at the median** at 10^6 (646 ms,
-  against 1,072 on the flat index), though not at the 95th percentile (1.43 s).
-- **Small corpora are better searched flat.** At 10^4 both trees are slower than the flat
-  index, and so is the signature tree at 10^5 under `interaction`: their overhead (a kernel call per level and
-  batch, scattered reads) outweighs what they skip. `interaction`'s boxes are bounded on its
-  always-active terms only, so they skip less: 3-11% of the situations are bounded one by
-  one at 10^6, against 0.1% under `multi_agent`.
+- **At 10^6 the signature tree is 3.4-4.7 times faster than the flat index under
+  `multi_agent`**, on the same corpus, for every prefix from 1 to 5 s. D35 timed prefixes on
+  the flat index only.
+- **Against the clustered index's order** (on a slightly different corpus), the signature
+  tree took 9-17% less time for 1-4 s at 10^6 and 26-29% less at 10^5, as in the
+  prototype, where it was the only tree faster than the flat index for 1-4 s. At 5 s, at
+  10^6, the two were equal.
+- **Under `interaction`** (on a corpus grown from 7,133 real situations), the signature tree
+  took 49-646 ms at 10^6, 1.6-2.3 times less than the flat runs: its 5 s query would meet
+  the 1 s target at the median, though not at the 95th percentile (1.43 s).
+- **Small corpora are better searched flat.** At 10^4 both trees were slower than the flat
+  index, and so was the signature tree at 10^5 under `interaction`: their overhead (a
+  kernel call per level and batch, scattered reads) outweighs what they skip.
+  `interaction`'s boxes are bounded on its always-active terms only, so they skip less: 3-11%
+  of the situations were bounded one by one at 10^6, against 0.1% under `multi_agent`.
 - **Memory:** a tree keeps a second, blocked copy of the features, 2.1 times the flat
-  index's memory (27.9 against 13.0 GB under `multi_agent` at 10^6, 36.4 against 17.0 under
-  `interaction`); ordering and boxing add 5-8% to the build.
+  index's memory (27.9 against 13.0 GB under `multi_agent` at 10^6); ordering and boxing
+  add 5-8% to the build.
 
-The growing search (D36, `docs/methods/growing_search.md`) answers the same live
-queries by updating its answer each frame, on the flat index. Its updates (9 ms at 10^6
-under `multi_agent`) are faster than a fresh search on any tree, but its start (63 ms) is
-slower than the signature index's 1 s query (14 ms). Starting a growing search from a tree
-of signatures is not done.
+**Not measured:** the clustered index under `interaction`, and both trees under `ball`. Those
+runs fell while another long job loaded the machine (a load average of about 20 on 16
+cores), so their timings are not usable. The interrupted run's record,
+`2026-12-01_14-46-26_…interaction…-clustered-dd518ae`, is incomplete and should be ignored.
+
+The growing search (D37, `docs/methods/growing_search.md`) answers the same live queries by
+updating its answer each frame, on the flat index. Its updates (9 ms at 10^6 under
+`multi_agent`) are faster than a fresh search on any tree, but its start (63 ms) is slower
+than the signature index's 1 s query (14 ms). Starting a growing search from a tree of
+signatures is not done.

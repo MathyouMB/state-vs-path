@@ -57,9 +57,6 @@ def distance(**kwargs) -> MultiAgentDistance:
     return MultiAgentDistance(teams, **kwargs)
 
 
-# --- protocol / basics ----------------------------------------------------------------------
-
-
 def test_satisfies_distance_function_protocol() -> None:
     fn: DistanceFunction = distance()
 
@@ -117,9 +114,6 @@ def test_invalid_weights_rejected(bad) -> None:
 def test_unknown_situation_is_an_error() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
         MultiAgentDistance({})(situation("a", tracking(0)), situation("b", tracking(0)))
-
-
-# --- features ----------------------------------------------------------------------------
 
 
 def test_feature_definitions_on_a_known_shape() -> None:
@@ -241,9 +235,6 @@ def test_orientation_normalized_equivalents_have_equal_representations() -> None
     assert fn(a, b) == pytest.approx(0.0)
 
 
-# --- missing observations -------------------------------------------------------------------
-
-
 def test_unused_squad_slots_are_ignored() -> None:
     seq = tracking(0)
     padded = TrackingSequence(
@@ -304,9 +295,6 @@ def test_unequal_lengths_rejected() -> None:
         distance()(situation("a", short), situation("b", tracking(1)))
 
 
-# --- real data -------------------------------------------------------------------------------
-
-
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_every_valid_real_situation_meets_completeness() -> None:
     from dataset_loaders.sources.metrica import load_match
@@ -329,9 +317,6 @@ def test_every_valid_real_situation_meets_completeness() -> None:
         assert np.isfinite(fn.features(w.situation)).all()
 
 
-# --- feature cache --------------------------------------------------------------------------
-
-
 def test_cache_computes_each_situations_features_once_and_changes_no_distance() -> None:
     a, b = situation("a", tracking(seed=1)), situation("b", tracking(seed=2))
     cached, uncached = distance(cache=True), distance()
@@ -348,9 +333,6 @@ def test_cache_computes_each_situations_features_once_and_changes_no_distance() 
 def test_cache_still_requires_a_possessing_team() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
         distance(cache=True).features(situation("unknown", tracking()))
-
-
-# --- batched distances ---------------------------------------------------------------------
 
 
 def test_distances_to_equals_per_pair_exactly() -> None:

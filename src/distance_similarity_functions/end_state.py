@@ -51,35 +51,35 @@ CLOSE_DEFENDER_M = 5.0
 NEAR_PLAYER_M = 10.0
 
 # name -> scale: the feature's standard deviation over the evaluation corpus's situations
-# (all 50 matches; no outcome labels), to two significant figures.
+# (all 83 matches, D36; no outcome labels), to two significant figures (``fit_scales``).
 FEATURES: dict[str, float] = {
-    "ball_x": 24.0,
+    "ball_x": 23.0,
     "ball_y": 19.0,
     "ball_velocity_x": 5.5,
-    "ball_velocity_y": 6.1,
-    "ball_speed": 5.2,
-    "goal_distance": 22.0,
-    "goal_angle": 0.29,
+    "ball_velocity_y": 6.3,
+    "ball_speed": 5.1,
+    "goal_distance": 21.0,
+    "goal_angle": 0.28,
     "touchline_distance": 9.7,
     "att_centroid_x": 17.0,
-    "att_centroid_y": 8.5,
+    "att_centroid_y": 8.4,
     "def_centroid_x": 17.0,
-    "def_centroid_y": 8.6,
+    "def_centroid_y": 8.5,
     "att_compactness": 2.9,
     "def_compactness": 2.4,
-    "att_width": 9.1,
+    "att_width": 9.2,
     "def_width": 6.0,
-    "att_depth": 6.5,
-    "def_depth": 7.8,
+    "att_depth": 6.3,
+    "def_depth": 7.6,
     "def_deepest_outfield_x": 14.0,
     "att_most_advanced_x": 15.0,
     "att_centroid_velocity_x": 1.7,
     "att_centroid_velocity_y": 1.2,
     "def_centroid_velocity_x": 1.9,
-    "def_centroid_velocity_y": 1.5,
-    "nearest_defender_distance": 5.2,
-    "nearest_attacker_distance": 3.5,
-    "defenders_within_5m": 0.75,
+    "def_centroid_velocity_y": 1.4,
+    "nearest_defender_distance": 5.6,
+    "nearest_attacker_distance": 4.1,
+    "defenders_within_5m": 0.72,
     "defenders_within_10m": 1.4,
     "attackers_within_10m": 0.98,
     "defenders_goal_side": 2.8,
@@ -88,7 +88,7 @@ FEATURES: dict[str, float] = {
     "pressure": 5.1,
     "support_nearest": 4.3,
     "support_mean3": 4.3,
-    "closing_speed": 2.1,
+    "closing_speed": 1.9,
     "carrier_assigned": 0.48,
 }
 FEATURE_NAMES = tuple(FEATURES)
@@ -123,10 +123,10 @@ CARRIER_COLUMNS = {
     "closing_speed": CLOSING_SPEED,
 }
 UNDEFINED_VALUES: dict[str, float] = {
-    "pressure": 7.4,
+    "pressure": 7.5,
     "support_nearest": 10.0,
     "support_mean3": 14.0,
-    "closing_speed": 1.2,
+    "closing_speed": 1.1,
 }
 
 
@@ -274,6 +274,30 @@ def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
         column[np.isnan(column)] = value
     normalized: NDArray[np.float64] = filled / FEATURE_SCALES
     return normalized
+
+
+def fit_scales(raw_states: NDArray[np.float64]) -> tuple[dict[str, float], dict[str, float]]:
+    """``FEATURES``' scales and ``UNDEFINED_VALUES`` fitted to raw end states, one per row.
+
+    A scale is the feature's standard deviation over the rows where it is defined, and an
+    undefined value is the carrier feature's mean over them, both to two significant figures.
+    """
+
+    spreads = np.nanstd(raw_states, axis=0)
+    means = np.nanmean(raw_states, axis=0)
+    scales = {
+        name: _two_significant_figures(spread)
+        for name, spread in zip(FEATURE_NAMES, spreads, strict=True)
+    }
+    undefined_values = {
+        name: _two_significant_figures(means[FEATURE_NAMES.index(name)])
+        for name in UNDEFINED_VALUES
+    }
+    return scales, undefined_values
+
+
+def _two_significant_figures(value: float) -> float:
+    return float(f"{value:.2g}")
 
 
 @dataclass(frozen=True)

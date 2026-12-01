@@ -23,6 +23,7 @@ from distance_similarity_functions.end_state import (
     backward_velocity,
     end_state_features,
     end_state_trajectory,
+    fit_scales,
     in_shooting_cone,
     normalize_state,
 )
@@ -244,6 +245,31 @@ def test_normalize_state_fills_undefined_carrier_features_then_divides_by_the_sc
     expected[FEATURE_NAMES.index("pressure")] = UNDEFINED_VALUES["pressure"]
     np.testing.assert_allclose(state, expected / FEATURE_SCALES)
     assert np.isnan(raw[FEATURE_NAMES.index("pressure")])
+
+
+def test_fit_scales_uses_each_features_spread_and_carrier_mean_where_defined() -> None:
+    raw = np.ones((4, len(FEATURE_NAMES)))
+    raw[:, FEATURE_NAMES.index("ball_x")] = [0.0, 0.0, 3.0, 3.0]
+    raw[:, FEATURE_NAMES.index("pressure")] = [NAN, 2.0, 4.0, NAN]
+
+    scales, undefined_values = fit_scales(raw)
+
+    assert list(scales) == list(FEATURE_NAMES)
+    assert list(undefined_values) == list(UNDEFINED_VALUES)
+    assert scales["ball_x"] == 1.5
+    assert scales["pressure"] == 1.0
+    assert undefined_values["pressure"] == 3.0
+
+
+def test_fit_scales_rounds_to_two_significant_figures() -> None:
+    raw = np.zeros((2, len(FEATURE_NAMES)))
+    raw[:, FEATURE_NAMES.index("ball_x")] = [0.0, 47.8528]
+    raw[:, FEATURE_NAMES.index("goal_angle")] = [0.0, 0.5746]
+
+    scales, _ = fit_scales(raw)
+
+    assert scales["ball_x"] == 24.0
+    assert scales["goal_angle"] == 0.29
 
 
 # --- the distance ------------------------------------------------------------------------------

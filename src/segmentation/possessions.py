@@ -1,36 +1,11 @@
-"""Rule-based possession segmentation of a loaded Match.
+"""Rule-based possession segmentation of a loaded Match: ``segment_possessions``.
 
-Possession rules
-----------------
-Derived from Metrica's event definitions (data/raw/metrica/documentation): a player
-keeps possession until another player takes over, a shot is deflected, the ball goes
-out of play, or the referee stops play. Events are processed in order within each
-period; nothing ever spans a period boundary.
-
-    opens a possession      SET PIECE (restart), RECOVERY (ball won / dead-ball restart)
-    continues it            PASS
-    closes it               BALL LOST, BALL OUT, SHOT, FAULT RECEIVED (play stops)
-    ignored                 CHALLENGE (two-sided duel record), CARD
-
-When a possession-relevant event belongs to a different team than the open possession
-with no closing event in between, the open possession is closed ("unmarked_turnover")
-and a new one opened ("inferred"). A PASS/SHOT/... with nothing open also opens one
-("inferred"). These cases are kept but labelled so they can be filtered.
-
-Metrica sometimes records the winner's RECOVERY up to ~1 s before the loser's BALL
-LOST for the same turnover. Such a BALL LOST closes the previous possession instead of
-opening a new one.
-
-Frame span: from the first event's start frame to the closing event's end frame
-(start frame when it has none), clipped so possessions never overlap.
-
-Limitations
------------
-- Event annotation, not ground truth: carries between events are assumed to stay with
-  the possessing team; short loose-ball phases are absorbed into a neighbour.
-- Metrica has no ball-in-play flag. Dead-ball time before a restart is excluded only
-  because possessions start at the restart event.
-- Event frames are annotated, so boundaries are accurate to the annotation (a few frames).
+Within each period, events open (``OPENING_TYPES``), continue (``CONTINUING_TYPES``) or close
+(``CLOSING_TYPES``) a possession, and ``IGNORED_TYPES`` are skipped. A continuing or closing
+event of the other team closes the open possession as an ``UNMARKED_TURNOVER`` and opens an
+"inferred" one. A possession runs from its first event's start frame to the latest end frame
+among its events, clipped so that possessions never overlap. Where the rules come from, every
+start and end reason, and the limitations: ``docs/methods/possessions.md``.
 """
 
 from __future__ import annotations
@@ -48,7 +23,7 @@ CLOSING_TYPES = frozenset(
 )
 IGNORED_TYPES = frozenset({EventType.CHALLENGE, EventType.CARD})
 # A possession's end_reason is its closing event's type, written as EventType.value.
-CLOSING_REASONS = frozenset(t.value for t in CLOSING_TYPES)
+CLOSING_REASONS = frozenset(event_type.value for event_type in CLOSING_TYPES)
 # The end_reason of a possession the other team took over without a closing event.
 UNMARKED_TURNOVER = "unmarked_turnover"
 
@@ -67,14 +42,14 @@ class PossessionSegment:
     end_reason: str  # closing event type | "unmarked_turnover" | "next_restart" | "period_end"
 
 
-def slice_tracking(seq: TrackingSequence, start: int, stop: int) -> TrackingSequence:
+def slice_tracking(tracking: TrackingSequence, start: int, stop: int) -> TrackingSequence:
     """Rows [start, stop) of a tracking sequence (views, no copy)."""
 
     return TrackingSequence(
-        timestamps=seq.timestamps[start:stop],
-        ball=seq.ball[start:stop],
-        home_players=seq.home_players[start:stop],
-        away_players=seq.away_players[start:stop],
+        timestamps=tracking.timestamps[start:stop],
+        ball=tracking.ball[start:stop],
+        home_players=tracking.home_players[start:stop],
+        away_players=tracking.away_players[start:stop],
     )
 
 
@@ -151,23 +126,24 @@ def segment_possessions(match: Match) -> list[PossessionSegment]:
     """Split a match into possessions, period by period."""
 
     segments: list[PossessionSegment] = []
-    for period, seq in match.tracking.items():
+    for period, period_tracking in match.tracking.items():
         frames = match.frames[period]
         first_frame, last_frame = int(frames[0]), int(frames[-1])
-        period_events = [e for e in match.events if e.period == period]
+        period_events = [event for event in match.events if event.period == period]
         groups = _segment_period(period_events)
 
         for index, (group, end_reason) in enumerate(groups):
             start = max(group.events[0].start_frame, first_frame)
-            end = max(_event_end(e) for e in group.events)
+            end = max(_event_end(event) for event in group.events)
             if index + 1 < len(groups):
-                end = min(end, groups[index + 1][0].events[0].start_frame - 1)
+                next_group, _ = groups[index + 1]
+                end = min(end, next_group.events[0].start_frame - 1)
             end = min(end, last_frame)
             if end < start:
                 continue  # zero-length after clipping (simultaneous events)
 
             possession_id = f"{match.match_id}-P{period}-{len(segments):04d}"
-            tracking = slice_tracking(seq, start - first_frame, end - first_frame + 1)
+            tracking = slice_tracking(period_tracking, start - first_frame, end - first_frame + 1)
             segments.append(
                 PossessionSegment(
                     possession=Possession(

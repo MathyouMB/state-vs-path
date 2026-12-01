@@ -75,9 +75,8 @@ def ended_inside_window(window: SituationWindow) -> bool:
 
 
 def next_action(window: SituationWindow) -> NextAction | None:
-    later = (e for e in window.segment.events if e.start_frame > window.prefix_end_frame)
-    for event in later:
-        if event.type in NEXT_ACTIONS:
+    for event in window.segment.events:
+        if event.start_frame > window.prefix_end_frame and event.type in NEXT_ACTIONS:
             return NEXT_ACTIONS[event.type]
     if window.segment.end_reason == UNMARKED_TURNOVER:
         return NextAction.LOSS

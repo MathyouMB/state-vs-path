@@ -31,7 +31,11 @@ from distance_similarity_functions.end_state import EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus, load_corpus
-from evaluation.forecasting.prediction import DEFAULT_PRIOR_STRENGTH, precedent_distribution
+from evaluation.forecasting.prediction import (
+    DEFAULT_PRIOR_STRENGTH,
+    PRIMARY_K,
+    precedent_distribution,
+)
 from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
@@ -41,7 +45,7 @@ from soccer_situation_domain.situation import Situation, SituationKey, situation
 
 from .live_match import LiveQuery
 
-DEFAULT_K = 20  # the evaluation's k (D6)
+DEFAULT_K = PRIMARY_K
 
 # The distances that can be searched live, with the evaluation's settings (``methods``),
 # but without feature caching: live queries are new situations every time.

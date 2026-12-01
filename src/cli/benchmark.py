@@ -176,7 +176,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         help=(
             "flat: bound every stored situation; clustered: skip boxes of similar situations "
             "first; signatures: the same boxes, ordered by prefix signatures for queries that "
-            f"are only a prefix so far, D37 (results are identical; default: {BenchmarkConfig.index})"
+            f"are only a prefix so far, D38 (results are identical; default: {BenchmarkConfig.index})"
         ),
     )
     parser.add_argument(
