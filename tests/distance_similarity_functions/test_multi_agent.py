@@ -12,6 +12,7 @@ from distance_similarity_functions.multi_agent import (
     FeatureWeights,
     MissingPlayerObservationError,
     MultiAgentDistance,
+    observed_teams,
     possessing_team,
     team_shape_features,
 )
@@ -80,6 +81,19 @@ def test_distance_is_symmetric() -> None:
     forward, backward = fn(a, b), fn(b, a)
 
     assert forward == pytest.approx(backward)
+
+
+@pytest.mark.parametrize("possessing", ["Home", "Away"])
+def test_observed_teams_gives_the_possessing_team_first(possessing: str) -> None:
+    seq = tracking(0)
+    expected = [seq.home_players, seq.away_players]
+    if possessing == "Away":
+        expected.reverse()
+
+    attackers, defenders = observed_teams(seq, possessing)
+
+    assert np.array_equal(attackers, expected[0])
+    assert np.array_equal(defenders, expected[1])
 
 
 def test_default_window_matches_ball_dtw() -> None:

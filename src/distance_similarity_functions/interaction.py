@@ -18,7 +18,6 @@ from dataclasses import dataclass, field, fields, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
@@ -43,7 +42,7 @@ from .multi_agent import (
     FeatureWeights,
     group_columns,
     normalize_features,
-    observed_players,
+    observed_teams,
     possessing_team,
     team_shape_features,
 )
@@ -125,9 +124,7 @@ def interaction_features(
     _check_settings(max_carrier_distance, velocity_lag_frames)
     team_shape_features(tracking, possessing_team)  # shared validation (ball, completeness)
 
-    home = observed_players(tracking.home_players, HOME)
-    away = observed_players(tracking.away_players, AWAY)
-    attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
+    attackers, defenders = observed_teams(tracking, possessing_team)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
     carrier, carrier_distance = _assign_carrier(attackers, ball, max_carrier_distance)

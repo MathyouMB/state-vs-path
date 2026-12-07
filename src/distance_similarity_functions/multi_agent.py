@@ -116,6 +116,17 @@ def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.floa
     return positions[:, full]
 
 
+def observed_teams(
+    tracking: TrackingSequence, possessing_team: str
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The attackers' and the defenders' ``observed_players``: the possessing team's, then the
+    other team's."""
+
+    home = observed_players(tracking.home_players, HOME)
+    away = observed_players(tracking.away_players, AWAY)
+    return (home, away) if possessing_team == HOME else (away, home)
+
+
 def _outfield(players: NDArray[np.float64], keeper_at_max_x: bool) -> NDArray[np.float64]:
     mean_x = players[..., 0].mean(axis=0)
     keeper = int(np.argmax(mean_x) if keeper_at_max_x else np.argmin(mean_x))
@@ -147,9 +158,7 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
             f"{int(np.isnan(ball).any(axis=1).sum())} frame(s) have missing ball positions"
         )
 
-    home = observed_players(tracking.home_players, HOME)
-    away = observed_players(tracking.away_players, AWAY)
-    attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
+    attackers, defenders = observed_teams(tracking, possessing_team)
     att_outfield = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
     def_outfield = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
 
