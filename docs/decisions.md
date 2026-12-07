@@ -836,10 +836,44 @@ decisions at the end of the log, and move an open question into the log once it 
   record of the one look at the test matches during the design. Further design work uses the
   42 development matches only.
 
+### D40. The evaluation's situation length is an option, 5 s by default
+
+- **Date:** 2026-12-06
+- **Agreed by:** Matthew ("make the possession size a configurable variable the cli can pass
+  ... that way we can easily run the evaluation on different possession lengths")
+- **Decision:** `stratalign evaluate --situation-seconds` sets how much of each possession's
+  start is a situation. The default stays 5 s, so D6's protocol and the reported results do not
+  change. The length is saved with the other settings in `evaluation.json` and `run.json`.
+- **Why:** 5 s was never compared with another length, and `end_state` reads only the window's
+  last 0.4 s, so its lead over the DTW distances may depend on the length.
+- **How:** the prepared corpus holds whole matches, so no length needs `stratalign prepare`
+  again. Every method follows the length; gradient boosting keeps one summary block per second.
+  The shortest length allowed is 1 s.
+- **Reading results across lengths:** each length has its own situations (shorter possessions
+  are left out, `docs/methods/possessions.md`) and its own labels (the outcomes are what follows
+  the window), so raw scores do not compare. Compare gains over the same run's base rate. Even
+  those are over different possessions at each length.
+- **Not changed:** `end_state`'s scales stay the ones fitted at 5 s, and `benchmark`, `search`,
+  `figure` and the live browser stay at 5 s.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
+- **Why 5 s? The paper's evaluation has to justify the situation length.** No reason for 5 s
+  was recorded and no other length has been evaluated on the full corpus, so for now it reads
+  as arbitrary.
+  - *What we can say already:* a forecast needs a cutoff, so that the query does not contain its
+    own outcome. At 5 s the possessions long enough cover 91% of all possession time, with a
+    median of 9.3 s still to come (`docs/methods/possessions.md`, "Situation length").
+  - *What the paper must admit:* 65% of possessions, and half of those that end in a shot, are
+    shorter than 5 s, so the results are about possessions that last at least 5 s.
+  - *What is missing:* the evaluation at other lengths, for example 3, 5 and 8 s (D40), ideally on
+    the same possessions. Does the ranking of the methods hold, above all `end_state` over the
+    DTW distances? If it does, 5 s is one reasonable choice among several. If it does not, the
+    paper has to say so.
+  - *Not evidence:* the runs at 1, 3, 5 and 8 s on the two Metrica matches (2026-12-06) only
+    checked that the option works. Two matches are too few to compare lengths or methods.
 - **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
   short moving average) so that speeds and distances stop jumping, or use them as-is and let the
   with/without-SoccerTrack comparison (D8) show the effect.

@@ -63,6 +63,26 @@ def test_options_reach_the_config() -> None:
     assert (config.k, config.k_grid, config.seed, config.workers) == (10, (5, 10), 3, 2)
 
 
+def test_the_situation_length_reaches_the_corpus_and_the_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lengths = []
+
+    def load(_corpus: Path, _datasets: list[str], situation_seconds: float) -> EvaluationCorpus:
+        lengths.append(situation_seconds)
+        return synthetic_corpus()
+
+    monkeypatch.setattr(cli_evaluate, "load_corpus", load)
+
+    main(["evaluate", *QUICK, "--situation-seconds", "3", "--output-dir", str(tmp_path)])
+    evaluation = json.loads((tmp_path / "evaluation.json").read_text())
+    run = json.loads((tmp_path / "run.json").read_text())
+
+    assert lengths == [3.0]
+    assert evaluation["config"]["situation_seconds"] == 3.0
+    assert run["config"]["situation_seconds"] == 3.0
+
+
 def test_a_config_file_sets_defaults_and_the_command_line_wins(tmp_path: Path) -> None:
     path = tmp_path / "run.toml"
     path.write_text('datasets = ["metrica"]\nmethods = ["ball"]\nk = 10\noutput-dir = "out/x"\n')

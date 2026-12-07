@@ -50,6 +50,7 @@ Everything runs through one command, `stratalign`, from the repository root:
 uv run stratalign prepare                            # raw data -> outputs/corpus/
 uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
 uv run stratalign evaluate                           # the full evaluation
+uv run stratalign evaluate --situation-seconds 3     # the same, on 3 s situations, not 5 s
 uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
 uv run stratalign benchmark --index clustered        # the same, with the opt-in clustered index
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents
@@ -86,8 +87,8 @@ uv run stratalign --help                             # every command and option
 5. **`figure`** runs the same search and saves it as a pitch figure in
    `outputs/figures/`: the query, then each distance's three nearest precedents (D21).
 
-For `evaluate`, `--datasets`, `--methods`, `--targets`, `--k` and the other options choose what to
-run. `--config run.toml` reads them from a file. See `uv run stratalign <command> --help`
+For `evaluate`, `--datasets`, `--methods`, `--targets`, `--situation-seconds`, `--k` and the other
+options choose what to run. `--config run.toml` reads them from a file. See `uv run stratalign <command> --help`
 and [`src/cli/README.md`](src/cli/README.md).
 
 ## Tools

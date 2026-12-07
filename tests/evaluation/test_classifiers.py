@@ -10,6 +10,7 @@ from evaluation.classifiers import (
     classifier_forecasts,
     fold_probabilities,
     situation_features,
+    summary_blocks,
     summary_features,
 )
 from evaluation.corpus import EvaluationCorpus
@@ -72,6 +73,16 @@ def test_summary_is_block_means_then_the_last_frame() -> None:
     block_means = [2 * b + 0.5 for b in range(SUMMARY_BLOCKS)]
     expected = [value for mean in block_means for value in (mean, 1.0)] + [frames[-1, 0], 1.0]
     np.testing.assert_allclose(summary, expected)
+
+
+@pytest.mark.parametrize(("seconds", "blocks"), [(1.0, 1), (3.0, 3), (5.0, 5), (8.0, 8)])
+def test_a_situation_is_summarised_in_one_second_blocks(seconds: float, blocks: int) -> None:
+    frames = np.zeros((round(seconds / FRAME_SECONDS), 2))
+    assigned = np.ones(len(frames), dtype=bool)
+
+    summary = summary_features(frames, assigned, summary_blocks(seconds))
+
+    assert summary.shape == ((blocks + 1) * 3,)
 
 
 def test_undefined_frames_are_left_out_of_a_block_mean() -> None:

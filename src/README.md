@@ -125,7 +125,8 @@ sequenceDiagram
 
 `evaluate`, `benchmark`, `search`, `figure` and the live browser all start by turning the
 prepared matches into an `EvaluationCorpus`. Each match is cut into oriented, labelled
-5 s situations.
+situations: the first 5 s of each possession, or `situation_seconds` (`stratalign evaluate
+--situation-seconds`, D40).
 
 ```mermaid
 sequenceDiagram
@@ -138,7 +139,7 @@ sequenceDiagram
     participant Outcomes as segmentation/outcomes.py
     participant Inter as distance_similarity_functions/<br/>interaction.py
 
-    Caller->>Corpus: load_corpus(corpus_dir, datasets)
+    Caller->>Corpus: load_corpus(corpus_dir, datasets, situation_seconds)
     Corpus->>Prepared: list_prepared(corpus_dir, [dataset])
     loop every prepared match
         Corpus->>Prepared: PreparedMatch.load() (read_match)
@@ -146,7 +147,7 @@ sequenceDiagram
         Corpus->>Orient: infer_attacking_directions(match.tracking)
         Corpus->>Poss: segment_possessions(match)
         Poss-->>Corpus: PossessionSegments
-        Corpus->>Sit: extract_situations(segments)
+        Corpus->>Sit: extract_situations(segments, situation_seconds)
         Sit-->>Corpus: SituationWindows, plus why others were left out
         Corpus->>Orient: normalize_window(window, directions)
     end

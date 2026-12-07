@@ -1,11 +1,12 @@
 """The evaluation corpus: every situation that can be evaluated, with its labels.
 
-From each match: segment possessions, cut the 5 s situations, orient each one so the
-team in possession attacks +x, and label what happened next (docs/decisions.md, D6).
+From each match: segment possessions, cut the situations (its first 5 s by default,
+``situation_seconds``), orient each one so the team in possession attacks +x, and label
+what happened next (docs/decisions.md, D6).
 A situation is left out, and counted with a reason, when:
 
 - extraction rejects it (for example a missing ball frame);
-- its possession ended inside the 5 s window, so it gets no labels;
+- its possession ended inside the window, so it gets no labels;
 - its tracking is too incomplete for the multi-agent distances. It is then left out
   for *every* method, so all methods are scored on the same situations.
 
@@ -24,12 +25,12 @@ from distance_similarity_functions.interaction import InteractionAwareDistance
 from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
 from segmentation.outcomes import label_window
 from segmentation.possessions import segment_possessions
-from segmentation.situations import SituationWindow, extract_situations
+from segmentation.situations import PREFIX_SECONDS, SituationWindow, extract_situations
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
-ENDED_INSIDE_WINDOW = "possession ended inside the 5 s window"
+ENDED_INSIDE_WINDOW = "possession ended inside the window"
 
 
 @dataclass(frozen=True)
@@ -79,9 +80,11 @@ class EvaluationCorpus:
         )
 
 
-def _windows(match: Match, excluded: Counter[str]) -> list[SituationWindow]:
+def _windows(
+    match: Match, situation_seconds: float, excluded: Counter[str]
+) -> list[SituationWindow]:
     directions = infer_attacking_directions(match.tracking)
-    extraction = extract_situations(segment_possessions(match))
+    extraction = extract_situations(segment_possessions(match), prefix_seconds=situation_seconds)
     excluded.update(
         f"rejected by extraction: {reason}" for reason in extraction.rejections.elements()
     )
@@ -96,9 +99,13 @@ def start_row(match: Match, window: SituationWindow) -> int:
 
 def build_corpus(
     matches: Iterable[tuple[str, Match]],
+    situation_seconds: float = PREFIX_SECONDS,
     on_match: Callable[[str, str], None] | None = None,
 ) -> EvaluationCorpus:
-    """The evaluation corpus of ``(dataset, match)`` pairs. ``on_match`` reports progress."""
+    """The evaluation corpus of ``(dataset, match)`` pairs. ``on_match`` reports progress.
+
+    Each situation is the first ``situation_seconds`` of its possession.
+    """
 
     windows: list[SituationWindow] = []
     rows: dict[SituationKey, int] = {}
@@ -111,7 +118,7 @@ def build_corpus(
             on_match(dataset, match.match_id)
         datasets[match.match_id] = dataset
         excluded_by_match[match.match_id] = Counter()
-        found = _windows(match, excluded_by_match[match.match_id])
+        found = _windows(match, situation_seconds, excluded_by_match[match.match_id])
         rows.update((situation_key(window.situation), start_row(match, window)) for window in found)
         windows += found
 
@@ -160,6 +167,7 @@ def _evaluable_situations(
 def load_corpus(
     corpus_dir: Path,
     datasets: Sequence[str],
+    situation_seconds: float = PREFIX_SECONDS,
     on_match: Callable[[str, str], None] | None = None,
 ) -> EvaluationCorpus:
     """The evaluation corpus of the prepared matches of ``datasets``, in that order."""
@@ -173,5 +181,6 @@ def load_corpus(
         )
     return build_corpus(
         ((dataset, match.load()) for dataset in datasets for match in prepared[dataset]),
+        situation_seconds,
         on_match=on_match,
     )

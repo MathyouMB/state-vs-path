@@ -13,6 +13,7 @@ change speed.
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -20,10 +21,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from segmentation.situations import PREFIX_SECONDS
 from soccer_situation_domain.situation import situation_key
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
-from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features
+from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
@@ -44,6 +46,7 @@ K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
 MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label
 SOCCERTRACK = "soccertrack"
 WITHOUT_SOCCERTRACK = "without_soccertrack"
+MIN_SITUATION_SECONDS = 1.0
 CALIBRATION_TARGET = "final_third"
 CALIBRATION_BINS = 10
 CALIBRATION_DPI = 130
@@ -51,11 +54,15 @@ CALIBRATION_DPI = 130
 
 @dataclass(frozen=True)
 class EvaluationConfig:
-    """Every setting of a run. The defaults are the protocol in D6."""
+    """Every setting of a run. The defaults are the protocol in D6.
+
+    ``situation_seconds`` is the length the corpus was cut at (``load_corpus``).
+    """
 
     methods: tuple[str, ...] = tuple(METHODS)
     classifiers: tuple[str, ...] = tuple(CLASSIFIERS)
     targets: tuple[str, ...] = TARGET_NAMES
+    situation_seconds: float = PREFIX_SECONDS
     k: int = PRIMARY_K
     k_grid: tuple[int, ...] = K_GRID
     prior_strength: float = DEFAULT_PRIOR_STRENGTH
@@ -77,6 +84,11 @@ class EvaluationConfig:
             raise ValueError(f"unknown targets {unknown}; choose from {list(TARGET_NAMES)}")
         if not self.methods or not self.targets:
             raise ValueError("choose at least one method and one target")
+        if not MIN_SITUATION_SECONDS <= self.situation_seconds < math.inf:
+            raise ValueError(
+                f"situation_seconds must be at least {MIN_SITUATION_SECONDS:g}, "
+                f"got {self.situation_seconds:g}"
+            )
         if min(self.all_k) < 1:
             raise ValueError("every k must be >= 1")
         if self.max_neighbours <= max(self.all_k):
@@ -166,7 +178,8 @@ def evaluate(
     rankings, seconds = rank_all(corpus, config, on_progress)
     keys = [situation_key(situation) for situation in corpus.situations]
     chosen = targets(corpus.outcomes, config.targets)
-    features = situation_features(corpus) if config.classifiers else {}
+    blocks = summary_blocks(config.situation_seconds)
+    features = situation_features(corpus, blocks) if config.classifiers else {}
     classified: dict[str, dict[str, Scored]] = {target.name: {} for target in chosen}
     classifier_seconds: dict[str, float] = {}
     for name in config.classifiers:

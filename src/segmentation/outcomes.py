@@ -1,4 +1,4 @@
-"""Outcome labels for situations: what happened after each 5 s window.
+"""Outcome labels for situations: what happened after each situation window.
 
 Definitions (docs/decisions.md, D6)
 -----------------------------------
