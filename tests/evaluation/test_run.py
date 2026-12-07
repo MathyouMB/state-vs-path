@@ -2,14 +2,26 @@ import csv
 import json
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions.end_state import EndStateDistance
+from distance_similarity_functions.interaction import InteractionAwareDistance
+from distance_similarity_functions.multi_agent import MultiAgentDistance
 from evaluation.corpus import EvaluationCorpus
 from evaluation.forecasting.scoring import BootstrapInterval
-from evaluation.methods import ABLATIONS, BALL, INTERACTION, METHODS, Method
+from evaluation.methods import (
+    ABLATIONS,
+    BALL,
+    END_STATE,
+    INTERACTION,
+    METHODS,
+    Method,
+)
 from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
 from evaluation.run import (
     WITHOUT_SOCCERTRACK,
@@ -24,6 +36,7 @@ from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
 ACTIONS, ENDS = list(NextAction), list(PossessionEnd)
+DTW_DISTANCES = (BallDTWDistance, MultiAgentDistance, InteractionAwareDistance)
 
 
 def situation(match: str, i: int, rng: np.random.Generator) -> Situation:
@@ -71,6 +84,7 @@ def test_defaults_are_the_d6_protocol() -> None:
     assert (config.k, config.all_k, config.max_neighbours) == (20, (5, 10, 20, 40), 60)
     assert (config.prior_strength, config.bootstrap_resamples, config.seed) == (1.0, 2000, 0)
     assert config.situation_seconds == 5.0
+    assert config.last_seconds == {}
 
 
 def test_primary_k_joins_the_grid() -> None:
@@ -87,6 +101,12 @@ def test_primary_k_joins_the_grid() -> None:
         (lambda: EvaluationConfig(methods=()), "at least one"),
         (lambda: EvaluationConfig(situation_seconds=0.5), "situation_seconds must be"),
         (lambda: EvaluationConfig(situation_seconds=float("nan")), "situation_seconds must be"),
+        (lambda: EvaluationConfig(last_seconds={"ball": 0.0}), "ball takes 0.04 to 5 "),
+        (lambda: EvaluationConfig(last_seconds={"ball": float("nan")}), "ball takes 0.04 to 5 "),
+        (lambda: EvaluationConfig(last_seconds={"ball": 5.1}), "ball takes 0.04 to 5 "),
+        (lambda: EvaluationConfig(last_seconds={"end_state": 4.9}), "end_state takes 0.04 to 4.8"),
+        (lambda: EvaluationConfig(last_seconds={"play2vec": 1.0}), "play2vec always reads"),
+        (lambda: EvaluationConfig(last_seconds={"dtw": 1.0}), "not one of this run's methods"),
         (lambda: EvaluationConfig(k_grid=(0, 5)), "k must be"),
         (lambda: EvaluationConfig(max_neighbours=40), "must exceed"),
         (lambda: EvaluationConfig(workers=0), ">= 1"),
@@ -117,6 +137,41 @@ def test_methods_are_the_seven_distances_and_play2vec() -> None:
         "interaction_no_support": INTERACTION,
         "interaction_no_closing_speed": INTERACTION,
     }
+
+
+def test_each_distance_can_compare_only_the_last_frames() -> None:
+    fixed = {name: method.distance for name, method in METHODS.items() if method.distance}
+
+    lengths = {name: build({}, 25) for name, build in fixed.items()}
+
+    assert lengths.pop(END_STATE) == EndStateDistance({}, state_frames=25, cache=True)
+    for name, distance in lengths.items():
+        assert isinstance(distance, DTW_DISTANCES), name
+        assert distance.last_frames == 25, name
+
+
+def test_last_seconds_are_per_method() -> None:
+    config = EvaluationConfig(last_seconds={"ball": 0.2, "end_state": 1.0})
+
+    frames = {method: config.last_frames(method) for method in ("ball", "end_state", "interaction")}
+
+    assert frames == {"ball": 5, "end_state": 25, "interaction": None}
+
+
+def test_last_seconds_change_only_the_named_method() -> None:
+    whole = evaluate(corpus(), SMALL)
+
+    last = evaluate(corpus(), replace(SMALL, last_seconds={BALL: 0.08}))
+
+    for name in TARGET_NAMES:
+        before, after = whole.targets[name].by_k[3], last.targets[name].by_k[3]
+        np.testing.assert_array_equal(before[BASE].brier, after[BASE].brier)
+        assert not np.array_equal(before[BALL].brier, after[BALL].brier)
+
+
+def test_a_learned_method_always_reads_the_whole_situation() -> None:
+    with pytest.raises(ValueError, match="play2vec always reads"):
+        METHODS["play2vec"].rank(corpus(), max_neighbours=6, last_frames=5)
 
 
 def test_a_method_is_either_fixed_or_learned() -> None:

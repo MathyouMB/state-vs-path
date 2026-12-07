@@ -37,7 +37,9 @@ A whole run is built from these, one module per step:
   `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
-  for play2vec. `ABLATIONS` maps each interaction ablation to `interaction`.
+  for play2vec. `last_frames` makes a fixed distance compare only that many of each
+  situation's last frames (`--last-seconds`, D41). `ABLATIONS` maps each interaction ablation
+  to `interaction`.
   `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
   both give identical rankings.
 - `classifiers.py`: `CLASSIFIERS`, the non-retrieval baselines by name (so far

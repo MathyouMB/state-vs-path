@@ -856,6 +856,30 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not changed:** `end_state`'s scales stay the ones fitted at 5 s, and `benchmark`, `search`,
   `figure` and the live browser stay at 5 s.
 
+### D41. How much of a situation's end each distance compares is an option
+
+- **Date:** 2026-12-06
+- **Agreed by:** Matthew ("we should have another configurable param we can pass in the cli which
+  is like configuring that 0.2 value", then "wouldn't it make sense to be able to pass the seconds
+  to each distance function")
+- **Decision:** `stratalign evaluate --last-seconds ball=0.2 end_state=1` sets, for each method it
+  names, how much of each situation's end is compared, to the nearest frame. The defaults do not
+  change: `ball`, `multi_agent`, `interaction` and its ablations compare the whole situation, and
+  `end_state` averages the last 0.2 s. So the reported results do not change either. The lengths
+  are saved with the other settings in `evaluation.json` and `run.json`.
+- **How:** the DTW distances compute their features from the whole situation, then run the same
+  DTW on the last frames only. `end_state` averages them. `play2vec` and the gradient-boosting
+  baseline always read the whole situation.
+- **Why:** `end_state` differs from the other distances both in how much of the end it reads and
+  in its features. Giving every distance the same length separates the two.
+- **Not the situation length (D40):** `--situation-seconds` sets where a possession is cut, so it
+  changes the situations and their outcomes. `--last-seconds` changes neither, so its results
+  compare directly with each other.
+- **Choosing a value:** on the development matches only (D39). `evaluate` runs on every match of
+  its datasets, test matches included, so its scores must not be used to pick one.
+- **Not changed:** the velocities' 0.2 s lag, `end_state`'s scales (fitted at 0.2 s), and
+  `benchmark`, `search`, `figure` and the live browser, which keep the defaults.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

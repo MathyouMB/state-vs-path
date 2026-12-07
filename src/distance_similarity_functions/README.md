@@ -24,7 +24,7 @@ swapped and compared.
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
 - `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
-  features of the ball, both teams and the ball carrier in the last 0.2 s of the window
+  features of the ball, both teams and the ball carrier in the last 0.2 s (`state_frames`) of the window
   (positions, velocities, goal geometry, players around the ball, pressure and support),
   each divided by its spread over the corpus (`fit_scales` recomputes the spreads), and the
   distance is the Euclidean distance between the two vectors. Same team lookup, orientation and completeness rules as
@@ -52,6 +52,11 @@ Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to co
 each situation's features once, keyed by `(match_id, situation id)`. It is off by
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
+
+`BallDTWDistance`, `MultiAgentDistance` and `InteractionAwareDistance` take `last_frames` to
+compare only that many frames at the end of each situation (default: all of them). The
+features are computed from the whole situation first. `EndStateDistance`'s `state_frames`
+is the number of last frames it averages (`stratalign evaluate --last-seconds`, D41).
 
 `dtw/` is the compiled DTW engine the three hand-built distances share:
 

@@ -102,6 +102,27 @@ def test_ball_features_by_hand() -> None:
     assert feature(features, "goal_angle") == pytest.approx(np.arctan2(4.0, 52.5 - last_x).mean())
 
 
+@pytest.mark.parametrize("state_frames", [1, 3, 15])
+def test_the_state_averages_the_chosen_number_of_last_frames(state_frames: int) -> None:
+    ball_x = np.arange(N) * 0.2
+    seq = scene(ball=np.column_stack([ball_x, np.zeros(N)]))
+
+    state = distance(state_frames=state_frames).state(situation("a", seq))
+
+    ball_x_scale = FEATURE_SCALES[FEATURE_NAMES.index("ball_x")]
+    assert feature(state, "ball_x") * ball_x_scale == pytest.approx(ball_x[-state_frames:].mean())
+
+
+def test_a_longer_state_needs_a_longer_situation() -> None:
+    with pytest.raises(ValueError, match="at least 21 frames"):
+        distance(state_frames=16).state(situation("a", scene()))
+
+
+def test_a_state_of_no_frames_is_rejected() -> None:
+    with pytest.raises(ValueError, match="state_frames must be"):
+        distance(state_frames=0)
+
+
 def test_counts_around_the_ball_by_hand() -> None:
     features = end_state_features(scene(), "Home")
 

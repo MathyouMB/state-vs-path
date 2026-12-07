@@ -1,7 +1,7 @@
-"""End-state distance: how alike two situations are in their last 0.2 s.
+"""End-state distance: how alike two situations are in their last moments (0.2 s by default).
 
 Each situation is summarised by one vector: where the ball and the two teams are, how they
-are moving and what the ball carrier faces, averaged over the last ``STATE_FRAMES`` frames of
+are moving and what the ball carrier faces, averaged over the last ``state_frames`` frames of
 its window. Each feature is divided by its spread over the corpus, and the distance is the
 Euclidean distance between the two vectors. It is computed by the DTW engine as a single
 frame with no warping band (``GroupedCostDistance``), so the feature index and the speed
@@ -42,7 +42,16 @@ from .multi_agent import observed_players, possessing_team, team_shape_features
 
 STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
-MIN_FRAMES = STATE_FRAMES + VELOCITY_LAG_FRAMES
+
+
+def min_frames(state_frames: int) -> int:
+    """The fewest frames with an end state: those it averages, and the lag of the first one's
+    velocity."""
+
+    return state_frames + VELOCITY_LAG_FRAMES
+
+
+MIN_FRAMES = min_frames(STATE_FRAMES)
 
 GOAL_X_M = PITCH_LENGTH_M / 2
 GOAL_POST_Y_M = GOAL_WIDTH_M / 2
@@ -160,15 +169,15 @@ def in_shooting_cone(players: NDArray[np.float64], ball: NDArray[np.float64]) ->
 
 
 def _per_frame_values(
-    tracking: TrackingSequence, possessing_team: str
+    tracking: TrackingSequence, possessing_team: str, state_frames: int
 ) -> tuple[dict[str, NDArray[np.float64]], NDArray[np.float64]]:
     """Every frame's values of the features that are averaged as they are, by name (the
     velocities NaN before ``VELOCITY_LAG_FRAMES``), and the (T, len(CARRIER_COLUMNS))
     carrier features (NaN in frames without a carrier)."""
 
     times = np.asarray(tracking.timestamps, dtype=np.float64)
-    if len(times) < MIN_FRAMES:
-        raise ValueError(f"need at least {MIN_FRAMES} frames, got {len(times)}")
+    if len(times) < min_frames(state_frames):
+        raise ValueError(f"need at least {min_frames(state_frames)} frames, got {len(times)}")
     shape = team_shape_features(tracking, possessing_team)  # validates ball and players
     carrier = interaction_features(tracking, possessing_team)
     home = observed_players(tracking.home_players, HOME)
@@ -227,37 +236,41 @@ def _mean_where_defined(values: NDArray[np.float64], axis: int) -> NDArray[np.fl
     return means
 
 
-def end_state_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+def end_state_features(
+    tracking: TrackingSequence, possessing_team: str, state_frames: int = STATE_FRAMES
+) -> NDArray[np.float64]:
     """(len(FEATURE_NAMES),) raw end-state features, in metres, m/s, radians and counts.
 
     `tracking` must be in canonical coordinates (possessing team attacks +x). The carrier
-    features are NaN if no carrier is assigned in any of the last ``STATE_FRAMES`` frames.
+    features are NaN if no carrier is assigned in any of the last ``state_frames`` frames.
     Raises like ``team_shape_features``.
     """
 
-    last: NDArray[np.float64] = end_state_trajectory(tracking, possessing_team)[-1]
+    last: NDArray[np.float64] = end_state_trajectory(tracking, possessing_team, state_frames)[-1]
     return last
 
 
-def end_state_trajectory(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+def end_state_trajectory(
+    tracking: TrackingSequence, possessing_team: str, state_frames: int = STATE_FRAMES
+) -> NDArray[np.float64]:
     """(T, len(FEATURE_NAMES)): row t is the raw end state of the situation's first t + 1
-    frames, NaN for the first ``MIN_FRAMES - 1`` rows, which are too short to have one.
+    frames, NaN for the first ``min_frames(state_frames) - 1`` rows, which are too short to have one.
 
     `tracking` must be in canonical coordinates (possessing team attacks +x). Raises like
     ``end_state_features``.
     """
 
-    per_frame, carrier_values = _per_frame_values(tracking, possessing_team)
+    per_frame, carrier_values = _per_frame_values(tracking, possessing_team, state_frames)
     plain = np.column_stack(list(per_frame.values()))
-    # (windows, features, STATE_FRAMES): the frames each end state averages
-    plain_windows = sliding_window_view(plain, STATE_FRAMES, axis=0)
-    carrier_windows = sliding_window_view(carrier_values, STATE_FRAMES, axis=0)
+    # (windows, features, state_frames): the frames each end state averages
+    plain_windows = sliding_window_view(plain, state_frames, axis=0)
+    carrier_windows = sliding_window_view(carrier_values, state_frames, axis=0)
     summary = dict(zip(per_frame, plain_windows.mean(axis=-1).T, strict=True))
     summary |= dict(zip(CARRIER_COLUMNS, _mean_where_defined(carrier_windows, -1).T, strict=True))
 
     trajectory = np.full((len(plain), len(FEATURE_NAMES)), np.nan)
-    first = MIN_FRAMES - 1
-    windows_before_first = first - (STATE_FRAMES - 1)
+    first = min_frames(state_frames) - 1
+    windows_before_first = first - (state_frames - 1)
     trajectory[first:] = np.column_stack(
         [summary[name][windows_before_first:] for name in FEATURE_NAMES]
     )
@@ -306,15 +319,20 @@ class EndStateDistance:
 
     Situations must be in canonical attacking-direction coordinates.
     ``possessing_teams`` maps ``situation_key(situation)`` to the team in
-    possession, "Home" or "Away".
+    possession, "Home" or "Away". ``state_frames`` is how many of the last frames are averaged.
     """
 
     possessing_teams: Mapping[SituationKey, str] = field(repr=False)
+    state_frames: int = STATE_FRAMES
     cache: bool = False
     mirror_invariant: bool = True
     _memo: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
+
+    def __post_init__(self) -> None:
+        if self.state_frames < 1:
+            raise ValueError(f"state_frames must be >= 1, got {self.state_frames}")
 
     def state(self, situation: Situation) -> NDArray[np.float64]:
         """The normalised (len(FEATURE_NAMES),) end state the distance compares.
@@ -327,7 +345,7 @@ class EndStateDistance:
         team = possessing_team(self.possessing_teams, key)
         if self.cache and key in self._memo:
             return self._memo[key]
-        state = normalize_state(end_state_features(situation.tracking, team))
+        state = normalize_state(end_state_features(situation.tracking, team, self.state_frames))
         if self.cache:
             self._memo[key] = state
         return state
@@ -335,10 +353,10 @@ class EndStateDistance:
     def state_trajectory(self, situation: Situation) -> NDArray[np.float64]:
         """(T, len(FEATURE_NAMES)): row t is the normalised end state of the situation's
         first t + 1 frames, the ``state`` a situation cut there would have. The first
-        ``MIN_FRAMES - 1`` rows are not finite."""
+        ``min_frames(state_frames) - 1`` rows are not finite."""
 
         team = possessing_team(self.possessing_teams, situation_key(situation))
-        raw = end_state_trajectory(situation.tracking, team)
+        raw = end_state_trajectory(situation.tracking, team, self.state_frames)
         return normalize_state(raw)
 
     @property

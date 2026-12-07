@@ -21,7 +21,13 @@ from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 
-from .ball_dtw import DEFAULT_WINDOW_FRAMES, MissingBallObservationError, check_window
+from .ball_dtw import (
+    DEFAULT_WINDOW_FRAMES,
+    MissingBallObservationError,
+    check_last_frames,
+    check_window,
+    last_rows,
+)
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
 from .mirror import nearer, query_versions
@@ -209,7 +215,8 @@ class MultiAgentDistance:
 
     Situations must be in canonical attacking-direction coordinates.
     ``possessing_teams`` maps ``situation_key(situation)`` to the team in
-    possession, "Home" or "Away".
+    possession, "Home" or "Away". ``last_frames`` compares only that many frames at the end of
+    each situation; the features are still computed from all of it.
     """
 
     possessing_teams: Mapping[SituationKey, str] = field(repr=False)
@@ -217,12 +224,14 @@ class MultiAgentDistance:
     weights: FeatureWeights = FeatureWeights()
     cache: bool = False
     mirror_invariant: bool = True
+    last_frames: int | None = None
     _memo: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 
     def __post_init__(self) -> None:
         check_window(self.window)
+        check_last_frames(self.last_frames)
 
     def features(self, situation: Situation) -> NDArray[np.float64]:
         """Normalised (T, F) representation used for the distance.
@@ -236,7 +245,7 @@ class MultiAgentDistance:
         if self.cache and key in self._memo:
             return self._memo[key]
         raw = team_shape_features(situation.tracking, team)
-        normalized = normalize_features(raw)
+        normalized = last_rows(normalize_features(raw), self.last_frames)
         if self.cache:
             self._memo[key] = normalized
         return normalized

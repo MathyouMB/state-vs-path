@@ -21,15 +21,17 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from distance_similarity_functions.end_state import VELOCITY_LAG_FRAMES
 from segmentation.situations import PREFIX_SECONDS
 from soccer_situation_domain.situation import situation_key
+from soccer_situation_domain.tracking import FRAME_SECONDS
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
-from .methods import BRUTE, METHODS, RETRIEVERS
+from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
 from .protocol import Rankings, Target
 from .report import (
     Comparison,
@@ -57,12 +59,16 @@ class EvaluationConfig:
     """Every setting of a run. The defaults are the protocol in D6.
 
     ``situation_seconds`` is the length the corpus was cut at (``load_corpus``).
+    ``last_seconds`` is how much of each situation's end a method compares, by method and to the
+    nearest frame. A method it does not name keeps its default: 0.2 s for ``end_state``, the
+    whole situation for the others.
     """
 
     methods: tuple[str, ...] = tuple(METHODS)
     classifiers: tuple[str, ...] = tuple(CLASSIFIERS)
     targets: tuple[str, ...] = TARGET_NAMES
     situation_seconds: float = PREFIX_SECONDS
+    last_seconds: dict[str, float] = field(default_factory=dict)
     k: int = PRIMARY_K
     k_grid: tuple[int, ...] = K_GRID
     prior_strength: float = DEFAULT_PRIOR_STRENGTH
@@ -89,6 +95,8 @@ class EvaluationConfig:
                 f"situation_seconds must be at least {MIN_SITUATION_SECONDS:g}, "
                 f"got {self.situation_seconds:g}"
             )
+        for method, seconds in self.last_seconds.items():
+            self._check_last_seconds(method, seconds)
         if min(self.all_k) < 1:
             raise ValueError("every k must be >= 1")
         if self.max_neighbours <= max(self.all_k):
@@ -102,6 +110,26 @@ class EvaluationConfig:
             )
         if self.workers < 1 or self.bootstrap_resamples < 1:
             raise ValueError("workers and bootstrap_resamples must be >= 1")
+
+    def _check_last_seconds(self, method: str, seconds: float) -> None:
+        if method not in self.methods:
+            raise ValueError(f"last_seconds: {method!r} is not one of this run's methods")
+        if METHODS[method].learned:
+            raise ValueError(f"last_seconds: {method} always reads the whole situation")
+        longest = round(self.situation_seconds / FRAME_SECONDS)
+        if method == END_STATE:
+            longest -= VELOCITY_LAG_FRAMES  # the first averaged frame's velocity needs them
+        if not FRAME_SECONDS <= seconds < math.inf or round(seconds / FRAME_SECONDS) > longest:
+            raise ValueError(
+                f"last_seconds: {method} takes {FRAME_SECONDS:g} to {longest * FRAME_SECONDS:g} "
+                f"in situations of {self.situation_seconds:g} s, got {seconds:g}"
+            )
+
+    def last_frames(self, method: str) -> int | None:
+        """How many of each situation's last frames ``method`` compares; None: its default."""
+
+        seconds = self.last_seconds.get(method)
+        return None if seconds is None else round(seconds / FRAME_SECONDS)
 
     @property
     def all_k(self) -> tuple[int, ...]:
@@ -160,6 +188,7 @@ def rank_all(
             config.workers,
             progress,
             RETRIEVERS[config.retriever](),
+            config.last_frames(name),
         )
         seconds[name] = time.perf_counter() - start
     return rankings, seconds

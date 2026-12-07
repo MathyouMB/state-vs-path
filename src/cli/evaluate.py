@@ -4,6 +4,7 @@
     stratalign evaluate --datasets metrica                # a quick run (~1 min)
     stratalign evaluate --methods ball interaction --targets final_third
     stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
+    stratalign evaluate --last-seconds ball=0.2 end_state=1   # compare only the situations' ends
     stratalign evaluate --config runs/full.toml           # settings from a file
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
@@ -135,7 +136,8 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_method_options(parser: argparse.ArgumentParser) -> None:
-    """The retrieval methods and classifiers compared, and the outcomes they forecast."""
+    """The retrieval methods and classifiers compared, their settings and the outcomes they
+    forecast."""
 
     method = parser.add_argument_group("methods and targets")
     method.add_argument(
@@ -158,6 +160,17 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         choices=list(TARGET_NAMES),
         default=list(TARGET_NAMES),
         help="outcomes to forecast (default: all)",
+    )
+    method.add_argument(
+        "--last-seconds",
+        nargs="+",
+        metavar="METHOD=SECONDS",
+        default=[],
+        help=(
+            "how much of each situation's end a method compares, to the nearest frame, for "
+            "example ball=0.2 multi_agent=1 (default: 0.2 s for end_state, the whole situation "
+            "for the others; play2vec always reads all of it)"
+        ),
     )
 
 
@@ -259,12 +272,26 @@ def resolve(args: argparse.Namespace, argv: Sequence[str]) -> argparse.Namespace
     return parser.parse_args(list(argv)[list(argv).index(args.command) + 1 :])
 
 
+def last_seconds(settings: Sequence[str]) -> dict[str, float]:
+    """``--last-seconds``' values by method, from ``["ball=0.2", "end_state=1"]``."""
+
+    seconds = {}
+    for setting in settings:
+        method, _, value = setting.partition("=")
+        try:
+            seconds[method] = float(value)
+        except ValueError:
+            raise ValueError(f"--last-seconds: expected METHOD=SECONDS, got {setting!r}") from None
+    return seconds
+
+
 def to_config(args: argparse.Namespace) -> EvaluationConfig:
     return EvaluationConfig(
         methods=tuple(args.methods),
         classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
         situation_seconds=args.situation_seconds,
+        last_seconds=last_seconds(args.last_seconds),
         k=args.k,
         k_grid=tuple(args.k_grid),
         prior_strength=args.prior_strength,

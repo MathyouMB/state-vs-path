@@ -12,6 +12,9 @@
 A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
 learned from data and refitted for each held-out match on the other matches only
 (``per_fold_rankings``). ``Method.rank`` hides the difference.
+
+A fixed distance can be told to compare only a situation's last frames (``last_frames``).
+By default the DTW distances compare all of it and ``end_state`` averages the last 0.2 s.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from dataclasses import dataclass
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.end_state import EndStateDistance
+from distance_similarity_functions.end_state import STATE_FRAMES, EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from distance_similarity_functions.play2vec.model import (
@@ -39,8 +42,12 @@ from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
 
 BALL = "ball"
 INTERACTION = "interaction"
+END_STATE = "end_state"
 
 Progress = Callable[[int, int], None]
+# A distance for a corpus, from its possessing teams and how many of each situation's last
+# frames to compare (None: the distance's default).
+BuildDistance = Callable[[Mapping[SituationKey, str], int | None], DistanceFunction]
 
 
 @dataclass(frozen=True)
@@ -48,7 +55,7 @@ class Method:
     """One method: how to build its distance (or its per-fold fit) for a corpus."""
 
     name: str
-    distance: Callable[[Mapping[SituationKey, str]], DistanceFunction] | None = None
+    distance: BuildDistance | None = None
     fit: Callable[[EvaluationCorpus], Fit] | None = None
 
     def __post_init__(self) -> None:
@@ -66,17 +73,22 @@ class Method:
         workers: int = 1,
         progress: Progress | None = None,
         retriever: Retriever | None = None,
+        last_frames: int | None = None,
     ) -> Rankings:
         """Each situation's nearest situations from other matches under this method.
 
         ``retriever`` defaults to brute force. Every retriever in ``RETRIEVERS`` gives
-        identical rankings; they differ only in speed.
+        identical rankings; they differ only in speed. ``last_frames`` is how many of each
+        situation's last frames are compared (None: the method's default); a learned method
+        always reads the whole situation.
         """
 
         retriever = BruteForceRetriever() if retriever is None else retriever
 
         situations = list(corpus.situations)
         if self.fit is not None:
+            if last_frames is not None:
+                raise ValueError(f"{self.name} always reads the whole situation")
             return per_fold_rankings(
                 situations,
                 self.fit(corpus),
@@ -88,7 +100,7 @@ class Method:
         assert self.distance is not None  # checked in __post_init__
         return cross_match_rankings(
             situations,
-            self.distance(corpus.teams),
+            self.distance(corpus.teams, last_frames),
             retriever,
             max_neighbours,
             progress=progress,
@@ -97,19 +109,24 @@ class Method:
 
 
 # Feature caching is on: every situation key in an evaluation corpus is unique.
-def _multi_agent(teams: Mapping[SituationKey, str]) -> DistanceFunction:
-    return MultiAgentDistance(teams, cache=True)
+def _ball(_teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+    return BallDTWDistance(last_frames=last_frames)
 
 
-def _end_state(teams: Mapping[SituationKey, str]) -> DistanceFunction:
-    return EndStateDistance(teams, cache=True)
+def _multi_agent(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+    return MultiAgentDistance(teams, last_frames=last_frames, cache=True)
 
 
-def _interaction(
-    weights: InteractionWeights,
-) -> Callable[[Mapping[SituationKey, str]], DistanceFunction]:
-    def build(teams: Mapping[SituationKey, str]) -> DistanceFunction:
-        return InteractionAwareDistance(teams, interaction_weights=weights, cache=True)
+def _end_state(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+    state_frames = STATE_FRAMES if last_frames is None else last_frames
+    return EndStateDistance(teams, state_frames=state_frames, cache=True)
+
+
+def _interaction(weights: InteractionWeights) -> BuildDistance:
+    def build(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+        return InteractionAwareDistance(
+            teams, interaction_weights=weights, last_frames=last_frames, cache=True
+        )
 
     return build
 
@@ -125,7 +142,7 @@ def _play2vec(corpus: EvaluationCorpus) -> Fit:
 METHODS: dict[str, Method] = {
     m.name: m
     for m in (
-        Method(BALL, distance=lambda _: BallDTWDistance()),
+        Method(BALL, distance=_ball),
         Method("multi_agent", distance=_multi_agent),
         Method(INTERACTION, distance=_interaction(InteractionWeights())),
         Method("interaction_no_pressure", distance=_interaction(InteractionWeights(pressure=0.0))),
@@ -134,7 +151,7 @@ METHODS: dict[str, Method] = {
             "interaction_no_closing_speed",
             distance=_interaction(InteractionWeights(closing_speed=0.0)),
         ),
-        Method("end_state", distance=_end_state),
+        Method(END_STATE, distance=_end_state),
         Method("play2vec", fit=_play2vec),
     )
 }

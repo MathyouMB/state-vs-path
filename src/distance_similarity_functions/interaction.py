@@ -22,7 +22,7 @@ from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
-from .ball_dtw import DEFAULT_WINDOW_FRAMES, check_window
+from .ball_dtw import DEFAULT_WINDOW_FRAMES, check_last_frames, check_window, last_rows
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.weighted_mean_bounds import (
     VariableWeightEnvelope,
@@ -215,6 +215,9 @@ class InteractionAwareDistance:
     ``cache=True`` remembers each situation's representation by that same key, so
     repeated comparisons (an evaluation scores every situation against thousands of
     others) compute it once. Only use it when the key identifies one fixed situation.
+
+    ``last_frames`` compares only that many frames at the end of each situation; the features
+    are still computed from all of it.
     """
 
     possessing_teams: Mapping[SituationKey, str] = field(repr=False)
@@ -226,12 +229,14 @@ class InteractionAwareDistance:
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
     cache: bool = False
     mirror_invariant: bool = True
+    last_frames: int | None = None
     _memo: dict[SituationKey, _Representation] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 
     def __post_init__(self) -> None:
         check_window(self.window)
+        check_last_frames(self.last_frames)
 
     def _team(self, situation: Situation) -> str:
         return possessing_team(self.possessing_teams, situation_key(situation))
@@ -257,10 +262,11 @@ class InteractionAwareDistance:
     def _representation(self, situation: Situation) -> _Representation:
         team = self._team(situation)
         interaction = self.features(situation)
+        shape = normalize_features(team_shape_features(situation.tracking, team))
         return _Representation(
-            shape=normalize_features(team_shape_features(situation.tracking, team)),
-            interaction=interaction.values / self.scales.as_array(),
-            assigned=interaction.assigned,
+            shape=last_rows(shape, self.last_frames),
+            interaction=last_rows(interaction.values / self.scales.as_array(), self.last_frames),
+            assigned=last_rows(interaction.assigned, self.last_frames),
         )
 
     def frame_costs(self, a: _Representation, b: _Representation) -> NDArray[np.float64]:

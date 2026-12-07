@@ -32,10 +32,13 @@ targets; higher is better.
 
 ## Features
 
-Every feature is averaged over the last `STATE_FRAMES` = 5 frames (0.2 s). Positions are in
+Every feature is averaged over the last `state_frames` frames, by default `STATE_FRAMES` = 5
+(0.2 s). `stratalign evaluate --last-seconds end_state=1` sets another length (D41); the scales below
+stay the ones fitted at 0.2 s. Positions are in
 canonical coordinates (the team in possession attacks +x, centre origin); the attacking
 goal is at x = 52.5 m. Velocities are backward differences over `VELOCITY_LAG_FRAMES` = 5
-frames (0.2 s, the interaction distance's lag), so the distance needs at least 10 frames.
+frames (0.2 s, the interaction distance's lag), so the distance needs at least 10 frames
+by default (`min_frames`).
 Goalkeepers count as players everywhere except in the multi-agent shape features, which use
 outfield players (`docs/methods/multi_agent.md`).
 

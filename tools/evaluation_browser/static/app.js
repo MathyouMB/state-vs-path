@@ -50,6 +50,13 @@ const state = {
 
 // --- helpers ------------------------------------------------------------------------
 
+function settingText(value) {
+  if (Array.isArray(value)) return value.join(", ") || "–";
+  if (value === null) return "–";
+  if (typeof value !== "object") return String(value);
+  return Object.entries(value).map(([name, setting]) => `${name} ${setting}`).join(", ") || "–";
+}
+
 const humanize = (s) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const targetName = (t) => TARGET_NAMES[t] || humanize(t);
 const methodName = (m) => METHOD_NAMES[m] || m.replace(/_/g, " ");
@@ -762,7 +769,7 @@ function renderDetails() {
     const s = section("Settings");
     const list = el("dl", "kv");
     for (const [name, value] of settings) {
-      const text = Array.isArray(value) ? value.join(", ") : value === null ? "–" : String(value);
+      const text = settingText(value);
       const dd = el("dd", typeof value === "number" ? "" : "text", text);
       list.append(el("dt", "", humanize(name)), dd);
     }
