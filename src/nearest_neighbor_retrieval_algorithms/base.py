@@ -32,6 +32,15 @@ def check_k(k: int) -> None:
     check_positive_integer("k", k)
 
 
+def check_prefix_frames(frames: int, stored_frames: int) -> None:
+    """Raise unless situations of ``stored_frames`` frames can be cut to their first ``frames``."""
+
+    if isinstance(frames, bool) or not isinstance(frames, int):
+        raise ValueError(f"frames must be an integer, got {frames!r}")
+    if not 1 <= frames <= stored_frames:
+        raise ValueError(f"frames must be in 1..{stored_frames}, got {frames}")
+
+
 def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situation]:
     """The corpus without the query, rejecting duplicate identities."""
 

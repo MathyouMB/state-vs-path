@@ -427,10 +427,7 @@ class GrowingSearch:
                 for version, version_tables in zip(self._versions, tables, strict=True)
             ]
         )
-        bad = ~np.isfinite(distances) | (distances < 0)
-        if bad.any():
-            key = index.keys[int(rows[np.flatnonzero(bad)[0]])]
-            raise ValueError(f"distance to {key} is not finite and >= 0")
+        index.check_distances(rows, distances)
         return distances
 
     def _gathered(

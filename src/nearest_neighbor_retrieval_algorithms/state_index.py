@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 from distance_similarity_functions.base import StateTrajectoryDistance
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
+from .base import check_prefix_frames
 from .feature_index import BUILD_BLOCK, FeatureIndex
 
 
@@ -112,10 +113,7 @@ class StateIndex:
         for a query of ``frames`` frames. Each length is made once; the states are shared,
         not copied."""
 
-        if isinstance(frames, bool) or not isinstance(frames, int):
-            raise ValueError(f"frames must be an integer, got {frames!r}")
-        if not 1 <= frames <= self.frames:
-            raise ValueError(f"frames must be in 1..{self.frames}, got {frames}")
+        check_prefix_frames(frames, self.frames)
         if frames not in self._prefixes:
             states = self.trajectories[frames - 1 : frames]
             if not np.isfinite(states).all():
