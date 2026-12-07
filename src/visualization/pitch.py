@@ -20,7 +20,7 @@ from matplotlib.patches import Arc, Circle, Rectangle
 from numpy.typing import NDArray
 
 from segmentation.situations import PREFIX_SECONDS, SituationWindow
-from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
+from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.tracking import TrackingSequence
 
 MARGIN = 4.0
@@ -34,7 +34,6 @@ PENALTY_AREA_WIDTH = 40.32
 GOAL_AREA_DEPTH = 5.5
 GOAL_AREA_WIDTH = 18.32
 GOAL_DEPTH = 2.0  # how far behind the goal line the goal is drawn; the Laws set none
-GOAL_WIDTH = 7.32
 PENALTY_SPOT_DISTANCE = 11.0
 PENALTY_ARC_RADIUS = 9.15
 PENALTY_ARC_HALF_ANGLE_DEGREES = 53  # where the arc meets the penalty area's edge
@@ -118,7 +117,10 @@ def _draw_goal_end(ax: Axes, side: int) -> None:
     goal_back_x = goal_line + side * GOAL_DEPTH
     ax.add_patch(
         Rectangle(
-            (min(goal_line, goal_back_x), -GOAL_WIDTH / 2), GOAL_DEPTH, GOAL_WIDTH, **MARKING_STYLE
+            (min(goal_line, goal_back_x), -GOAL_WIDTH_M / 2),
+            GOAL_DEPTH,
+            GOAL_WIDTH_M,
+            **MARKING_STYLE,
         )
     )
     spot_x = goal_line - side * PENALTY_SPOT_DISTANCE
