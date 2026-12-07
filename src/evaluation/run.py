@@ -21,15 +21,17 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from distance_similarity_functions.end_state import STATE_SECONDS, VELOCITY_LAG_FRAMES
 from segmentation.situations import PREFIX_SECONDS
 from soccer_situation_domain.situation import situation_key
+from soccer_situation_domain.tracking import FRAME_SECONDS
 from visualization.calibration import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
-from .methods import BRUTE, METHODS, RETRIEVERS
+from .methods import BRUTE, METHODS, RETRIEVERS, methods_with
 from .protocol import Rankings, Target
 from .report import (
     Comparison,
@@ -57,12 +59,15 @@ class EvaluationConfig:
     """Every setting of a run. The defaults are the protocol in D6.
 
     ``situation_seconds`` is the length the corpus was cut at (``load_corpus``).
+    ``end_state_seconds`` is how much of each situation's end the ``end_state`` method averages,
+    to the nearest frame.
     """
 
     methods: tuple[str, ...] = tuple(METHODS)
     classifiers: tuple[str, ...] = tuple(CLASSIFIERS)
     targets: tuple[str, ...] = TARGET_NAMES
     situation_seconds: float = PREFIX_SECONDS
+    end_state_seconds: float = STATE_SECONDS
     k: int = PRIMARY_K
     k_grid: tuple[int, ...] = K_GRID
     prior_strength: float = DEFAULT_PRIOR_STRENGTH
@@ -89,6 +94,16 @@ class EvaluationConfig:
                 f"situation_seconds must be at least {MIN_SITUATION_SECONDS:g}, "
                 f"got {self.situation_seconds:g}"
             )
+        longest_end_state = round(self.situation_seconds / FRAME_SECONDS) - VELOCITY_LAG_FRAMES
+        if (
+            not FRAME_SECONDS <= self.end_state_seconds < math.inf
+            or self.end_state_frames > longest_end_state
+        ):
+            raise ValueError(
+                f"end_state_seconds must be from {FRAME_SECONDS:g} to "
+                f"{longest_end_state * FRAME_SECONDS:g} in situations of "
+                f"{self.situation_seconds:g} s, got {self.end_state_seconds:g}"
+            )
         if min(self.all_k) < 1:
             raise ValueError("every k must be >= 1")
         if self.max_neighbours <= max(self.all_k):
@@ -102,6 +117,10 @@ class EvaluationConfig:
             )
         if self.workers < 1 or self.bootstrap_resamples < 1:
             raise ValueError("workers and bootstrap_resamples must be >= 1")
+
+    @property
+    def end_state_frames(self) -> int:
+        return round(self.end_state_seconds / FRAME_SECONDS)
 
     @property
     def all_k(self) -> tuple[int, ...]:
@@ -147,6 +166,7 @@ def rank_all(
 
     rankings: dict[str, Rankings] = {}
     seconds: dict[str, float] = {}
+    methods = methods_with(config.end_state_frames)
     for name in config.methods:
 
         def progress(done: int, total: int, name: str = name) -> None:
@@ -154,7 +174,7 @@ def rank_all(
                 on_progress(name, done, total)
 
         start = time.perf_counter()
-        rankings[name] = METHODS[name].rank(
+        rankings[name] = methods[name].rank(
             corpus,
             config.max_neighbours,
             config.workers,

@@ -4,6 +4,7 @@
     stratalign evaluate --datasets metrica                # a quick run (~1 min)
     stratalign evaluate --methods ball interaction --targets final_third
     stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
+    stratalign evaluate --methods end_state --end-state-seconds 1   # average its last 1 s
     stratalign evaluate --config runs/full.toml           # settings from a file
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
@@ -135,7 +136,8 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_method_options(parser: argparse.ArgumentParser) -> None:
-    """The retrieval methods and classifiers compared, and the outcomes they forecast."""
+    """The retrieval methods and classifiers compared, their settings and the outcomes they
+    forecast."""
 
     method = parser.add_argument_group("methods and targets")
     method.add_argument(
@@ -158,6 +160,15 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         choices=list(TARGET_NAMES),
         default=list(TARGET_NAMES),
         help="outcomes to forecast (default: all)",
+    )
+    method.add_argument(
+        "--end-state-seconds",
+        type=float,
+        default=EvaluationConfig.end_state_seconds,
+        help=(
+            "how much of each situation's end the end_state method averages, to the nearest "
+            f"frame (default: {EvaluationConfig.end_state_seconds:g})"
+        ),
     )
 
 
@@ -265,6 +276,7 @@ def to_config(args: argparse.Namespace) -> EvaluationConfig:
         classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
         situation_seconds=args.situation_seconds,
+        end_state_seconds=args.end_state_seconds,
         k=args.k,
         k_grid=tuple(args.k_grid),
         prior_strength=args.prior_strength,

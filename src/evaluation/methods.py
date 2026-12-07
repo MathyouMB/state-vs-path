@@ -6,7 +6,8 @@
     interaction_no_pressure        the interaction distance with one group's weight 0
     interaction_no_support           (the ablations; each is compared against
     interaction_no_closing_speed      `interaction`)
-    end_state                      ball, teams and carrier in the window's last 0.2 s
+    end_state                      ball, teams and carrier at the window's end (its last 0.2 s;
+                                     ``methods_with`` sets another length)
     play2vec                       learned-embedding baseline, refitted per held-out match
 
 A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.end_state import EndStateDistance
+from distance_similarity_functions.end_state import STATE_FRAMES, EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from distance_similarity_functions.play2vec.model import (
@@ -39,6 +40,7 @@ from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
 
 BALL = "ball"
 INTERACTION = "interaction"
+END_STATE = "end_state"
 
 Progress = Callable[[int, int], None]
 
@@ -101,8 +103,11 @@ def _multi_agent(teams: Mapping[SituationKey, str]) -> DistanceFunction:
     return MultiAgentDistance(teams, cache=True)
 
 
-def _end_state(teams: Mapping[SituationKey, str]) -> DistanceFunction:
-    return EndStateDistance(teams, cache=True)
+def _end_state(state_frames: int) -> Callable[[Mapping[SituationKey, str]], DistanceFunction]:
+    def build(teams: Mapping[SituationKey, str]) -> DistanceFunction:
+        return EndStateDistance(teams, state_frames=state_frames, cache=True)
+
+    return build
 
 
 def _interaction(
@@ -134,10 +139,17 @@ METHODS: dict[str, Method] = {
             "interaction_no_closing_speed",
             distance=_interaction(InteractionWeights(closing_speed=0.0)),
         ),
-        Method("end_state", distance=_end_state),
+        Method(END_STATE, distance=_end_state(STATE_FRAMES)),
         Method("play2vec", fit=_play2vec),
     )
 }
+
+
+def methods_with(end_state_frames: int) -> dict[str, Method]:
+    """``METHODS``, with ``end_state`` averaging the window's last ``end_state_frames`` frames."""
+
+    return METHODS | {END_STATE: Method(END_STATE, distance=_end_state(end_state_frames))}
+
 
 # How each query's neighbours are found. Both give identical rankings (the cascade is
 # exact: it only skips candidates its lower bound proves cannot be among the nearest);

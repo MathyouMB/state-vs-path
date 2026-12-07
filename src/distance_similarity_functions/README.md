@@ -24,7 +24,7 @@ swapped and compared.
   carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
   10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
 - `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
-  features of the ball, both teams and the ball carrier in the last 0.2 s of the window
+  features of the ball, both teams and the ball carrier in the last 0.2 s (`state_frames`) of the window
   (positions, velocities, goal geometry, players around the ball, pressure and support),
   each divided by its spread over the corpus (`fit_scales` recomputes the spreads), and the
   distance is the Euclidean distance between the two vectors. Same team lookup, orientation and completeness rules as

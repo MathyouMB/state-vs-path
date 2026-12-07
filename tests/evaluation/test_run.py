@@ -7,9 +7,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from distance_similarity_functions.end_state import EndStateDistance
 from evaluation.corpus import EvaluationCorpus
 from evaluation.forecasting.scoring import BootstrapInterval
-from evaluation.methods import ABLATIONS, BALL, INTERACTION, METHODS, Method
+from evaluation.methods import (
+    ABLATIONS,
+    BALL,
+    END_STATE,
+    INTERACTION,
+    METHODS,
+    Method,
+    methods_with,
+)
 from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
 from evaluation.run import (
     WITHOUT_SOCCERTRACK,
@@ -71,6 +80,7 @@ def test_defaults_are_the_d6_protocol() -> None:
     assert (config.k, config.all_k, config.max_neighbours) == (20, (5, 10, 20, 40), 60)
     assert (config.prior_strength, config.bootstrap_resamples, config.seed) == (1.0, 2000, 0)
     assert config.situation_seconds == 5.0
+    assert (config.end_state_seconds, config.end_state_frames) == (0.2, 5)
 
 
 def test_primary_k_joins_the_grid() -> None:
@@ -87,6 +97,9 @@ def test_primary_k_joins_the_grid() -> None:
         (lambda: EvaluationConfig(methods=()), "at least one"),
         (lambda: EvaluationConfig(situation_seconds=0.5), "situation_seconds must be"),
         (lambda: EvaluationConfig(situation_seconds=float("nan")), "situation_seconds must be"),
+        (lambda: EvaluationConfig(end_state_seconds=0.0), "end_state_seconds must be"),
+        (lambda: EvaluationConfig(end_state_seconds=float("nan")), "end_state_seconds must be"),
+        (lambda: EvaluationConfig(end_state_seconds=4.9), "from 0.04 to 4.8"),
         (lambda: EvaluationConfig(k_grid=(0, 5)), "k must be"),
         (lambda: EvaluationConfig(max_neighbours=40), "must exceed"),
         (lambda: EvaluationConfig(workers=0), ">= 1"),
@@ -117,6 +130,15 @@ def test_methods_are_the_seven_distances_and_play2vec() -> None:
         "interaction_no_support": INTERACTION,
         "interaction_no_closing_speed": INTERACTION,
     }
+
+
+def test_the_end_state_length_reaches_the_distance() -> None:
+    methods = methods_with(end_state_frames=25)
+
+    build = methods[END_STATE].distance
+    assert build is not None
+    assert build({}) == EndStateDistance({}, state_frames=25, cache=True)
+    assert {name for name in METHODS if methods[name] is not METHODS[name]} == {END_STATE}
 
 
 def test_a_method_is_either_fixed_or_learned() -> None:
