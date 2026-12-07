@@ -26,7 +26,13 @@ from segmentation.situations import PREFIX_SECONDS
 from soccer_situation_domain.situation import SituationKey, situation_key
 
 from .corpus import EvaluationCorpus
-from .protocol import Forecasts, Target, held_out_base_rate
+from .protocol import (
+    Forecasts,
+    Target,
+    held_out_base_rate,
+    labelled_queries,
+    observed_forecasts,
+)
 
 GRADIENT_BOOSTING = "gradient_boosting"
 
@@ -159,7 +165,7 @@ def classifier_forecasts(
     Covers the same queries, in the same order, as ``base_rate_forecasts``.
     """
 
-    queries = [key for key in keys if target.labels.get(key) is not None]
+    queries = labelled_queries(target, keys)
     labelled = [key for key, label in target.labels.items() if label is not None]
     rows: dict[SituationKey, NDArray[np.float64]] = {}
     for held_out in dict.fromkeys(match for match, _ in queries):
@@ -173,8 +179,4 @@ def classifier_forecasts(
             config,
         )
         rows.update(zip(held_out_queries, probs, strict=True))
-    return Forecasts(
-        keys=tuple(queries),
-        probs=np.array([rows[key] for key in queries]).reshape(len(queries), len(target.classes)),
-        y=np.array([target.labels[key] for key in queries], dtype=np.int64),
-    )
+    return observed_forecasts(target, queries, [rows[key] for key in queries])

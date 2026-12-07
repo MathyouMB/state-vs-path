@@ -251,21 +251,23 @@ def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np
     return base_rate(training_labels, len(target.classes))
 
 
-def _queries(target: Target, keys: Sequence[SituationKey]) -> list[SituationKey]:
+def labelled_queries(target: Target, keys: Sequence[SituationKey]) -> list[SituationKey]:
+    """The ``keys`` whose label for the target is defined, in order."""
+
     return [key for key in keys if target.labels.get(key) is not None]
 
 
 def base_rate_forecasts(target: Target, keys: Sequence[SituationKey]) -> Forecasts:
     """Forecast every labelled query with the class frequencies of the other matches."""
 
-    queries = _queries(target, keys)
+    queries = labelled_queries(target, keys)
     rates: dict[str, NDArray[np.float64]] = {}
     rows = []
     for match, _ in queries:
         if match not in rates:
             rates[match] = held_out_base_rate(target, match)
         rows.append(rates[match])
-    return _forecasts(target, queries, rows)
+    return observed_forecasts(target, queries, rows)
 
 
 def precedent_forecasts(
@@ -278,7 +280,7 @@ def precedent_forecasts(
 
     if k < 1:
         raise ValueError(f"k must be >= 1, got {k}")
-    queries = _queries(target, list(rankings))
+    queries = labelled_queries(target, list(rankings))
     priors: dict[str, NDArray[np.float64]] = {}
     rows = []
     for query in queries:
@@ -297,12 +299,14 @@ def precedent_forecasts(
                 np.array(neighbours, dtype=np.int64), priors[match], prior_strength
             )
         )
-    return _forecasts(target, queries, rows)
+    return observed_forecasts(target, queries, rows)
 
 
-def _forecasts(
+def observed_forecasts(
     target: Target, queries: list[SituationKey], rows: list[NDArray[np.float64]]
 ) -> Forecasts:
+    """Each query's forecast (its row of probabilities) beside the outcome it had."""
+
     probs = np.array(rows, dtype=np.float64).reshape(len(queries), len(target.classes))
     y = np.array([target.labels[query] for query in queries], dtype=np.int64)
     return Forecasts(keys=tuple(queries), probs=probs, y=y)
