@@ -102,6 +102,29 @@ def cost_arrays(terms: Sequence[CostTerm]) -> CostArrays:
     )
 
 
+def flag_arrays(
+    query_flags: NDArray[np.bool_] | None,
+    candidate_flags: NDArray[np.bool_] | None,
+    query_frames: int,
+    candidate_frames: int,
+    batch: int,
+) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
+    """The flags as the compiled kernels take them, (query_frames,) and (candidate_frames,
+    batch): the given ones, checked, or all False."""
+
+    if (query_flags is None) != (candidate_flags is None):
+        raise ValueError("give both query_flags and candidate_flags, or neither")
+    if query_flags is None or candidate_flags is None:
+        return (
+            np.zeros(query_frames, dtype=np.bool_),
+            np.zeros((candidate_frames, batch), dtype=np.bool_),
+        )
+    qf, cf = np.asarray(query_flags, np.bool_), np.asarray(candidate_flags, np.bool_)
+    if qf.shape != (query_frames,) or cf.shape != (candidate_frames, batch):
+        raise ValueError(f"expected flags ({query_frames},) and ({candidate_frames}, {batch})")
+    return np.ascontiguousarray(qf), np.ascontiguousarray(cf)
+
+
 @cache
 def band_cells(n: int, window: int) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
     """0-based (i, j) frame pairs with |i - j| <= window, in row-major visiting order."""
@@ -165,17 +188,7 @@ def grouped_cost_dtw(
     batch = candidates.shape[2]
     band_cells(n, window)  # validates n and window
     check_term_columns(terms, features)
-
-    has_flags = query_flags is not None
-    if has_flags != (candidate_flags is not None):
-        raise ValueError("give both query_flags and candidate_flags, or neither")
-    if query_flags is None or candidate_flags is None:
-        qf = np.zeros(n, dtype=np.bool_)
-        cf = np.zeros((n, batch), dtype=np.bool_)
-    else:
-        qf, cf = np.asarray(query_flags, dtype=np.bool_), np.asarray(candidate_flags, np.bool_)
-        if qf.shape != (n,) or cf.shape != (n, batch):
-            raise ValueError(f"expected flags ({n},) and ({n}, {batch})")
+    qf, cf = flag_arrays(query_flags, candidate_flags, n, n, batch)
 
     if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
         raise ValueError(f"threads must be a positive integer, got {threads!r}")
@@ -183,10 +196,10 @@ def grouped_cost_dtw(
         np.ascontiguousarray(query, dtype=np.float64),
         np.ascontiguousarray(candidates, dtype=np.float64),
         *cost_arrays(terms),
-        np.ascontiguousarray(qf),
-        np.ascontiguousarray(cf),
+        qf,
+        cf,
         float(flag_weight),
-        has_flags,
+        query_flags is not None,
         window,
     )
     if threads == 1 or batch < 2:
