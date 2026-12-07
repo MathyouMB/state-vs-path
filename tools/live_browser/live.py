@@ -6,9 +6,11 @@ float32 chunks, with frames addressed by row index within a period.
 Search goes through ``precedent_search``, the same interface as
 ``stratalign search``. Synthetic play (Google Research Football, prepared apart from the
 corpus) can be watched and searched from, but is never searched as precedents (D15, D34);
-its possessions are labelled as the corpus would label them, so the outcome can be shown. Indexing the corpus takes a few seconds (about 12 s for all four
-datasets), so it runs in a background thread when the server starts; until it is done,
-``live`` raises ``NotReadyError`` and the page plays matches without predictions.
+its possessions are labelled as the corpus would label them, so the outcome can be shown.
+
+Indexing the corpus takes a few seconds (about 12 s for all four datasets), so it runs in a
+background thread when the server starts; until it is done, ``live`` raises
+``NotReadyError`` and the page plays matches without predictions.
 
 Everything here is plain data (dicts, lists, bytes), so ``server.py`` only routes and
 encodes.
@@ -23,6 +25,9 @@ from collections import OrderedDict
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
 
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
@@ -45,8 +50,14 @@ class UnknownSituationError(KeyError):
     """No corpus situation with that key."""
 
 
-def _xy(value: float) -> float | None:
+def _coordinate(value: float) -> float | None:
     return round(value, 2) if math.isfinite(value) else None  # JSON has no NaN
+
+
+def _points(positions: NDArray[np.float64]) -> list[list[float | None]]:
+    """(n, 2) positions as ``[x, y]`` pairs, to the centimetre; None where not tracked."""
+
+    return [[_coordinate(float(x)), _coordinate(float(y))] for x, y in positions]
 
 
 class LiveBrowser:
@@ -178,10 +189,10 @@ class LiveBrowser:
 
         live = self.live_match(dataset, match_id)
         known = self._search is not None or dataset in self.synthetic_datasets
-        out = []
+        possessions = []
         for start, end, segment in live.possessions():
             outcome = self._outcome(dataset, (match_id, situation_id(segment.possession.id)))
-            out.append(
+            possessions.append(
                 {
                     "possession_id": segment.possession.id,
                     "period": segment.possession.period,
@@ -192,7 +203,7 @@ class LiveBrowser:
                     "outcome": outcome_dict(outcome),
                 }
             )
-        return out
+        return possessions
 
     def live(
         self,
@@ -218,10 +229,9 @@ class LiveBrowser:
         started = time.perf_counter()
         results = search.search(query, k=k, exclude_own_match=not include_own_match)
         answer["ms"] = round(1000 * (time.perf_counter() - started), 2)
-        answer["results"] = [result_dict(r) for r in results]
+        answer["results"] = [result_dict(result) for result in results]
         answer["actual"] = outcome_dict(self._outcome(dataset, query.corpus_key))
-        ball = query.situation.tracking.ball
-        answer["query_ball"] = [[_xy(float(x)), _xy(float(y))] for x, y in ball[:, :2]]
+        answer["query_ball"] = _points(query.situation.tracking.ball[:, :2])
         return answer
 
     def situation(self, match_id: str, situation_id: str) -> dict[str, Any]:
@@ -235,12 +245,12 @@ class LiveBrowser:
         except KeyError:
             raise UnknownSituationError(f"{match_id}/{situation_id}") from None
         precedent = search.precedent(key)
-        t = situation.tracking
+        tracking = situation.tracking
         frames = [
-            [[_xy(float(t.ball[i, 0])), _xy(float(t.ball[i, 1]))]]
-            + [[_xy(float(x)), _xy(float(y))] for x, y in t.home_players[i]]
-            + [[_xy(float(x)), _xy(float(y))] for x, y in t.away_players[i]]
-            for i in range(len(t.timestamps))
+            _points(tracking.ball[i : i + 1, :2])
+            + _points(tracking.home_players[i])
+            + _points(tracking.away_players[i])
+            for i in range(len(tracking.timestamps))
         ]
         return {
             "match_id": match_id,
@@ -249,8 +259,8 @@ class LiveBrowser:
             "period": precedent.period,
             "start_row": precedent.start_row,
             "team": search.corpus.teams[key],
-            "n_home": int(t.home_players.shape[1]),
-            "n_away": int(t.away_players.shape[1]),
+            "n_home": int(tracking.home_players.shape[1]),
+            "n_away": int(tracking.away_players.shape[1]),
             "outcome": outcome_dict(precedent.outcome),
             "frames": frames,
         }
