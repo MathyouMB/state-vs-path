@@ -62,6 +62,36 @@ class IndexSearchStats:
         return 0.0 if self.candidates == 0 else 1.0 - self.scored / self.candidates
 
 
+class ScoredSituations:
+    """The stored situations a search has scored exactly so far, by row, and their distances."""
+
+    def __init__(self, k: int) -> None:
+        self.k = k
+        self._rows: list[NDArray[np.int64]] = []
+        self._distances: list[NDArray[np.float64]] = []
+
+    def __len__(self) -> int:
+        return sum(len(rows) for rows in self._rows)
+
+    @property
+    def rows(self) -> NDArray[np.int64]:
+        return np.concatenate(self._rows) if self._rows else np.empty(0, dtype=np.int64)
+
+    @property
+    def distances(self) -> NDArray[np.float64]:
+        return np.concatenate(self._distances) if self._distances else np.empty(0)
+
+    def add(self, rows: NDArray[np.int64], distances: NDArray[np.float64]) -> None:
+        self._rows.append(rows)
+        self._distances.append(distances)
+
+    def threshold(self) -> float:
+        """The k-th smallest distance so far: a situation bounded above it is not among the k
+        nearest (inf while fewer than k are scored)."""
+
+        return kth_distance(self._distances, self.k)
+
+
 class FeatureIndex:
     """Stored features of a corpus, for exact k-NN under one ``GroupedCostDistance``."""
 
@@ -231,25 +261,23 @@ class FeatureIndex:
         bounds = self._bounds(versions)[candidates]
         bounded = time.perf_counter()
 
-        scored_rows: list[NDArray[np.int64]] = []
-        scored_values: list[NDArray[np.float64]] = []
+        scored = ScoredSituations(k)
         first = min(len(candidates), FIRST_SCORED_PER_NEIGHBOUR * k)
         if first < len(candidates):
             initial = np.argpartition(bounds, first - 1)[:first]
         else:
             initial = np.arange(len(candidates))
-        self._score(versions, query_flags, candidates[initial], scored_rows, scored_values)
+        self._score(versions, query_flags, candidates[initial], scored)
         done = np.zeros(len(candidates), dtype=np.bool_)
         done[initial] = True
         second_stage, second_seconds = self._refine(
-            versions, query_flags, candidates, bounds, done, k, scored_rows, scored_values
+            versions, query_flags, candidates, bounds, done, scored
         )
 
-        rows = np.concatenate(scored_rows)
-        hits = self.nearest(rows, np.concatenate(scored_values), k)
+        hits = self.nearest(scored.rows, scored.distances, k)
         stats = IndexSearchStats(
             candidates=len(candidates),
-            scored=len(rows),
+            scored=len(scored),
             bound_seconds=bounded - start + second_seconds,
             refine_seconds=time.perf_counter() - bounded - second_seconds,
             second_stage=second_stage,
@@ -263,9 +291,7 @@ class FeatureIndex:
         candidates: NDArray[np.int64],
         bounds: NDArray[np.float64],
         done: NDArray[np.bool_],
-        k: int,
-        scored_rows: list[NDArray[np.int64]],
-        scored_values: list[NDArray[np.float64]],
+        scored: ScoredSituations,
     ) -> tuple[int, float]:
         """Steps 2-3 after the first scores: score, in increasing order of bound, every
         candidate not ``done`` whose bound is at most the k-th distance so far.
@@ -273,7 +299,7 @@ class FeatureIndex:
         Returns how many candidates got the exact variable-weight bound, and its time.
         """
 
-        threshold = kth_distance(scored_values, k)
+        threshold = scored.threshold()
         remaining = np.flatnonzero(~done & (bounds <= threshold))
         second_stage = 0
         second_seconds = 0.0
@@ -291,8 +317,8 @@ class FeatureIndex:
             chunk = chunk[bounds[chunk] <= threshold]
             if len(chunk) == 0:
                 break  # sorted by bound: nothing later can pass either
-            self._score(versions, query_flags, candidates[chunk], scored_rows, scored_values)
-            threshold = kth_distance(scored_values, k)
+            self._score(versions, query_flags, candidates[chunk], scored)
+            threshold = scored.threshold()
         return second_stage, second_seconds
 
     def exhaustive_search(
@@ -304,10 +330,9 @@ class FeatureIndex:
         versions, query_flags, candidates = self._query(query, exclude_match)
         if len(candidates) == 0:
             return []
-        rows: list[NDArray[np.int64]] = []
-        values: list[NDArray[np.float64]] = []
-        self._score(versions, query_flags, candidates, rows, values)
-        return self.nearest(np.concatenate(rows), np.concatenate(values), k)
+        scored = ScoredSituations(k)
+        self._score(versions, query_flags, candidates, scored)
+        return self.nearest(scored.rows, scored.distances, k)
 
     def _query(
         self, query: Situation, exclude_match: str | None
@@ -430,9 +455,10 @@ class FeatureIndex:
         versions: list[NDArray[np.float64]],
         query_flags: NDArray[np.bool_] | None,
         rows: NDArray[np.int64],
-        scored_rows: list[NDArray[np.int64]],
-        scored_values: list[NDArray[np.float64]],
+        scored: ScoredSituations,
     ) -> None:
+        """Add the stored ``rows`` and their exact distances to ``scored``, a batch at a time."""
+
         for begin in range(0, len(rows), self.batch):
             chunk = rows[begin : begin + self.batch]
             gathered = (
@@ -447,8 +473,7 @@ class FeatureIndex:
                 ]
             )
             self.check_distances(chunk, values)
-            scored_rows.append(chunk)
-            scored_values.append(values)
+            scored.add(chunk, values)
 
     def _scored_chunk(
         self,
