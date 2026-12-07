@@ -79,6 +79,26 @@ def situation_id(possession_id: str, prefix_seconds: float = PREFIX_SECONDS) -> 
     return f"{possession_id}-prefix{prefix_seconds:g}s"
 
 
+def cut_window(segment: PossessionSegment, frames: int, window_id: str) -> SituationWindow:
+    """The possession's first ``frames`` frames as the situation ``window_id``, then the rest
+    of it as the continuation."""
+
+    possession = segment.possession
+    tracking = possession.tracking
+    return SituationWindow(
+        situation=Situation(
+            id=window_id,
+            match_id=possession.match_id,
+            period=possession.period,
+            tracking=slice_tracking(tracking, 0, frames),
+        ),
+        continuation=slice_tracking(tracking, frames, len(tracking.timestamps)),
+        segment=segment,
+        prefix_start_frame=segment.start_frame,
+        prefix_end_frame=segment.start_frame + frames - 1,
+    )
+
+
 def extract_situations(
     segments: list[PossessionSegment],
     prefix_seconds: float = PREFIX_SECONDS,
@@ -94,28 +114,15 @@ def extract_situations(
 
     for segment in segments:
         possession = segment.possession
-        tracking = possession.tracking
-        if len(tracking.timestamps) < prefix_frames:
+        if len(possession.tracking.timestamps) < prefix_frames:
             rejections["too_short"] += 1
             continue
-        prefix = slice_tracking(tracking, 0, prefix_frames)
-        reason = ball_rejection(prefix.ball, max_missing_ball_fraction, max_gap_frames)
+        window = cut_window(segment, prefix_frames, situation_id(possession.id, prefix_seconds))
+        reason = ball_rejection(
+            window.situation.tracking.ball, max_missing_ball_fraction, max_gap_frames
+        )
         if reason:
             rejections[reason] += 1
             continue
-
-        windows.append(
-            SituationWindow(
-                situation=Situation(
-                    id=situation_id(possession.id, prefix_seconds),
-                    match_id=possession.match_id,
-                    period=possession.period,
-                    tracking=prefix,
-                ),
-                continuation=slice_tracking(tracking, prefix_frames, len(tracking.timestamps)),
-                segment=segment,
-                prefix_start_frame=segment.start_frame,
-                prefix_end_frame=segment.start_frame + prefix_frames - 1,
-            )
-        )
+        windows.append(window)
     return SituationExtraction(windows=tuple(windows), rejections=rejections)
