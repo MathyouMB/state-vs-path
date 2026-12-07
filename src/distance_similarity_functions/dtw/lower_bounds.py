@@ -17,12 +17,20 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded import KIND_CODES, NORM, CostTerm, TermKind, band_cells
+from .banded import (
+    NORM,
+    CostArrays,
+    CostTerm,
+    TermKind,
+    band_cells,
+    check_term_columns,
+    cost_arrays,
+)
 from .threads import CHUNKS_PER_THREAD, check_threads
 
 SAFETY_FACTOR = 1.0 - 1e-9
 PARALLEL_BOXES = 256  # boxes per box_lower_bounds call before it uses several threads
-_BOUNDED_KINDS: dict[TermKind, int] = {kind: KIND_CODES[kind] for kind in ("rms", "norm")}
+_BOUNDED_KINDS: tuple[TermKind, ...] = ("rms", "norm")
 
 
 def query_envelope(
@@ -73,10 +81,7 @@ def grouped_cost_lower_bounds(
     unsupported = [t.kind for t in terms if t.kind not in _BOUNDED_KINDS]
     if unsupported:
         raise ValueError(f"no lower bound for cost term kinds {unsupported}")
-    features = query.shape[1]
-    columns = [c for term in terms for c in term.columns]
-    if min(columns) < 0 or max(columns) >= features:
-        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
+    check_term_columns(terms, query.shape[1])
     if envelope is None:
         envelope = query_envelope(np.asarray(query, dtype=np.float64), window)
     lower, upper = envelope
@@ -86,10 +91,7 @@ def grouped_cost_lower_bounds(
         lower,
         upper,
         np.ascontiguousarray(candidates, dtype=np.float64),
-        np.array(columns, dtype=np.int64),
-        np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
-        np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([_BOUNDED_KINDS[term.kind] for term in terms], dtype=np.int64),
+        *cost_arrays(terms),
     )
     if threads == 1:
         bounds = _lower_bounds_kernel(*arguments)
@@ -283,20 +285,13 @@ def blocked(array: NDArray[np.float64], width: int) -> NDArray[np.float64]:
 
 
 @cache
-def _term_arrays(
-    terms: tuple[CostTerm, ...],
-) -> tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], NDArray[np.int64]]:
-    """The kernels' columns, group starts, weights and kind codes for ``terms``."""
+def _term_arrays(terms: tuple[CostTerm, ...]) -> CostArrays:
+    """``cost_arrays`` of terms that have a lower bound, kept for the next call."""
 
     unsupported = [t.kind for t in terms if t.kind not in _BOUNDED_KINDS]
     if not terms or unsupported:
         raise ValueError(f"need rms or norm cost terms, got {[t.kind for t in terms]}")
-    return (
-        np.array([c for term in terms for c in term.columns], dtype=np.int64),
-        np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
-        np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([_BOUNDED_KINDS[term.kind] for term in terms], dtype=np.int64),
-    )
+    return cost_arrays(terms)
 
 
 @numba.njit(cache=True)

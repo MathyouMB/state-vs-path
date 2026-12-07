@@ -12,9 +12,12 @@ from distance_similarity_functions.ball_dtw import (
 )
 from distance_similarity_functions.dtw.banded import (
     CANDIDATE_CHUNK,
+    KIND_CODES,
     CostTerm,
     band_cells,
     banded_dtw,
+    check_term_columns,
+    cost_arrays,
     grouped_cost_dtw,
     in_chunks,
 )
@@ -267,6 +270,29 @@ def test_cost_term_rejects_empty_columns_and_unknown_kinds() -> None:
 
     with pytest.raises(ValueError, match="unknown cost term kind"):
         CostTerm((0,), 1.0, UNKNOWN_KIND)
+
+
+def test_cost_arrays_lay_the_terms_end_to_end() -> None:
+    terms = [
+        CostTerm((4, 1), 1.0, "norm"),
+        CostTerm((0,), 0.5),
+        CostTerm((2,), 2, "rms_if_defined"),
+    ]
+
+    columns, starts, weights, kinds = cost_arrays(terms)
+
+    assert columns.tolist() == [4, 1, 0, 2]
+    assert starts.tolist() == [0, 2, 3, 4]
+    assert weights.tolist() == [1.0, 0.5, 2.0]
+    assert kinds.tolist() == [KIND_CODES[term.kind] for term in terms]
+
+
+@pytest.mark.parametrize("column", [-1, 3])
+def test_check_term_columns_rejects_a_column_outside_the_features(column: int) -> None:
+    terms = [CostTerm((0, 2), 1.0), CostTerm((column,), 1.0)]
+
+    with pytest.raises(ValueError, match="columns must lie"):
+        check_term_columns(terms, 3)
 
 
 def test_grouped_cost_dtw_rejects_bad_inputs() -> None:

@@ -17,7 +17,14 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded import KIND_CODES, NORM, RMS_IF_DEFINED, CostTerm, band_cells
+from .banded import (
+    NORM,
+    RMS_IF_DEFINED,
+    CostTerm,
+    band_cells,
+    check_term_columns,
+    cost_arrays,
+)
 from .lower_bounds import SAFETY_FACTOR, grouped_cost_lower_bounds
 from .threads import CHUNKS_PER_THREAD, check_threads
 
@@ -111,9 +118,7 @@ def variable_weight_lower_bounds(
         raise ValueError("need at least one cost term")
     n, features = query.shape
     batch = candidates.shape[2]
-    columns = [c for term in terms for c in term.columns]
-    if min(columns) < 0 or max(columns) >= features:
-        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
+    check_term_columns(terms, features)
     has_flags = query_flags is not None
     if has_flags != (candidate_flags is not None):
         raise ValueError("give both query_flags and candidate_flags, or neither")
@@ -138,10 +143,7 @@ def variable_weight_lower_bounds(
         envelope.any_false,
         np.ascontiguousarray(candidates, dtype=np.float64),
         np.ascontiguousarray(cf),
-        np.array(columns, dtype=np.int64),
-        np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
-        np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
+        *cost_arrays(terms),
         float(flag_weight),
         has_flags,
     )
