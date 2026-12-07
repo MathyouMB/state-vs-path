@@ -11,7 +11,11 @@ from distance_similarity_functions.interaction import InteractionAwareDistance, 
 from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MultiAgentDistance
 from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
+from nearest_neighbor_retrieval_algorithms.feature_index import (
+    FeatureIndex,
+    IndexHit,
+    ScoredSituations,
+)
 from soccer_situation_domain.situation import Situation
 from soccer_situation_domain.tracking import TrackingSequence
 
@@ -63,6 +67,29 @@ def brute(
     others = [s for s in corpus if s.match_id != match]
     found = BruteForceRetriever().search(query, others, distance, k)
     return [IndexHit((r.situation.match_id, r.situation.id), r.distance) for r in found]
+
+
+def test_scored_situations_threshold_is_the_kth_smallest_distance() -> None:
+    scored = ScoredSituations(k=3)
+
+    thresholds = [scored.threshold()]
+    for rows, distances in (([4, 0], [5.0, 1.0]), ([7], [3.0]), ([2], [2.0])):
+        scored.add(np.array(rows, dtype=np.int64), np.array(distances))
+        thresholds.append(scored.threshold())
+
+    assert thresholds == [np.inf, np.inf, 5.0, 3.0]
+    assert len(scored) == 4
+    assert scored.rows.tolist() == [4, 0, 7, 2]
+    assert scored.distances.tolist() == [5.0, 1.0, 3.0, 2.0]
+
+
+def test_scored_situations_start_empty() -> None:
+    scored = ScoredSituations(k=3)
+
+    rows, distances = scored.rows, scored.distances
+
+    assert len(scored) == len(rows) == len(distances) == 0
+    assert rows.dtype == np.int64
 
 
 @pytest.mark.parametrize("batch", [1, 7, 256])

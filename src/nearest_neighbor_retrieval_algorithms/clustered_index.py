@@ -40,7 +40,7 @@ from .feature_index import (
     FeatureIndex,
     IndexHit,
     IndexSearchStats,
-    kth_distance,
+    ScoredSituations,
 )
 
 DEFAULT_LEAF_SIZE = 16  # situations per smallest box
@@ -160,21 +160,19 @@ class ClusteredFeatureIndex(FeatureIndex):
         opener = _LeafOpener(self, versions, query_flags, envelopes, k, excluded, own)
         seeds = self._best_leaves(envelopes, SEED_LEAVES)
         opener.open(seeds)
-        leaves, leaf_bounds = self._leaves_within(envelopes, opener.threshold())
+        scored = opener.scored
+        leaves, leaf_bounds = self._leaves_within(envelopes, scored.threshold())
         unopened = ~np.isin(leaves, seeds)
         leaves, leaf_bounds = leaves[unopened], leaf_bounds[unopened]
         order = np.argsort(leaf_bounds, kind="stable")
         leaves, leaf_bounds = leaves[order], leaf_bounds[order]
         begin, batch = 0, SEED_LEAVES
-        while begin < len(leaves) and leaf_bounds[begin] <= opener.threshold():
+        while begin < len(leaves) and leaf_bounds[begin] <= scored.threshold():
             chunk = slice(begin, begin + batch)
-            opener.open(leaves[chunk][leaf_bounds[chunk] <= opener.threshold()])
+            opener.open(leaves[chunk][leaf_bounds[chunk] <= scored.threshold()])
             begin, batch = begin + batch, batch * 2
 
-        scored_rows, scored_values = opener.scored_rows, opener.scored_values
-        scored = np.concatenate(scored_rows) if scored_rows else np.empty(0, dtype=np.int64)
-        values = np.concatenate(scored_values) if scored_values else np.empty(0)
-        hits = self.nearest(scored, values, k)
+        hits = self.nearest(scored.rows, scored.distances, k)
         stats = IndexSearchStats(
             candidates=candidates,
             scored=len(scored),
@@ -275,19 +273,12 @@ class _LeafOpener:
         self.versions = versions
         self.query_flags = query_flags
         self.envelopes = envelopes
-        self.k = k
         self.excluded = excluded
         self.own = own
-        self.scored_rows: list[NDArray[np.int64]] = []
-        self.scored_values: list[NDArray[np.float64]] = []
+        self.scored = ScoredSituations(k)
         self.bounded = 0
         self.second_stage = 0
         self.refine_seconds = 0.0
-
-    def threshold(self) -> float:
-        """The k-th smallest distance so far (inf while fewer than k are scored)."""
-
-        return kth_distance(self.scored_values, self.k)
 
     def open(self, leaves: NDArray[np.int64]) -> None:
         """Bound the candidates in ``leaves`` and score, as ``FeatureIndex`` does, those
@@ -297,27 +288,18 @@ class _LeafOpener:
             return
         index = self.index
         rows, bounds = index._child_bounds(self.envelopes, 0, leaves)
-        keep = index._allowed(rows, self.excluded, self.own) & (bounds <= self.threshold())
+        keep = index._allowed(rows, self.excluded, self.own) & (bounds <= self.scored.threshold())
         rows, bounds = rows[keep], bounds[keep]
         self.bounded += len(rows)
         start = time.perf_counter()
         done = np.zeros(len(rows), dtype=np.bool_)
-        first = FIRST_SCORED_PER_NEIGHBOUR * self.k
-        if not self.scored_values and len(rows) > first:
+        first = FIRST_SCORED_PER_NEIGHBOUR * self.scored.k
+        if len(self.scored) == 0 and len(rows) > first:
             initial = np.argpartition(bounds, first - 1)[:first]
-            index._score(
-                self.versions, self.query_flags, rows[initial], self.scored_rows, self.scored_values
-            )
+            index._score(self.versions, self.query_flags, rows[initial], self.scored)
             done[initial] = True
         stage, stage_seconds = index._refine(
-            self.versions,
-            self.query_flags,
-            rows,
-            bounds,
-            done,
-            self.k,
-            self.scored_rows,
-            self.scored_values,
+            self.versions, self.query_flags, rows, bounds, done, self.scored
         )
         self.second_stage += stage
         self.refine_seconds += time.perf_counter() - start - stage_seconds
