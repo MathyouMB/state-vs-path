@@ -35,7 +35,7 @@ from distance_similarity_functions.dtw.weighted_mean_bounds import (
 from distance_similarity_functions.mirror import nearer, query_versions
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 
-from .base import check_k, check_positive_integer
+from .base import check_k, check_positive_integer, check_prefix_frames
 
 DEFAULT_BATCH = 256  # situations scored exactly per kernel call
 BUILD_BLOCK = 4096  # situations featurised before each copy into the index
@@ -192,10 +192,7 @@ class FeatureIndex:
         The stored features are shared, not copied, and each length is made once.
         """
 
-        if isinstance(frames, bool) or not isinstance(frames, int):
-            raise ValueError(f"frames must be an integer, got {frames!r}")
-        if not 1 <= frames <= self.frames:
-            raise ValueError(f"frames must be in 1..{self.frames}, got {frames}")
+        check_prefix_frames(frames, self.frames)
         if frames == self.frames:
             return self
         if frames not in self._prefixes:
@@ -420,6 +417,14 @@ class FeatureIndex:
         order = sorted(contenders, key=lambda i: (values[i], self.keys[rows[i]]))[:k]
         return [IndexHit(self.keys[rows[i]], float(values[i])) for i in order]
 
+    def check_distances(self, rows: NDArray[np.int64], distances: NDArray[np.float64]) -> None:
+        """Raise unless the distances to the stored ``rows`` are all finite and >= 0."""
+
+        bad = ~np.isfinite(distances) | (distances < 0)
+        if bad.any():
+            key = self.keys[int(rows[np.flatnonzero(bad)[0]])]
+            raise ValueError(f"distance to {key} is not finite and >= 0")
+
     def _score(
         self,
         versions: list[NDArray[np.float64]],
@@ -441,10 +446,7 @@ class FeatureIndex:
                     for query_features in versions
                 ]
             )
-            bad = ~np.isfinite(values) | (values < 0)
-            if bad.any():
-                key = self.keys[int(chunk[np.flatnonzero(bad)[0]])]
-                raise ValueError(f"distance to {key} is not finite and >= 0")
+            self.check_distances(chunk, values)
             scored_rows.append(chunk)
             scored_values.append(values)
 

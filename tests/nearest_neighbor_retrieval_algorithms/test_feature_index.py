@@ -365,3 +365,14 @@ def test_a_prefix_must_be_a_length_the_index_has(frames: int) -> None:
 
     with pytest.raises(ValueError, match="frames must be"):
         index.prefix(frames)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -1.0])
+def test_check_distances_names_the_first_situation_with_a_bad_distance(bad: float) -> None:
+    index = FeatureIndex.build(BallDTWDistance(window=2), ball_corpus(10))
+    rows = np.array([7, 2, 4])
+
+    with pytest.raises(ValueError, match="not finite and >= 0") as error:
+        index.check_distances(rows, np.array([0.0, bad, bad]))
+
+    assert str(index.keys[2]) in str(error.value)
