@@ -7,8 +7,8 @@ Each match is four files under the PFF directory, named by PFF's game ID (e.g. 1
     Tracking Data/<id>.jsonl.bz2 broadcast tracking, one JSON frame per line
     Event Data/<id>.json         PFF event data (game, possession and foul events)
 
-Of the 33 matches with tracking, 31 also have an event file; 10503 and 10508 do not
-and cannot be loaded (``list_matches`` only returns complete matches).
+The release has 64 matches, all in the corpus (docs/decisions.md, D36). ``list_matches``
+only returns those with all four files.
 
 Output types
 ------------

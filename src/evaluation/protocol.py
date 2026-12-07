@@ -14,7 +14,7 @@ Steps
    instead, which refits it for each held-out match on the other matches only.
 2. ``precedent_forecasts`` / ``base_rate_forecasts``: for one target and one k, the
    forecast for every query whose label is defined.
-3. ``evaluation.scoring``: score the forecasts.
+3. ``evaluation.forecasting.scoring``: score the forecasts.
 
 A target's ``labels`` map must cover exactly the situations being evaluated: the
 base rate is computed from it, and queries or neighbours whose label is None are

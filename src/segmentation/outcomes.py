@@ -27,7 +27,8 @@ possession_end
 reaches_final_third
     Whether the ball is in the attacking third (x > FINAL_THIRD_X_M) at any observed
     frame of the continuation. Requires the window to be in canonical coordinates
-    (``pitch_orientation.normalize_window``): the team in possession attacks +x.
+    (``pitch_orientation.attacking_direction.normalize_window``): the team in possession
+    attacks +x.
     This is not checked, because ``SituationWindow`` does not record orientation.
     Undefined (None) when the continuation has no observed ball position.
 """

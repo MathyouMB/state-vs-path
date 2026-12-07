@@ -5,7 +5,7 @@ Code: `src/distance_similarity_functions/multi_agent.py` (`MultiAgentDistance`).
 ## Input requirements
 
 Canonical attacking direction (required, not checked): every situation must
-already be normalised with `pitch_orientation.normalize_window` so that the
+already be normalised with `pitch_orientation.attacking_direction.normalize_window` so that the
 team in possession attacks toward +x, in centre-origin metres. Goalkeepers,
 the defensive line and all positional features are defined relative to that
 direction; raw (unoriented) coordinates give wrong goalkeepers and misleading
