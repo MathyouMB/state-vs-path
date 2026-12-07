@@ -32,6 +32,7 @@ from .banded import (
     band_cells,
     check_term_columns,
     cost_arrays,
+    flag_arrays,
     frame_costs,
     min3,
 )
@@ -132,7 +133,7 @@ def grow_tables(
     if not terms:
         raise ValueError("need at least one cost term")
     check_term_columns(terms, features)
-    qf, cf = _flag_arrays(query_flags, candidate_flags, n, frames, batch)
+    qf, cf = flag_arrays(query_flags, candidate_flags, n, frames, batch)
     check_threads(threads)
 
     arguments = (
@@ -158,25 +159,6 @@ def grow_tables(
     edges.frames = n
     distances: NDArray[np.float64] = np.where(edges.has_nan, np.nan, edges.cells[CORNER] / n)
     return distances
-
-
-def _flag_arrays(
-    query_flags: NDArray[np.bool_] | None,
-    candidate_flags: NDArray[np.bool_] | None,
-    n: int,
-    frames: int,
-    batch: int,
-) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
-    """The flags as the kernel takes them: the given ones, checked, or all False."""
-
-    if (query_flags is None) != (candidate_flags is None):
-        raise ValueError("give both query_flags and candidate_flags, or neither")
-    if query_flags is None or candidate_flags is None:
-        return np.zeros(n, dtype=np.bool_), np.zeros((frames, batch), dtype=np.bool_)
-    qf, cf = np.asarray(query_flags, np.bool_), np.asarray(candidate_flags, np.bool_)
-    if qf.shape != (n,) or cf.shape != (frames, batch):
-        raise ValueError(f"expected flags ({n},) and ({frames}, {batch})")
-    return np.ascontiguousarray(qf), np.ascontiguousarray(cf)
 
 
 @numba.njit(cache=True)
