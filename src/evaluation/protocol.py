@@ -36,7 +36,8 @@ from soccer_situation_domain.situation import Situation, SituationKey, situation
 
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
 
-Rankings = dict[SituationKey, tuple[SituationKey, ...]]  # nearest first; other matches only
+Ranking = tuple[SituationKey, ...]  # one query's neighbours: nearest first, other matches only
+Rankings = dict[SituationKey, Ranking]
 
 # Queries are sent to workers in batches, several per worker so that the load evens out.
 BATCHES_PER_WORKER = 8
@@ -71,18 +72,30 @@ class Forecasts:
     y: NDArray[np.int64]  # (n,)
 
 
+def _nearest_keys(
+    query: Situation,
+    corpus: Sequence[Situation],
+    distance: DistanceFunction,
+    retriever: Retriever,
+    max_neighbours: int,
+) -> Ranking:
+    """The query's nearest situations in ``corpus``: ``max_neighbours``, or all if it has fewer."""
+
+    found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
+    return tuple(situation_key(result.situation) for result in found)
+
+
 def _rank_one(
     query: Situation,
     situations: Sequence[Situation],
     distance: DistanceFunction,
     retriever: Retriever,
     max_neighbours: int,
-) -> tuple[SituationKey, ...]:
+) -> Ranking:
     corpus = [situation for situation in situations if situation.match_id != query.match_id]
     if not corpus:
         raise ValueError(f"no other-match situations for {situation_key(query)}: need >= 2 matches")
-    found = retriever.search(query, corpus, distance, k=min(max_neighbours, len(corpus)))
-    return tuple(situation_key(result.situation) for result in found)
+    return _nearest_keys(query, corpus, distance, retriever, max_neighbours)
 
 
 # Per-process state for parallel ranking: sent once to each worker, not with every query.
@@ -99,7 +112,7 @@ def _init_worker(
     _worker["state"] = (situations, distance, retriever, max_neighbours)
 
 
-def _rank_indices(indices: Sequence[int]) -> list[tuple[int, tuple[SituationKey, ...]]]:
+def _rank_indices(indices: Sequence[int]) -> list[tuple[int, Ranking]]:
     if "state" not in _worker:
         raise RuntimeError("worker was not initialised")
     situations, distance, retriever, max_neighbours = _worker["state"]
@@ -126,7 +139,7 @@ def cross_match_rankings(
 
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
-    ranked: dict[int, tuple[SituationKey, ...]] = {}
+    ranked: dict[int, Ranking] = {}
     if workers == 1:
         for i, query in enumerate(situations):
             ranked[i] = _rank_one(query, situations, distance, retriever, max_neighbours)
@@ -161,16 +174,16 @@ def _rank_fold(
     fit: Fit,
     retriever: Retriever,
     max_neighbours: int,
-) -> list[tuple[SituationKey, tuple[SituationKey, ...]]]:
+) -> Rankings:
+    """The held-out match's rankings, under the distance fitted on the other matches."""
+
     training = [situation for situation in situations if situation.match_id != held_out]
     distance = fit(training)
-    ranked = []
-    for query in (situation for situation in situations if situation.match_id == held_out):
-        found = retriever.search(query, training, distance, k=min(max_neighbours, len(training)))
-        ranked.append(
-            (situation_key(query), tuple(situation_key(result.situation) for result in found))
-        )
-    return ranked
+    return {
+        situation_key(query): _nearest_keys(query, training, distance, retriever, max_neighbours)
+        for query in situations
+        if query.match_id == held_out
+    }
 
 
 _FoldState = tuple[Sequence[Situation], Fit, Retriever, int]
@@ -183,7 +196,7 @@ def _init_fold_worker(
     _fold_worker["state"] = (situations, fit, retriever, max_neighbours)
 
 
-def _rank_fold_in_worker(held_out: str) -> list[tuple[SituationKey, tuple[SituationKey, ...]]]:
+def _rank_fold_in_worker(held_out: str) -> Rankings:
     if "state" not in _fold_worker:
         raise RuntimeError("worker was not initialised")
     return _rank_fold(held_out, *_fold_worker["state"])
@@ -214,7 +227,7 @@ def per_fold_rankings(
         raise ValueError("per-fold rankings need >= 2 matches")
     rankings: Rankings = {}
 
-    def record(fold: list[tuple[SituationKey, tuple[SituationKey, ...]]]) -> None:
+    def record(fold: Rankings) -> None:
         rankings.update(fold)
         if progress is not None:
             progress(len(rankings), len(situations))
@@ -251,6 +264,15 @@ def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np
     return base_rate(training_labels, len(target.classes))
 
 
+def _held_out_base_rates(
+    target: Target, queries: Sequence[SituationKey]
+) -> dict[str, NDArray[np.float64]]:
+    """For each of the queries' matches, the target's base rate over the other matches."""
+
+    matches = dict.fromkeys(match for match, _ in queries)
+    return {match: held_out_base_rate(target, match) for match in matches}
+
+
 def labelled_queries(target: Target, keys: Sequence[SituationKey]) -> list[SituationKey]:
     """The ``keys`` whose label for the target is defined, in order."""
 
@@ -261,13 +283,8 @@ def base_rate_forecasts(target: Target, keys: Sequence[SituationKey]) -> Forecas
     """Forecast every labelled query with the class frequencies of the other matches."""
 
     queries = labelled_queries(target, keys)
-    rates: dict[str, NDArray[np.float64]] = {}
-    rows = []
-    for match, _ in queries:
-        if match not in rates:
-            rates[match] = held_out_base_rate(target, match)
-        rows.append(rates[match])
-    return observed_forecasts(target, queries, rows)
+    base_rates = _held_out_base_rates(target, queries)
+    return observed_forecasts(target, queries, [base_rates[match] for match, _ in queries])
 
 
 def precedent_forecasts(
@@ -281,12 +298,10 @@ def precedent_forecasts(
     if k < 1:
         raise ValueError(f"k must be >= 1, got {k}")
     queries = labelled_queries(target, list(rankings))
-    priors: dict[str, NDArray[np.float64]] = {}
+    base_rates = _held_out_base_rates(target, queries)
     rows = []
     for query in queries:
-        match = query[0]
-        if match not in priors:
-            priors[match] = held_out_base_rate(target, match)
+        match, _ = query
         labelled = [target.labels.get(neighbour) for neighbour in rankings[query]]
         neighbours = [label for label in labelled if label is not None][:k]
         if len(neighbours) < k:
@@ -296,7 +311,7 @@ def precedent_forecasts(
             )
         rows.append(
             precedent_distribution(
-                np.array(neighbours, dtype=np.int64), priors[match], prior_strength
+                np.array(neighbours, dtype=np.int64), base_rates[match], prior_strength
             )
         )
     return observed_forecasts(target, queries, rows)
