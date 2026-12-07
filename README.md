@@ -60,7 +60,8 @@ uv run stratalign --help                             # every command and option
 
 1. **`prepare`** loads each match through its dataset's loader, already normalised
    (metres from the centre spot, 25 Hz), and saves it as
-   `outputs/corpus/<dataset>/<match>/` with a `match.json` and a `tracking.npz`.
+   `outputs/corpus/<dataset>/<match>/` with a `match.json` and a `tracking.npz`. This is
+   the unified corpus ([`src/unified_corpus`](src/unified_corpus/README.md)).
    Matches already prepared are skipped. Run it once.
 2. **`evaluate`** reads the prepared corpus. Every situation's k nearest situations
    from *other* matches forecast what happens next, with each retrieval method, and

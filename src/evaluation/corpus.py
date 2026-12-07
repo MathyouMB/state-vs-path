@@ -20,7 +20,6 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dataset_loaders.prepared import list_prepared
 from distance_similarity_functions.interaction import InteractionAwareDistance
 from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
 from segmentation.outcomes import label_window
@@ -29,6 +28,7 @@ from segmentation.situations import PREFIX_SECONDS, SituationWindow, extract_sit
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from unified_corpus.matches import list_prepared
 
 ENDED_INSIDE_WINDOW = "possession ended inside the window"
 

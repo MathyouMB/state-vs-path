@@ -27,8 +27,9 @@ Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
 | 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, the classifier baseline, speed benchmark |
 | 4 | `visualization`, `pitch_orientation`, `nearest_neighbor_retrieval_algorithms` | figures; attacking direction; exact k-NN retrieval |
 | 5 | `segmentation`, `distance_similarity_functions` | possessions and 5 s situations; the distances and their DTW engine |
-| 6 | `dataset_loaders` | the four dataset parsers and the synthetic one, GRF (`sources/`), and the prepared corpus |
-| 7 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
+| 6 | `dataset_loaders` | the raw data: the four dataset parsers and the synthetic one, GRF (`sources/`), and preparing the corpus with them |
+| 7 | `unified_corpus` | the unified corpus on disk: writing, listing and reading its matches (D42) |
+| 8 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
 
 Every package imports `soccer_situation_domain`, so those arrows are left out:
 
@@ -44,6 +45,7 @@ flowchart TD
     seg[segmentation]
     dist[distance_similarity_functions]
     loaders[dataset_loaders]
+    unified[unified_corpus]
     domain[(soccer_situation_domain)]
 
     cli --> search
@@ -52,11 +54,13 @@ flowchart TD
     cli --> seg
     cli --> dist
     cli --> loaders
+    cli --> unified
 
     live --> search
     live --> evaluation
     live --> seg
     live --> loaders
+    live --> unified
 
     search --> evaluation
     search --> nn
@@ -64,27 +68,30 @@ flowchart TD
     search --> seg
     search --> dist
     search --> loaders
+    search --> unified
 
     evaluation --> viz
     evaluation --> orient
     evaluation --> nn
     evaluation --> seg
     evaluation --> dist
-    evaluation --> loaders
+    evaluation --> unified
 
     viz --> seg
     orient --> seg
     nn --> dist
+    loaders --> unified
 
     seg --> domain
     dist --> domain
-    loaders --> domain
+    unified --> domain
 ```
 
 ## 1. Preparing the corpus (`stratalign prepare`)
 
-The raw provider files are parsed once and saved as a prepared corpus, one folder per
-match: `outputs/corpus/<dataset>/<match_id>/` holds `match.json` and `tracking.npz`.
+The raw provider files are parsed once and saved as the unified corpus (the docs also call
+it the prepared corpus), one folder per match: `outputs/corpus/<dataset>/<match_id>/` holds
+`match.json` and `tracking.npz`. Only `unified_corpus` writes and reads these files.
 Matches already prepared are skipped, unless you pass `--overwrite`.
 `stratalign prepare --synthetic` does the same for synthetic play (Google Research
 Football, `SYNTHETIC_DATASETS`), into `outputs/synthetic/` instead, so it never enters the
@@ -94,28 +101,30 @@ corpus (D15, D34).
 sequenceDiagram
     actor User
     participant CLI as cli/prepare.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Prepare as dataset_loaders/prepare.py
     participant Registry as dataset_loaders/sources/registry.py
     participant Source as dataset_loaders/sources/<br/>metrica, idsse, pff, soccertrack, grf
     participant Domain as soccer_situation_domain
+    participant Unified as unified_corpus/matches.py
     participant Disk as outputs/corpus
 
     User->>CLI: stratalign prepare [--synthetic] --datasets ...
-    CLI->>Prepared: prepare_corpus(raw_dir, out, datasets, synthetic)
-    Note over Prepared,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
+    CLI->>Prepare: prepare_corpus(raw_dir, out, datasets, synthetic)
+    Note over Prepare,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
     loop every dataset
-        Prepared->>Registry: DATASETS[name].list_matches(raw_dir)
-        Registry-->>Prepared: match ids
+        Prepare->>Registry: DATASETS[name].list_matches(raw_dir)
+        Registry-->>Prepare: match ids
         loop every match
-            Prepared->>Disk: is_prepared(dataset, match_id)?
+            Prepare->>Unified: is_prepared(out, dataset, match_id)?
             alt not prepared yet, or --overwrite
-                Prepared->>Registry: DATASETS[name].load_match(raw_dir, match_id)
+                Prepare->>Registry: DATASETS[name].load_match(raw_dir, match_id)
                 Registry->>Source: load_match(...)
                 Source->>Domain: Match, TrackingSequence at 25 Hz, MatchEvents
-                Source-->>Prepared: Match
-                Prepared->>Disk: write_match: match.json + tracking.npz
+                Source-->>Prepare: Match
+                Prepare->>Unified: write_match(match, dataset, out)
+                Unified->>Disk: match.json + tracking.npz
             end
-            Prepared-->>CLI: PrepareStep (written or skipped)
+            Prepare-->>CLI: PrepareStep (written or skipped)
             CLI-->>User: one progress line
         end
     end
@@ -132,7 +141,7 @@ situations: the first 5 s of each possession, or `situation_seconds` (`stratalig
 sequenceDiagram
     participant Caller as evaluate, benchmark,<br/>PrecedentSearch.load
     participant Corpus as evaluation/corpus.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Unified as unified_corpus/matches.py
     participant Orient as pitch_orientation
     participant Poss as segmentation/possessions.py
     participant Sit as segmentation/situations.py
@@ -140,10 +149,10 @@ sequenceDiagram
     participant Inter as distance_similarity_functions/<br/>interaction.py
 
     Caller->>Corpus: load_corpus(corpus_dir, datasets, situation_seconds)
-    Corpus->>Prepared: list_prepared(corpus_dir, [dataset])
+    Corpus->>Unified: list_prepared(corpus_dir, [dataset])
     loop every prepared match
-        Corpus->>Prepared: PreparedMatch.load() (read_match)
-        Prepared-->>Corpus: Match
+        Corpus->>Unified: PreparedMatch.load() (read_match)
+        Unified-->>Corpus: Match
         Corpus->>Orient: infer_attacking_directions(match.tracking)
         Corpus->>Poss: segment_possessions(match)
         Poss-->>Corpus: PossessionSegments
@@ -217,7 +226,7 @@ sequenceDiagram
     actor User
     participant CLI as cli/search.py
     participant Moments as cli/moments.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Unified as unified_corpus/matches.py
     participant Live as precedent_search/live_match.py
     participant Search as precedent_search/search.py
     participant Corpus as evaluation/corpus.py
@@ -227,7 +236,7 @@ sequenceDiagram
 
     User->>CLI: stratalign search --match ... --at MM:SS
     CLI->>Moments: load_moment_match(args): find_match, then load it
-    Moments->>Prepared: list_prepared(corpus), PreparedMatch.load()
+    Moments->>Unified: list_prepared(corpus), PreparedMatch.load()
     CLI->>Live: LiveMatch(match): segment possessions, infer directions
     CLI->>Live: query_at(period, row)
     Live-->>CLI: LiveQuery (or NoQuery with the reason)

@@ -20,7 +20,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   in `pyproject.toml`), and `build_parser()`, which adds every subcommand.
 - `prepare.py`: `stratalign prepare`. Options: `--datasets` (default: all four),
   `--raw-dir` (default `data/raw`), `--out` (default `outputs/corpus`) and
-  `--overwrite`. Calls `dataset_loaders.prepared.prepare_corpus`. `--synthetic` prepares
+  `--overwrite`. Calls `dataset_loaders.prepare.prepare_corpus`. `--synthetic` prepares
   synthetic play instead (Google Research Football, `grf`), by default into
   `outputs/synthetic`, never the corpus folder (D15, D34); a corpus dataset with
   `--synthetic`, or `grf` without it, is refused.

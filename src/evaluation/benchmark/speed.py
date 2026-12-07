@@ -48,7 +48,6 @@ from typing import Any, Literal
 import numba
 import numpy as np
 
-from dataset_loaders.prepared import list_prepared
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
 from distance_similarity_functions.dtw.threads import check_threads
@@ -69,6 +68,7 @@ from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
 from segmentation.possessions import slice_tracking
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS
+from unified_corpus.matches import list_prepared
 
 from .augmentation import augmented_corpus
 

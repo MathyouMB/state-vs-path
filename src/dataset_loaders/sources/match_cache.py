@@ -10,26 +10,14 @@ callers share it, every array in a cached match is made read-only.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
 
-import numpy as np
-from numpy.typing import NDArray
-
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain.match import Match, freeze
 
 DEFAULT_SIZE = 4  # matches kept per loader; one match is roughly 70-150 MB
 
 type CacheKey = tuple[tuple[str, int, int], ...]
-
-
-class LoadedMatch(Protocol):
-    @property
-    def tracking(self) -> Mapping[int, TrackingSequence]: ...
-
-    @property
-    def frames(self) -> Mapping[int, NDArray[np.int64]]: ...
 
 
 def file_key(paths: Sequence[Path]) -> CacheKey:
@@ -40,23 +28,7 @@ def file_key(paths: Sequence[Path]) -> CacheKey:
     )
 
 
-def freeze[M: LoadedMatch](match: M) -> M:
-    """Make every array in the match read-only, so shared copies cannot be corrupted."""
-
-    for tracking in match.tracking.values():
-        for array in (
-            tracking.timestamps,
-            tracking.ball,
-            tracking.home_players,
-            tracking.away_players,
-        ):
-            array.flags.writeable = False
-    for frame_ids in match.frames.values():
-        frame_ids.flags.writeable = False
-    return match
-
-
-class MatchCache[M: LoadedMatch]:
+class MatchCache[M: Match]:
     """Keep the most recently loaded matches; evict the oldest beyond ``size``."""
 
     def __init__(self, size: int = DEFAULT_SIZE) -> None:

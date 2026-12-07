@@ -22,6 +22,7 @@ packages = [
     "src/soccer_situation_domain",
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
+    "src/unified_corpus",
     "src/dataset_loaders",
     "src/segmentation",
     "src/visualization",
