@@ -895,6 +895,9 @@ decisions at the end of the log, and move an open question into the log once it 
   reading a prepared match also imported kloppy and every parser. `evaluation` no longer
   imports `dataset_loaders` at all. `stratalign prepare` runs it, and the rest of `cli`,
   `precedent_search` and the live browser take only the dataset names from its registry.
+- **Import contract:** `unified_corpus` is in `[tool.importlinter]` as a root package, in the
+  domain contract's forbidden modules, and as the layer between `dataset_loaders` and
+  `soccer_situation_domain`. import-linter therefore rejects a parser import inside it.
 - **Names:** the *unified corpus* is the whole matches on disk, which the docs also call the
   *prepared corpus* (D12). The *evaluation corpus* is the situations cut from them
   (`evaluation.corpus`).

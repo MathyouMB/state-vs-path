@@ -131,6 +131,7 @@ follow_untyped_imports = true
 include_external_packages = true
 root_packages = [
     "soccer_situation_domain",
+    "unified_corpus",
     "dataset_loaders",
     "segmentation",
     "pitch_orientation",
@@ -147,6 +148,7 @@ name = "Domain model depends on nothing else in the project"
 type = "forbidden"
 source_modules = ["soccer_situation_domain"]
 forbidden_modules = [
+    "unified_corpus",
     "dataset_loaders",
     "segmentation",
     "pitch_orientation",
@@ -167,6 +169,7 @@ layers = [
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",
     "dataset_loaders",
+    "unified_corpus",
     "soccer_situation_domain",
 ]
 
