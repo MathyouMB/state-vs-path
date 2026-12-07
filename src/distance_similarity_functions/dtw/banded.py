@@ -78,6 +78,30 @@ class CostTerm:
             raise ValueError(f"unknown cost term kind {self.kind!r}")
 
 
+# The kernels' columns, group starts, weights and kind codes: term t reads
+# ``columns[starts[t]:starts[t + 1]]``.
+CostArrays = tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], NDArray[np.int64]]
+
+
+def check_term_columns(terms: Sequence[CostTerm], features: int) -> None:
+    """Raise unless every column the terms read is one of ``features`` columns."""
+
+    columns = [column for term in terms for column in term.columns]
+    if min(columns) < 0 or max(columns) >= features:
+        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
+
+
+def cost_arrays(terms: Sequence[CostTerm]) -> CostArrays:
+    """``terms`` as the compiled kernels take them."""
+
+    return (
+        np.array([column for term in terms for column in term.columns], dtype=np.int64),
+        np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
+        np.array([float(term.weight) for term in terms], dtype=np.float64),
+        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
+    )
+
+
 @cache
 def band_cells(n: int, window: int) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
     """0-based (i, j) frame pairs with |i - j| <= window, in row-major visiting order."""
@@ -140,10 +164,7 @@ def grouped_cost_dtw(
     n, features = query.shape
     batch = candidates.shape[2]
     band_cells(n, window)  # validates n and window
-    columns = [c for term in terms for c in term.columns]
-    if min(columns) < 0 or max(columns) >= features:
-        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
-    starts = np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64)
+    check_term_columns(terms, features)
 
     has_flags = query_flags is not None
     if has_flags != (candidate_flags is not None):
@@ -161,10 +182,7 @@ def grouped_cost_dtw(
     arguments = (
         np.ascontiguousarray(query, dtype=np.float64),
         np.ascontiguousarray(candidates, dtype=np.float64),
-        np.array(columns, dtype=np.int64),
-        starts,
-        np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
+        *cost_arrays(terms),
         np.ascontiguousarray(qf),
         np.ascontiguousarray(cf),
         float(flag_weight),

@@ -26,7 +26,15 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from .banded import KIND_CODES, CostTerm, band_cells, frame_costs, min3
+from .banded import (
+    CostArrays,
+    CostTerm,
+    band_cells,
+    check_term_columns,
+    cost_arrays,
+    frame_costs,
+    min3,
+)
 from .threads import check_threads
 
 CORNER = 0  # the row of ``TableEdges.cells`` holding each table's last cell
@@ -123,18 +131,10 @@ def grow_tables(
         )
     if not terms:
         raise ValueError("need at least one cost term")
-    columns = [c for term in terms for c in term.columns]
-    if min(columns) < 0 or max(columns) >= features:
-        raise ValueError(f"cost term columns must lie in [0, {features}), got {columns}")
+    check_term_columns(terms, features)
     qf, cf = _flag_arrays(query_flags, candidate_flags, n, frames, batch)
     check_threads(threads)
 
-    cost_terms = (
-        np.array(columns, dtype=np.int64),
-        np.cumsum([0] + [len(term.columns) for term in terms], dtype=np.int64),
-        np.array([float(term.weight) for term in terms], dtype=np.float64),
-        np.array([KIND_CODES[term.kind] for term in terms], dtype=np.int64),
-    )
     arguments = (
         np.ascontiguousarray(query, dtype=np.float64),
         np.ascontiguousarray(candidates, dtype=np.float64),
@@ -143,7 +143,7 @@ def grow_tables(
         edges.has_nan,
         edges.frames,
         n,
-        cost_terms,
+        cost_arrays(terms),
         qf,
         cf,
         float(flag_weight),
@@ -177,9 +177,6 @@ def _flag_arrays(
     if qf.shape != (n,) or cf.shape != (frames, batch):
         raise ValueError(f"expected flags ({n},) and ({frames}, {batch})")
     return np.ascontiguousarray(qf), np.ascontiguousarray(cf)
-
-
-CostArrays = tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], NDArray[np.int64]]
 
 
 @numba.njit(cache=True)
