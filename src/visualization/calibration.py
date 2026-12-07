@@ -1,7 +1,7 @@
 """Reliability diagrams: one small panel per method, for one class of one target.
 
-Takes curves already binned (``evaluation.scoring.calibration_bins``), so this module
-draws only and depends on nothing above it.
+Takes curves already binned (``evaluation.forecasting.scoring.calibration_bins``), so this
+module draws only and depends on nothing above it.
 """
 
 from __future__ import annotations

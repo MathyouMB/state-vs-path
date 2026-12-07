@@ -247,7 +247,7 @@ def _add_speed_options(parser: argparse.ArgumentParser) -> None:
         default=BRUTE,
         help=(
             "how neighbours are found; results are identical: 'cascade' skips candidates "
-            "a lower bound rules out (every method but play2vec) "
+            "a lower bound rules out (every method but end_state and play2vec) "
             f"(default: {BRUTE})"
         ),
     )

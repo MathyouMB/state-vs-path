@@ -72,7 +72,7 @@ SHAPE_GROUPS = group_columns([group for _, group in FEATURES.values()])
 
 
 class MissingPlayerObservationError(ValueError):
-    """Player tracking is below the minimum completeness documented above."""
+    """Player tracking is below the minimum completeness in docs/methods/multi_agent.md."""
 
 
 @dataclass(frozen=True)
