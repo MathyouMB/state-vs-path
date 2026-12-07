@@ -203,7 +203,10 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
         "--prior-strength",
         type=float,
         default=EvaluationConfig.prior_strength,
-        help="pseudo-observations shrinking each forecast toward the base rate (default: 1.0)",
+        help=(
+            "pseudo-observations shrinking each forecast toward the base rate "
+            f"(default: {EvaluationConfig.prior_strength})"
+        ),
     )
     protocol.add_argument(
         "--max-neighbours",
@@ -215,10 +218,16 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
         "--bootstrap-resamples",
         type=int,
         default=EvaluationConfig.bootstrap_resamples,
-        help="paired-bootstrap resamples per comparison (default: 2000)",
+        help=(
+            "paired-bootstrap resamples per comparison "
+            f"(default: {EvaluationConfig.bootstrap_resamples})"
+        ),
     )
     protocol.add_argument(
-        "--seed", type=int, default=EvaluationConfig.seed, help="bootstrap seed (default: 0)"
+        "--seed",
+        type=int,
+        default=EvaluationConfig.seed,
+        help=f"bootstrap seed (default: {EvaluationConfig.seed})",
     )
 
 
@@ -238,7 +247,8 @@ def _add_speed_options(parser: argparse.ArgumentParser) -> None:
         default=BRUTE,
         help=(
             "how neighbours are found; results are identical: 'cascade' skips candidates "
-            "a lower bound rules out (every method but play2vec) (default: brute)"
+            "a lower bound rules out (every method but play2vec) "
+            f"(default: {BRUTE})"
         ),
     )
 
