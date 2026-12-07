@@ -15,7 +15,13 @@ from pitch_orientation.attacking_direction import (
     orient_tracking,
 )
 from segmentation.possessions import PossessionSegment, segment_possessions, slice_tracking
-from segmentation.situations import PREFIX_SECONDS, SituationWindow, ball_rejection, situation_id
+from segmentation.situations import (
+    PREFIX_SECONDS,
+    SituationWindow,
+    ball_rejection,
+    cut_window,
+    situation_id,
+)
 from soccer_situation_domain.match import Match
 from soccer_situation_domain.situation import Situation, SituationKey
 from soccer_situation_domain.tracking import FRAME_SECONDS
@@ -142,21 +148,9 @@ class LiveMatch:
 
         segment = self._possession_starting_at(period, start_row)
         possession = segment.possession
-        length = len(possession.tracking.timestamps)
-        observed = min(frames, length)
-        cut = SituationWindow(
-            situation=Situation(
-                id=situation_id(possession.id),
-                match_id=possession.match_id,
-                period=period,
-                tracking=slice_tracking(possession.tracking, 0, observed),
-            ),
-            continuation=slice_tracking(possession.tracking, observed, length),
-            segment=segment,
-            prefix_start_frame=segment.start_frame,
-            prefix_end_frame=segment.start_frame + observed - 1,
-        )
-        return normalize_window(cut, self.directions)
+        observed = min(frames, len(possession.tracking.timestamps))
+        window = cut_window(segment, observed, situation_id(possession.id))
+        return normalize_window(window, self.directions)
 
     def _possession_starting_at(self, period: int, start_row: int) -> PossessionSegment:
         """The possession that starts at ``start_row`` of ``period``; KeyError if none does."""

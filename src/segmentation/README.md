@@ -9,7 +9,8 @@ Turns a loaded match into `Possession`s and `Situation`s (5 s by default) for re
 - `situations.py`: situation extraction. Each situation is the first `prefix_seconds` of
   a possession, 5 s by default (`SituationWindow.situation`); what followed is kept separately as its
   continuation. `extract_situations` also says why each other possession was left out
-  (too short, ball not tracked: `ball_rejection`).
+  (too short, ball not tracked: `ball_rejection`). `cut_window` cuts one possession at a
+  given number of frames, for `extract_situations` and for the live match.
 - `outcomes.py`: outcome labels for each situation, from its possession's
   events and continuation: next action, how the possession ends, and whether
   the ball reaches the final third. Situations whose possession ended inside
