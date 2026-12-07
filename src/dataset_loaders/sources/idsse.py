@@ -113,11 +113,13 @@ def _match_files(idsse_dir: Path, match_id: str) -> tuple[Path, Path, Path] | No
 def list_matches(idsse_dir: Path) -> list[str]:
     """DFL match IDs in ``idsse_dir`` that have all three files."""
 
-    ids = {
+    match_ids = {
         path.stem.rsplit("_", 1)[-1]
         for path in Path(idsse_dir).glob("DFL_04_03_positions_raw_observed_*.xml")
     }
-    return sorted(i for i in ids if _match_files(Path(idsse_dir), i) is not None)
+    return sorted(
+        match_id for match_id in match_ids if _match_files(Path(idsse_dir), match_id) is not None
+    )
 
 
 def period_starts(positions_path: Path) -> dict[int, tuple[int, datetime]]:
@@ -173,11 +175,11 @@ def _read_frames(
         for side in (HOME, AWAY)
         for index, player in enumerate(squads[side])
     }
-    n = len(frames)
-    frame_ids = np.empty(n, dtype=np.int64)
-    periods = np.empty(n, dtype=np.int64)
-    ball = np.full((n, 2), np.nan)
-    players = {side: np.full((n, len(squads[side]), 2), np.nan) for side in (HOME, AWAY)}
+    frame_count = len(frames)
+    frame_ids = np.empty(frame_count, dtype=np.int64)
+    periods = np.empty(frame_count, dtype=np.int64)
+    ball = np.full((frame_count, 2), np.nan)
+    players = {side: np.full((frame_count, len(squads[side]), 2), np.nan) for side in (HOME, AWAY)}
     for row, frame in enumerate(frames):
         frame_ids[row] = frame.frame_id
         periods[row] = frame.period.id
@@ -238,27 +240,27 @@ def _translate(event: Event) -> list[_Record]:
     team = _side(event.team)
     if team is None:
         return []
-    out: list[_Record] = []
+    records: list[_Record] = []
     if isinstance(event, (PassEvent, ShotEvent)):
         set_piece = event.get_qualifier_value(SetPieceQualifier)
         if set_piece is not None:
-            out.append(_Record(EventType.SET_PIECE, team))
+            records.append(_Record(EventType.SET_PIECE, team))
     if isinstance(event, PassEvent):
         if event.result in (PassResult.INCOMPLETE, PassResult.OFFSIDE):
-            out.append(_Record(EventType.BALL_LOST, team))
+            records.append(_Record(EventType.BALL_LOST, team))
         else:
-            out.append(_Record(EventType.PASS, team))
+            records.append(_Record(EventType.PASS, team))
     elif isinstance(event, ShotEvent):
-        out.append(_Record(EventType.SHOT, team))
+        records.append(_Record(EventType.SHOT, team))
     elif isinstance(event, RecoveryEvent):
-        out.append(_Record(EventType.RECOVERY, team))
+        records.append(_Record(EventType.RECOVERY, team))
     elif isinstance(event, BallOutEvent):
-        out.append(_Record(EventType.BALL_OUT, team))
+        records.append(_Record(EventType.BALL_OUT, team))
     elif isinstance(event, FoulCommittedEvent):
-        out.append(_Record(EventType.FAULT_RECEIVED, AWAY if team == HOME else HOME))
+        records.append(_Record(EventType.FAULT_RECEIVED, AWAY if team == HOME else HOME))
     elif isinstance(event, CardEvent):
-        out.append(_Record(EventType.CARD, team))
-    return out
+        records.append(_Record(EventType.CARD, team))
+    return records
 
 
 def _convert_events(
