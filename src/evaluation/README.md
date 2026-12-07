@@ -31,7 +31,8 @@ A whole run is built from these, one module per step:
 - `corpus.py`: `EvaluationCorpus`, every evaluable situation with its labels and
   possessing team, plus a count of the situations left out and why. `build_corpus`
   builds it from matches. `load_corpus` builds it from the prepared corpus
-  (`stratalign prepare`). `without_dataset` drops one dataset's matches.
+  (`stratalign prepare`). Both take `situation_seconds`, how much of each possession's
+  start is a situation (default 5 s, D40). `without_dataset` drops one dataset's matches.
 - `targets.py`: the three D6 targets (`next_action`, `possession_end`,
   `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
@@ -59,6 +60,7 @@ Outcome labels come from `segmentation.outcomes`. Run it with `stratalign evalua
 ```bash
 uv run stratalign evaluate --datasets metrica        # about 30 s
 uv run stratalign evaluate                           # every dataset and method
+uv run stratalign evaluate --situation-seconds 3     # 3 s situations instead of 5 s (D40)
 ```
 
 Each evaluation gets a new timestamped folder, `outputs/evaluations/<YYYY-MM-DD_HH-MM-SS>/`

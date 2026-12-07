@@ -22,7 +22,8 @@ The classifier sees the same per-frame state that the interaction-aware distance
 A tree model needs one fixed-length vector per situation, so the 5 s window is summarised
 (`summary_features`). Each of these 18 columns is given as its mean over each of five equal
 blocks (1 s each at 25 Hz), in time order, followed by its value at the last frame. That
-makes 108 values. A block mean leaves out undefined frames, and a block with none is NaN.
+makes 108 values. With another `--situation-seconds` (D40) there is still one block per second,
+so the number of values changes with the length (3 s: 72, 8 s: 162). A block mean leaves out undefined frames, and a block with none is NaN.
 scikit-learn's gradient boosting handles NaN natively, by learning which branch missing
 values take. Nothing is imputed.
 

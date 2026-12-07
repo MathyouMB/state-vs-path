@@ -61,6 +61,27 @@ dropped.
 - Event frames are annotated, so possession boundaries are only as accurate as the annotation,
   within a few frames.
 
+## Situation length
+
+A situation is the first 5 s of a possession. `stratalign evaluate --situation-seconds` sets
+another length (D40). The length decides which possessions are long enough to be used.
+Measured on 2026-12-06 over the 83 prepared matches (31,823 possessions, 2,014 of them ending
+in a shot):
+
+| length | possessions long enough | their share of all possession time | possessions ending in a shot kept | median time left after it |
+|---|---|---|---|---|
+| 2 s | 15,754 (50%) | 98% | 1,268 (63%) | 7.2 s |
+| 3 s | 13,749 (43%) | 96% | 1,167 (58%) | 8.1 s |
+| **5 s** | 11,050 (35%) | 91% | 999 (50%) | 9.3 s |
+| 8 s | 8,601 (27%) | 84% | 784 (39%) | 10.1 s |
+| 10 s | 7,432 (23%) | 80% | 681 (34%) | 10.3 s |
+
+- These counts are before the evaluation's other exclusions (missing ball, a closing event
+  inside the window, incomplete tracking), which leave 9,088 situations at 5 s.
+- 38% of all possessions last a single frame: one recorded touch, with no sequence to compare.
+- Half of the possessions that end in a shot are shorter than 5 s, so results at 5 s describe
+  possessions that last at least 5 s, not all possessions.
+
 ## On the corpus
 
 Measured on 2026-12-01 over the 50 prepared matches (76,425 events):

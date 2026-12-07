@@ -70,6 +70,7 @@ def test_defaults_are_the_d6_protocol() -> None:
     assert config.targets == TARGET_NAMES
     assert (config.k, config.all_k, config.max_neighbours) == (20, (5, 10, 20, 40), 60)
     assert (config.prior_strength, config.bootstrap_resamples, config.seed) == (1.0, 2000, 0)
+    assert config.situation_seconds == 5.0
 
 
 def test_primary_k_joins_the_grid() -> None:
@@ -84,6 +85,8 @@ def test_primary_k_joins_the_grid() -> None:
         (lambda: EvaluationConfig(methods=("dtw",)), "unknown methods"),
         (lambda: EvaluationConfig(targets=("goal",)), "unknown targets"),
         (lambda: EvaluationConfig(methods=()), "at least one"),
+        (lambda: EvaluationConfig(situation_seconds=0.5), "situation_seconds must be"),
+        (lambda: EvaluationConfig(situation_seconds=float("nan")), "situation_seconds must be"),
         (lambda: EvaluationConfig(k_grid=(0, 5)), "k must be"),
         (lambda: EvaluationConfig(max_neighbours=40), "must exceed"),
         (lambda: EvaluationConfig(workers=0), ">= 1"),

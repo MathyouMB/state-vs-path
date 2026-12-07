@@ -3,6 +3,7 @@
     stratalign evaluate                                   # every dataset, every method
     stratalign evaluate --datasets metrica                # a quick run (~1 min)
     stratalign evaluate --methods ball interaction --targets final_third
+    stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
     stratalign evaluate --config runs/full.toml           # settings from a file
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
@@ -161,9 +162,20 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
-    """The evaluation protocol's settings (D6): k, the prior and the bootstrap."""
+    """The evaluation protocol's settings (D6): the situations' length, k, the prior and the
+    bootstrap."""
 
     protocol = parser.add_argument_group("protocol (defaults are fixed in advance, D6)")
+    protocol.add_argument(
+        "--situation-seconds",
+        type=float,
+        default=EvaluationConfig.situation_seconds,
+        help=(
+            "how much of each possession's start is compared; the outcomes are what follows "
+            f"it, and shorter possessions are left out (default: "
+            f"{EvaluationConfig.situation_seconds:g})"
+        ),
+    )
     protocol.add_argument(
         "--k", type=int, default=PRIMARY_K, help=f"primary k (default: {PRIMARY_K})"
     )
@@ -252,6 +264,7 @@ def to_config(args: argparse.Namespace) -> EvaluationConfig:
         methods=tuple(args.methods),
         classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
+        situation_seconds=args.situation_seconds,
         k=args.k,
         k_grid=tuple(args.k_grid),
         prior_strength=args.prior_strength,
@@ -329,7 +342,8 @@ def _evaluate_run(
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
-    corpus = load_corpus(args.corpus, args.datasets)
+    print(f"Situations: the first {config.situation_seconds:g} s of each possession")
+    corpus = load_corpus(args.corpus, args.datasets, config.situation_seconds)
     folder, record = _start_evaluation(args, config)
     try:
         for label, run_corpus in runs_required(corpus):

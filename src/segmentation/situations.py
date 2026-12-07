@@ -1,4 +1,4 @@
-"""5 s situations cut from possessions: the observed prefix and its continuation.
+"""Situations cut from possessions (5 s by default): the observed prefix and its continuation.
 
 Each eligible possession yields one observation prefix: its first ``prefix_seconds`` of
 tracking at the native rate. The rest of the possession is returned separately as the

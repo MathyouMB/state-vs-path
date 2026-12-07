@@ -31,7 +31,15 @@ from .protocol import Forecasts, Target, held_out_base_rate
 GRADIENT_BOOSTING = "gradient_boosting"
 
 BLOCK_SECONDS = 1.0
-SUMMARY_BLOCKS = round(PREFIX_SECONDS / BLOCK_SECONDS)
+
+
+def summary_blocks(situation_seconds: float) -> int:
+    """How many blocks of about ``BLOCK_SECONDS`` summarise a situation of this length."""
+
+    return round(situation_seconds / BLOCK_SECONDS)
+
+
+SUMMARY_BLOCKS = summary_blocks(PREFIX_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -71,13 +79,15 @@ def block_means(block: NDArray[np.float64]) -> NDArray[np.float64]:
 
 
 def summary_features(
-    frame_features: NDArray[np.float64], carrier_assigned: NDArray[np.bool_]
+    frame_features: NDArray[np.float64],
+    carrier_assigned: NDArray[np.bool_],
+    blocks: int = SUMMARY_BLOCKS,
 ) -> NDArray[np.float64]:
-    """((SUMMARY_BLOCKS + 1) * (F + 1),) one situation's fixed-length feature vector.
+    """((blocks + 1) * (F + 1),) one situation's fixed-length feature vector.
 
     The columns are the F per-frame features and whether a ball carrier is assigned.
-    The vector is each column's mean over each of ``SUMMARY_BLOCKS`` equal blocks of
-    frames, in time order, then each column's value at the last frame. NaN (an
+    The vector is each column's mean over each of ``blocks`` equal blocks of frames,
+    in time order, then each column's value at the last frame. NaN (an
     undefined interaction feature) is left for the classifier to handle.
     """
 
@@ -86,21 +96,25 @@ def summary_features(
             f"expected (T, F) features and (T,) flags, got {frame_features.shape} "
             f"and {carrier_assigned.shape}"
         )
-    if len(frame_features) < SUMMARY_BLOCKS:
-        raise ValueError(f"need at least {SUMMARY_BLOCKS} frames, got {len(frame_features)}")
+    if len(frame_features) < blocks:
+        raise ValueError(f"need at least {blocks} frames, got {len(frame_features)}")
     columns = np.column_stack([frame_features, carrier_assigned.astype(np.float64)])
-    blocks = [block_means(block) for block in np.array_split(columns, SUMMARY_BLOCKS)]
-    return np.concatenate([*blocks, columns[-1]])
+    means = [block_means(block) for block in np.array_split(columns, blocks)]
+    return np.concatenate([*means, columns[-1]])
 
 
-def situation_features(corpus: EvaluationCorpus) -> dict[SituationKey, NDArray[np.float64]]:
+def situation_features(
+    corpus: EvaluationCorpus, blocks: int = SUMMARY_BLOCKS
+) -> dict[SituationKey, NDArray[np.float64]]:
     """Every situation's ``summary_features``, from the interaction distance's frame features."""
 
     distance = InteractionAwareDistance(corpus.teams)
     features = {}
     for situation in corpus.situations:
         frame_features, carrier_assigned = distance.frame_features_and_flags(situation)
-        features[situation_key(situation)] = summary_features(frame_features, carrier_assigned)
+        features[situation_key(situation)] = summary_features(
+            frame_features, carrier_assigned, blocks
+        )
     return features
 
 
