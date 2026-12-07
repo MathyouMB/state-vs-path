@@ -265,7 +265,7 @@ class MultiAgentDistance:
         terms = self._cost_terms()
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            candidate_features = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)
             return nearer(
                 [
                     grouped_cost_dtw(version, candidate_features, terms, self.window)
@@ -287,7 +287,7 @@ class MultiAgentDistance:
         terms = self._cost_terms()
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            candidate_features = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)
             return nearer(
                 [
                     grouped_cost_lower_bounds(
@@ -324,10 +324,9 @@ class MultiAgentDistance:
         self.features(query)
         return np.empty(0)
 
-    def _stacked(
-        self, query: Situation, candidates: Sequence[Situation]
-    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-        """The query's features (n, F) and the candidates' stacked as (n, F, B)."""
+    def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> NDArray[np.float64]:
+        """The candidates' features, stacked as (n, F, B); each candidate must have as many
+        frames as the query."""
 
         query_features = self.features(query)
         stacked = []
@@ -339,4 +338,4 @@ class MultiAgentDistance:
                     f"got {len(query_features)} and {len(candidate_features)}"
                 )
             stacked.append(candidate_features)
-        return query_features, np.stack(stacked, axis=-1)
+        return np.stack(stacked, axis=-1)

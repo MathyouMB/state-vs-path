@@ -149,7 +149,7 @@ class BallDTWDistance:
         terms = self.cost_terms(versions[0].shape[1])
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            candidate_features = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)
             return nearer(
                 [
                     grouped_cost_dtw(version, candidate_features, terms, self.window)
@@ -171,7 +171,7 @@ class BallDTWDistance:
         terms = self.cost_terms(versions[0].shape[1])
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            candidate_features = self._stacked(query, batch)[1]
+            candidate_features = self._stacked(query, batch)
             return nearer(
                 [
                     grouped_cost_lower_bounds(
@@ -200,10 +200,9 @@ class BallDTWDistance:
         self._positions(query, "a")
         return np.empty(0)
 
-    def _stacked(
-        self, query: Situation, candidates: Sequence[Situation]
-    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-        """The validated query (n, 2+) and candidates stacked as (n, 2+, B)."""
+    def _stacked(self, query: Situation, candidates: Sequence[Situation]) -> NDArray[np.float64]:
+        """The candidates' validated ball positions, stacked as (n, 2+, B); each candidate must
+        have as many frames as the query."""
 
         query_ball = self._positions(query, "a")
         stacked = []
@@ -215,4 +214,4 @@ class BallDTWDistance:
                     f"got {len(query_ball)} and {len(candidate_ball)}"
                 )
             stacked.append(candidate_ball)
-        return query_ball, np.stack(stacked, axis=-1)
+        return np.stack(stacked, axis=-1)
