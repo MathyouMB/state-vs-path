@@ -45,6 +45,23 @@ def check_window(window: int) -> None:
         raise ValueError(f"window must be a non-negative integer, got {window!r}")
 
 
+def check_last_frames(last_frames: int | None) -> None:
+    """Raise unless ``last_frames`` is None (every frame) or at least 1."""
+
+    if last_frames is not None and last_frames < 1:
+        raise ValueError(f"last_frames must be None or >= 1, got {last_frames}")
+
+
+def last_rows[T: np.generic](per_frame: NDArray[T], last_frames: int | None) -> NDArray[T]:
+    """The rows of the last ``last_frames`` frames, or every row if it is None."""
+
+    if last_frames is None:
+        return per_frame
+    if len(per_frame) < last_frames:
+        raise ValueError(f"need at least {last_frames} frames, got {len(per_frame)}")
+    return per_frame[-last_frames:]
+
+
 class MissingBallObservationError(ValueError):
     """A trajectory contains NaN ball positions."""
 
@@ -89,13 +106,18 @@ def dtw_distance(
 
 @dataclass(frozen=True)
 class BallDTWDistance:
-    """DistanceFunction: DTW over Situation.tracking.ball (see module docstring)."""
+    """DistanceFunction: DTW over Situation.tracking.ball (see module docstring).
+
+    ``last_frames`` compares only that many frames at the end of each situation.
+    """
 
     window: int = DEFAULT_WINDOW_FRAMES
     mirror_invariant: bool = True
+    last_frames: int | None = None
 
     def __post_init__(self) -> None:
         check_window(self.window)
+        check_last_frames(self.last_frames)
 
     @property
     def mirror_columns(self) -> tuple[int, ...]:
@@ -104,8 +126,9 @@ class BallDTWDistance:
         return (BALL_Y,) if self.mirror_invariant else ()
 
     def __call__(self, a: Situation, b: Situation) -> float:
-        versions = query_versions(_validate(a.tracking.ball, "a"), self.mirror_columns)
-        return min(dtw_distance(version, b.tracking.ball, self.window) for version in versions)
+        versions = query_versions(self._positions(a, "a"), self.mirror_columns)
+        candidate = self._positions(b, "b")
+        return min(dtw_distance(version, candidate, self.window) for version in versions)
 
     def distances_to(
         self, query: Situation, candidates: Sequence[Situation]
@@ -155,28 +178,29 @@ class BallDTWDistance:
     def frame_features(self, situation: Situation) -> NDArray[np.float64]:
         """(n, 2+) validated ball positions: the per-frame features of ``cost_terms``."""
 
-        return _validate(situation.tracking.ball, "a")
+        return self._positions(situation, "a")
+
+    def _positions(self, situation: Situation, name: str) -> NDArray[np.float64]:
+        return last_rows(_validate(situation.tracking.ball, name), self.last_frames)
 
     def cost_terms(self, features: int) -> list[CostTerm]:
         """The frame cost: the Euclidean distance between the two ball positions."""
 
         return [CostTerm(tuple(range(features)), 1.0, "norm")]
 
-    @staticmethod
-    def _empty(query: Situation) -> NDArray[np.float64]:
-        _validate(query.tracking.ball, "a")
+    def _empty(self, query: Situation) -> NDArray[np.float64]:
+        self._positions(query, "a")
         return np.empty(0)
 
-    @staticmethod
     def _stacked(
-        query: Situation, candidates: Sequence[Situation]
+        self, query: Situation, candidates: Sequence[Situation]
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The validated query (n, 2+) and candidates stacked as (n, 2+, B)."""
 
-        query_ball = _validate(query.tracking.ball, "a")
+        query_ball = self._positions(query, "a")
         stacked = []
         for candidate in candidates:
-            candidate_ball = _validate(candidate.tracking.ball, "b")
+            candidate_ball = self._positions(candidate, "b")
             if len(candidate_ball) != len(query_ball):
                 raise ValueError(
                     "trajectories must have equal length, "

@@ -53,6 +53,11 @@ each situation's features once, keyed by `(match_id, situation id)`. It is off b
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
 
+`BallDTWDistance`, `MultiAgentDistance` and `InteractionAwareDistance` take `last_frames` to
+compare only that many frames at the end of each situation (default: all of them). The
+features are computed from the whole situation first. `EndStateDistance`'s `state_frames`
+is the number of last frames it averages (`stratalign evaluate --last-seconds`, D41).
+
 `dtw/` is the compiled DTW engine the three hand-built distances share:
 
 `dtw/banded.py`: scores one query against many candidates at once, compiled with

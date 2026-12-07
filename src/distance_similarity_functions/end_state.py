@@ -40,8 +40,7 @@ from .mirror import nearer, query_versions
 from .multi_agent import FEATURE_NAMES as SHAPE_FEATURE_NAMES
 from .multi_agent import observed_players, possessing_team, team_shape_features
 
-STATE_SECONDS = 0.2
-STATE_FRAMES = round(STATE_SECONDS / FRAME_SECONDS)
+STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
 
 

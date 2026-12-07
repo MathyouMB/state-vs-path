@@ -52,15 +52,15 @@ def test_options_reach_the_config() -> None:
             "2",
             "--retriever",
             "cascade",
-            "--end-state-seconds",
-            "1",
+            "--last-seconds",
+            "ball=0.2",
         ]
     )
 
     config = cli_evaluate.to_config(args)
 
     assert config.retriever == "cascade"
-    assert config.end_state_seconds == 1.0
+    assert config.last_seconds == {"ball": 0.2}
     assert config.methods == ("ball", "play2vec")
     assert config.targets == ("final_third",)
     assert (config.k, config.k_grid, config.seed, config.workers) == (10, (5, 10), 3, 2)
@@ -96,6 +96,23 @@ def test_a_config_file_sets_defaults_and_the_command_line_wins(tmp_path: Path) -
     assert args.methods == ["ball"]
     assert args.k == 5  # the command line overrides the file
     assert args.output_dir == Path("out/x")
+
+
+def test_a_config_file_can_set_the_last_seconds(tmp_path: Path) -> None:
+    path = tmp_path / "run.toml"
+    path.write_text('last-seconds = ["ball=0.2", "end_state=1"]\n')
+
+    config = cli_evaluate.to_config(parse(["evaluate", "--config", str(path)]))
+
+    assert config.last_seconds == {"ball": 0.2, "end_state": 1.0}
+
+
+@pytest.mark.parametrize("setting", ["ball", "ball=", "0.2", "ball=short"])
+def test_last_seconds_must_name_a_method_and_a_length(setting: str) -> None:
+    args = parse(["evaluate", "--last-seconds", setting])
+
+    with pytest.raises(ValueError, match="expected METHOD=SECONDS"):
+        cli_evaluate.to_config(args)
 
 
 def test_a_config_file_with_an_unknown_option_is_rejected(tmp_path: Path) -> None:
