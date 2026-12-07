@@ -19,15 +19,15 @@ import numpy as np
 from numpy.typing import NDArray
 
 from dataset_loaders.prepared import PreparedMatch, list_prepared
-from segmentation.possessions import segment_possessions
-from soccer_situation_domain.match import Match
-from soccer_situation_domain.tracking import FRAME_RATE_HZ
+from segmentation.possessions import PossessionSegment, segment_possessions
+from soccer_situation_domain.match import Match, MatchEvent
+from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
 # A tracking chunk is float32, little-endian, shaped (frames, 1 + n_home + n_away, 2):
 # per frame the ball, then the home slots, then the away slots, each as (x, y) in metres.
 # NaN means not tracked (or a player not on the pitch).
 CHUNK_DTYPE = np.dtype("<f4")
-MAX_CHUNK_FRAMES = 25 * 120  # two minutes; the page asks for 30 s at a time
+MAX_CHUNK_FRAMES = FRAME_RATE_HZ * 120  # two minutes; the page asks for 30 s at a time
 
 
 class UnknownMatchError(KeyError):
@@ -61,19 +61,22 @@ class Corpus:
     def synthetic_datasets(self) -> list[str]:
         """The datasets of synthetic play that can be watched."""
 
-        return list(dict.fromkeys(m.dataset for m in self.synthetic_matches()))
+        return list(dict.fromkeys(prepared.dataset for prepared in self.synthetic_matches()))
 
     def listing(self) -> list[dict[str, str]]:
         """Every prepared match, by dataset then match ID."""
 
-        return [{"dataset": m.dataset, "match_id": m.match_id} for m in self.matches()]
+        return [
+            {"dataset": prepared.dataset, "match_id": prepared.match_id}
+            for prepared in self.matches()
+        ]
 
     def _find(self, dataset: str, match_id: str) -> PreparedMatch:
         # Look the match up in the listing rather than joining the names into a path, so a
         # request can only ever reach a folder that list_prepared found.
-        for m in self.matches():
-            if m.dataset == dataset and m.match_id == match_id:
-                return m
+        for prepared in self.matches():
+            if prepared.dataset == dataset and prepared.match_id == match_id:
+                return prepared
         raise UnknownMatchError(f"{dataset}/{match_id}")
 
     def load(self, dataset: str, match_id: str) -> Match:
@@ -109,56 +112,55 @@ def match_overview(match: Match, dataset: str) -> dict[str, Any]:
     ``events`` and ``possessions`` give row indices within their period.
     """
 
-    periods = []
-    for p in sorted(match.tracking):
-        seq = match.tracking[p]
-        periods.append(
-            {
-                "period": p,
-                "n_frames": len(seq.timestamps),
-                "n_home": seq.home_players.shape[1],
-                "n_away": seq.away_players.shape[1],
-                "first_timestamp": float(seq.timestamps[0]) if len(seq.timestamps) else 0.0,
-                "ball_tracked": float(np.mean(~np.isnan(seq.ball[:, 0]))) if len(seq.ball) else 0.0,
-            }
-        )
-
-    events = []
-    for e in match.events:
-        if e.period not in match.frames:
-            continue
-        frames = match.frames[e.period]
-        events.append(
-            {
-                "team": e.team,
-                "type": e.type.value,
-                "period": e.period,
-                "start": _row(frames, e.start_frame),
-                "end": None if e.end_frame is None else _row(frames, e.end_frame),
-            }
-        )
-
-    possessions = []
-    for s in segment_possessions(match):
-        frames = match.frames[s.possession.period]
-        possessions.append(
-            {
-                "team": s.possession.team_id,
-                "period": s.possession.period,
-                "start": _row(frames, s.start_frame),
-                "end": _row(frames, s.end_frame),
-                "start_reason": s.start_reason,
-                "end_reason": s.end_reason,
-            }
-        )
-
     return {
         "dataset": dataset,
         "match_id": match.match_id,
         "frame_rate_hz": FRAME_RATE_HZ,
-        "periods": periods,
-        "events": events,
-        "possessions": possessions,
+        "periods": [
+            _period_dict(period, match.tracking[period]) for period in sorted(match.tracking)
+        ],
+        "events": [
+            _event_dict(event, match.frames[event.period])
+            for event in match.events
+            if event.period in match.frames
+        ],
+        "possessions": [
+            _possession_dict(segment, match.frames[segment.possession.period])
+            for segment in segment_possessions(match)
+        ],
+    }
+
+
+def _period_dict(period: int, tracking: TrackingSequence) -> dict[str, Any]:
+    ball_tracked = ~np.isnan(tracking.ball[:, 0])
+    return {
+        "period": period,
+        "n_frames": len(tracking.timestamps),
+        "n_home": tracking.home_players.shape[1],
+        "n_away": tracking.away_players.shape[1],
+        "first_timestamp": float(tracking.timestamps[0]) if len(tracking.timestamps) else 0.0,
+        "ball_tracked": float(np.mean(ball_tracked)) if len(ball_tracked) else 0.0,
+    }
+
+
+def _event_dict(event: MatchEvent, frames: NDArray[np.int64]) -> dict[str, Any]:
+    return {
+        "team": event.team,
+        "type": event.type.value,
+        "period": event.period,
+        "start": _row(frames, event.start_frame),
+        "end": None if event.end_frame is None else _row(frames, event.end_frame),
+    }
+
+
+def _possession_dict(segment: PossessionSegment, frames: NDArray[np.int64]) -> dict[str, Any]:
+    return {
+        "team": segment.possession.team_id,
+        "period": segment.possession.period,
+        "start": _row(frames, segment.start_frame),
+        "end": _row(frames, segment.end_frame),
+        "start_reason": segment.start_reason,
+        "end_reason": segment.end_reason,
     }
 
 
@@ -172,10 +174,10 @@ def tracking_chunk(match: Match, period: int, start: int, count: int) -> bytes:
         raise UnknownMatchError(f"{match.match_id} has no period {period}")
     if start < 0 or not 0 < count <= MAX_CHUNK_FRAMES:
         raise ValueError(f"bad slice: start={start}, count={count} (max {MAX_CHUNK_FRAMES})")
-    seq = match.tracking[period]
-    stop = start + count
+    tracking = match.tracking[period]
+    rows = slice(start, start + count)
     stacked = np.concatenate(
-        [seq.ball[start:stop, None, :], seq.home_players[start:stop], seq.away_players[start:stop]],
+        [tracking.ball[rows, None, :], tracking.home_players[rows], tracking.away_players[rows]],
         axis=1,
     )
     return np.ascontiguousarray(stacked, dtype=CHUNK_DTYPE).tobytes()
