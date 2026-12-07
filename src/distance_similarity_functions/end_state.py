@@ -22,7 +22,6 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
@@ -38,7 +37,7 @@ from .interaction import (
 )
 from .mirror import nearer, query_versions
 from .multi_agent import FEATURE_NAMES as SHAPE_FEATURE_NAMES
-from .multi_agent import observed_players, possessing_team, team_shape_features
+from .multi_agent import observed_teams, possessing_team, team_shape_features
 
 STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
@@ -180,9 +179,7 @@ def _per_frame_values(
         raise ValueError(f"need at least {min_frames(state_frames)} frames, got {len(times)}")
     shape = team_shape_features(tracking, possessing_team)  # validates ball and players
     carrier = interaction_features(tracking, possessing_team)
-    home = observed_players(tracking.home_players, HOME)
-    away = observed_players(tracking.away_players, AWAY)
-    attackers, defenders = (home, away) if possessing_team == HOME else (away, home)
+    attackers, defenders = observed_teams(tracking, possessing_team)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
 
     centroids = shape[:, [SHAPE_FEATURE_NAMES.index(name) for name in CENTROID_NAMES]]
