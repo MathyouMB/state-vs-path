@@ -16,10 +16,12 @@ import json
 import math
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+from matplotlib.figure import Figure
 
 from distance_similarity_functions.end_state import VELOCITY_LAG_FRAMES
 from segmentation.situations import PREFIX_SECONDS
@@ -194,6 +196,25 @@ def rank_all(
     return rankings, seconds
 
 
+def _classify_all(
+    corpus: EvaluationCorpus, config: EvaluationConfig, chosen: Sequence[Target]
+) -> tuple[dict[str, dict[str, Scored]], dict[str, float]]:
+    """Every classifier's scored forecasts by target, and the seconds each classifier took."""
+
+    keys = [situation_key(situation) for situation in corpus.situations]
+    blocks = summary_blocks(config.situation_seconds)
+    features = situation_features(corpus, blocks) if config.classifiers else {}
+    classified: dict[str, dict[str, Scored]] = {target.name: {} for target in chosen}
+    seconds: dict[str, float] = {}
+    for name in config.classifiers:
+        start = time.perf_counter()
+        for target in chosen:
+            forecasts = classifier_forecasts(target, keys, features, CLASSIFIERS[name])
+            classified[target.name][name] = score(forecasts)
+        seconds[name] = time.perf_counter() - start
+    return classified, seconds
+
+
 def evaluate(
     corpus: EvaluationCorpus,
     config: EvaluationConfig,
@@ -204,19 +225,10 @@ def evaluate(
 
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
-    rankings, seconds = rank_all(corpus, config, on_progress)
-    keys = [situation_key(situation) for situation in corpus.situations]
+    rankings, ranking_seconds = rank_all(corpus, config, on_progress)
     chosen = targets(corpus.outcomes, config.targets)
-    blocks = summary_blocks(config.situation_seconds)
-    features = situation_features(corpus, blocks) if config.classifiers else {}
-    classified: dict[str, dict[str, Scored]] = {target.name: {} for target in chosen}
-    classifier_seconds: dict[str, float] = {}
-    for name in config.classifiers:
-        start = time.perf_counter()
-        for target in chosen:
-            forecasts = classifier_forecasts(target, keys, features, CLASSIFIERS[name])
-            classified[target.name][name] = score(forecasts)
-        classifier_seconds[name] = time.perf_counter() - start
+    classified, classifier_seconds = _classify_all(corpus, config, chosen)
+    keys = [situation_key(situation) for situation in corpus.situations]
     results: dict[str, TargetResult] = {}
     for target in chosen:
         by_k = {
@@ -232,7 +244,7 @@ def evaluate(
             seed=config.seed,
         )
         results[target.name] = TargetResult(target, by_k, compared)
-    return EvaluationResult(config, corpus, results, seconds, classifier_seconds)
+    return EvaluationResult(config, corpus, results, ranking_seconds, classifier_seconds)
 
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
@@ -262,6 +274,23 @@ def _run_record(result: EvaluationResult) -> dict[str, Any]:
     }
 
 
+def _draw_calibration(target_result: TargetResult, k: int) -> Figure:
+    """Each method's reliability diagram at ``k``, for the target's last class."""
+
+    last_class = len(target_result.target.classes) - 1
+    curves = {}
+    for method, scored in target_result.by_k[k].items():
+        bins = calibration_bins(
+            scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
+        )
+        curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
+    title = (
+        f"Calibration, {target_result.target.name.replace('_', ' ')} (k = {k}). Diagonal = "
+        "perfectly calibrated; dot size = number of forecasts in the bin"
+    )
+    return calibration_figure(curves, title)
+
+
 def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
     """Write the run's files to ``output_dir``; returns their paths.
 
@@ -283,21 +312,9 @@ def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
     )
 
     if CALIBRATION_TARGET in result.targets:
-        target_result = result.targets[CALIBRATION_TARGET]
-        k = result.config.k
-        last_class = len(target_result.target.classes) - 1
-        curves = {}
-        for method, scored in target_result.by_k[k].items():
-            bins = calibration_bins(
-                scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
-            )
-            curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
-        title = (
-            f"Calibration, {CALIBRATION_TARGET.replace('_', ' ')} (k = {k}). Diagonal = perfectly "
-            "calibrated; dot size = number of forecasts in the bin"
-        )
         path = output_dir / "calibration.png"
-        calibration_figure(curves, title).savefig(path, dpi=CALIBRATION_DPI)
+        figure = _draw_calibration(result.targets[CALIBRATION_TARGET], result.config.k)
+        figure.savefig(path, dpi=CALIBRATION_DPI)
         written.append(path)
 
     path = output_dir / "run.json"
