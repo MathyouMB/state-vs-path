@@ -97,7 +97,7 @@ def banded_dtw(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.flo
 
     ``cost`` has shape (cells, B): row c is the frame-pair cost at ``band_cells(n,
     window)[c]`` for each of B candidates. Returns (B,) scores ``C / n``, exactly as
-    ``multi_agent.dtw_from_cost_matrix`` / ``ball_dtw.dtw_distance`` would for each candidate.
+    ``ball_dtw.dtw_from_cost_matrix`` would for each candidate.
     """
 
     rows, _ = band_cells(n, window)

@@ -81,19 +81,10 @@ def _validate(trajectory: NDArray[np.float64], name: str) -> NDArray[np.float64]
     return positions
 
 
-def dtw_distance(
-    a: NDArray[np.float64], b: NDArray[np.float64], window: int = DEFAULT_WINDOW_FRAMES
-) -> float:
-    """Normalised DTW cost (mean metres per frame) between two (T, 2+) trajectories."""
+def dtw_from_cost_matrix(cost: NDArray[np.float64], window: int) -> float:
+    """Banded DTW over a precomputed (n, n) frame-cost matrix: total cost divided by n."""
 
-    if isinstance(window, bool) or not isinstance(window, (int, np.integer)) or window < 0:
-        raise ValueError(f"window must be a non-negative integer, got {window!r}")
-    a_positions, b_positions = _validate(a, "a"), _validate(b, "b")
-    n = len(a_positions)
-    if len(b_positions) != n:
-        raise ValueError(f"trajectories must have equal length, got {n} and {len(b_positions)}")
-
-    cost = np.linalg.norm(a_positions[:, None, :] - b_positions[None, :, :], axis=-1)  # (n, n) m
+    n = len(cost)
     accumulated = np.full((n + 1, n + 1), np.inf)
     accumulated[0, 0] = 0.0
     for i in range(1, n + 1):
@@ -102,6 +93,23 @@ def dtw_distance(
                 accumulated[i - 1, j], accumulated[i, j - 1], accumulated[i - 1, j - 1]
             )
     return float(accumulated[n, n] / n)
+
+
+def dtw_distance(
+    a: NDArray[np.float64], b: NDArray[np.float64], window: int = DEFAULT_WINDOW_FRAMES
+) -> float:
+    """Normalised DTW cost (mean metres per frame) between two (T, 2+) trajectories."""
+
+    if isinstance(window, bool) or not isinstance(window, (int, np.integer)) or window < 0:
+        raise ValueError(f"window must be a non-negative integer, got {window!r}")
+    a_positions, b_positions = _validate(a, "a"), _validate(b, "b")
+    if len(a_positions) != len(b_positions):
+        raise ValueError(
+            f"trajectories must have equal length, got {len(a_positions)} and {len(b_positions)}"
+        )
+
+    cost = np.linalg.norm(a_positions[:, None, :] - b_positions[None, :, :], axis=-1)  # (n, n) m
+    return dtw_from_cost_matrix(cost, window)
 
 
 @dataclass(frozen=True)

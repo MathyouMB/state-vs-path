@@ -22,7 +22,13 @@ from soccer_situation_domain.match import AWAY, HOME
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
 
-from .ball_dtw import DEFAULT_WINDOW_FRAMES, check_last_frames, check_window, last_rows
+from .ball_dtw import (
+    DEFAULT_WINDOW_FRAMES,
+    check_last_frames,
+    check_window,
+    dtw_from_cost_matrix,
+    last_rows,
+)
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.weighted_mean_bounds import (
     VariableWeightEnvelope,
@@ -35,7 +41,6 @@ from .multi_agent import (
     MIRROR_COLUMNS,
     SHAPE_GROUPS,
     FeatureWeights,
-    dtw_from_cost_matrix,
     group_columns,
     normalize_features,
     observed_players,
