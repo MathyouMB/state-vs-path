@@ -88,13 +88,16 @@ def gru_forward(params: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_St
     for t in range(x.shape[1]):
         gx = x[:, t] @ params.wx + params.bx
         gh = h @ params.uh + params.bh
+
         z = _sigmoid(gx[:, :hidden] + gh[:, :hidden])
         r = _sigmoid(gx[:, hidden : 2 * hidden] + gh[:, hidden : 2 * hidden])
         gh_n = gh[:, 2 * hidden :]
         n = np.tanh(gx[:, 2 * hidden :] + r * gh_n)
+
         caches.append(_StepCache(x[:, t], h, z, r, n, gh_n))
         h = (1 - z) * n + z * h
         states[:, t] = h
+
     return states, caches
 
 
@@ -109,21 +112,27 @@ def gru_backward(
     for t in range(len(caches) - 1, -1, -1):
         cache = caches[t]
         d_out = d_h + d_states[:, t]
+
         d_z = d_out * (cache.h_prev - cache.n)
         d_n = d_out * (1 - cache.z)
         d_h = d_out * cache.z
+
         d_an = d_n * (1 - cache.n**2)
         d_r = d_an * cache.gh_n
         d_az = d_z * cache.z * (1 - cache.z)
         d_ar = d_r * cache.r * (1 - cache.r)
+
         d_gx = np.concatenate([d_az, d_ar, d_an], axis=1)
         d_gh = np.concatenate([d_az, d_ar, d_an * cache.r], axis=1)
+
         grads[0] += cache.x.T @ d_gx
         grads[1] += cache.h_prev.T @ d_gh
         grads[2] += d_gx.sum(axis=0)
         grads[3] += d_gh.sum(axis=0)
+
         d_x[:, t] = d_gx @ params.wx.T
         d_h = d_h + d_gh @ params.uh.T
+
     return grads, d_x, d_h
 
 
@@ -182,6 +191,7 @@ class SequenceAutoencoder:
         logits -= logits.max(axis=-1, keepdims=True)
         probs = np.exp(logits)
         probs /= probs.sum(axis=-1, keepdims=True)
+
         batch_index, step_index = np.meshgrid(np.arange(batch), np.arange(steps), indexing="ij")
         picked = probs[batch_index, step_index, targets]
         loss = float(-np.log(np.maximum(picked, MIN_PROBABILITY)).mean())
@@ -189,6 +199,7 @@ class SequenceAutoencoder:
         d_logits = probs
         d_logits[batch_index, step_index, targets] -= 1.0
         d_logits /= batch * steps
+
         d_out_w = np.einsum("bth,btv->hv", decoder_states, d_logits)
         d_out_b = d_logits.sum(axis=(0, 1))
         d_decoder_states = d_logits @ self.out_w.T
@@ -212,10 +223,12 @@ class _Adam:
         norm = float(np.sqrt(sum(float((gradient * gradient).sum()) for gradient in grads)))
         if norm > CLIP_NORM:
             grads = [gradient * (CLIP_NORM / norm) for gradient in grads]
+
         self.t += 1
         for i, gradient in enumerate(grads):  # update in place: the arrays are the model's own
             self.m[i][...] = ADAM_BETA1 * self.m[i] + (1 - ADAM_BETA1) * gradient
             self.v[i][...] = ADAM_BETA2 * self.v[i] + (1 - ADAM_BETA2) * gradient * gradient
+
             m_hat = self.m[i] / (1 - ADAM_BETA1**self.t)
             v_hat = self.v[i] / (1 - ADAM_BETA2**self.t)
             update = self.learning_rate * m_hat / (np.sqrt(v_hat) + ADAM_EPSILON)
@@ -239,6 +252,7 @@ def train_autoencoder(
 
     if not 0.0 <= mask_probability < 1.0:
         raise ValueError(f"mask_probability must be in [0, 1), got {mask_probability}")
+
     model = SequenceAutoencoder.init(embeddings.shape[1], hidden, len(embeddings), rng)
     optimiser = _Adam(model.arrays(), learning_rate)
     by_length: dict[int, list[int]] = {}
@@ -251,14 +265,18 @@ def train_autoencoder(
         for length in sorted(by_length):
             members = rng.permutation(by_length[length])
             batches += [members[i : i + batch_size] for i in range(0, len(members), batch_size)]
+
         losses, weights = [], []
         for batch_index in rng.permutation(len(batches)):
             targets = np.array([sequences[index] for index in batches[batch_index]], dtype=np.int64)
             clean = embeddings[targets]
             keep = rng.random(targets.shape) >= mask_probability
+
             loss, grads = model.loss_and_gradients(clean * keep[..., None], clean, targets)
             optimiser.step(grads)
             losses.append(loss)
             weights.append(targets.size)
+
         history.append(float(np.average(losses, weights=weights)))
+
     return model, history

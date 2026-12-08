@@ -45,12 +45,14 @@ def prefix_signatures(
     columns = [column for term in terms for column in term.columns]
     scales = column_scales(terms)
     firsts = range(0, frame_count, SIGNATURE_BLOCK_FRAMES)
+
     signatures = np.empty((count, len(firsts) * len(columns)), dtype=np.float32)
     for position, first in enumerate(firsts):
         block = features[first : first + SIGNATURE_BLOCK_FRAMES][:, columns, :]
         share = (frame_count - first) / frame_count
         means = block.mean(axis=0) * (scales * np.sqrt(share))[:, None]
         signatures[:, position * len(columns) : (position + 1) * len(columns)] = means.T
+
     np.nan_to_num(signatures, copy=False, nan=0.0)
     return signatures
 

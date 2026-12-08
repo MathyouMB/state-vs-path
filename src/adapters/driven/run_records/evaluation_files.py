@@ -38,6 +38,7 @@ def write_result(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     written = [output_dir / SCORES_FILE, output_dir / COMPARISONS_FILE]
+
     write_scores_csv(
         written[0], {name: target_result.by_k for name, target_result in result.targets.items()}
     )
@@ -105,6 +106,7 @@ def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
     corpus = result.corpus
     by_dataset = Counter(corpus.datasets[situation.match_id] for situation in corpus.situations)
+
     return {
         "config": asdict(result.config),
         "corpus": {

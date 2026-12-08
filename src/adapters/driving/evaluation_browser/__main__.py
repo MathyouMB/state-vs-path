@@ -23,6 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m evaluation_browser",
         description="Read the results of `stratalign evaluate` in a web page.",
     )
+
     parser.add_argument(
         "--results",
         type=Path,
@@ -31,9 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
             f"a folder of evaluations, or one evaluation's folder (default: {DEFAULT_RESULTS_DIR})"
         ),
     )
+
     parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8766, help="port (default: 8766)")
     parser.add_argument("--open", action="store_true", help="open the page in a web browser")
+
     return parser
 
 
@@ -48,20 +51,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     server = make_server(results, args.host, args.port)
     url = f"http://{args.host}:{server.server_address[1]}/"
+
     runs = "run" if n_runs == 1 else "runs"
     evaluations = "evaluation" if n_evaluations == 1 else "evaluations"
     print(
         f"Serving {n_evaluations} {evaluations} ({n_runs} {runs}) from {args.results} "
         f"at {url} (Ctrl+C to stop)"
     )
+
     if args.open:
         webbrowser.open(url)
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print()
     finally:
         server.server_close()
+
     return 0
 
 

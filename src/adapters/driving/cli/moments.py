@@ -27,18 +27,21 @@ def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--at", type=clock_row, help="the moment, as MM:SS, MM:SS.s or seconds into the period"
     )
+
     parser.add_argument(
         "--corpus",
         type=Path,
         default=DEFAULT_CORPUS_DIR,
         help=f"the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
     )
+
     parser.add_argument(
         "--datasets",
         nargs="+",
         choices=list(CORPUS_DATASETS),
         help="datasets searched (default: every prepared one)",
     )
+
     parser.add_argument(
         "--methods",
         nargs="+",
@@ -46,6 +49,7 @@ def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
         default=list(SEARCH_METHODS),
         help="distances searched (default: all four)",
     )
+
     parser.add_argument(
         "--include-own-match",
         action="store_true",
@@ -61,8 +65,10 @@ def clock_row(text: str) -> int:
         total = (float(minutes) * 60 if minutes else 0.0) + float(seconds)
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a time: {text!r} (use MM:SS)") from None
+
     if total < 0:
         raise argparse.ArgumentTypeError(f"time must not be negative: {text!r}")
+
     return round(total * FRAME_RATE_HZ)
 
 
@@ -79,9 +85,11 @@ def find_match(corpus_dir: Path, match_id: str, dataset: str | None) -> Prepared
     ]
     if not found:
         raise SystemExit(f"no prepared match {match_id!r} in {corpus_dir}")
+
     if len(found) > 1:
         datasets = [prepared.dataset for prepared in found]
         raise SystemExit(f"{match_id!r} is in {datasets}; give --dataset")
+
     return found[0]
 
 
@@ -93,6 +101,7 @@ def load_moment_match(args: argparse.Namespace) -> tuple[PreparedMatch, Match]:
     match = prepared.load()
     if args.period not in match.tracking:
         raise SystemExit(f"{args.match} has periods {sorted(match.tracking)}, not {args.period}")
+
     return prepared, match
 
 

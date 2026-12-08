@@ -43,4 +43,5 @@ class MatchCache[M: Match]:
             if len(self._entries) >= self._size:
                 del self._entries[next(iter(self._entries))]
             self._entries[key] = freeze(load())
+
         return self._entries[key]

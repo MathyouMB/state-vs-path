@@ -118,9 +118,11 @@ def flag_arrays(
             np.zeros(query_frames, dtype=np.bool_),
             np.zeros((candidate_frames, batch), dtype=np.bool_),
         )
+
     qf, cf = np.asarray(query_flags, np.bool_), np.asarray(candidate_flags, np.bool_)
     if qf.shape != (query_frames,) or cf.shape != (candidate_frames, batch):
         raise ValueError(f"expected flags ({query_frames},) and ({candidate_frames}, {batch})")
+
     return np.ascontiguousarray(qf), np.ascontiguousarray(cf)
 
 
@@ -130,11 +132,13 @@ def band_cells(n: int, window: int) -> tuple[NDArray[np.int64], NDArray[np.int64
 
     if n < 1 or window < 0:
         raise ValueError(f"need n >= 1 and window >= 0, got n={n}, window={window}")
+
     rows, cols = [], []
     for i in range(1, n + 1):
         for j in range(max(1, i - window), min(n, i + window) + 1):
             rows.append(i - 1)
             cols.append(j - 1)
+
     return np.array(rows, dtype=np.int64), np.array(cols, dtype=np.int64)
 
 
@@ -167,6 +171,7 @@ def grouped_cost_dtw(
         )
     if not terms:
         raise ValueError("need at least one cost term")
+
     n, features = query.shape
     batch = candidates.shape[2]
     band_cells(n, window)  # validates n and window
@@ -175,6 +180,7 @@ def grouped_cost_dtw(
 
     if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
         raise ValueError(f"threads must be a positive integer, got {threads!r}")
+
     arguments = (
         np.ascontiguousarray(query, dtype=np.float64),
         np.ascontiguousarray(candidates, dtype=np.float64),
@@ -185,10 +191,12 @@ def grouped_cost_dtw(
         query_flags is not None,
         window,
     )
+
     if threads == 1 or batch < 2:
         return _grouped_cost_dtw_kernel(*arguments)
     if threads > MAX_THREADS:
         raise ValueError(f"threads must be at most {MAX_THREADS} on this machine, got {threads}")
+
     numba.set_num_threads(threads)
     return _parallel_grouped_cost_dtw_kernel(*arguments, min(batch, threads))
 
@@ -215,13 +223,16 @@ def _grouped_cost_dtw_kernel(
     """
 
     n, batch = candidates.shape[0], candidates.shape[2]
+
     prev = np.full((n + 1, batch), np.inf)
     cur = np.full((n + 1, batch), np.inf)
     prev[0, :] = 0.0
+
     total = np.empty(batch)
     weight = np.empty(batch)
     squares = np.empty(batch)
     has_nan = np.zeros(batch, dtype=np.bool_)
+
     for i in range(1, n + 1):
         cur[:, :] = np.inf
         for j in range(max(1, i - window), min(n, i + window) + 1):
@@ -242,16 +253,20 @@ def _grouped_cost_dtw_kernel(
                 for b in range(batch):
                     total[b] += flag_weight * (1.0 if q_flag != flags[b] else 0.0)
                     weight[b] += flag_weight
+
             for b in range(batch):
                 value = total[b] / weight[b]
                 if value != value:
                     has_nan[b] = True
                 cur[j, b] = value + min3(prev[j, b], cur[j - 1, b], prev[j - 1, b])
+
         prev, cur = cur, prev
+
     result: NDArray[np.float64] = prev[n] / n
     for b in range(batch):
         if has_nan[b]:
             result[b] = np.nan
+
     return result
 
 
@@ -293,6 +308,7 @@ def _parallel_grouped_cost_dtw_kernel(
                 has_flags,
                 window,
             )
+
     return result
 
 
@@ -323,6 +339,7 @@ def frame_costs(
             for b in range(row.shape[0]):
                 d = q - row[b]
                 squares[b] += d * d
+
         w = weights[g]
         size = starts[g + 1] - starts[g]
         if kinds[g] == NORM:
@@ -360,6 +377,7 @@ def in_chunks[T](
         raise ValueError(f"chunk size must be >= 1, got {size}")
     if len(candidates) <= size:
         return score(candidates)
+
     return np.concatenate(
         [score(candidates[i : i + size]) for i in range(0, len(candidates), size)]
     )

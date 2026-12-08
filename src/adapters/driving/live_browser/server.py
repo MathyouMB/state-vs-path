@@ -50,6 +50,7 @@ class _BadRequestError(ValueError):
 def _int_param(query: dict[str, list[str]], name: str, default: int | None = None) -> int:
     if name not in query and default is not None:
         return default
+
     try:
         return int(query[name][0])
     except (KeyError, IndexError, ValueError):

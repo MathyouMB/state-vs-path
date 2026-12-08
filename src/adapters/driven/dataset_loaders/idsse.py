@@ -114,6 +114,7 @@ def _match_files(idsse_dir: Path, match_id: str) -> tuple[Path, Path, Path] | No
         if len(hits) != 1:
             return None
         found.append(hits[0])
+
     return found[0], found[1], found[2]
 
 
@@ -137,11 +138,14 @@ def period_starts(positions_path: Path) -> dict[int, tuple[int, datetime]]:
         period = _SECTIONS.get(section.decode())
         if period is None:
             raise ValueError(f"{positions_path.name}: unknown GameSection {section.decode()!r}")
+
         candidate = (int(frame), datetime.fromisoformat(moment.decode()))
         if period not in starts or candidate[0] < starts[period][0]:
             starts[period] = candidate
+
     if not starts:
         raise ValueError(f"{positions_path.name}: no FrameSet/Frame elements found")
+
     return starts
 
 
@@ -164,6 +168,7 @@ def _load_tracking(meta_path: Path, positions_path: Path) -> _Tracking:
     teams = {_side(team): team for team in dataset.metadata.teams}
     if set(teams) != {HOME, AWAY}:
         raise ValueError(f"{meta_path.name}: expected a home and an away team, got {set(teams)}")
+
     squads = {side: teams[side].players for side in (HOME, AWAY)}
     frame_ids, periods, ball, players = _read_frames(dataset.records, squads)
     return _split_periods(frame_ids, periods, ball, players)
@@ -182,6 +187,7 @@ def _read_frames(
         for side in (HOME, AWAY)
         for index, player in enumerate(squads[side])
     }
+
     frame_count = len(frames)
     frame_ids = np.empty(frame_count, dtype=np.int64)
     periods = np.empty(frame_count, dtype=np.int64)
@@ -192,11 +198,13 @@ def _read_frames(
         periods[row] = frame.period.id
         if frame.ball_coordinates is not None:
             ball[row] = frame.ball_coordinates.x, frame.ball_coordinates.y
+
         for player, data in frame.players_data.items():
             if player.player_id not in slot:
                 raise ValueError(f"tracking has player {player.player_id} not in the match sheet")
             side, index = slot[player.player_id]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+
     return frame_ids, periods, ball, players
 
 
@@ -216,6 +224,7 @@ def _split_periods(
         period_frames = frame_ids[rows]
         if np.any(np.diff(period_frames) != 1):
             raise ValueError(f"period {period}: tracking frames are not contiguous")
+
         tracking[int(period)] = TrackingSequence(
             timestamps=period_frames / FRAME_RATE_HZ,
             ball=ball[rows],
@@ -223,6 +232,7 @@ def _split_periods(
             away_players=players[AWAY][rows],
         )
         frames[int(period)] = period_frames
+
     return _Tracking(tracking, frames)
 
 
@@ -247,11 +257,13 @@ def _translate(event: Event) -> list[_Record]:
     team = _side(event.team)
     if team is None:
         return []
+
     records: list[_Record] = []
     if isinstance(event, (PassEvent, ShotEvent)):
         set_piece = event.get_qualifier_value(SetPieceQualifier)
         if set_piece is not None:
             records.append(_Record(EventType.SET_PIECE, team))
+
     if isinstance(event, PassEvent):
         if event.result in (PassResult.INCOMPLETE, PassResult.OFFSIDE):
             records.append(_Record(EventType.BALL_LOST, team))
@@ -267,6 +279,7 @@ def _translate(event: Event) -> list[_Record]:
         records.append(_Record(EventType.FAULT_RECEIVED, AWAY if team == HOME else HOME))
     elif isinstance(event, CardEvent):
         records.append(_Record(EventType.CARD, team))
+
     return records
 
 
@@ -278,10 +291,12 @@ def _convert_events(
         records = _translate(event)
         if not records:
             continue
+
         period = event.period.id
         kickoff = event.period.start_timestamp
         if not isinstance(kickoff, datetime):
             raise TypeError(f"expected an absolute period start time, got {kickoff!r}")
+
         start_frame = clocks[period].frame_at(kickoff + event.timestamp)
         # IDSSE passes have no receive time, so no event has an end frame (Metrica uses
         # None for instantaneous events too).
@@ -295,6 +310,7 @@ def _convert_events(
             )
             for record in records
         )
+
     # Stable sort keeps SET PIECE before its pass or shot at the same frame.
     converted.sort(key=lambda e: (e.period, e.start_frame))
     return tuple(converted)
@@ -310,6 +326,7 @@ def load_match(idsse_dir: Path, match_id: str) -> Match:
     paths = _match_files(Path(idsse_dir), match_id)
     if paths is None:
         raise FileNotFoundError(f"{idsse_dir} does not have all three files for {match_id}")
+
     return _cache.get(paths, lambda: _parse_match(match_id, *paths))
 
 
@@ -321,6 +338,7 @@ def _parse_match(match_id: str, meta_path: Path, events_path: Path, positions_pa
         raise ValueError(
             f"raw periods {sorted(starts)} differ from kloppy's {sorted(loaded.frames)}"
         )
+
     clocks = {}
     for period, (first, moment) in starts.items():
         frames = loaded.frames[period]

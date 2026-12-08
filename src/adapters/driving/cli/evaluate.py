@@ -92,6 +92,7 @@ def add_parser(commands: Any) -> None:
             "against the base rate and ball-only retrieval."
         ),
     )
+
     _add_data_options(parser)
     _add_method_options(parser)
     _add_protocol_options(parser)
@@ -104,12 +105,14 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
 
     data = parser.add_argument_group("data")
     data.add_argument("--config", type=Path, help="TOML file of option values (see --help)")
+
     data.add_argument(
         "--corpus",
         type=Path,
         default=DEFAULT_CORPUS_DIR,
         help=f"the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
     )
+
     data.add_argument(
         "--datasets",
         nargs="+",
@@ -117,6 +120,7 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
         default=list(CORPUS_DATASETS),
         help="datasets to evaluate on (default: all)",
     )
+
     data.add_argument(
         "--runs-dir",
         type=Path,
@@ -126,10 +130,12 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {DEFAULT_RUNS_DIR})"
         ),
     )
+
     data.add_argument(
         "--name",
         help="a short label, added to the folder name and saved in evaluation.json",
     )
+
     data.add_argument(
         "--output-dir",
         type=Path,
@@ -149,6 +155,7 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         default=list(METHODS),
         help="retrieval methods to compare (default: all)",
     )
+
     method.add_argument(
         "--classifiers",
         nargs="*",
@@ -156,6 +163,7 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         default=list(CLASSIFIERS),
         help="non-retrieval classifier baselines to compare; give none to skip (default: all)",
     )
+
     method.add_argument(
         "--targets",
         nargs="+",
@@ -163,6 +171,7 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         default=list(TARGET_NAMES),
         help="outcomes to forecast (default: all)",
     )
+
     method.add_argument(
         "--last-seconds",
         nargs="+",
@@ -191,9 +200,11 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
             f"{EvaluationConfig.situation_seconds:g})"
         ),
     )
+
     protocol.add_argument(
         "--k", type=int, default=PRIMARY_K, help=f"primary k (default: {PRIMARY_K})"
     )
+
     protocol.add_argument(
         "--k-grid",
         type=int,
@@ -201,6 +212,7 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
         default=list(K_GRID),
         help=f"k values reported as a sensitivity check (default: {' '.join(map(str, K_GRID))})",
     )
+
     protocol.add_argument(
         "--prior-strength",
         type=float,
@@ -210,12 +222,14 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {EvaluationConfig.prior_strength})"
         ),
     )
+
     protocol.add_argument(
         "--max-neighbours",
         type=int,
         default=MAX_NEIGHBOURS,
         help=f"neighbours ranked per query; must exceed every k (default: {MAX_NEIGHBOURS})",
     )
+
     protocol.add_argument(
         "--bootstrap-resamples",
         type=int,
@@ -225,6 +239,7 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {EvaluationConfig.bootstrap_resamples})"
         ),
     )
+
     protocol.add_argument(
         "--seed",
         type=int,
@@ -243,6 +258,7 @@ def _add_speed_options(parser: argparse.ArgumentParser) -> None:
         default=DEFAULT_WORKERS,
         help=f"processes for ranking; results are identical (default: {DEFAULT_WORKERS})",
     )
+
     speed.add_argument(
         "--retriever",
         choices=list(RETRIEVERS),
@@ -260,14 +276,17 @@ def config_file_defaults(path: Path, parser: argparse.ArgumentParser) -> dict[st
 
     with path.open("rb") as handle:
         values = tomllib.load(handle)
+
     known = {a.dest for a in parser._actions} - {"help", "config", "run", "resolve", "parser"}
     defaults = {key.replace("-", "_"): value for key, value in values.items()}
     unknown = sorted(set(defaults) - known)
     if unknown:
         raise SystemExit(f"{path}: unknown options {unknown}; choose from {sorted(known)}")
+
     for key in PATH_OPTIONS:
         if key in defaults:
             defaults[key] = Path(defaults[key])
+
     return defaults
 
 
@@ -279,6 +298,7 @@ def resolve(args: argparse.Namespace, argv: Sequence[str]) -> argparse.Namespace
 
     if args.config is None:
         return args
+
     parser: argparse.ArgumentParser = args.parser
     parser.set_defaults(**config_file_defaults(args.config, parser))
     return parser.parse_args(list(argv)[list(argv).index(args.command) + 1 :])
@@ -294,6 +314,7 @@ def last_seconds(settings: Sequence[str]) -> dict[str, float]:
             seconds[method] = float(value)
         except ValueError:
             raise ValueError(f"--last-seconds: expected METHOD=SECONDS, got {setting!r}") from None
+
     return seconds
 
 
@@ -348,10 +369,12 @@ def _start_evaluation(
         config=config,
         git=git_state(),
     )
+
     write_record(folder, record)
     print(f"Writing this evaluation to {folder}")
     if record["git"] and record["git"]["dirty"]:
         print("  note: the working tree has uncommitted changes (recorded in evaluation.json)")
+
     return folder, record
 
 
@@ -371,6 +394,7 @@ def _evaluate_run(
     for target_result in result.targets.values():
         print(format_table(target_result.target, target_result.by_k, config.k))
         print(format_comparisons(target_result.comparisons))
+
     output_dir = folder / label if label else folder
     written = write_result(result, evaluation_calibration(result), output_dir)
     record["runs"].append(run_summary(label, result))
@@ -380,9 +404,11 @@ def _evaluate_run(
 
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
+
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     print(f"Situations: the first {config.situation_seconds:g} s of each possession")
     corpus = load_corpus(PreparedCorpus(args.corpus), args.datasets, config.situation_seconds)
+
     folder, record = _start_evaluation(args, config)
     try:
         for label, run_corpus in runs_required(corpus):
@@ -393,6 +419,7 @@ def run(args: argparse.Namespace) -> int:
     except BaseException as error:
         write_record(folder, finish_record(record, FAILED, f"{type(error).__name__}: {error}"))
         raise
+
     write_record(folder, finish_record(record, COMPLETE))
     print(f"\nEvaluation complete: {folder}")
     return 0

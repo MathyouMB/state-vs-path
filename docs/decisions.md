@@ -1007,6 +1007,23 @@ decisions at the end of the log, and move an open question into the log once it 
   - All 1137 tests pass, the 30 that need the raw data among them.
   - Not checked: Linux, because CI does not start (billing).
 
+### D45. Code is written in paragraphs, and a test checks it
+
+- **Date:** 2026-12-08
+- **Agreed by:** Matthew
+- **Decision:** functions in `src/` are split by blank lines into paragraphs of one thought each, so
+  that a reader can take them in step by step. The convention is in `AGENTS.md`, under "Readable
+  code". Before this, 113 of the 166 functions with a body of 15 lines or more had no blank line.
+- **Enforced by** `tests/test_code_paragraphs.py`, which `scripts/check.sh` runs with the tests
+  (`--fast` skips it). It has two rules:
+  - A blank line follows an indented block (`if`, `for`, `with`, ...). Exempt are guards in a row
+    and bodies of at most 5 lines.
+  - A paragraph of three or more statements has at most 8 lines. The body of a block does not
+    count, because it has paragraphs of its own.
+- **Why our own test:** ruff has no rule for blank lines inside functions. flake8-clean-block has
+  the first rule, without the exemptions, and would add a second linter.
+- **Not covered:** the tests, which have their own layout of three sections (`AGENTS.md`).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

@@ -51,6 +51,7 @@ def add_parser(commands: Any) -> None:
             "under each distance, and print its precedents and outcome forecasts."
         ),
     )
+
     add_moment_arguments(parser)
     parser.add_argument("--possessions", action="store_true", help="list the period's possessions")
     parser.add_argument(
@@ -100,11 +101,13 @@ def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -
                 )
                 base_rate = forecast.base_rate[class_index]
                 lines.append(f"{target:<16}{class_name:<12}{probabilities}{base_rate:>8.0%}")
+
     for result in results:
         lines.append("")
         if result.error is not None:
             lines.append(f"{result.method}: could not search ({result.error})")
             continue
+
         lines.append(
             f"{result.method}: {result.scored} of {result.candidates} candidates scored "
             f"exactly, {1000 * result.seconds:.1f} ms"
@@ -115,6 +118,7 @@ def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -
                 f"  {rank:>2}  {name:<30} P{precedent.period} {clock(precedent.start_row)}"
                 f"  d={precedent.distance:7.3f}  {_labels(outcome_dict(precedent.outcome))}"
             )
+
     return "\n".join(lines)
 
 
@@ -130,6 +134,7 @@ def _load_search(args: argparse.Namespace) -> PrecedentSearch:
 
     started = time.perf_counter()
     quiet = args.json
+
     search = PrecedentSearch.load(
         PreparedCorpus(args.corpus),
         args.datasets,
@@ -138,6 +143,7 @@ def _load_search(args: argparse.Namespace) -> PrecedentSearch:
     )
     if not quiet:
         print(f"ready in {time.perf_counter() - started:.1f} s\n")
+
     return search
 
 
@@ -159,6 +165,7 @@ def _print_report(
 
     seconds = query.frames / FRAME_RATE_HZ
     state = "the whole 5 s situation" if query.complete else f"its first {seconds:.1f} s of 5 s"
+
     print(where)
     print(f"{query.team} in possession since {clock(query.start_row)}: searching with {state}\n")
     print(format_results(results))
@@ -171,6 +178,7 @@ def run(args: argparse.Namespace) -> int:
     if args.possessions:
         _print_possessions(live, args.period)
         return 0
+
     if args.at is None:
         raise SystemExit("give --at MM:SS (or --possessions to list the possessions)")
 
@@ -187,4 +195,5 @@ def run(args: argparse.Namespace) -> int:
         _print_json(query, actual, results)
     else:
         _print_report(where, query, actual, results)
+
     return 0

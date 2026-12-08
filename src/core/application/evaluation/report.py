@@ -76,10 +76,12 @@ def forecast_all(
     scored = {BASE: score(base_rate_forecasts(target, keys))}
     for method, ranked in rankings.items():
         scored[method] = score(precedent_forecasts(target, ranked, k, prior_strength))
+
     scored.update(classified or {})
     for method in scored:
         if scored[method].forecasts.keys != scored[BASE].forecasts.keys:
             raise RuntimeError(f"{method}: forecasts cover different situations than the base rate")
+
     return scored
 
 
@@ -97,6 +99,7 @@ def comparisons(
     """
 
     retrieval = [method for method in scored if method != BASE and method not in classifiers]
+
     planned = [(method, BASE) for method in scored if method != BASE]
     planned += [
         (method, BALL) for method in scored if method not in (BASE, BALL) and BALL in scored
@@ -104,12 +107,14 @@ def comparisons(
     planned += [
         (method, base) for method, base in ABLATIONS.items() if method in scored and base in scored
     ]
+
     planned += [
         (method, classifier)
         for classifier in classifiers
         if classifier in scored
         for method in retrieval
     ]
+
     compared = []
     for method, baseline in planned:
         for metric in METRICS:
@@ -121,6 +126,7 @@ def comparisons(
                 method_scores, baseline_scores, n_resamples=n_resamples, seed=seed
             )
             compared.append(Comparison(metric, method, baseline, interval))
+
     return compared
 
 
@@ -138,6 +144,7 @@ def format_table(target: Target, by_k: Mapping[int, Mapping[str, Scored]], prima
     primary = by_k[primary_k]
     n = len(primary[BASE].forecasts.keys)
     counts = Counter(target.classes[label] for label in primary[BASE].forecasts.y)
+
     lines = [f"\n== {target.name}  (n = {n}; {dict(counts)})"]
     lines.append(
         f"  {'method':<30}{'Brier':>8}{'log-loss':>10}   Brier by k "
@@ -150,6 +157,7 @@ def format_table(target: Target, by_k: Mapping[int, Mapping[str, Scored]], prima
             f"  {method:<30}{row.brier.mean():>8.3f}{row.log_loss.mean():>10.3f}   "
             f"{'':<10} {by_k_brier}"
         )
+
     return "\n".join(lines)
 
 

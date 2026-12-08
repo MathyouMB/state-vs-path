@@ -98,14 +98,17 @@ def _game_files(root: Path) -> dict[int, Path]:
 
     if not root.is_dir():
         return {}
+
     files: dict[int, Path] = {}
     for path in root.iterdir():
         name = FILE_NAME.fullmatch(path.name)
         if name is None:
             continue
+
         first, last = int(name.group(1)), int(name.group(2))
         for game in range(first, last + 1):
             files[game] = path
+
     return files
 
 
@@ -152,6 +155,7 @@ def _read_file(path: Path) -> dict[int, GrfGame]:
                     int(row["TEAM_1_SCORE"]),
                 )
             )
+
     return {game: _game_from_rows(game_rows) for game, game_rows in rows.items()}
 
 
@@ -173,6 +177,7 @@ def _game_from_rows(rows: list[tuple[int, int, int, float, float, bool, int, int
         if on_ball and player != BALL_ID:
             owner_team[step] = team
             owner_player[step] = player
+
     return GrfGame(positions, owner_team, owner_player, score, len(home_ids), len(away_ids))
 
 
@@ -190,6 +195,7 @@ def read_game(root: Path, game: int) -> GrfGame:
     files = _game_files(Path(root))
     if game not in files:
         raise FileNotFoundError(f"GRF game {game} is not in any file under {root}")
+
     return _cached_file(file_key([files[game]]))[game]
 
 
@@ -214,6 +220,7 @@ def resample(positions: NDArray[np.float64]) -> NDArray[np.float64]:
     steps = positions.shape[0]
     step_times = np.arange(steps) / STEP_HZ
     frame_times = np.arange(step_frame(steps - 1) + 1) / FRAME_RATE_HZ
+
     flat = positions.reshape(steps, -1)
     columns = [np.interp(frame_times, step_times, flat[:, i]) for i in range(flat.shape[1])]
     return np.stack(columns, axis=1).reshape(len(frame_times), *positions.shape[1:])
@@ -257,6 +264,7 @@ def derive_events(game: GrfGame) -> tuple[MatchEvent, ...]:
             add(scorer, EventType.SHOT, shot_step, step)
             restart_pending, last = True, None
             continue
+
         goal_follows = any(step <= g <= step + GOAL_AFTER_CROSSING_STEPS for g in goal_steps)
         if step in crossings and not goal_follows and last is not None:
             add(last.team, EventType.BALL_OUT, step)
@@ -265,6 +273,7 @@ def derive_events(game: GrfGame) -> tuple[MatchEvent, ...]:
         team = int(game.owner_team[step])
         if team == NO_OWNER:
             continue
+
         player = int(game.owner_player[step])
         if restart_pending:
             add(team, EventType.SET_PIECE, step)
@@ -276,7 +285,9 @@ def derive_events(game: GrfGame) -> tuple[MatchEvent, ...]:
             add(team, EventType.RECOVERY, step)
         elif last.player != player:
             add(team, EventType.PASS, last.step, step)
+
         last = _Touch(team, player, step)
+
     return tuple(events)
 
 
@@ -286,6 +297,7 @@ def load_match(root: Path, match_id: str) -> Match:
     game = read_game(Path(root), _game(match_id))
     metres = resample(to_metres(game.positions))
     frames = np.arange(len(metres), dtype=np.int64)
+
     home_end = 1 + game.n_home
     tracking = TrackingSequence(
         timestamps=frames / FRAME_RATE_HZ,
@@ -293,4 +305,5 @@ def load_match(root: Path, match_id: str) -> Match:
         home_players=np.ascontiguousarray(metres[:, 1:home_end]),
         away_players=np.ascontiguousarray(metres[:, home_end:]),
     )
+
     return freeze(Match(match_id, {PERIOD: tracking}, {PERIOD: frames}, derive_events(game)))

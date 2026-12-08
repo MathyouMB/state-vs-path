@@ -62,6 +62,7 @@ def ball_rejection(
         return "ball_missing_fraction"
     if _longest_run(missing) > max_gap_frames:
         return "ball_gap_too_long"
+
     return None
 
 
@@ -77,6 +78,7 @@ def cut_window(segment: PossessionSegment, frames: int, window_id: str) -> Situa
 
     possession = segment.possession
     tracking = possession.tracking
+
     return SituationWindow(
         situation=Situation(
             id=window_id,
@@ -109,6 +111,7 @@ def extract_situations(
         if len(possession.tracking.timestamps) < prefix_frames:
             rejections["too_short"] += 1
             continue
+
         window = cut_window(segment, prefix_frames, situation_id(possession.id, prefix_seconds))
         reason = ball_rejection(
             window.situation.tracking.ball, max_missing_ball_fraction, max_gap_frames
@@ -116,5 +119,7 @@ def extract_situations(
         if reason:
             rejections[reason] += 1
             continue
+
         windows.append(window)
+
     return SituationExtraction(windows=tuple(windows), rejections=rejections)

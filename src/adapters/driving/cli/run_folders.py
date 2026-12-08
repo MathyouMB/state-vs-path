@@ -15,6 +15,7 @@ def output_folder(args: argparse.Namespace) -> Path:
     if args.output_dir is not None:
         args.output_dir.mkdir(parents=True, exist_ok=True)
         return Path(args.output_dir)
+
     return new_evaluation_dir(args.runs_dir, args.name)
 
 

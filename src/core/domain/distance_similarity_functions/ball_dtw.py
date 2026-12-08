@@ -58,6 +58,7 @@ def last_rows[T: np.generic](per_frame: NDArray[T], last_frames: int | None) -> 
         return per_frame
     if len(per_frame) < last_frames:
         raise ValueError(f"need at least {last_frames} frames, got {len(per_frame)}")
+
     return per_frame[-last_frames:]
 
 
@@ -71,12 +72,15 @@ def _validate(trajectory: NDArray[np.float64], name: str) -> NDArray[np.float64]
         raise ValueError(f"{name}: expected shape (T, 2+) ball positions, got {array.shape}")
     if len(array) == 0:
         raise ValueError(f"{name}: trajectory is empty")
+
     positions = array[:, :2]
     if np.isnan(positions).any():
         missing = int(np.isnan(positions).any(axis=1).sum())
         raise MissingBallObservationError(f"{name}: {missing} frame(s) have missing ball positions")
+
     if not np.isfinite(positions).all():
         raise ValueError(f"{name}: trajectory contains infinite values")
+
     return positions
 
 
@@ -91,6 +95,7 @@ def dtw_from_cost_matrix(cost: NDArray[np.float64], window: int) -> float:
             accumulated[i, j] = cost[i - 1, j - 1] + min(
                 accumulated[i - 1, j], accumulated[i, j - 1], accumulated[i - 1, j - 1]
             )
+
     return float(accumulated[n, n] / n)
 
 
@@ -101,6 +106,7 @@ def dtw_distance(
 
     if isinstance(window, bool) or not isinstance(window, (int, np.integer)) or window < 0:
         raise ValueError(f"window must be a non-negative integer, got {window!r}")
+
     a_positions, b_positions = _validate(a, "a"), _validate(b, "b")
     if len(a_positions) != len(b_positions):
         raise ValueError(
@@ -144,6 +150,7 @@ class BallDTWDistance:
 
         if not candidates:
             return self._empty(query)
+
         versions = query_versions(self.frame_features(query), self.mirror_columns)
         terms = self.cost_terms(versions[0].shape[1])
 
@@ -165,6 +172,7 @@ class BallDTWDistance:
 
         if not candidates:
             return self._empty(query)
+
         versions = query_versions(self.frame_features(query), self.mirror_columns)
         envelopes = [query_envelope(version, self.window) for version in versions]
         terms = self.cost_terms(versions[0].shape[1])
@@ -212,5 +220,7 @@ class BallDTWDistance:
                     "trajectories must have equal length, "
                     f"got {len(query_ball)} and {len(candidate_ball)}"
                 )
+
             stacked.append(candidate_ball)
+
         return np.stack(stacked, axis=-1)

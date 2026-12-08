@@ -153,6 +153,7 @@ def backward_velocity(
     elapsed = times[lag:] - times[:-lag]
     if not (elapsed > 0).all():
         raise ValueError("timestamps must increase")
+
     per_frame = elapsed.reshape((len(elapsed),) + (1,) * (positions.ndim - 1))
     velocity: NDArray[np.float64] = (positions[lag:] - positions[:-lag]) / per_frame
     return velocity
@@ -164,12 +165,14 @@ def in_shooting_cone(players: NDArray[np.float64], ball: NDArray[np.float64]) ->
     to_player = players - ball[:, None]
     to_left_post = (np.array([GOAL_X_M, GOAL_POST_Y_M]) - ball)[:, None]
     to_right_post = (np.array([GOAL_X_M, -GOAL_POST_Y_M]) - ball)[:, None]
+
     right_of_left_post = (
         to_left_post[..., 0] * to_player[..., 1] - to_left_post[..., 1] * to_player[..., 0]
     )
     left_of_right_post = (
         to_player[..., 0] * to_right_post[..., 1] - to_player[..., 1] * to_right_post[..., 0]
     )
+
     inside: NDArray[np.bool_] = (right_of_left_post <= 0) & (left_of_right_post <= 0)
     return inside
 
@@ -184,6 +187,7 @@ def _per_frame_values(
     times = np.asarray(tracking.timestamps, dtype=np.float64)
     if len(times) < min_frames(state_frames):
         raise ValueError(f"need at least {min_frames(state_frames)} frames, got {len(times)}")
+
     shape = team_shape_features(tracking, possessing_team)  # validates ball and players
     carrier = interaction_features(tracking, possessing_team)
     attackers, defenders = observed_teams(tracking, possessing_team)
@@ -195,6 +199,7 @@ def _per_frame_values(
         np.column_stack([ball, centroids]), times, VELOCITY_LAG_FRAMES
     )
     ball_velocity, att_velocity, def_velocity = np.split(velocities, 3, axis=1)
+
     defender_distances = np.linalg.norm(defenders - ball[:, None], axis=-1)
     attacker_distances = np.linalg.norm(attackers - ball[:, None], axis=-1)
 
@@ -223,6 +228,7 @@ def _per_frame_values(
         "defenders_in_shooting_cone": in_shooting_cone(defenders, ball).sum(axis=1),
         "carrier_assigned": carrier.assigned,
     }
+
     carrier_values = carrier.values[:, list(CARRIER_COLUMNS.values())]
     return {name: np.asarray(values, np.float64) for name, values in per_frame.items()}, (
         carrier_values
@@ -237,6 +243,7 @@ def _mean_where_defined(values: NDArray[np.float64], axis: int) -> NDArray[np.fl
     totals = np.where(defined, values, 0.0).sum(axis=axis)
     with np.errstate(invalid="ignore", divide="ignore"):
         means: NDArray[np.float64] = totals / counts
+
     return means
 
 
@@ -266,6 +273,7 @@ def end_state_trajectory(
 
     per_frame, carrier_values = _per_frame_values(tracking, possessing_team, state_frames)
     plain = np.column_stack(list(per_frame.values()))
+
     # (windows, features, state_frames): the frames each end state averages
     plain_windows = sliding_window_view(plain, state_frames, axis=0)
     carrier_windows = sliding_window_view(carrier_values, state_frames, axis=0)
@@ -289,6 +297,7 @@ def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
     for name, value in UNDEFINED_VALUES.items():
         column = filled[..., FEATURE_NAMES.index(name)]
         column[np.isnan(column)] = value
+
     normalized: NDArray[np.float64] = filled / FEATURE_SCALES
     return normalized
 
@@ -302,6 +311,7 @@ def fit_scales(raw_states: NDArray[np.float64]) -> tuple[dict[str, float], dict[
 
     spreads = np.nanstd(raw_states, axis=0)
     means = np.nanmean(raw_states, axis=0)
+
     scales = {
         name: _two_significant_figures(spread)
         for name, spread in zip(FEATURE_NAMES, spreads, strict=True)
@@ -310,6 +320,7 @@ def fit_scales(raw_states: NDArray[np.float64]) -> tuple[dict[str, float], dict[
         name: _two_significant_figures(means[FEATURE_NAMES.index(name)])
         for name in UNDEFINED_VALUES
     }
+
     return scales, undefined_values
 
 
@@ -349,9 +360,11 @@ class EndStateDistance:
         team = possessing_team(self.possessing_teams, key)
         if self.cache and key in self._memo:
             return self._memo[key]
+
         state = normalize_state(end_state_features(situation.tracking, team, self.state_frames))
         if self.cache:
             self._memo[key] = state
+
         return state
 
     def state_trajectory(self, situation: Situation) -> NDArray[np.float64]:
@@ -398,6 +411,7 @@ class EndStateDistance:
         versions = query_versions(self.frame_features(query), self.mirror_columns)
         if not candidates:
             return np.empty(0)
+
         terms = self.cost_terms(len(FEATURES))
 
         def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:

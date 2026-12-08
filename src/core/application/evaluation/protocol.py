@@ -99,6 +99,7 @@ def _init_worker(
 def _rank_indices(indices: Sequence[int]) -> list[tuple[int, Ranking]]:
     if "state" not in _worker:
         raise RuntimeError("worker was not initialised")
+
     situations, distance, retriever, max_neighbours = _worker["state"]
     return [
         (i, _rank_one(situations[i], situations, distance, retriever, max_neighbours))
@@ -123,6 +124,7 @@ def cross_match_rankings(
 
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
+
     ranked: dict[int, Ranking] = {}
     if workers == 1:
         for i, query in enumerate(situations):
@@ -135,6 +137,7 @@ def cross_match_rankings(
             range(begin, min(begin + chunk, len(situations)))
             for begin in range(0, len(situations), chunk)
         ]
+
         with ProcessPoolExecutor(
             max_workers=workers,
             initializer=_init_worker,
@@ -146,6 +149,7 @@ def cross_match_rankings(
                 ranked.update(done.result())
                 if progress is not None:
                     progress(len(ranked), len(situations))
+
     return {situation_key(situations[i]): ranked[i] for i in range(len(situations))}
 
 
@@ -206,9 +210,11 @@ def per_fold_rankings(
 
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
+
     matches = sorted({situation.match_id for situation in situations})
     if len(matches) < 2:
         raise ValueError("per-fold rankings need >= 2 matches")
+
     rankings: Rankings = {}
 
     def record(fold: Rankings) -> None:
@@ -229,6 +235,7 @@ def per_fold_rankings(
                 [pool.submit(_rank_fold_in_worker, match) for match in matches]
             ):
                 record(done.result())
+
     return {  # in input order
         situation_key(situation): rankings[situation_key(situation)] for situation in situations
     }
@@ -267,6 +274,7 @@ def precedent_forecasts(
 
     if k < 1:
         raise ValueError(f"k must be >= 1, got {k}")
+
     queries = labelled_queries(target, list(rankings))
     base_rates = _held_out_base_rates(target, queries)
     rows = []
@@ -279,11 +287,13 @@ def precedent_forecasts(
                 f"{target.name}: only {len(neighbours)} labelled precedents for {query}, need {k}; "
                 "rank more neighbours"
             )
+
         rows.append(
             precedent_distribution(
                 np.array(neighbours, dtype=np.int64), base_rates[match], prior_strength
             )
         )
+
     return observed_forecasts(target, queries, rows)
 
 

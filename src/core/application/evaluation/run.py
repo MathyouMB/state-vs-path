@@ -76,9 +76,11 @@ class EvaluationConfig:
         unknown = [method for method in self.methods if method not in METHODS]
         if unknown:
             raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+
         unknown = [name for name in self.classifiers if name not in CLASSIFIERS]
         if unknown:
             raise ValueError(f"unknown classifiers {unknown}; choose from {list(CLASSIFIERS)}")
+
         unknown = [target for target in self.targets if target not in TARGET_NAMES]
         if unknown:
             raise ValueError(f"unknown targets {unknown}; choose from {list(TARGET_NAMES)}")
@@ -89,8 +91,10 @@ class EvaluationConfig:
                 f"situation_seconds must be at least {MIN_SITUATION_SECONDS:g}, "
                 f"got {self.situation_seconds:g}"
             )
+
         for method, seconds in self.last_seconds.items():
             self._check_last_seconds(method, seconds)
+
         if min(self.all_k) < 1:
             raise ValueError("every k must be >= 1")
         if self.max_neighbours <= max(self.all_k):
@@ -110,9 +114,11 @@ class EvaluationConfig:
             raise ValueError(f"last_seconds: {method!r} is not one of this run's methods")
         if METHODS[method].learned:
             raise ValueError(f"last_seconds: {method} always reads the whole situation")
+
         longest = round(self.situation_seconds / FRAME_SECONDS)
         if method == END_STATE:
             longest -= VELOCITY_LAG_FRAMES  # the first averaged frame's velocity needs them
+
         if not FRAME_SECONDS <= seconds < math.inf or round(seconds / FRAME_SECONDS) > longest:
             raise ValueError(
                 f"last_seconds: {method} takes {FRAME_SECONDS:g} to {longest * FRAME_SECONDS:g} "
@@ -157,6 +163,7 @@ def runs_required(corpus: EvaluationCorpus) -> list[tuple[str, EvaluationCorpus]
     runs = [("", corpus)]
     if SOCCERTRACK in corpus.datasets.values():
         runs.append((WITHOUT_SOCCERTRACK, corpus.without_dataset(SOCCERTRACK)))
+
     return runs
 
 
@@ -184,7 +191,9 @@ def rank_all(
             RETRIEVERS[config.retriever](),
             config.last_frames(name),
         )
+
         seconds[name] = time.perf_counter() - start
+
     return rankings, seconds
 
 
@@ -204,6 +213,7 @@ def _classify_all(
             forecasts = classifier_forecasts(target, keys, features, CLASSIFIERS[name])
             classified[target.name][name] = score(forecasts)
         seconds[name] = time.perf_counter() - start
+
     return classified, seconds
 
 
@@ -217,9 +227,11 @@ def evaluate(
 
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
+
     rankings, ranking_seconds = rank_all(corpus, config, on_progress)
     chosen = targets(corpus.outcomes, config.targets)
     classified, classifier_seconds = _classify_all(corpus, config, chosen)
+
     keys = [situation_key(situation) for situation in corpus.situations]
     results: dict[str, TargetResult] = {}
     for target in chosen:
@@ -229,6 +241,7 @@ def evaluate(
             )
             for k in config.all_k
         }
+
         compared = comparisons(
             by_k[config.k],
             classifiers=config.classifiers,
@@ -236,4 +249,5 @@ def evaluate(
             seed=config.seed,
         )
         results[target.name] = TargetResult(target, by_k, compared)
+
     return EvaluationResult(config, corpus, results, ranking_seconds, classifier_seconds)

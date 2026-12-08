@@ -95,8 +95,10 @@ class ClusteredFeatureIndex(FeatureIndex):
 
         super().__init__(distance, features, keys, batch, threads, flags)
         check_tree_shape(leaf_size, fanout)
+
         self.leaf_size = leaf_size
         self.fanout = fanout
+
         self.bound_terms, self.bound_share = bound_terms(
             self.terms, self.variable_weights, self.flag_weight, self.flags is not None
         )
@@ -117,10 +119,12 @@ class ClusteredFeatureIndex(FeatureIndex):
         """Featurise ``situations`` as ``FeatureIndex.build`` does, then order and box them."""
 
         check_tree_shape(leaf_size, fanout)
+
         flat = FeatureIndex.build(distance, situations, size, batch, threads)
         terms, _ = bound_terms(
             flat.terms, flat.variable_weights, flat.flag_weight, flat.flags is not None
         )
+
         order = similarity_order(cls.summary(flat.features, terms), leaf_size, fanout)
         reorder_in_place(flat.features, flat.flags, order)
         keys = [flat.keys[i] for i in order]
@@ -155,17 +159,20 @@ class ClusteredFeatureIndex(FeatureIndex):
         candidates = self._candidate_count(excluded, own)
         if candidates == 0:
             return [], IndexSearchStats(0, 0, time.perf_counter() - start, 0.0, bounded=0)
+
         envelopes = [query_envelope(version, self.distance.window) for version in versions]
 
         opener = _LeafOpener(self, versions, query_flags, envelopes, k, excluded, own)
         seeds = self._best_leaves(envelopes, SEED_LEAVES)
         opener.open(seeds)
         scored = opener.scored
+
         leaves, leaf_bounds = self._leaves_within(envelopes, scored.threshold())
         unopened = ~np.isin(leaves, seeds)
         leaves, leaf_bounds = leaves[unopened], leaf_bounds[unopened]
         order = np.argsort(leaf_bounds, kind="stable")
         leaves, leaf_bounds = leaves[order], leaf_bounds[order]
+
         begin, batch = 0, SEED_LEAVES
         while begin < len(leaves) and leaf_bounds[begin] <= scored.threshold():
             chunk = slice(begin, begin + batch)
@@ -181,6 +188,7 @@ class ClusteredFeatureIndex(FeatureIndex):
             second_stage=opener.second_stage,
             bounded=opener.bounded,
         )
+
         return hits, stats
 
     def _candidate_count(self, excluded: int, own: int) -> int:
@@ -189,6 +197,7 @@ class ClusteredFeatureIndex(FeatureIndex):
         count = len(self) - (int(self._match_sizes[excluded]) if excluded >= 0 else 0)
         if own >= 0 and self._matches[own] != excluded:
             count -= 1
+
         return count
 
     def _best_leaves(self, envelopes: list[Envelope], count: int) -> NDArray[np.int64]:
@@ -205,11 +214,13 @@ class ClusteredFeatureIndex(FeatureIndex):
             if tier == 1:
                 leaves.append(box)
                 continue
+
             children, child_bounds = self._child_bounds(
                 envelopes, tier - 1, np.array([box], dtype=np.int64)
             )
             for child, bound in zip(children, child_bounds, strict=True):
                 heapq.heappush(heap, (float(bound), tier - 1, int(child)))
+
         return np.array(leaves, dtype=np.int64)
 
     def _leaves_within(
@@ -221,6 +232,7 @@ class ClusteredFeatureIndex(FeatureIndex):
         boxes, bounds = self._top_bounds(envelopes)
         for tier in range(len(self.tiers) - 2, 0, -1):
             boxes, bounds = self._child_bounds(envelopes, tier, boxes[bounds <= threshold])
+
         keep = bounds <= threshold
         return boxes[keep], bounds[keep]
 
@@ -244,11 +256,13 @@ class ClusteredFeatureIndex(FeatureIndex):
         children = expand_ranges(np.stack([begins, begins + sizes], axis=1))
         if not self.bound_terms:
             return children, np.zeros(len(children))
+
         bounds = box_lower_bounds(
             envelopes, items.lower, items.upper, self.bound_terms, parents, sizes, self.threads
         )
         if self.variable_weights:
             bounds = bounds * self.bound_share * SAFETY_FACTOR
+
         return children, bounds
 
     def _allowed(self, rows: NDArray[np.int64], excluded: int, own: int) -> NDArray[np.bool_]:
@@ -275,6 +289,7 @@ class _LeafOpener:
         self.envelopes = envelopes
         self.excluded = excluded
         self.own = own
+
         self.scored = ScoredSituations(k)
         self.bounded = 0
         self.second_stage = 0
@@ -286,11 +301,13 @@ class _LeafOpener:
 
         if len(leaves) == 0:
             return
+
         index = self.index
         rows, bounds = index._child_bounds(self.envelopes, 0, leaves)
         keep = index._allowed(rows, self.excluded, self.own) & (bounds <= self.scored.threshold())
         rows, bounds = rows[keep], bounds[keep]
         self.bounded += len(rows)
+
         start = time.perf_counter()
         done = np.zeros(len(rows), dtype=np.bool_)
         first = FIRST_SCORED_PER_NEIGHBOUR * self.scored.k
@@ -298,6 +315,7 @@ class _LeafOpener:
             initial = np.argpartition(bounds, first - 1)[:first]
             index._score(self.versions, self.query_flags, rows[initial], self.scored)
             done[initial] = True
+
         stage, stage_seconds = index._refine(
             self.versions, self.query_flags, rows, bounds, done, self.scored
         )
@@ -320,6 +338,7 @@ def bound_terms(
 
     if variable_weights:
         return always_active_terms(terms, flag_weight, has_flags)
+
     return list(terms), 1.0
 
 
@@ -339,10 +358,12 @@ def ordering_summary(
     )
     columns = [column for term in terms for column in term.columns]
     scales = column_scales(terms)
+
     summary = np.empty((count, len(frames) * len(columns)), dtype=np.float32)
     for position, frame in enumerate(frames):
         block = slice(position * len(columns), (position + 1) * len(columns))
         summary[:, block] = (features[frame][columns] * scales[:, None]).T
+
     np.nan_to_num(summary, copy=False, nan=0.0)
     return summary
 
@@ -376,21 +397,26 @@ def similarity_order(
     sizes = [leaf_size]
     while sizes[-1] * fanout < count:
         sizes.append(sizes[-1] * fanout)
+
     runs = [(0, count)]
     while runs:
         begin, end = runs.pop()
         length = end - begin
         if length <= leaf_size:
             continue
+
         box = max(size for size in sizes if size < length)
         half = (length + 1) // 2
         split = math.ceil(half / box) * box
+
         rows = order[begin:end]
         values = summary[rows]
         column = int(np.argmax(values.var(axis=0)))
         order[begin:end] = rows[np.argpartition(values[:, column], split)]
+
         runs.append((begin, begin + split))
         runs.append((begin + split, end))
+
     return order
 
 
@@ -421,11 +447,13 @@ def box_tiers(features: NDArray[np.float64], leaf_size: int, fanout: int) -> lis
         starts = np.arange(0, lower.shape[2], children)
         lower = np.minimum.reduceat(lower, starts, axis=2)
         upper = np.maximum.reduceat(upper, starts, axis=2)
+
         count = lower.shape[2]
         width = min(count, fanout)
         tiers.append(BoxTier(blocked(lower, width), blocked(upper, width), count))
         if count <= fanout:
             return tiers
+
         children = fanout
 
 
@@ -435,6 +463,7 @@ def expand_ranges(ranges: NDArray[np.int64]) -> NDArray[np.int64]:
     lengths = ranges[:, 1] - ranges[:, 0]
     if len(ranges) == 0 or lengths.sum() == 0:
         return np.empty(0, dtype=np.int64)
+
     offsets = np.repeat(ranges[:, 0] - np.concatenate([[0], np.cumsum(lengths)[:-1]]), lengths)
     expanded: NDArray[np.int64] = np.arange(int(lengths.sum()), dtype=np.int64) + offsets
     return expanded

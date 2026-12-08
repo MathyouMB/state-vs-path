@@ -89,6 +89,8 @@ def freeze[M: Match](match: M) -> M:
             tracking.away_players,
         ):
             array.flags.writeable = False
+
     for frame_ids in match.frames.values():
         frame_ids.flags.writeable = False
+
     return match

@@ -90,10 +90,12 @@ class LiveBrowser:
         self.datasets = None if datasets is None else list(datasets)
         self.methods = list(methods)
         self.threads = threads
+
         self._search: PrecedentSearch | None = None
         self._message = "not started"
         self._error: str | None = None
         self._seconds: float | None = None
+
         self._lock = threading.Lock()
         self._live: OrderedDict[tuple[str, str], LiveMatch] = OrderedDict()
         self._synthetic_labels: OrderedDict[tuple[str, str], EvaluationCorpus] = OrderedDict()
@@ -116,6 +118,7 @@ class LiveBrowser:
             self._error = f"{type(error).__name__}: {error}"
             self._message = "indexing failed"
             return
+
         self._seconds = time.perf_counter() - started
         self.datasets = list(dict.fromkeys(search.corpus.datasets.values()))
         self._search = search
@@ -159,11 +162,13 @@ class LiveBrowser:
             if key in self._live:
                 self._live.move_to_end(key)
                 return self._live[key]
+
         live = LiveMatch(self.corpus.load(dataset, match_id))
         with self._lock:
             self._live[key] = live
             while len(self._live) > self._cache_size:
                 self._live.popitem(last=False)
+
         return live
 
     def _labels(self, dataset: str, match_id: str) -> EvaluationCorpus:
@@ -174,11 +179,13 @@ class LiveBrowser:
             if key in self._synthetic_labels:
                 self._synthetic_labels.move_to_end(key)
                 return self._synthetic_labels[key]
+
         labels = build_corpus([(dataset, self.live_match(dataset, match_id).match)])
         with self._lock:
             self._synthetic_labels[key] = labels
             while len(self._synthetic_labels) > self._cache_size:
                 self._synthetic_labels.popitem(last=False)
+
         return labels
 
     def _outcome(self, dataset: str, key: SituationKey) -> SituationOutcome | None:
@@ -188,6 +195,7 @@ class LiveBrowser:
         match_id, _ = key
         if dataset in self.synthetic_datasets:
             return self._labels(dataset, match_id).outcomes.get(key)
+
         search = self._search
         return None if search is None else search.outcome(key)
 
@@ -212,6 +220,7 @@ class LiveBrowser:
                     "outcome": outcome_dict(outcome),
                 }
             )
+
         return possessions
 
     def live(
@@ -228,6 +237,7 @@ class LiveBrowser:
 
         if not 1 <= k <= MAX_K:
             raise ValueError(f"k must be in 1..{MAX_K}, got {k}")
+
         search = self._ready()
         live = self.live_match(dataset, match_id)
         query = live.query_at(period, row)
@@ -235,9 +245,11 @@ class LiveBrowser:
         if not isinstance(query, LiveQuery):
             answer.update(results=[], actual=None, query_ball=[])
             return answer
+
         started = time.perf_counter()
         results = search.search(query, k=k, exclude_own_match=not include_own_match)
         answer["ms"] = round(1000 * (time.perf_counter() - started), 2)
+
         answer["results"] = [result_dict(result) for result in results]
         answer["actual"] = outcome_dict(self._outcome(dataset, query.corpus_key))
         answer["query_ball"] = _points(query.situation.tracking.ball[:, :2])
@@ -253,6 +265,7 @@ class LiveBrowser:
             situation = search.situation(key)
         except KeyError:
             raise UnknownSituationError(f"{match_id}/{situation_id}") from None
+
         precedent = search.precedent(key)
         tracking = situation.tracking
         frames = [
@@ -261,6 +274,7 @@ class LiveBrowser:
             + _points(tracking.away_players[i])
             for i in range(len(tracking.timestamps))
         ]
+
         return {
             "match_id": match_id,
             "id": situation_id,

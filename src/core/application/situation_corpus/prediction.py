@@ -29,6 +29,7 @@ def _counts(labels: NDArray[np.int64], n_classes: int) -> NDArray[np.float64]:
         raise ValueError(f"labels must be 1-D, got shape {labels.shape}")
     if len(labels) and (labels.min() < 0 or labels.max() >= n_classes):
         raise ValueError(f"labels must lie in [0, {n_classes})")
+
     return np.bincount(labels, minlength=n_classes).astype(np.float64)
 
 
@@ -37,6 +38,7 @@ def base_rate(train_labels: NDArray[np.int64], n_classes: int) -> NDArray[np.flo
 
     if n_classes < 2:
         raise ValueError("need at least two classes")
+
     rate: NDArray[np.float64] = (_counts(train_labels, n_classes) + 1.0) / (
         len(train_labels) + n_classes
     )
@@ -54,9 +56,11 @@ def precedent_distribution(
         raise ValueError("prior must be a strictly positive distribution")
     if prior_strength < 0 or not np.isfinite(prior_strength):
         raise ValueError(f"prior_strength must be finite and >= 0, got {prior_strength}")
+
     counts = _counts(neighbour_labels, len(prior))
     total = len(neighbour_labels) + prior_strength
     if total == 0:
         raise ValueError("no neighbours and no prior strength: the forecast is undefined")
+
     forecast: NDArray[np.float64] = (counts + prior_strength * prior) / total
     return forecast

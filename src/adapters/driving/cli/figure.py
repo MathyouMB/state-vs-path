@@ -49,6 +49,7 @@ def add_parser(commands: Any) -> None:
             "save a pitch figure: the query, then the nearest precedents under each distance."
         ),
     )
+
     add_moment_arguments(parser)
     parser.add_argument(
         "--out",
@@ -92,6 +93,7 @@ def method_rows(
         if result.error is not None:
             print(f"{result.method}: could not search ({result.error})")
             continue
+
         panels = [
             PanelSpec(
                 windows.window(
@@ -108,6 +110,7 @@ def method_rows(
             for rank, precedent in enumerate(result.precedents, start=1)
         ]
         rows.append((result.method, panels))
+
     return rows
 
 
@@ -147,6 +150,7 @@ def run(args: argparse.Namespace) -> int:
     prepared, match = load_moment_match(args)
     if args.at is None:
         raise SystemExit("give --at MM:SS (`stratalign search --possessions` lists them)")
+
     live = LiveMatch(match)
     query = live.query_at(args.period, args.at)
     where = describe_moment(prepared.dataset, args)
@@ -158,11 +162,13 @@ def run(args: argparse.Namespace) -> int:
     rows = method_rows(results, query.frames, PrecedentWindows(args.corpus))
     if not rows:
         return 1
+
     figure = _draw_figure(live, query, rows, where, args.include_own_match)
     output = args.out or default_output(args.match, args.period, args.at)
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=FIGURE_DPI)
     for method, panels in rows:
         print(f"{method}: " + ", ".join(panel.window.situation.id for panel in panels))
+
     print(f"saved {output}")
     return 0

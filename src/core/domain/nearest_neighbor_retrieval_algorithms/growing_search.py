@@ -123,23 +123,28 @@ class GrowingSearch:
         continues = self._starts_with_last(versions, flags, own)
         if continues and frames == self._frames:
             return self._hits, GrowingSearchStats(self._candidates, 0, 0.0, 0.0, bounded=0)
+
         if not continues:
             self._begin(own)
+
         previous = self._frames
         self._versions, self._flags = versions, flags
 
         self._update_envelopes(previous, frames)
         self._complete_frames(frames)
         bound_seconds = time.perf_counter() - start
+
         grow_start = time.perf_counter()
         grown = self._grow(previous, frames)
         refine_seconds = time.perf_counter() - grow_start
+
         started, second_stage, seconds = self._open(frames)
         bound_seconds += seconds[0]
         refine_seconds += seconds[1]
 
         self._frames = frames
         self._hits = self.index.nearest(self._rows, self._distances, self.k)
+
         stats = GrowingSearchStats(
             candidates=self._candidates,
             scored=grown + started,
@@ -163,6 +168,7 @@ class GrowingSearch:
         previous = self._frames
         if previous == 0 or own != self._own or len(versions[0]) < previous:
             return False
+
         same_flags = (flags is None and self._flags is None) or (
             flags is not None
             and self._flags is not None
@@ -178,17 +184,21 @@ class GrowingSearch:
 
         index = self.index
         stored, features = index.frames, index.features.shape[1]
+
         self._frames = 0
         self._versions = []
         self._flags = None
         self._hits = []
         self._own = own
+
         self._closed = ~self._outside
         if own is not None:
             self._closed[own] = True
+
         self._candidates = int(len(index) - self._closed.sum())
         self._complete_terms = np.zeros((self._version_count, len(index)))
         self._completed_frames = 0
+
         self._envelopes = []
         self._variable_envelopes = []
         for _ in range(self._version_count):
@@ -206,6 +216,7 @@ class GrowingSearch:
                 self._envelopes.append(
                     (np.full((stored, features), np.nan), np.full((stored, features), np.nan))
                 )
+
         self._rows = np.empty(0, dtype=np.int64)
         self._distances = np.empty(0)
         self._tables = [empty_edges(0, index.distance.window) for _ in range(self._version_count)]
@@ -222,6 +233,7 @@ class GrowingSearch:
             if self.index.variable_weights:
                 flags = None if self._flags is None else self._flags[reach:frames]
                 new = variable_weight_envelope(part, self.index.terms, window, flags)
+
                 store = self._variable_envelopes[v]
                 store.lower[changed:frames] = new.lower[kept]
                 store.upper[changed:frames] = new.upper[kept]
@@ -258,6 +270,7 @@ class GrowingSearch:
         stored = index.features[frames]
         if rows is not None and not index.variable_weights:
             stored = self._gathered(stored, rows)
+
         sums = []
         for v, version in enumerate(self._versions):
             if index.variable_weights:
@@ -290,8 +303,10 @@ class GrowingSearch:
                     envelope=(lower[frames], upper[frames]),
                     threads=threads,
                 )
+
             # The kernels divide by the frame count, which is 1 on every update but the first.
             sums.append(bounds if last - first == 1 else bounds * (last - first))
+
         return sums
 
     def _grow(self, previous: int, frames: int) -> int:
@@ -302,6 +317,7 @@ class GrowingSearch:
             for tables in self._tables:
                 tables.frames = frames  # no tables: they are as long as any
             return 0
+
         first = max(0, previous - self.index.distance.window)
         self._distances = self._scores(self._rows, first, frames, self._tables)
         return len(self._rows)
@@ -326,6 +342,7 @@ class GrowingSearch:
             bounds = self._whole_bounds(rows, frames)
             keep = bounds <= threshold
             rows, bounds = rows[keep], bounds[keep]
+
         bound_seconds = time.perf_counter() - bound_start
 
         score_start = time.perf_counter()
@@ -338,6 +355,7 @@ class GrowingSearch:
             done[initial] = True
             started += len(initial)
             threshold = kth_distance([self._distances], self.k)
+
         remaining = np.flatnonzero(~done & (bounds <= threshold))
         remaining = remaining[np.argsort(bounds[remaining], kind="stable")]
         for begin in range(0, len(remaining), self.index.batch):
@@ -345,9 +363,11 @@ class GrowingSearch:
             chunk = chunk[bounds[chunk] <= threshold]
             if len(chunk) == 0:
                 break  # sorted by bound: nothing later can pass either
+
             self._start(rows[chunk], frames)
             started += len(chunk)
             threshold = kth_distance([self._distances], self.k)
+
         return started, given_rest, (bound_seconds, time.perf_counter() - score_start)
 
     def _within_complete_terms(self, frames: int, threshold: float) -> NDArray[np.int64]:
@@ -357,6 +377,7 @@ class GrowingSearch:
         threads = self.index.threads
         if threads > 1:
             numba.set_num_threads(threads)
+
         chunks = 1 if threads == 1 else threads * CHUNKS_PER_THREAD
         return _unopened_within(self._complete_terms, self._closed, frames, threshold, chunks)
 
@@ -368,6 +389,7 @@ class GrowingSearch:
         if self._completed_frames < frames:
             rest = self._bound_terms(self._completed_frames, frames)
             totals = [complete + part for complete, part in zip(totals, rest, strict=True)]
+
         bounds: NDArray[np.float64] = np.minimum.reduce(totals) / frames
         return bounds
 
@@ -377,11 +399,13 @@ class GrowingSearch:
 
         if len(rows) > GATHERED_AT_MOST * len(self.index):
             return self._bounds_everywhere(frames)[rows]
+
         total = self._complete_terms[:, rows]
         if self._completed_frames < frames:
             rest = self._bound_terms(self._completed_frames, frames, rows)
             for v, version_rest in enumerate(rest):
                 total[v] += version_rest
+
         bounds: NDArray[np.float64] = total.min(axis=0) / frames
         return bounds
 
@@ -411,6 +435,7 @@ class GrowingSearch:
         index = self.index
         candidates = self._gathered(index.features[first:frames], rows)
         candidate_flags = None if index.flags is None else index.flags[first:frames][:, rows]
+
         distances = nearer(
             [
                 grow_tables(
@@ -427,6 +452,7 @@ class GrowingSearch:
                 for version, version_tables in zip(self._versions, tables, strict=True)
             ]
         )
+
         index.check_distances(rows, distances)
         return distances
 
@@ -472,6 +498,7 @@ def _unopened_within(
                     bound = min(bound, complete[v, row])
                 if bound / frames <= threshold:
                     found[c + 1] += 1
+
     offsets = np.cumsum(found)
     rows = np.empty(offsets[-1], dtype=np.int64)
     for c in numba.prange(chunks):
@@ -481,7 +508,9 @@ def _unopened_within(
                 bound = complete[0, row]
                 for v in range(1, versions):
                     bound = min(bound, complete[v, row])
+
                 if bound / frames <= threshold:
                     rows[at] = row
                     at += 1
+
     return rows

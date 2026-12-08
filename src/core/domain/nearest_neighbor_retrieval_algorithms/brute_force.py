@@ -40,6 +40,7 @@ class BruteForceRetriever:
             values = [float(value) for value in distance.distances_to(query, candidates)]
         else:
             values = [float(distance(query, candidate)) for candidate in candidates]
+
         scored = [
             (checked_distance(value, candidate), situation_key(candidate), candidate)
             for value, candidate in zip(values, candidates, strict=True)
