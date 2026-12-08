@@ -26,8 +26,8 @@ than the old one? This is D18 applied to existing code.
 3. **Understand the code before you change it (Chesterton's fence).** Read the package README,
    the matching `docs/methods/` page and `git log -p` for the lines in question. Code that looks
    odd is often a recorded dataset quirk (see the list below).
-4. **Follow the conventions in AGENTS.md** and don't impose outside preferences: imports only go
-   downward, other packages are imported from their root, sibling imports are relative, method
+4. **Follow the conventions in AGENTS.md** and don't impose outside preferences: imports point
+   inward, other packages are imported from their root, sibling imports are relative, method
    terms are used as names, constants are named, `Literal`/`Enum` types are used for closed sets,
    and docstrings are short.
 5. **Keep a refactor apart from other changes.** It goes in its own PR, never mixed with a
@@ -81,7 +81,7 @@ Read the decision before you touch any of these:
 - **Figures:** render the old and the new figure to RGBA and compare the pixels.
 - **CLI output:** diff the printed text and the written JSON before and after.
 - **Loaders:** the real-data tests skip when `data/raw/` is missing, which is the case in a
-  worktree. Run `uv run pytest tests/dataset_loaders` from the main checkout before merging a
+  worktree. Run `uv run pytest tests/adapters/driven/dataset_loaders` from the main checkout before merging a
   loader refactor.
 
 ## The PR description

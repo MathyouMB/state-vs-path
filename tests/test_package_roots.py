@@ -1,7 +1,6 @@
 """Tests import a package's exported names from its root (D43).
 
-import-linter checks the same for `src/` and `tools/`. It cannot read the tests, which are not a
-package.
+import-linter checks the same for `src/`. It cannot read the tests, which are not a package.
 """
 
 from __future__ import annotations
@@ -13,7 +12,11 @@ from pathlib import Path
 import pytest
 
 TESTS = Path(__file__).parent
-PACKAGES = {init.parent.name for init in (TESTS.parent / "src").glob("*/__init__.py")}
+PACKAGES = {
+    init.parent.name
+    for init in (TESTS.parent / "src").rglob("__init__.py")
+    if not (init.parents[1] / "__init__.py").exists()
+}
 
 
 def is_exported(module: str, name: str) -> bool:
@@ -52,13 +55,16 @@ def test_tests_import_exported_names_from_the_root() -> None:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("from evaluation import load_corpus", []),
-        ("from evaluation.corpus import load_corpus", ["evaluation.corpus.load_corpus"]),
+        ("from situation_corpus import load_corpus", []),
         (
-            "def f():\n    from evaluation.corpus import load_corpus",
-            ["evaluation.corpus.load_corpus"],
+            "from situation_corpus.corpus import load_corpus",
+            ["situation_corpus.corpus.load_corpus"],
         ),
-        ("from evaluation.corpus import ENDED_INSIDE_WINDOW", []),
+        (
+            "def f():\n    from situation_corpus.corpus import load_corpus",
+            ["situation_corpus.corpus.load_corpus"],
+        ),
+        ("from situation_corpus.corpus import ENDED_INSIDE_WINDOW", []),
         ("from cli.main import main", []),
         ("from collections.abc import Sequence", []),
     ],

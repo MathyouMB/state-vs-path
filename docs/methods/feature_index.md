@@ -1,6 +1,6 @@
 # Exact k-nearest-neighbour index
 
-Code: `src/nearest_neighbor_retrieval_algorithms/feature_index.py` (`FeatureIndex`).
+Code: `src/core/domain/nearest_neighbor_retrieval_algorithms/feature_index.py` (`FeatureIndex`).
 
 `FeatureIndex.build(distance, situations)` computes each situation's per-frame
 features with a `GroupedCostDistance` (`ball`, `multi_agent`, `interaction` or `end_state`,
@@ -54,5 +54,5 @@ possession still unfolding (P4-c, `precedent_search`). It is exact for the
 distances here because their per-frame features are causal: each frame's features depend
 only on that frame and earlier ones (fixed scales, a backward velocity lag), so the first
 `frames` rows of a stored situation's features are the features of its first `frames`
-frames. `tests/nearest_neighbor_retrieval_algorithms/test_feature_index.py` checks this
+frames. `tests/core/domain/nearest_neighbor_retrieval_algorithms/test_feature_index.py` checks this
 against brute force on cut situations for all three distances.

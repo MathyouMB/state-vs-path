@@ -1,6 +1,6 @@
 # Prefix signatures: a tree ordered for queries that are only a prefix so far
 
-Code: `src/nearest_neighbor_retrieval_algorithms/prefix_signature_index.py`
+Code: `src/core/domain/nearest_neighbor_retrieval_algorithms/prefix_signature_index.py`
 (`PrefixSignatureIndex`, `prefix_signatures`). Decision: D38.
 
 ## Why

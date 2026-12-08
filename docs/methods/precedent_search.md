@@ -1,14 +1,14 @@
 # Live precedent search
 
-Code: `src/precedent_search/` (`LiveMatch` in `live_match.py`, `PrecedentSearch` in
+Code: `src/core/application/precedent_search/` (`LiveMatch` in `live_match.py`, `PrecedentSearch` in
 `search.py`), used by
-`stratalign search` (`src/cli/search.py`) and the live browser (`tools/live_browser`). D19
+`stratalign search` (`src/adapters/driving/cli/search.py`) and the live browser (`src/adapters/driving/live_browser`). D19
 records the decision to build the P4-c demo this way.
 
 **The query.** Watching a match, the current possession is the query.
 `LiveMatch.query_at(period, row)` cuts it as far as the playhead: its first `frames` frames,
 oriented so the team in possession attacks +x, exactly as the corpus situations are cut and
-oriented (`evaluation.corpus`), and with the same ball-tracking check. While the possession
+oriented (`situation_corpus`), and with the same ball-tracking check. While the possession
 is younger than 5 s the query is a growing *prefix*; from 5 s on it is the whole 5 s
 situation, and the forecast stops changing, because the evaluation forecasts what happens
 *after* the first 5 s (D6). A test checks that a complete query is identical to the

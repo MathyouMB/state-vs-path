@@ -1,6 +1,6 @@
 # End-state distance
 
-Code: `src/distance_similarity_functions/end_state.py` (`EndStateDistance`). Evaluation
+Code: `src/core/domain/distance_similarity_functions/end_state.py` (`EndStateDistance`). Evaluation
 method: `end_state`.
 
 Two situations are compared by how they *end*: where the ball and both teams are, how they
@@ -106,7 +106,7 @@ and slot identity don't matter (tested).
 
 **Completeness.** As for `multi_agent`: the ball in every frame, every player slot seen in
 every frame or none, and at least 7 players per team. Missing values raise; nothing is
-interpolated. The evaluation corpus already guarantees this (`evaluation.corpus`).
+interpolated. The evaluation corpus already guarantees this (`situation_corpus`).
 
 ## How it was developed (D6: no tuning on test matches)
 

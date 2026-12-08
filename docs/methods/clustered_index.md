@@ -1,7 +1,7 @@
 # Exact k-NN over a tree of boxes
 
-Code: `src/nearest_neighbor_retrieval_algorithms/clustered_index.py` (`ClusteredFeatureIndex`),
-`src/distance_similarity_functions/dtw/lower_bounds.py` (`box_lower_bounds`).
+Code: `src/core/domain/nearest_neighbor_retrieval_algorithms/clustered_index.py` (`ClusteredFeatureIndex`),
+`src/core/domain/distance_similarity_functions/dtw/lower_bounds.py` (`box_lower_bounds`).
 
 ## Why
 

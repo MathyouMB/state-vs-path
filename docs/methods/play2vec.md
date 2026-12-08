@@ -1,6 +1,6 @@
 # play2vec baseline
 
-Code: `src/distance_similarity_functions/play2vec/` (`Play2VecDistance` in `model.py`).
+Code: `src/core/domain/distance_similarity_functions/play2vec/` (`Play2VecDistance` in `model.py`).
 
 play2vec retrieves sports plays by learning a fixed-length vector for each play and
 comparing plays by the Euclidean distance between their vectors. This module follows
