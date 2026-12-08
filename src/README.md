@@ -33,6 +33,7 @@ Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
 
 Packages import each other from the root (`from evaluation import load_corpus`): a package's
 `__init__.py` exports the names other packages use, and its files are its own business (D43).
+import-linter enforces this too, for `src/` and `tools/`.
 The sequence diagrams below still name the file that does the work.
 
 Every package imports `soccer_situation_domain`, so those arrows are left out:

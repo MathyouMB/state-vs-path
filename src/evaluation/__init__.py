@@ -32,10 +32,10 @@ from .forecasting.prediction import (
     precedent_distribution,
 )
 from .methods import BRUTE, METHODS, RETRIEVERS
+from .outcome_targets import TARGET_NAMES, targets
 from .protocol import Target, held_out_base_rate, per_fold_rankings
 from .report import format_comparisons, format_table
 from .run import K_GRID, MAX_NEIGHBOURS, EvaluationConfig, evaluate, runs_required, write_result
-from .targets import TARGET_NAMES, targets
 
 __all__ = [
     "BENCHMARK_FILE",

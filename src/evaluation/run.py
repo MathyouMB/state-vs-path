@@ -33,6 +33,7 @@ from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
+from .outcome_targets import TARGET_NAMES, targets
 from .protocol import Rankings, Target
 from .report import (
     Comparison,
@@ -43,7 +44,6 @@ from .report import (
     write_comparisons_csv,
     write_scores_csv,
 )
-from .targets import TARGET_NAMES, targets
 
 K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
 MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label

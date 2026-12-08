@@ -925,12 +925,15 @@ decisions at the end of the log, and move an open question into the log once it 
   subpackage's imports from its own package (`evaluation/benchmark/speed.py`), because the root
   would be a cycle. Also, in tests only, the names a package does not export, and Metrica's
   `load_match`, since every parser has a function of that name.
-- **Enforced by:** `tests/test_package_roots.py`, for `src/` and `tools/`.
+- **Enforced by:** import-linter, for `src/` and `tools/`: one `protected` contract per package in
+  `pyproject.toml`, so a new package needs one too. The tests are not a package, so
+  `tests/test_package_roots.py` checks that they import exported names from the root.
 - **Cost:** importing one name loads the whole package. `evaluation` brings in scikit-learn and
   matplotlib, so importing the live browser takes about 0.8 s instead of 0.2 s. The `stratalign`
   command already loaded everything and takes as long as before.
-- **A name to know about:** `evaluation.targets` is a file and also the function it defines. At
-  the root the function wins, so `from evaluation import targets` gives the function.
+- **Renamed:** `evaluation/targets.py` is now `evaluation/outcome_targets.py`. An exported name
+  must not also be the name of a file in the package: import-linter read `from evaluation import
+  targets`, the function, as an import of the file.
 
 ## Open questions
 
