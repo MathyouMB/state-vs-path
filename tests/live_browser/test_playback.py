@@ -12,7 +12,7 @@ from live_browser.playback import (
     tracking_chunk,
 )
 
-from dataset_loaders.prepared import write_match
+from prepared_corpus.matches import write_match
 from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
 
 

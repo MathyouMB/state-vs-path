@@ -7,7 +7,8 @@ given one, and see what happened next.
   (`FRAME_RATE_HZ` = 25, `FRAME_SECONDS`), and `mirrored`, the same tracking reflected
   left to right (y -> -y)
 - `match.py`: a loaded match (`Match`) and its events (`MatchEvent`), the shared
-  event vocabulary (`EventType`) every loader maps onto, and the `HOME`/`AWAY` labels
+  event vocabulary (`EventType`) every loader maps onto, the `HOME`/`AWAY` labels, and
+  `freeze`, which makes a match's arrays read-only
 - `situation.py`: possessions and the situations inside them, and `SituationKey`
   (`situation_key(situation)` = `(match_id, situation id)`), which identifies a situation
   everywhere a corpus is indexed, ranked or labelled

@@ -46,11 +46,11 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent, freeze
 from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
 
-from .match_cache import CacheKey, file_key, freeze
+from .match_cache import CacheKey, file_key
 
 FILE_NAME = re.compile(r"gfootball_results_games_(\d+)-(\d+)\.csv")
 MATCH_PREFIX = "grf-"

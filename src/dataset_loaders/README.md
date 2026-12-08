@@ -71,13 +71,10 @@ what the pipeline uses: team, type, period and start/end frame.
 - `match_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-`prepared.py`: the prepared corpus, which is what everything above this package reads.
-`write_match` and `read_match` save and load a
-  `Match` as `<corpus>/<dataset>/<match_id>/match.json` (readable metadata and
-  events) plus `tracking.npz` (the arrays, exactly as loaded). `prepare_corpus`
-  writes every match of the chosen datasets (with `synthetic=True`, of
-  `SYNTHETIC_DATASETS`), skipping ones already prepared, and
-  `list_prepared` finds them again. `stratalign prepare` runs it.
+`prepare.py`: `prepare_corpus` loads every match of the chosen datasets (with
+`synthetic=True`, of `SYNTHETIC_DATASETS`) and writes it to the prepared corpus, skipping
+ones already prepared. `stratalign prepare` runs it. The files themselves belong to
+`prepared_corpus`, which is what everything above this package reads matches from (D42).
 
 To see a loader's matches end to end, prepare them and draw a moment with
 `stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).

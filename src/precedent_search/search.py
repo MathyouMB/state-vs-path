@@ -22,7 +22,6 @@ from pathlib import Path
 
 import numpy as np
 
-from dataset_loaders.prepared import list_prepared
 from dataset_loaders.sources.registry import DATASETS
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.base import GroupedCostDistance
@@ -40,6 +39,7 @@ from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
+from prepared_corpus.matches import list_prepared
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 

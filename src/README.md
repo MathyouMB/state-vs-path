@@ -27,8 +27,9 @@ Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
 | 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, the classifier baseline, speed benchmark |
 | 4 | `visualization`, `pitch_orientation`, `nearest_neighbor_retrieval_algorithms` | figures; attacking direction; exact k-NN retrieval |
 | 5 | `segmentation`, `distance_similarity_functions` | possessions and 5 s situations; the distances and their DTW engine |
-| 6 | `dataset_loaders` | the four dataset parsers and the synthetic one, GRF (`sources/`), and the prepared corpus |
-| 7 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
+| 6 | `dataset_loaders` | the raw data: the four dataset parsers and the synthetic one, GRF (`sources/`), and preparing the corpus with them |
+| 7 | `prepared_corpus` | the prepared corpus on disk: writing, listing and reading its matches (D42) |
+| 8 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
 
 Every package imports `soccer_situation_domain`, so those arrows are left out:
 
@@ -44,6 +45,7 @@ flowchart TD
     seg[segmentation]
     dist[distance_similarity_functions]
     loaders[dataset_loaders]
+    prepared[prepared_corpus]
     domain[(soccer_situation_domain)]
 
     cli --> search
@@ -52,11 +54,13 @@ flowchart TD
     cli --> seg
     cli --> dist
     cli --> loaders
+    cli --> prepared
 
     live --> search
     live --> evaluation
     live --> seg
     live --> loaders
+    live --> prepared
 
     search --> evaluation
     search --> nn
@@ -64,27 +68,30 @@ flowchart TD
     search --> seg
     search --> dist
     search --> loaders
+    search --> prepared
 
     evaluation --> viz
     evaluation --> orient
     evaluation --> nn
     evaluation --> seg
     evaluation --> dist
-    evaluation --> loaders
+    evaluation --> prepared
 
     viz --> seg
     orient --> seg
     nn --> dist
+    loaders --> prepared
 
     seg --> domain
     dist --> domain
-    loaders --> domain
+    prepared --> domain
 ```
 
 ## 1. Preparing the corpus (`stratalign prepare`)
 
-The raw provider files are parsed once and saved as a prepared corpus, one folder per
-match: `outputs/corpus/<dataset>/<match_id>/` holds `match.json` and `tracking.npz`.
+The raw provider files are parsed once and saved as the prepared corpus, one folder per
+match: `outputs/corpus/<dataset>/<match_id>/` holds `match.json` and `tracking.npz`. Only
+`prepared_corpus` writes and reads these files.
 Matches already prepared are skipped, unless you pass `--overwrite`.
 `stratalign prepare --synthetic` does the same for synthetic play (Google Research
 Football, `SYNTHETIC_DATASETS`), into `outputs/synthetic/` instead, so it never enters the
@@ -94,28 +101,30 @@ corpus (D15, D34).
 sequenceDiagram
     actor User
     participant CLI as cli/prepare.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Prepare as dataset_loaders/prepare.py
     participant Registry as dataset_loaders/sources/registry.py
     participant Source as dataset_loaders/sources/<br/>metrica, idsse, pff, soccertrack, grf
     participant Domain as soccer_situation_domain
+    participant Prepared as prepared_corpus/matches.py
     participant Disk as outputs/corpus
 
     User->>CLI: stratalign prepare [--synthetic] --datasets ...
-    CLI->>Prepared: prepare_corpus(raw_dir, out, datasets, synthetic)
-    Note over Prepared,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
+    CLI->>Prepare: prepare_corpus(raw_dir, out, datasets, synthetic)
+    Note over Prepare,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
     loop every dataset
-        Prepared->>Registry: DATASETS[name].list_matches(raw_dir)
-        Registry-->>Prepared: match ids
+        Prepare->>Registry: DATASETS[name].list_matches(raw_dir)
+        Registry-->>Prepare: match ids
         loop every match
-            Prepared->>Disk: is_prepared(dataset, match_id)?
+            Prepare->>Prepared: is_prepared(out, dataset, match_id)?
             alt not prepared yet, or --overwrite
-                Prepared->>Registry: DATASETS[name].load_match(raw_dir, match_id)
+                Prepare->>Registry: DATASETS[name].load_match(raw_dir, match_id)
                 Registry->>Source: load_match(...)
                 Source->>Domain: Match, TrackingSequence at 25 Hz, MatchEvents
-                Source-->>Prepared: Match
-                Prepared->>Disk: write_match: match.json + tracking.npz
+                Source-->>Prepare: Match
+                Prepare->>Prepared: write_match(match, dataset, out)
+                Prepared->>Disk: match.json + tracking.npz
             end
-            Prepared-->>CLI: PrepareStep (written or skipped)
+            Prepare-->>CLI: PrepareStep (written or skipped)
             CLI-->>User: one progress line
         end
     end
@@ -132,7 +141,7 @@ situations: the first 5 s of each possession, or `situation_seconds` (`stratalig
 sequenceDiagram
     participant Caller as evaluate, benchmark,<br/>PrecedentSearch.load
     participant Corpus as evaluation/corpus.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Prepared as prepared_corpus/matches.py
     participant Orient as pitch_orientation
     participant Poss as segmentation/possessions.py
     participant Sit as segmentation/situations.py
@@ -189,7 +198,7 @@ sequenceDiagram
             Methods->>Protocol: cross_match_rankings, or per_fold_rankings for play2vec
             loop every query, other matches only
                 Protocol->>Retriever: search(query, corpus, distance, k)
-                Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels; the query and its mirror image, D29)
+                Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels, for the query and its mirror image, D29)
                 Retriever-->>Protocol: k nearest
             end
             Protocol-->>Run: Rankings
@@ -217,7 +226,7 @@ sequenceDiagram
     actor User
     participant CLI as cli/search.py
     participant Moments as cli/moments.py
-    participant Prepared as dataset_loaders/prepared.py
+    participant Prepared as prepared_corpus/matches.py
     participant Live as precedent_search/live_match.py
     participant Search as precedent_search/search.py
     participant Corpus as evaluation/corpus.py

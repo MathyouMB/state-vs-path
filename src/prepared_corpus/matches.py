@@ -1,8 +1,8 @@
-"""The prepared corpus: normalised matches saved to disk, loadable without the raw data.
+"""Write and read the prepared corpus: every dataset's matches, on disk in one format.
 
-``stratalign prepare`` loads every match through its dataset's loader and writes it here.
-Everything after that reads the prepared copy, which is faster than parsing the raw files
-and needs no provider code.
+``stratalign prepare`` loads every match through its dataset's loader and writes it here
+(``dataset_loaders.prepare``). Everything after that reads the prepared copy, which is
+faster than parsing the raw files and needs no provider code.
 
 Layout (one folder per match)::
 
@@ -38,26 +38,19 @@ orienting a situation depends on which team has the ball.
 from __future__ import annotations
 
 import json
-import time
-from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 
-from soccer_situation_domain.match import EventType, Match, MatchEvent
+from soccer_situation_domain.match import EventType, Match, MatchEvent, freeze
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
-
-from .sources.match_cache import freeze
-from .sources.registry import DATASETS, SYNTHETIC_DATASETS
 
 SCHEMA_VERSION = 1
 MATCH_FILE = "match.json"
 TRACKING_FILE = "tracking.npz"
 _ARRAYS = ("timestamps", "ball", "home_players", "away_players")
-
-type PrepareAction = Literal["written", "skipped"]
 
 
 class PreparedMatchError(ValueError):
@@ -178,53 +171,3 @@ def list_prepared(corpus_dir: Path, datasets: list[str] | None = None) -> list[P
         for folder in sorted((root / name).iterdir())
         if (folder / MATCH_FILE).is_file()
     ]
-
-
-@dataclass(frozen=True)
-class PrepareStep:
-    """What ``prepare_corpus`` did with one match."""
-
-    dataset: str
-    match_id: str
-    action: PrepareAction
-    seconds: float
-
-
-def prepare_corpus(
-    raw_root: Path,
-    corpus_dir: Path,
-    datasets: Sequence[str],
-    *,
-    overwrite: bool = False,
-    synthetic: bool = False,
-    on_step: Callable[[PrepareStep], None] | None = None,
-) -> list[PrepareStep]:
-    """Load every match of ``datasets`` from ``raw_root`` and write it to ``corpus_dir``.
-
-    ``datasets`` are corpus datasets, or with ``synthetic`` set, synthetic ones
-    (``SYNTHETIC_DATASETS``), which belong in a folder of their own. A match that is
-    already prepared is skipped unless ``overwrite`` is set. ``on_step`` is called after
-    each match, for progress output.
-    """
-
-    registry = SYNTHETIC_DATASETS if synthetic else DATASETS
-    unknown = [name for name in datasets if name not in registry]
-    if unknown:
-        raise ValueError(f"unknown datasets {unknown}; choose from {sorted(registry)}")
-
-    steps: list[PrepareStep] = []
-    for name in datasets:
-        dataset = registry[name]
-        for match_id in dataset.list_matches(raw_root):
-            start = time.perf_counter()
-            action: PrepareAction
-            if overwrite or not is_prepared(corpus_dir, name, match_id):
-                write_match(dataset.load_match(raw_root, match_id), name, corpus_dir)
-                action = "written"
-            else:
-                action = "skipped"
-            step = PrepareStep(name, match_id, action, time.perf_counter() - start)
-            steps.append(step)
-            if on_step is not None:
-                on_step(step)
-    return steps

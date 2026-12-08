@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from dataset_loaders.prepared import PreparedMatch
 from distance_similarity_functions.ball_dtw import BallDTWDistance
 from distance_similarity_functions.end_state import MIN_FRAMES, EndStateDistance
 from distance_similarity_functions.interaction import InteractionAwareDistance
@@ -26,6 +25,7 @@ from evaluation.benchmark.speed import (
     write_benchmark,
 )
 from evaluation.corpus import EvaluationCorpus
+from prepared_corpus.matches import PreparedMatch
 from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
 

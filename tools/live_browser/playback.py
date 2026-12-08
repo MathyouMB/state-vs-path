@@ -1,6 +1,6 @@
 """Playback: the match list, one match's overview, and slices of its tracking.
 
-Matches are read from a prepared corpus (``dataset_loaders.prepared``). Everything here is
+Matches are read from a prepared corpus (``prepared_corpus.matches``). Everything here is
 plain data (dicts and bytes), so the HTTP layer in ``server.py`` only routes and encodes.
 
 Frames are addressed by **row index within a period** (0 .. n_frames - 1), not by the
@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from dataset_loaders.prepared import PreparedMatch, list_prepared
+from prepared_corpus.matches import PreparedMatch, list_prepared
 from segmentation.possessions import PossessionSegment, segment_possessions
 from soccer_situation_domain.match import Match, MatchEvent
 from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence

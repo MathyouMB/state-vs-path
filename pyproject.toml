@@ -22,6 +22,7 @@ packages = [
     "src/soccer_situation_domain",
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
+    "src/prepared_corpus",
     "src/dataset_loaders",
     "src/segmentation",
     "src/visualization",
@@ -130,6 +131,7 @@ follow_untyped_imports = true
 include_external_packages = true
 root_packages = [
     "soccer_situation_domain",
+    "prepared_corpus",
     "dataset_loaders",
     "segmentation",
     "pitch_orientation",
@@ -146,6 +148,7 @@ name = "Domain model depends on nothing else in the project"
 type = "forbidden"
 source_modules = ["soccer_situation_domain"]
 forbidden_modules = [
+    "prepared_corpus",
     "dataset_loaders",
     "segmentation",
     "pitch_orientation",
@@ -166,6 +169,7 @@ layers = [
     "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
     "segmentation | distance_similarity_functions",
     "dataset_loaders",
+    "prepared_corpus",
     "soccer_situation_domain",
 ]
 

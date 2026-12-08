@@ -76,3 +76,19 @@ class Match:
     tracking: dict[int, TrackingSequence]
     frames: dict[int, NDArray[np.int64]]
     events: tuple[MatchEvent, ...]
+
+
+def freeze[M: Match](match: M) -> M:
+    """Make every array in the match read-only, so shared copies cannot be corrupted."""
+
+    for tracking in match.tracking.values():
+        for array in (
+            tracking.timestamps,
+            tracking.ball,
+            tracking.home_players,
+            tracking.away_players,
+        ):
+            array.flags.writeable = False
+    for frame_ids in match.frames.values():
+        frame_ids.flags.writeable = False
+    return match

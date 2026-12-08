@@ -5,8 +5,8 @@
     stratalign prepare --overwrite                # rewrite matches already prepared
     stratalign prepare --synthetic                # Google Research Football, apart from the corpus
 
-The work is done by ``dataset_loaders.prepared.prepare_corpus``, which also describes
-the file format.
+The work is done by ``dataset_loaders.prepare.prepare_corpus``. ``prepared_corpus.matches``
+describes the files it writes.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders.prepared import PrepareStep, prepare_corpus
+from dataset_loaders.prepare import PrepareStep, prepare_corpus
 from dataset_loaders.sources.registry import DATASETS, SYNTHETIC_DATASETS
 
 DEFAULT_RAW_DIR = Path("data") / "raw"
