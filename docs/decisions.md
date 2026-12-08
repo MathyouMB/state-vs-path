@@ -991,14 +991,21 @@ decisions at the end of the log, and move an open question into the log once it 
   - Start-up (D43): importing the live browser takes 0.13 s instead of 0.74 s, because it no longer
     loads kloppy, scikit-learn and matplotlib. The two results pages take 0.72 s instead of 0.02 s,
     because `run_records` needs `evaluation`'s result types. `stratalign` is as before.
-- **Checked (D14):**
-  - `evaluate` on Metrica with every method, and on Metrica and SoccerTrack with `ball` and
-    `end_state` and the D8 rerun, writes byte-identical `scores.csv`, `comparisons.csv` and
-    `calibration.png` to master's (f7bc4fe, before D42 and D43). `search`, `figure` and
-    `benchmark` give the same results, and `prepare` on Metrica the same files.
+- **Checked (D14)** on the real data, at 188fbc0 against master (b97df1a):
+  - `prepare` on all the raw data writes the files that are in `outputs/corpus` (83 matches) and
+    `outputs/synthetic` (3,000), byte for byte.
+  - `evaluate` on all 83 matches with `ball`, `multi_agent`, `interaction` and `end_state` gives the
+    scores and comparisons of the recorded run `corpus-83` to the last digit, with and without
+    SoccerTrack. Play2Vec, the ablations and the classifiers were compared on Metrica only:
+    `scores.csv`, `comparisons.csv` and `calibration.png` are byte-identical.
+  - `benchmark` gives the same results with every distance and index, for prefixes, growing queries
+    and synthetic queries. It takes as long: with `interaction` on 20,000 situations, the median
+    query took 212 to 256 ms on master and 210 to 249 ms here (three runs of 40 queries each).
+  - `search` gives the same precedents and forecasts, and `figure` the same image.
+  - The three web pages gave the same answers as master's to 771 requests. 210 of them were live
+    searches in 14 matches, three of them synthetic.
   - All 1137 tests pass, the 30 that need the raw data among them.
-  - The three pages open on the real outputs: the live browser over all 83 matches, the 10 runs of
-    the 5 evaluations, and the 39 benchmarks.
+  - Not checked: Linux, because CI does not start (billing).
 
 ## Open questions
 
