@@ -43,8 +43,6 @@ PENALTY_SPOT_DISTANCE = 11.0
 PENALTY_ARC_RADIUS = 9.15
 PENALTY_ARC_HALF_ANGLE_DEGREES = 53  # where the arc meets the penalty area's edge
 
-RETRIEVAL_GRID = (2, 2)
-MAX_RETRIEVAL_NEIGHBOURS = RETRIEVAL_GRID[0] * RETRIEVAL_GRID[1] - 1  # the query takes one panel
 MAX_NEIGHBOURS_PER_ROW = 3
 
 PITCH_COLOUR = "#f4f7f2"
@@ -309,23 +307,6 @@ def _add_legend_and_title(fig: Figure, legend_columns: int, title: str) -> None:
     )
     if title:
         fig.suptitle(title, fontsize=FIGURE_TITLE_FONT_SIZE)
-
-
-def retrieval_figure(query: PanelSpec, neighbours: Sequence[PanelSpec], title: str = "") -> Figure:
-    """2x2 figure: the query (top-left) and up to three neighbours, identical axes."""
-
-    if len(neighbours) > MAX_RETRIEVAL_NEIGHBOURS:
-        raise ValueError(
-            f"at most {MAX_RETRIEVAL_NEIGHBOURS} neighbours fit the 2x2 layout, got {len(neighbours)}"
-        )
-    fig = Figure(figsize=(15, 10.5), layout="constrained")
-    axes = fig.subplots(*RETRIEVAL_GRID, sharex=True, sharey=True).ravel()
-    for ax, spec in zip(axes, [query, *neighbours], strict=False):
-        _draw_panel(ax, spec, PANEL_TITLE_FONT_SIZE)
-    for ax in axes[1 + len(neighbours) :]:
-        ax.set_visible(False)
-    _add_legend_and_title(fig, legend_columns=3, title=title)
-    return fig
 
 
 def comparison_figure(

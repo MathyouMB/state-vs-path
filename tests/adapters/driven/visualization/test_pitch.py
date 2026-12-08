@@ -10,8 +10,8 @@ from soccer_situation_domain import (
     SituationWindow,
     TrackingSequence,
 )
-from visualization import PanelSpec
-from visualization.pitch import X_LIMITS, Y_LIMITS, draw_pitch, retrieval_figure
+from visualization import PanelSpec, comparison_figure
+from visualization.pitch import X_LIMITS, Y_LIMITS, draw_pitch
 
 
 def tracking(ball: np.ndarray) -> TrackingSequence:
@@ -60,17 +60,13 @@ def test_draw_pitch_uses_fixed_metric_limits() -> None:
     assert Y_LIMITS[0] < -34 and Y_LIMITS[1] > 34
 
 
-def test_four_panels_with_identical_axes_and_labels() -> None:
-    fig = retrieval_figure(
-        PanelSpec(window("query"), "Query"),
-        [PanelSpec(window(f"n{i}"), f"#{i}", distance=float(i)) for i in (1, 2, 3)],
-    )
-    axes = [ax for ax in fig.axes if ax.get_visible()]
-    titles = [ax.get_title(loc="left") for ax in axes]
+def test_panel_titles_name_the_situation_and_its_distance() -> None:
+    neighbours = [PanelSpec(window(f"n{i}"), f"#{i}", distance=float(i)) for i in (1, 2, 3)]
 
-    assert len(axes) == 4
-    assert all(ax.get_xlim() == pytest.approx(X_LIMITS) for ax in axes)
-    assert all(ax.get_ylim() == pytest.approx(Y_LIMITS) for ax in axes)
+    fig = comparison_figure(PanelSpec(window("query"), "Query"), [("Ball-only", neighbours)])
+    titles = [ax.get_title(loc="left") for ax in fig.axes]
+
+    assert len(titles) == 4
     assert "Query" in titles[0] and "DTW" not in titles[0]
     for rank, title in enumerate(titles[1:], 1):
         assert f"n{rank}" in title and f"DTW {rank:.2f}" in title
@@ -80,7 +76,7 @@ def test_four_panels_with_identical_axes_and_labels() -> None:
 def test_observed_is_solid_and_continuation_is_dashed() -> None:
     w = window("q", n_prefix=125, n_future=50)
 
-    fig = retrieval_figure(PanelSpec(w, "Query"), [])
+    fig = comparison_figure(PanelSpec(w, "Query"), [("Ball-only", [])])
     solid, dashed = solid_and_dashed(fig.axes[0])
 
     assert len(solid) == 1 and len(dashed) == 1
@@ -91,26 +87,15 @@ def test_observed_is_solid_and_continuation_is_dashed() -> None:
 
 
 def test_no_continuation_draws_no_dashed_line() -> None:
-    fig = retrieval_figure(PanelSpec(window("q", n_future=0), "Query"), [])
+    fig = comparison_figure(PanelSpec(window("q", n_future=0), "Query"), [("Ball-only", [])])
     _, dashed = solid_and_dashed(fig.axes[0])
 
     assert dashed == []
 
 
-def test_unused_panels_are_hidden() -> None:
-    fig = retrieval_figure(PanelSpec(window("q"), "Query"), [PanelSpec(window("a"), "#1", 1.0)])
-
-    assert sum(ax.get_visible() for ax in fig.axes) == 2
-
-
-def test_too_many_neighbours_are_rejected() -> None:
-    with pytest.raises(ValueError, match="at most 3"):
-        retrieval_figure(PanelSpec(window("q"), "Query"), [PanelSpec(window("a"), "#1", 1.0)] * 4)
-
-
 def test_figure_saves_png(tmp_path: Path) -> None:
     out = tmp_path / "fig.png"
 
-    retrieval_figure(PanelSpec(window("q"), "Query"), []).savefig(out)
+    comparison_figure(PanelSpec(window("q"), "Query"), [("Ball-only", [])]).savefig(out)
 
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
