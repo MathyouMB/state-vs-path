@@ -102,20 +102,19 @@ def test_empty_edges_hold_only_the_origin() -> None:
     assert edges.frames == 0 and not edges.has_nan.any()
 
 
-def test_taking_and_joining_tables_keeps_each_table() -> None:
+def test_joining_tables_keeps_each_table() -> None:
     query, candidates, _, _ = sequences(seed=4, batch=5)
-    edges = empty_edges(5, 2)
-    distances = grow_tables(query[:6], candidates[:6], edges, TERMS, 2)
+    first, second = empty_edges(2, 2), empty_edges(3, 2)
+    first_distances = grow_tables(query[:6], candidates[:6, :, :2], first, TERMS, 2)
+    grow_tables(query[:6], candidates[:6, :, 2:], second, TERMS, 2)
 
-    kept = edges.take(np.array([3, 0]))
-    joined = kept.joined(edges.take(np.array([4])))
-    grown = grow_tables(query[:7], candidates[:7][:, :, [3, 0, 4]], joined, TERMS, 2)
+    joined = first.joined(second)
+    joined_cells = joined.cells.copy()  # growing overwrites them
+    grown = grow_tables(query[:7], candidates[:7], joined, TERMS, 2)
 
-    assert kept.frames == 6 and len(joined) == 3
-    np.testing.assert_array_equal(kept.cells[CORNER] / 6, distances[[3, 0]])
-    np.testing.assert_array_equal(
-        grown, grouped_cost_dtw(query[:7], candidates[:7][:, :, [3, 0, 4]], TERMS, 2)
-    )
+    assert len(joined) == 5
+    np.testing.assert_array_equal(joined_cells[CORNER, :2] / 6, first_distances)
+    np.testing.assert_array_equal(grown, grouped_cost_dtw(query[:7], candidates[:7], TERMS, 2))
 
 
 def test_grow_tables_rejects_bad_input() -> None:

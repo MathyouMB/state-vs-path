@@ -62,11 +62,6 @@ class TableEdges:
     def __len__(self) -> int:
         return int(self.cells.shape[1])
 
-    def take(self, kept: NDArray[np.int64]) -> TableEdges:
-        """The edges of the tables ``kept``, in that order."""
-
-        return TableEdges(self.cells[:, kept], self.has_nan[kept], self.frames)
-
     def joined(self, other: TableEdges) -> TableEdges:
         """These tables followed by ``other``'s, both of the same length and window."""
 

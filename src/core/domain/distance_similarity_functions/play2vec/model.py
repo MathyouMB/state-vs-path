@@ -112,13 +112,6 @@ class Play2VecModel:
         vector: NDArray[np.float64] = self.autoencoder.encode(embedded[None])[0]
         return vector
 
-    def embed(self, situation: Situation, possessing_team: str) -> NDArray[np.float64]:
-        """(hidden,) the situation's play vector (no noise)."""
-
-        return self.embed_features(
-            segment_features(situation, possessing_team, self.config.segment_frames)
-        )
-
 
 def _features(
     situation: Situation,
@@ -231,13 +224,3 @@ def precompute_features(
         )
         for situation in situations
     }
-
-
-def fit_play2vec_distance(
-    situations: Sequence[Situation],
-    possessing_teams: Mapping[SituationKey, str],
-    config: Play2VecConfig | None = None,
-) -> Play2VecDistance:
-    """Fit a model on ``situations`` and return its distance."""
-
-    return Play2VecFitter(possessing_teams, config or Play2VecConfig())(situations)

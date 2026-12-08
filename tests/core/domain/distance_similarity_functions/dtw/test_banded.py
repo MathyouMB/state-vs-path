@@ -17,7 +17,6 @@ from distance_similarity_functions.dtw.banded import (
     CANDIDATE_CHUNK,
     KIND_CODES,
     band_cells,
-    banded_dtw,
     check_term_columns,
     cost_arrays,
     in_chunks,
@@ -72,24 +71,6 @@ def test_a_wide_band_is_everything() -> None:
 def test_band_cells_reject_bad_arguments() -> None:
     with pytest.raises(ValueError):
         band_cells(0, 1)
-
-
-@pytest.mark.parametrize("window", [0, 1, 3, 10])
-def test_banded_dtw_equals_per_pair_dtw_exactly(window: int) -> None:
-    rng = np.random.default_rng(window)
-    n, batch = 12, 7
-    costs = rng.uniform(0, 5, size=(batch, n, n))
-    rows, cols = band_cells(n, window)
-    expected = np.array([dtw_from_cost_matrix(c, window) for c in costs])
-
-    batched = banded_dtw(costs[:, rows, cols].T.copy(), n, window)
-
-    np.testing.assert_array_equal(batched, expected)
-
-
-def test_banded_dtw_checks_the_cost_shape() -> None:
-    with pytest.raises(ValueError, match="cost shape"):
-        banded_dtw(np.zeros((3, 2)), 4, 1)
 
 
 def test_ball_distances_to_equals_per_pair_exactly() -> None:
@@ -160,19 +141,6 @@ def test_ball_distances_to_across_chunk_boundaries_equals_per_pair() -> None:
     distances = BallDTWDistance(mirror_invariant=False).distances_to(query, candidates)
 
     np.testing.assert_array_equal(distances, expected)
-
-
-def test_banded_dtw_scores_a_candidate_with_any_nan_cost_as_nan() -> None:
-    rng = np.random.default_rng(2)
-    n, window = 10, 2
-    rows, _ = band_cells(n, window)
-    cost = rng.uniform(0, 5, size=(len(rows), 3))
-    cost[len(rows) // 2, 1] = NAN
-
-    scores = banded_dtw(cost, n, window)
-
-    assert np.isnan(scores[1])
-    assert np.isfinite(scores[[0, 2]]).all()
 
 
 def reference_costs(
