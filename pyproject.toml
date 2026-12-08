@@ -20,19 +20,19 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = [
     "src/soccer_situation_domain",
+    "src/segmentation",
+    "src/pitch_orientation",
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
-    "src/prepared_corpus",
-    "src/dataset_loaders",
-    "src/segmentation",
-    "src/visualization",
-    "src/pitch_orientation",
     "src/evaluation",
     "src/precedent_search",
+    "src/dataset_loaders",
+    "src/prepared_corpus",
+    "src/visualization",
     "src/cli",
+    "tools/live_browser",
     "tools/evaluation_browser",
     "tools/benchmark_browser",
-    "tools/live_browser",
 ]
 
 [tool.ruff]
@@ -131,49 +131,105 @@ follow_untyped_imports = true
 include_external_packages = true
 root_packages = [
     "soccer_situation_domain",
-    "prepared_corpus",
-    "dataset_loaders",
     "segmentation",
     "pitch_orientation",
-    "visualization",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "evaluation",
     "precedent_search",
+    "dataset_loaders",
+    "prepared_corpus",
+    "visualization",
     "cli",
+    "live_browser",
     "evaluation_browser",
     "benchmark_browser",
-    "live_browser",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Domain model depends on nothing else in the project"
+name = "Dependencies point inward, from the adapters to the core"
+type = "layers"
+layers = [
+    "cli | live_browser | evaluation_browser | benchmark_browser",  # driving adapters
+    "dataset_loaders | prepared_corpus | visualization",  # driven adapters
+    "evaluation | precedent_search",  # application
+    "nearest_neighbor_retrieval_algorithms",  # domain
+    "segmentation | pitch_orientation | distance_similarity_functions",  # domain
+    "soccer_situation_domain",  # domain
+]
+ignore_imports = [
+    "dataset_loaders.prepare -> prepared_corpus",
+    "evaluation.benchmark.speed -> prepared_corpus",
+    "evaluation.corpus -> prepared_corpus",
+    "evaluation.run -> visualization",
+    "pitch_orientation.attacking_direction -> segmentation",
+    "precedent_search.search -> dataset_loaders",
+    "precedent_search.search -> evaluation",
+    "precedent_search.search -> prepared_corpus",
+]
+
+[[tool.importlinter.contracts]]
+name = "The core does not touch files, processes or plots"
 type = "forbidden"
-source_modules = ["soccer_situation_domain"]
-forbidden_modules = [
-    "prepared_corpus",
-    "dataset_loaders",
+allow_indirect_imports = true
+source_modules = [
+    "soccer_situation_domain",
     "segmentation",
     "pitch_orientation",
-    "visualization",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "evaluation",
     "precedent_search",
 ]
+forbidden_modules = [
+    "kloppy",
+    "matplotlib",
+    "argparse",
+    "csv",
+    "datetime",
+    "http",
+    "importlib",
+    "json",
+    "os",
+    "pathlib",
+    "platform",
+    "subprocess",
+]
+ignore_imports = [
+    "evaluation.benchmark.speed -> csv",
+    "evaluation.benchmark.speed -> json",
+    "evaluation.benchmark.speed -> os",
+    "evaluation.benchmark.speed -> pathlib",
+    "evaluation.benchmark.speed -> platform",
+    "evaluation.benchmark.speed -> subprocess",
+    "evaluation.corpus -> pathlib",
+    "evaluation.folders -> datetime",
+    "evaluation.folders -> importlib",
+    "evaluation.folders -> json",
+    "evaluation.folders -> os",
+    "evaluation.folders -> pathlib",
+    "evaluation.folders -> platform",
+    "evaluation.folders -> subprocess",
+    "evaluation.report -> csv",
+    "evaluation.report -> pathlib",
+    "evaluation.run -> json",
+    "evaluation.run -> matplotlib",
+    "evaluation.run -> pathlib",
+    "precedent_search.search -> pathlib",
+]
 
 [[tool.importlinter.contracts]]
-name = "Pipeline layers only depend downward"
-type = "layers"
-layers = [
-    "cli",
-    "precedent_search",
+name = "The adapters for matches know only the ports and the domain types"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["dataset_loaders", "prepared_corpus"]
+forbidden_modules = [
+    "segmentation",
+    "pitch_orientation",
+    "distance_similarity_functions",
+    "nearest_neighbor_retrieval_algorithms",
     "evaluation",
-    "visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms",
-    "segmentation | distance_similarity_functions",
-    "dataset_loaders",
-    "prepared_corpus",
-    "soccer_situation_domain",
+    "precedent_search",
 ]
 
 # Packages import each other from the root, never from a file inside (D43).
@@ -182,18 +238,6 @@ name = "soccer_situation_domain is imported from its root"
 type = "protected"
 protected_modules = ["soccer_situation_domain.*"]
 allowed_importers = ["soccer_situation_domain"]
-
-[[tool.importlinter.contracts]]
-name = "prepared_corpus is imported from its root"
-type = "protected"
-protected_modules = ["prepared_corpus.*"]
-allowed_importers = ["prepared_corpus"]
-
-[[tool.importlinter.contracts]]
-name = "dataset_loaders is imported from its root"
-type = "protected"
-protected_modules = ["dataset_loaders.*"]
-allowed_importers = ["dataset_loaders"]
 
 [[tool.importlinter.contracts]]
 name = "segmentation is imported from its root"
@@ -206,12 +250,6 @@ name = "pitch_orientation is imported from its root"
 type = "protected"
 protected_modules = ["pitch_orientation.*"]
 allowed_importers = ["pitch_orientation"]
-
-[[tool.importlinter.contracts]]
-name = "visualization is imported from its root"
-type = "protected"
-protected_modules = ["visualization.*"]
-allowed_importers = ["visualization"]
 
 [[tool.importlinter.contracts]]
 name = "distance_similarity_functions is imported from its root"
@@ -236,6 +274,24 @@ name = "precedent_search is imported from its root"
 type = "protected"
 protected_modules = ["precedent_search.*"]
 allowed_importers = ["precedent_search"]
+
+[[tool.importlinter.contracts]]
+name = "dataset_loaders is imported from its root"
+type = "protected"
+protected_modules = ["dataset_loaders.*"]
+allowed_importers = ["dataset_loaders"]
+
+[[tool.importlinter.contracts]]
+name = "prepared_corpus is imported from its root"
+type = "protected"
+protected_modules = ["prepared_corpus.*"]
+allowed_importers = ["prepared_corpus"]
+
+[[tool.importlinter.contracts]]
+name = "visualization is imported from its root"
+type = "protected"
+protected_modules = ["visualization.*"]
+allowed_importers = ["visualization"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
