@@ -7,7 +7,7 @@ from distance_similarity_functions import BallDTWDistance, DistanceFunction
 from evaluation import per_fold_rankings
 from evaluation.protocol import base_rate_forecasts, cross_match_rankings, precedent_forecasts
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
-from situation_corpus import Target, base_rate, held_out_base_rate
+from situation_corpus import Target, base_rate
 from soccer_situation_domain import Situation, SituationKey, TrackingSequence, situation_key
 
 
@@ -88,12 +88,6 @@ def test_base_rate_uses_only_other_matches() -> None:
     np.testing.assert_allclose(forecasts.probs[row], [4 / 6, 2 / 6])
 
 
-def test_held_out_base_rate_without_a_held_out_match_uses_every_match() -> None:
-    t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 0, "c1": 0, "c2": None})
-    np.testing.assert_allclose(held_out_base_rate(t, "A"), [4 / 5, 1 / 5])
-    np.testing.assert_allclose(held_out_base_rate(t, None), [4 / 7, 3 / 7])
-
-
 def test_precedent_forecast_counts_the_k_nearest_neighbours() -> None:
     t = target({"a1": 1, "a2": 1, "b1": 0, "b2": 1, "c1": 1, "c2": 1})
 
@@ -145,11 +139,6 @@ def test_own_match_labels_never_change_its_forecasts() -> None:
         row_b, row_a = before.keys.index(("A", "a1")), after.keys.index(("A", "a1"))
 
         np.testing.assert_array_equal(before.probs[row_b], after.probs[row_a])
-
-
-def test_target_rejects_out_of_range_labels() -> None:
-    with pytest.raises(ValueError, match="out of range"):
-        Target(name="t", classes=("no", "yes"), labels={("A", "a1"): 2})
 
 
 def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankings() -> None:

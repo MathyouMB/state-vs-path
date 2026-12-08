@@ -163,6 +163,18 @@ def test_each_benchmark_gets_a_timestamped_folder_with_its_record(
     assert "2/2 identical" in out and "one thread" in out
 
 
+def test_the_thread_count_is_recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
+
+    exit_code = main([*SMALL_RUN, "--threads", "2", "--output-dir", str(tmp_path)])
+    record = json.loads((tmp_path / "benchmark.json").read_text())
+    results = json.loads((tmp_path / "run.json").read_text())
+
+    assert exit_code == 0
+    assert record["hardware"]["threads_per_query"] == 2
+    assert results["hardware"]["threads_per_query"] == 2
+
+
 def test_output_dir_writes_into_one_exact_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

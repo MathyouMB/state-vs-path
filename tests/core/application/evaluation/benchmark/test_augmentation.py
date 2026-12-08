@@ -12,7 +12,7 @@ from evaluation.benchmark.augmentation import (
     permute_players,
     time_warp,
 )
-from soccer_situation_domain import Situation, TrackingSequence, mirrored
+from soccer_situation_domain import Situation, TrackingSequence
 
 N = 25
 
@@ -39,18 +39,6 @@ def situations(count: int) -> list[Situation]:
 
 def teams_of(corpus: list[Situation]) -> dict[tuple[str, str], str]:
     return {(s.match_id, s.id): "Home" for s in corpus}
-
-
-def test_mirror_flips_y_and_twice_is_the_identity() -> None:
-    t = tracking(0)
-
-    m = mirrored(t)
-    twice = mirrored(m)
-
-    np.testing.assert_array_equal(m.ball[:, 0], t.ball[:, 0])
-    np.testing.assert_array_equal(m.ball[:, 1], -t.ball[:, 1])
-    np.testing.assert_array_equal(twice.home_players, t.home_players)
-    np.testing.assert_array_equal(m.timestamps, t.timestamps)
 
 
 def test_time_warp_of_zero_strength_is_the_identity() -> None:

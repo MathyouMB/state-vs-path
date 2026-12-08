@@ -1,12 +1,11 @@
 import json
-from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from evaluation import EvaluationConfig, EvaluationResult
+from evaluation import EvaluationConfig
 from run_records import (
     BENCHMARK_FILE,
     COMPLETE,
@@ -16,12 +15,10 @@ from run_records import (
     git_state,
     new_evaluation_dir,
     read_record,
-    run_summary,
     start_record,
     write_record,
 )
 from run_records.folders import RUNNING, slug, versions
-from situation_corpus import EvaluationCorpus
 
 NOW = datetime(2026, 11, 28, 10, 15, 2)
 
@@ -118,23 +115,6 @@ def test_a_record_can_have_another_file_name(tmp_path: Path) -> None:
     assert path == tmp_path / BENCHMARK_FILE
     assert evaluation is None  # no evaluation.json
     assert benchmark == {"id": "b"}
-
-
-def test_run_summary_names_the_run_and_its_folder() -> None:
-    corpus = EvaluationCorpus((), {}, {}, {}, {"A": Counter()})
-    result = EvaluationResult(EvaluationConfig(), corpus, {}, {"ball": 1.24, "interaction": 2.0})
-
-    everything = run_summary("", result)
-    subset = run_summary("without_soccertrack", result)
-
-    assert everything == {
-        "id": "all",
-        "folder": ".",
-        "matches": 0,
-        "situations": 0,
-        "ranking_seconds": 3.2,
-    }
-    assert subset["folder"] == "without_soccertrack"
 
 
 def test_git_state_outside_a_repository_is_none(tmp_path: Path) -> None:

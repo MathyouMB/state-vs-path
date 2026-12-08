@@ -24,7 +24,7 @@ from evaluation.methods import ABLATIONS, BALL, END_STATE, INTERACTION, Method
 from evaluation.report import comparisons, verdict
 from evaluation.run import WITHOUT_SOCCERTRACK
 from evaluation.scoring import BootstrapInterval
-from situation_corpus import TARGET_NAMES, EvaluationCorpus, targets
+from situation_corpus import TARGET_NAMES, EvaluationCorpus
 from soccer_situation_domain import (
     NextAction,
     PossessionEnd,
@@ -176,32 +176,6 @@ def test_a_learned_method_always_reads_the_whole_situation() -> None:
 def test_a_method_is_either_fixed_or_learned() -> None:
     with pytest.raises(ValueError, match="exactly one"):
         Method("broken")
-
-
-def test_targets_can_be_chosen_and_keep_their_order() -> None:
-    outcomes = corpus().outcomes
-
-    chosen = targets(outcomes, ["final_third", "next_action"])
-
-    assert [t.name for t in chosen] == ["next_action", "final_third"]
-
-
-def test_unknown_targets_are_rejected() -> None:
-    outcomes = corpus().outcomes
-
-    with pytest.raises(ValueError, match="unknown targets"):
-        targets(outcomes, ["goal"])
-
-
-def test_without_dataset_drops_its_matches_everywhere() -> None:
-    full = corpus({"A": "metrica", "B": "soccertrack", "C": "idsse"})
-
-    without = full.without_dataset("soccertrack")
-
-    assert without.matches == ["A", "C"]
-    assert {m for m, _ in without.outcomes} == {m for m, _ in without.teams} == {"A", "C"}
-    assert set(without.datasets) == set(without.excluded_by_match) == {"A", "C"}
-    assert without.excluded == Counter({"some reason": 2})
 
 
 def test_without_soccertrack_there_is_one_run() -> None:

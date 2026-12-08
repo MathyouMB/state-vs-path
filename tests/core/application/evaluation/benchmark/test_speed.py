@@ -18,7 +18,6 @@ from evaluation import BenchmarkConfig, format_results, load_query_pool, run_ben
 from evaluation.benchmark import speed
 from evaluation.benchmark.speed import benchmark_distance, prefix_query
 from prepared_corpus import PreparedCorpus
-from run_records import hardware_info
 from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
@@ -293,11 +292,10 @@ def test_every_index_finds_exactly_what_an_exhaustive_search_finds_at_each_lengt
     assert all(r.verified == 4 and r.verified_identical for r in result.sizes)
 
 
-def test_the_thread_count_is_recorded_and_changes_no_result() -> None:
+def test_the_thread_count_changes_no_result() -> None:
     situations, teams = real_situations(12)
     config = BenchmarkConfig("ball", (12, 30), 3, 3, 2, threads=2)
 
     result = run_benchmark(situations, teams, config)
 
-    assert hardware_info(config.threads)["threads_per_query"] == 2
     assert all(r.verified_identical for r in result.sizes)

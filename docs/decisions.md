@@ -994,7 +994,7 @@ decisions at the end of the log, and move an open question into the log once it 
     `end_state` and the D8 rerun, writes byte-identical `scores.csv`, `comparisons.csv` and
     `calibration.png` to master's (f7bc4fe, before D42 and D43). `search`, `figure` and
     `benchmark` give the same results, and `prepare` on Metrica the same files.
-  - All 1131 tests pass, the 30 that need the raw data among them.
+  - All 1136 tests pass, the 30 that need the raw data among them.
   - The three pages open on the real outputs: the live browser over all 83 matches, the 10 runs of
     the 5 evaluations, and the 39 benchmarks.
 

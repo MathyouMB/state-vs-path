@@ -1,3 +1,5 @@
+from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +80,19 @@ def test_outcomes_are_read_after_the_chosen_length() -> None:
 
     assert {o.next_action for o in before_the_pass.outcomes.values()} == {NextAction.PASS}
     assert {o.next_action for o in after_the_pass.outcomes.values()} == {NextAction.LOSS}
+
+
+def test_without_dataset_drops_its_matches_everywhere() -> None:
+    match = match_of_three_possessions()
+    datasets = {"A": "metrica", "B": "soccertrack", "C": "idsse"}
+    full = build_corpus([(name, replace(match, match_id=m)) for m, name in datasets.items()])
+
+    without = full.without_dataset("soccertrack")
+
+    assert without.matches == ["A", "C"]
+    assert {m for m, _ in without.outcomes} == {m for m, _ in without.teams} == {"A", "C"}
+    assert set(without.datasets) == set(without.excluded_by_match) == {"A", "C"}
+    assert without.excluded == Counter({"rejected by extraction: too_short": 2})
 
 
 def metrica_matches() -> list[tuple[str, Match]]:

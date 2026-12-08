@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from evaluation import BASE, EvaluationConfig, evaluate
+from evaluation import BASE, EvaluationConfig, EvaluationResult, evaluate
 from evaluation.methods import BALL
 from evaluation_browser.results import Results
 from run_records import (
@@ -103,6 +103,23 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     names = [p.name for p in write_result(result, evaluation_calibration(result), tmp_path)]
 
     assert "calibration.png" not in names
+
+
+def test_run_summary_names_the_run_and_its_folder() -> None:
+    corpus = EvaluationCorpus((), {}, {}, {}, {"A": Counter()})
+    result = EvaluationResult(EvaluationConfig(), corpus, {}, {"ball": 1.24, "interaction": 2.0})
+
+    everything = run_summary("", result)
+    subset = run_summary("without_soccertrack", result)
+
+    assert everything == {
+        "id": "all",
+        "folder": ".",
+        "matches": 0,
+        "situations": 0,
+        "ranking_seconds": 3.2,
+    }
+    assert subset["folder"] == "without_soccertrack"
 
 
 def test_the_evaluation_browser_reads_back_what_was_written(tmp_path: Path) -> None:

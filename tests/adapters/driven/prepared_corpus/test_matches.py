@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from prepared_corpus import is_prepared, list_prepared, read_match, write_match
+from prepared_corpus import PreparedCorpus, is_prepared, list_prepared, read_match, write_match
 from prepared_corpus.matches import MATCH_FILE, PreparedMatchError
 from soccer_situation_domain import AWAY, HOME, EventType, Match, MatchEvent, TrackingSequence
 
@@ -134,3 +134,22 @@ def test_list_prepared_orders_by_dataset_then_match_and_filters(tmp_path: Path) 
     assert [m.match_id for m in pff_only] == ["1", "2"]
     assert missing == []
     assert_same(first_idsse, match("A"))
+
+
+def test_a_prepared_corpus_has_lists_and_loads_the_matches_saved_in_it(tmp_path: Path) -> None:
+    corpus = PreparedCorpus(tmp_path)
+
+    for dataset, match_id in [("pff", "1"), ("idsse", "B"), ("idsse", "A")]:
+        corpus.save(match(match_id), dataset)
+    everything = corpus.matches()
+    idsse_only = corpus.matches(["idsse"])
+
+    assert [(m.dataset, m.match_id) for m in everything] == [
+        ("idsse", "A"),
+        ("idsse", "B"),
+        ("pff", "1"),
+    ]
+    assert [m.match_id for m in idsse_only] == ["A", "B"]
+    assert_same(idsse_only[0].load(), match("A"))
+    assert corpus.has("pff", "1") and not corpus.has("pff", "A")
+    assert str(corpus) == str(tmp_path)

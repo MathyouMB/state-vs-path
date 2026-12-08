@@ -231,6 +231,18 @@ def test_each_evaluation_gets_a_new_timestamped_folder(
     assert (named / "without_soccertrack" / "run.json").is_file()
 
 
+def test_every_run_has_its_calibration_figure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
+
+    exit_code = main(["evaluate", *QUICK, "--output-dir", str(tmp_path)])
+
+    assert exit_code == 0
+    assert (tmp_path / "calibration.png").is_file()
+    assert (tmp_path / "without_soccertrack" / "calibration.png").is_file()
+
+
 def test_a_failed_evaluation_is_recorded_as_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
