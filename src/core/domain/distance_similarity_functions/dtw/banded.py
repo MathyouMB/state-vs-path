@@ -7,7 +7,6 @@ helpers here, which are compiled with Numba:
 
 - ``band_cells(n, window)``: the (i, j) frame pairs DTW can visit, in the order the
   per-pair loop visits them (about 2,600 of the 15,625 for n = 125, window = 10).
-- ``banded_dtw(cost, n, window)``: the DTW recursion over precomputed band costs.
 - ``grouped_cost_dtw(query, candidates, terms, window, ...)``: computes each band cell's
   frame cost from per-frame features (``CostTerm``) and runs the recursion in the same
   pass, so no (cells x candidates) cost array is built. The three distances use this.
@@ -139,22 +138,6 @@ def band_cells(n: int, window: int) -> tuple[NDArray[np.int64], NDArray[np.int64
     return np.array(rows, dtype=np.int64), np.array(cols, dtype=np.int64)
 
 
-def banded_dtw(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.float64]:
-    """Normalised DTW score per candidate from band costs.
-
-    ``cost`` has shape (cells, B): row c is the frame-pair cost at ``band_cells(n,
-    window)[c]`` for each of B candidates. Returns (B,) scores ``C / n``, exactly as
-    ``ball_dtw.dtw_from_cost_matrix`` would for each candidate.
-    """
-
-    rows, _ = band_cells(n, window)
-    if cost.ndim != 2 or cost.shape[0] != len(rows):
-        raise ValueError(f"expected cost shape ({len(rows)}, B), got {cost.shape}")
-    # One contiguous row of band costs per candidate, so the kernel reads them in order.
-    per_candidate = np.ascontiguousarray(cost.T, dtype=np.float64)
-    return _banded_dtw_kernel(per_candidate, n, window)
-
-
 def grouped_cost_dtw(
     query: NDArray[np.float64],
     candidates: NDArray[np.float64],
@@ -208,28 +191,6 @@ def grouped_cost_dtw(
         raise ValueError(f"threads must be at most {MAX_THREADS} on this machine, got {threads}")
     numba.set_num_threads(threads)
     return _parallel_grouped_cost_dtw_kernel(*arguments, min(batch, threads))
-
-
-@numba.njit(cache=True)
-def _banded_dtw_kernel(cost: NDArray[np.float64], n: int, window: int) -> NDArray[np.float64]:
-    """The DTW recursion for each candidate in turn; ``cost`` is (B, cells)."""
-
-    batch = cost.shape[0]
-    result = np.empty(batch)
-    acc = np.full((n + 1, n + 1), np.inf)  # cells outside the band stay inf
-    acc[0, 0] = 0.0
-    for b in range(batch):
-        has_nan = False
-        c = 0
-        for i in range(1, n + 1):
-            for j in range(max(1, i - window), min(n, i + window) + 1):
-                value = cost[b, c]
-                c += 1
-                if np.isnan(value):
-                    has_nan = True
-                acc[i, j] = value + min3(acc[i - 1, j], acc[i, j - 1], acc[i - 1, j - 1])
-        result[b] = np.nan if has_nan else acc[n, n] / n
-    return result
 
 
 @numba.njit(cache=True)

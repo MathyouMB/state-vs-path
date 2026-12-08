@@ -13,7 +13,6 @@ from distance_similarity_functions import (
 from distance_similarity_functions.play2vec.model import (
     Play2VecDistance,
     Play2VecModel,
-    fit_play2vec_distance,
 )
 from distance_similarity_functions.play2vec.sequence import (
     GRUParams,
@@ -246,7 +245,7 @@ def test_distance_is_a_metric_on_play_vectors_and_satisfies_the_protocol() -> No
     situations, teams = corpus()
     a, b, c = situations[:3]
 
-    distance: DistanceFunction = fit_play2vec_distance(situations, teams, SMALL)
+    distance: DistanceFunction = Play2VecFitter(teams, SMALL)(situations)
 
     assert distance(a, a) == 0.0
     assert distance(a, b) == pytest.approx(distance(b, a))
@@ -256,11 +255,12 @@ def test_distance_is_a_metric_on_play_vectors_and_satisfies_the_protocol() -> No
 
 def test_fitting_is_deterministic_for_a_seed() -> None:
     situations, teams = corpus()
+    features = segment_features(situations[0], "Home", SMALL.segment_frames)
 
     m1 = Play2VecModel.fit(situations, teams, SMALL)
     m2 = Play2VecModel.fit(situations, teams, SMALL)
 
-    np.testing.assert_array_equal(m1.embed(situations[0], "Home"), m2.embed(situations[0], "Home"))
+    np.testing.assert_array_equal(m1.embed_features(features), m2.embed_features(features))
     assert m1.training_loss[-1] < m1.training_loss[0]
 
 
@@ -268,7 +268,7 @@ def test_identical_situations_in_other_matches_are_at_distance_zero() -> None:
     situations, teams = corpus()
     s = situations[0]
     copy = Situation("copy", "Z", 2, s.tracking)
-    distance = fit_play2vec_distance(situations, {**teams, ("Z", "copy"): "Home"}, SMALL)
+    distance = Play2VecFitter({**teams, ("Z", "copy"): "Home"}, SMALL)(situations)
 
     result = distance(s, copy)
 
@@ -277,7 +277,7 @@ def test_identical_situations_in_other_matches_are_at_distance_zero() -> None:
 
 def test_nearest_neighbours_share_the_kind_of_play() -> None:
     situations, teams = corpus()
-    distance = fit_play2vec_distance(situations, teams, SMALL)
+    distance = Play2VecFitter(teams, SMALL)(situations)
 
     agree = 0
     for q in situations:
@@ -290,7 +290,7 @@ def test_nearest_neighbours_share_the_kind_of_play() -> None:
 
 def test_vectors_are_cached_per_situation() -> None:
     situations, teams = corpus()
-    distance = fit_play2vec_distance(situations, teams, SMALL)
+    distance = Play2VecFitter(teams, SMALL)(situations)
     assert isinstance(distance, Play2VecDistance)
 
     first = distance.vector(situations[0])
@@ -312,7 +312,7 @@ def with_mirror_copy(
 def test_a_mirrored_copy_is_at_distance_zero_only_when_mirror_invariant(invariant: bool) -> None:
     situations, teams = corpus()
     original, copy = with_mirror_copy(situations, teams)
-    model = fit_play2vec_distance(situations, teams, SMALL).model
+    model = Play2VecFitter(teams, SMALL)(situations).model
     distance = Play2VecDistance(model, teams, mirror_invariant=invariant)
 
     value = distance(original, copy)
@@ -322,7 +322,7 @@ def test_a_mirrored_copy_is_at_distance_zero_only_when_mirror_invariant(invarian
 
 def test_the_mirror_invariant_distance_is_symmetric_and_the_smallest_of_four() -> None:
     situations, teams = corpus()
-    model = fit_play2vec_distance(situations, teams, SMALL).model
+    model = Play2VecFitter(teams, SMALL)(situations).model
     distance = Play2VecDistance(model, teams)
     a, b = situations[0], situations[1]
     a_vectors, b_vectors = distance.vectors(a), distance.vectors(b)
@@ -337,7 +337,7 @@ def test_the_mirror_invariant_distance_is_symmetric_and_the_smallest_of_four() -
 
 def test_precomputed_mirrored_features_give_the_same_distances() -> None:
     situations, teams = corpus()
-    model = fit_play2vec_distance(situations, teams, SMALL).model
+    model = Play2VecFitter(teams, SMALL)(situations).model
     mirrored = precompute_features(situations, teams, SMALL, mirrored=True)
     computed = Play2VecDistance(model, teams)
     precomputed = Play2VecDistance(model, teams, mirrored_features=mirrored)
@@ -351,7 +351,7 @@ def test_precomputed_mirrored_features_give_the_same_distances() -> None:
 
 def test_unknown_possessing_team_is_a_key_error() -> None:
     situations, teams = corpus()
-    distance = fit_play2vec_distance(situations, teams, SMALL)
+    distance = Play2VecFitter(teams, SMALL)(situations)
     stranger = Situation("new", "Q", 1, situations[0].tracking)
 
     with pytest.raises(KeyError):
@@ -367,7 +367,7 @@ def test_an_empty_fit_is_rejected() -> None:
 
 def test_batched_distances_equal_pairwise_distances_exactly() -> None:
     situations, teams = corpus()
-    distance = fit_play2vec_distance(situations, teams, SMALL)
+    distance = Play2VecFitter(teams, SMALL)(situations)
     q, rest = situations[0], situations[1:]
 
     batched = distance.distances_to(q, rest)
