@@ -26,6 +26,7 @@ packages = [
     "src/nearest_neighbor_retrieval_algorithms",
     "src/match_ports",
     "src/situation_corpus",
+    "src/corpus_preparation",
     "src/evaluation",
     "src/precedent_search",
     "src/dataset_loaders",
@@ -140,6 +141,7 @@ root_packages = [
     "nearest_neighbor_retrieval_algorithms",
     "match_ports",
     "situation_corpus",
+    "corpus_preparation",
     "evaluation",
     "precedent_search",
     "dataset_loaders",
@@ -158,7 +160,7 @@ type = "layers"
 layers = [
     "cli | live_browser | evaluation_browser | benchmark_browser",  # driving adapters
     "dataset_loaders | prepared_corpus | run_records | visualization",  # driven adapters
-    "evaluation | precedent_search",  # application
+    "corpus_preparation | evaluation | precedent_search",  # application
     "situation_corpus",  # application, shared by the last two
     "match_ports",  # ports
     "nearest_neighbor_retrieval_algorithms",  # domain
@@ -166,7 +168,6 @@ layers = [
     "soccer_situation_domain",  # domain
 ]
 ignore_imports = [
-    "dataset_loaders.prepare -> prepared_corpus",
     "run_records.evaluation_files -> visualization",
 ]
 
@@ -182,6 +183,7 @@ source_modules = [
     "nearest_neighbor_retrieval_algorithms",
     "match_ports",
     "situation_corpus",
+    "corpus_preparation",
     "evaluation",
     "precedent_search",
 ]
@@ -211,6 +213,7 @@ forbidden_modules = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "situation_corpus",
+    "corpus_preparation",
     "evaluation",
     "precedent_search",
 ]
@@ -257,6 +260,12 @@ name = "situation_corpus is imported from its root"
 type = "protected"
 protected_modules = ["situation_corpus.*"]
 allowed_importers = ["situation_corpus"]
+
+[[tool.importlinter.contracts]]
+name = "corpus_preparation is imported from its root"
+type = "protected"
+protected_modules = ["corpus_preparation.*"]
+allowed_importers = ["corpus_preparation"]
 
 [[tool.importlinter.contracts]]
 name = "evaluation is imported from its root"

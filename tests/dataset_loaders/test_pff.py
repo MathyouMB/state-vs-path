@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from dataset_loaders.sources.pff import (
+from dataset_loaders.pff import (
     FRAME_RATE_HZ,
     list_matches,
     load_match,
@@ -17,7 +17,7 @@ from dataset_loaders.sources.pff import (
 from pitch_orientation import infer_attacking_directions
 from segmentation import extract_situations, segment_possessions
 
-PFF_DIR = Path(__file__).resolve().parents[3] / "data/raw/pff-world-cup-2022"
+PFF_DIR = Path(__file__).resolve().parents[2] / "data/raw/pff-world-cup-2022"
 MATCH = "10505"
 real_data = pytest.mark.skipif(not PFF_DIR.is_dir(), reason="PFF raw data not downloaded")
 NAN = float("nan")

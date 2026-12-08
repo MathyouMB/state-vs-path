@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from cli.main import build_parser, main
-from dataset_loaders import Dataset, prepare
+from dataset_loaders import Dataset, registry
 from prepared_corpus import list_prepared
 from soccer_situation_domain import Match, TrackingSequence
 
@@ -37,7 +37,7 @@ def test_prepare_writes_the_corpus_and_reports_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fake = Dataset("metrica", "metrica", lambda _: ["G1"], lambda _, m: tiny_match(m))
-    monkeypatch.setattr(prepare, "DATASETS", {"metrica": fake})
+    monkeypatch.setattr(registry, "DATASETS", {"metrica": fake})
     out = tmp_path / "corpus"
 
     status = main(
@@ -62,7 +62,7 @@ def test_synthetic_play_is_prepared_into_its_own_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = Dataset("grf", "grf", lambda _: ["grf-0000"], lambda _, m: tiny_match(m))
-    monkeypatch.setattr(prepare, "SYNTHETIC_DATASETS", {"grf": fake})
+    monkeypatch.setattr(registry, "SYNTHETIC_DATASETS", {"grf": fake})
     monkeypatch.chdir(tmp_path)
 
     status = main(["prepare", "--synthetic", "--raw-dir", str(tmp_path)])

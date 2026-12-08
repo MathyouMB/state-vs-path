@@ -1,16 +1,16 @@
 # dataset_loaders
 
 Adapters that load raw provider data from `data/raw/` into the
-`soccer_situation_domain` types. Provider-specific parsing stays here; nothing
-above this package imports a provider format or kloppy (see `docs/decisions.md`, D2).
+`soccer_situation_domain` types. Provider-specific parsing stays here; no other
+package reads a provider's format or imports kloppy (see `docs/decisions.md`, D2).
 
-Every loader returns a `soccer_situation_domain.match.Match`: per-period
+Every loader returns a `soccer_situation_domain.Match`: per-period
 `TrackingSequence` at 25 Hz in centre-origin metres, frame numbers, and
 `MatchEvent`s whose `type` is one of the nine shared `EventType` classes. Each
 loader translates its provider's events into that vocabulary. Events keep only
 what the pipeline uses: team, type, period and start/end frame.
 
-`sources/` holds one parser per dataset, the registry of the four, and their cache:
+One parser per dataset, the registry, and their cache:
 
 - `metrica.py`: Metrica sample games 1 and 2 (CSV) → `Match`.
   - Metrica's nine event types are the shared `EventType` vocabulary, so events
@@ -67,14 +67,14 @@ what the pipeline uses: team, type, period and start/end frame.
 - `registry.py`: `DATASETS`, the four corpus datasets by name, and `SYNTHETIC_DATASETS`
   (`grf`), prepared apart from them. Each knows its folder under `data/raw` and has
   `list_matches(raw_root)` and `load_match(raw_root, match_id)`, so every dataset is
-  loaded the same way.
+  loaded the same way. `raw_sources(raw_root, datasets)` gives the chosen ones as the
+  `MatchSource`s (`match_ports`) that `corpus_preparation` reads: corpus datasets, or with
+  `synthetic=True` synthetic ones.
 - `match_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-`prepare.py`: `prepare_corpus` loads every match of the chosen datasets (with
-`synthetic=True`, of `SYNTHETIC_DATASETS`) and writes it to the prepared corpus, skipping
-ones already prepared. `stratalign prepare` runs it. The files themselves belong to
-`prepared_corpus`, which is what everything above this package reads matches from (D42).
+`stratalign prepare` loads every match once, through `corpus_preparation`, and saves it in the
+prepared corpus (`prepared_corpus`), which is what everything else reads (D42).
 
 To see a loader's matches end to end, prepare them and draw a moment with
 `stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).

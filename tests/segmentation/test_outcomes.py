@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.sources.metrica import load_match
+from dataset_loaders.metrica import load_match
 from pitch_orientation import infer_attacking_directions, normalize_window
 from segmentation import extract_situations, label_window, segment_possessions
 from segmentation.outcomes import (

@@ -317,7 +317,7 @@ def test_unequal_lengths_rejected() -> None:
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_every_valid_real_situation_meets_completeness() -> None:
-    from dataset_loaders.sources.metrica import load_match
+    from dataset_loaders.metrica import load_match
     from pitch_orientation import infer_attacking_directions
     from segmentation import extract_situations, segment_possessions
 

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.sources.metrica import load_match
+from dataset_loaders.metrica import load_match
 from segmentation import ball_rejection, extract_situations, segment_possessions
 from soccer_situation_domain import FRAME_SECONDS, EventType, Match, MatchEvent, TrackingSequence
 

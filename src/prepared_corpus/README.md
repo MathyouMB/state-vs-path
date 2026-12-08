@@ -26,10 +26,10 @@ for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
   - `PreparedMatchError` means the folder is unfinished, or was written with another
     `SCHEMA_VERSION` or frame rate.
 
-**What fills it:** `stratalign prepare`, through `dataset_loaders.prepare`.
+**What fills it:** `stratalign prepare`, through `corpus_preparation`.
 
 **What is in it:** whole matches, not situations. Possessions and 5 s situations are cut from
-the matches afterwards (`evaluation.corpus`), so a new situation length or outcome label
+the matches afterwards (`situation_corpus`), so a new situation length or outcome label
 needs no new corpus (D12, D40).
 
 **Synthetic play** (Google Research Football) is saved in the same format in a folder of its

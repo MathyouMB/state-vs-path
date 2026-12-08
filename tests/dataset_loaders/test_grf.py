@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.sources.grf import (
+from dataset_loaders.grf import (
     BALL_ID,
     GOAL_AFTER_CROSSING_STEPS,
     METRES_PER_X_UNIT,
@@ -20,7 +20,7 @@ from dataset_loaders.sources.grf import (
 from segmentation import segment_possessions
 from soccer_situation_domain import AWAY, FRAME_RATE_HZ, HOME, EventType, MatchEvent
 
-GRF_DIR = Path(__file__).resolve().parents[3] / "data/raw/grf_tracking_data"
+GRF_DIR = Path(__file__).resolve().parents[2] / "data/raw/grf_tracking_data"
 real_data = pytest.mark.skipif(not GRF_DIR.is_dir(), reason="GRF games not downloaded")
 
 HEADER = [

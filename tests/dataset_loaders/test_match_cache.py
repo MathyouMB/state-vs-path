@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from dataset_loaders.sources.match_cache import MatchCache
+from dataset_loaders.match_cache import MatchCache
 from soccer_situation_domain import TrackingSequence
 
 

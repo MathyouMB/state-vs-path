@@ -1,11 +1,14 @@
 # match_ports
 
-What the core asks of the outside, in its own words: where whole matches come from. The core
+What the core asks of the outside, in its own words: where whole matches come from and are kept. The core
 imports these protocols and never the code behind them.
 
 | port | what it gives | the adapter behind it |
 |---|---|---|
-| `MatchStore` (`match_store.py`) | the prepared matches: list them, load one | `prepared_corpus.PreparedCorpus` |
+| `MatchSource` (`match_source.py`) | one raw dataset: which matches it has, and each of them loaded | `dataset_loaders.raw_sources` |
+| `MatchStore` (`match_store.py`) | the prepared matches: list them, load one, look one up, save one | `prepared_corpus.PreparedCorpus` |
+
+Only `corpus_preparation` reads raw matches. Everything else reads the prepared ones.
 
 Whoever runs the core, `cli` or the live browser, chooses the adapter and passes it in:
 

@@ -1,7 +1,7 @@
 """Write and read the prepared corpus: every dataset's matches, on disk in one format.
 
 ``stratalign prepare`` loads every match through its dataset's loader and writes it here
-(``dataset_loaders.prepare``). Everything after that reads the prepared copy, which is
+(``corpus_preparation``). Everything after that reads the prepared copy, which is
 faster than parsing the raw files and needs no provider code.
 
 Layout (one folder per match)::
@@ -192,3 +192,9 @@ class PreparedCorpus(MatchStore):
 
     def matches(self, datasets: Sequence[str] | None = None) -> list[PreparedMatch]:
         return list_prepared(self.folder, datasets)
+
+    def has(self, dataset: str, match_id: str) -> bool:
+        return is_prepared(self.folder, dataset, match_id)
+
+    def save(self, match: Match, dataset: str) -> None:
+        write_match(match, dataset, self.folder)

@@ -10,14 +10,16 @@ Every dataset is used the same way:
         match = dataset.load_match(raw_root, match_id)
 
 ``raw_root`` is the ``data/raw`` directory; each dataset knows its own folder inside it.
+``raw_sources`` gives the datasets in it as the ``MatchSource``s the corpus is prepared from.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from match_ports import MatchSource
 from soccer_situation_domain import Match
 
 from . import grf, idsse, metrica, pff, soccertrack
@@ -67,3 +69,34 @@ DATASETS: dict[str, Dataset] = {
 SYNTHETIC_DATASETS: dict[str, Dataset] = {
     "grf": Dataset("grf", "grf_tracking_data", grf.list_matches, grf.load_match),
 }
+
+
+@dataclass(frozen=True)
+class RawDataset(MatchSource):
+    """A dataset's matches in one raw data folder."""
+
+    loader: Dataset
+    raw_root: Path
+
+    @property
+    def dataset(self) -> str:
+        return self.loader.name
+
+    def list_matches(self) -> list[str]:
+        return self.loader.list_matches(self.raw_root)
+
+    def load_match(self, match_id: str) -> Match:
+        return self.loader.load_match(self.raw_root, match_id)
+
+
+def raw_sources(
+    raw_root: Path, datasets: Sequence[str], *, synthetic: bool = False
+) -> list[RawDataset]:
+    """The raw ``datasets`` in ``raw_root``, in that order: corpus datasets, or with ``synthetic``
+    set, synthetic ones, which are prepared into a folder of their own (D15)."""
+
+    registry = SYNTHETIC_DATASETS if synthetic else DATASETS
+    unknown = [name for name in datasets if name not in registry]
+    if unknown:
+        raise ValueError(f"unknown datasets {unknown}; choose from {sorted(registry)}")
+    return [RawDataset(registry[name], raw_root) for name in datasets]
