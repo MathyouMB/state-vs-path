@@ -152,6 +152,22 @@ the method that gained most from more matches ("The official evaluation", below)
 third, but at half the training data, which costs gradient boosting more than the retrieval
 methods.
 
+**To check it yourself.** The script behind that record is not in the repository, and it is not
+needed: a folder of links to the test matches is a corpus of its own. With only `ball` and
+`end_state` this takes about 3 minutes (14 workers, M4 Max). Run on 2026-12-08, it gave the
+record's `base_rate`, `ball` and `end_state` scores to the last digit.
+
+```bash
+mkdir -p outputs/corpus-test/{metrica,idsse,pff,soccertrack}
+link() { for id in "${@:2}"; do ln -s "$PWD/outputs/corpus/$1/$id" "outputs/corpus-test/$1/"; done; }
+link metrica Sample_Game_1
+link idsse DFL-MAT-J03WOH DFL-MAT-J03WPY DFL-MAT-J03WR9
+link pff 10502 10504 10505 10507 10508 10510 10511 10512 10514 10515 3812 3816 3822 3823 3824 3825 \
+  3826 3828 3830 3831 3832 3833 3835 3837 3838 3839 3847 3850 3854 3855 3856 3859
+link soccertrack 117092 117093 118575 118578 132831
+uv run stratalign evaluate --corpus outputs/corpus-test --methods ball end_state --classifiers
+```
+
 **The 24 test matches, scored once at the end of the design** (the development harness,
 `end_state_development.md`, section 9; scales fitted on the 50 matches):
 
