@@ -1,7 +1,7 @@
 # Searching a possession as it grows
 
-Code: `src/nearest_neighbor_retrieval_algorithms/growing_search.py` (`GrowingSearch`),
-`src/distance_similarity_functions/dtw/growing.py` (`grow_tables`). Decision: D37.
+Code: `src/core/domain/nearest_neighbor_retrieval_algorithms/growing_search.py` (`GrowingSearch`),
+`src/core/domain/distance_similarity_functions/dtw/growing.py` (`grow_tables`). Decision: D37.
 
 ## Why
 
@@ -33,7 +33,7 @@ Every new cell is computed with the frame cost and the recursion of
 `banded.grouped_cost_dtw` (`frame_costs` and `min3`, shared), on the same values. Each cell's
 value is the same whatever order the cells are computed in, so the grown distance equals a
 fresh `grouped_cost_dtw` of the two prefixes exactly, not approximately;
-`tests/distance_similarity_functions/dtw/test_growing.py` checks it at every length, for
+`tests/core/domain/distance_similarity_functions/dtw/test_growing.py` checks it at every length, for
 every kind of cost term, with flags, and for windows from 0 to longer than the query.
 
 A frame therefore costs a situation already scored 21 cells, where scoring it afresh at m
@@ -94,7 +94,7 @@ Floating point: the final terms come from the same bound kernels as `FeatureInde
 which moves them by far less than that factor, as in
 [lower_bounds.md](lower_bounds.md).
 
-`tests/nearest_neighbor_retrieval_algorithms/test_growing_search.py` checks the answer
+`tests/core/domain/nearest_neighbor_retrieval_algorithms/test_growing_search.py` checks the answer
 against a fresh `prefix(m).search` at every length, for `ball`, `multi_agent` and
 `interaction`. It also checks other starting lengths, jumps of several frames, restarts, a
 query stored in the index, the mirror image, both ways of computing step 4, and threads.

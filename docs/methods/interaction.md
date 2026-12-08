@@ -1,6 +1,6 @@
 # Interaction-aware DTW distance
 
-Code: `src/distance_similarity_functions/interaction.py` (`InteractionAwareDistance`).
+Code: `src/core/domain/distance_similarity_functions/interaction.py` (`InteractionAwareDistance`).
 
 It uses the `MultiAgentDistance` features plus local interactions around the ball carrier, all
 in one DTW.

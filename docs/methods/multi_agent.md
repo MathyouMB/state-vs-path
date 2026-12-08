@@ -1,6 +1,6 @@
 # Multi-agent DTW distance
 
-Code: `src/distance_similarity_functions/multi_agent.py` (`MultiAgentDistance`).
+Code: `src/core/domain/distance_similarity_functions/multi_agent.py` (`MultiAgentDistance`).
 
 ## Input requirements
 

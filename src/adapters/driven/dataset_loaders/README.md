@@ -77,4 +77,4 @@ One parser per dataset, the registry, and their cache:
 prepared corpus (`prepared_corpus`), which is what everything else reads (D42).
 
 To see a loader's matches end to end, prepare them and draw a moment with
-`stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).
+`stratalign figure --match <match> --at MM:SS` (see `src/adapters/driving/cli/README.md`).

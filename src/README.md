@@ -1,15 +1,29 @@
 # src
 
-The StratAlign 2.0 packages and how they work together. Each package has its own
-`README.md` for the details; this page shows how they depend on each other and what
-runs when you use the three entry points:
+StratAlign 2.0 is a hexagon (ports and adapters, `docs/decisions.md`, D44). The **core** is the
+football, the methods, the experiments and the live search. The **adapters** around it connect it
+to everything else: files, kloppy, matplotlib, the command line, web pages.
+
+```
+src/
+├── core/
+│   ├── domain/            the football and the methods
+│   ├── ports/             what the core asks of the outside
+│   └── application/       what you can do with it: prepare, evaluate, search
+└── adapters/
+    ├── driving/           they call the core: the command line and the web pages
+    └── driven/            files and figures: raw data, the prepared corpus, results, plots
+```
+
+Each package has its own `README.md` for the details. This page shows how they depend on each other
+and what runs when you use the entry points:
 
 1. [Preparing the corpus](#1-preparing-the-corpus-stratalign-prepare) (`stratalign prepare`)
 2. [Loading the corpus](#2-loading-the-prepared-corpus-load_corpus), the step every
    other entry point starts with
 3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark) (`stratalign evaluate`,
    `search`, `figure`, `benchmark`)
-4. [The live browser](#4-the-live-browser-toolslive_browser) (`tools/live_browser`)
+4. [The live browser](#4-the-live-browser-live_browser) (`python -m live_browser`)
 
 > **Keep this page current.** When a package or module is added, moved, renamed or
 > removed, or an entry point starts calling something different, update the diagrams
@@ -17,80 +31,131 @@ runs when you use the three entry points:
 
 ## Packages and their dependencies
 
-Imports only go downward. import-linter enforces the layers (`pyproject.toml`,
-`[tool.importlinter]`):
+Imports point inward: a package may import only from the rows below its own. import-linter
+enforces it (`pyproject.toml`, `[tool.importlinter]`).
 
-| layer | package | what it is |
+| folder | package | what it is |
 |---|---|---|
-| 1 | `cli` | the `stratalign` command: arguments and output only |
-| 2 | `precedent_search` | the live search (P4-c) over the evaluation corpus |
-| 3 | `evaluation` | the experiments: corpus, accuracy protocol, forecasting, the classifier baseline, speed benchmark |
-| 4 | `visualization`, `pitch_orientation`, `nearest_neighbor_retrieval_algorithms` | figures; attacking direction; exact k-NN retrieval |
-| 5 | `segmentation`, `distance_similarity_functions` | possessions and 5 s situations; the distances and their DTW engine |
-| 6 | `dataset_loaders` | the raw data: the four dataset parsers and the synthetic one, GRF (`sources/`), and preparing the corpus with them |
-| 7 | `prepared_corpus` | the prepared corpus on disk: writing, listing and reading its matches (D42) |
-| 8 | `soccer_situation_domain` | the shared types; depends on nothing in the project |
+| `adapters/driving` | `cli` | the `stratalign` command: arguments and output only |
+| | `live_browser` | a web page that replays a match and searches it as it plays (P4-c) |
+| | `evaluation_browser`, `benchmark_browser` | web pages for reading results |
+| `adapters/driven` | `dataset_loaders` | the raw data: one parser per dataset |
+| | `prepared_corpus` | the prepared corpus on disk (D42) |
+| | `run_records` | what a run leaves on disk: its folder, its record and its result files |
+| | `visualization` | figures |
+| `core/application` | `corpus_preparation` | raw matches in, matches in one format out |
+| | `evaluation` | the experiments: accuracy protocol, classifier baseline, speed benchmark |
+| | `precedent_search` | the live search (P4-c) |
+| | `situation_corpus` | matches to labelled situations, the targets and the forecasts; `evaluation` and `precedent_search` both start from it |
+| `core/ports` | `match_ports` | where the core gets whole matches from: `MatchSource` and `MatchStore` |
+| `core/domain` | `nearest_neighbor_retrieval_algorithms` | exact k-NN retrieval |
+| | `segmentation`, `pitch_orientation`, `distance_similarity_functions` | possessions and 5 s situations; attacking direction; the distances and their DTW engine |
+| | `soccer_situation_domain` | the shared types; depends on nothing in the project |
 
-Packages import each other from the root (`from evaluation import load_corpus`): a package's
-`__init__.py` exports the names other packages use, and its files are its own business (D43).
-import-linter enforces this too, for `src/` and `tools/`.
-The sequence diagrams below still name the file that does the work.
+- **The core touches no files, processes or plots.** It is handed a `MatchStore` and returns its
+  results. import-linter rejects `pathlib`, `json`, `subprocess`, `matplotlib`, kloppy and the like
+  anywhere in it.
+- **Adapters on the same side never import each other.** A driving adapter connects the rest: it
+  opens the driven adapters, passes them to the core, and passes on what comes back.
+- **The folders are not packages.** `core/`, `domain/` and the others only group the packages, so
+  it is `from evaluation import evaluate`, whatever folder `evaluation` is in.
+- **Packages import each other from the root** (D43): a package's `__init__.py` exports the names
+  other packages use, and its files are its own business. import-linter enforces this too. The
+  sequence diagrams below still name the file that does the work.
 
-Every package imports `soccer_situation_domain`, so those arrows are left out:
+`tests/` has the same folders as `src/`.
+
+Almost every package imports `soccer_situation_domain`, so those arrows are left out:
 
 ```mermaid
 flowchart TD
-    cli[cli]
-    live[tools/live_browser]
-    search[precedent_search]
-    evaluation[evaluation]
-    viz[visualization]
-    orient[pitch_orientation]
-    nn[nearest_neighbor_retrieval_algorithms]
-    seg[segmentation]
-    dist[distance_similarity_functions]
-    loaders[dataset_loaders]
-    prepared[prepared_corpus]
-    domain[(soccer_situation_domain)]
+    subgraph driving["adapters/driving"]
+        evalpage[evaluation_browser]
+        benchpage[benchmark_browser]
+        cli[cli]
+        live[live_browser]
+    end
+    subgraph driven["adapters/driven"]
+        viz[visualization]
+        records[run_records]
+        loaders[dataset_loaders]
+        prepared[prepared_corpus]
+    end
+    subgraph core["core"]
+        subgraph application["application"]
+            evaluation[evaluation]
+            search[precedent_search]
+            preparation[corpus_preparation]
+            corpus[situation_corpus]
+        end
+        subgraph ports["ports"]
+            match_ports[match_ports]
+        end
+        subgraph domain["domain"]
+            nn[nearest_neighbor_retrieval_algorithms]
+            dist[distance_similarity_functions]
+            orient[pitch_orientation]
+            seg[segmentation]
+            types[(soccer_situation_domain)]
+        end
+    end
 
-    cli --> search
-    cli --> evaluation
     cli --> viz
-    cli --> seg
-    cli --> dist
+    cli --> records
     cli --> loaders
     cli --> prepared
+    cli --> evaluation
+    cli --> search
+    cli --> preparation
+    cli --> corpus
+    cli --> dist
 
-    live --> search
-    live --> evaluation
-    live --> seg
-    live --> loaders
     live --> prepared
+    live --> search
+    live --> corpus
+    live --> seg
 
-    search --> evaluation
+    evalpage --> records
+    benchpage --> records
+
+    viz --> evaluation
+    records --> evaluation
+    loaders --> match_ports
+    prepared --> match_ports
+
+    evaluation --> corpus
+    evaluation --> match_ports
+    evaluation --> nn
+    evaluation --> dist
+
+    search --> corpus
+    search --> match_ports
     search --> nn
+    search --> dist
     search --> orient
     search --> seg
-    search --> dist
-    search --> loaders
-    search --> prepared
 
-    evaluation --> viz
-    evaluation --> orient
-    evaluation --> nn
-    evaluation --> seg
-    evaluation --> dist
-    evaluation --> prepared
+    preparation --> match_ports
 
-    viz --> seg
-    orient --> seg
+    corpus --> match_ports
+    corpus --> orient
+    corpus --> seg
+    corpus --> dist
+
     nn --> dist
-    loaders --> prepared
-
-    seg --> domain
-    dist --> domain
-    prepared --> domain
+    dist --> types
+    orient --> types
+    seg --> types
 ```
+
+### Where does new code go?
+
+- **Would you still need it if the terminal became a website and the files a database?** Then it
+  is core. If not, it is an adapter.
+- **The core needs something from the outside:** describe it as a protocol in `core/ports` and
+  implement it in a driven adapter. The caller passes the adapter in.
+- **The core has something to give:** return it. Results and figures have no port, because the core
+  never calls out to save or draw them.
 
 ## 1. Preparing the corpus (`stratalign prepare`)
 
@@ -106,28 +171,27 @@ corpus (D15, D34).
 sequenceDiagram
     actor User
     participant CLI as cli/prepare.py
-    participant Prepare as dataset_loaders/prepare.py
-    participant Registry as dataset_loaders/sources/registry.py
-    participant Source as dataset_loaders/sources/<br/>metrica, idsse, pff, soccertrack, grf
-    participant Domain as soccer_situation_domain
-    participant Prepared as prepared_corpus/matches.py
+    participant Prepare as corpus_preparation/prepare.py
+    participant Source as dataset_loaders/registry.py<br/>RawDataset, a MatchSource
+    participant Parser as dataset_loaders/<br/>metrica, idsse, pff, soccertrack, grf
+    participant Store as prepared_corpus/matches.py<br/>PreparedCorpus, a MatchStore
     participant Disk as outputs/corpus
 
     User->>CLI: stratalign prepare [--synthetic] --datasets ...
-    CLI->>Prepare: prepare_corpus(raw_dir, out, datasets, synthetic)
-    Note over Prepare,Registry: DATASETS, or SYNTHETIC_DATASETS with --synthetic<br/>(written to outputs/synthetic instead)
+    CLI->>Source: raw_sources(raw_dir, datasets, synthetic)
+    Note over CLI,Source: corpus datasets, or synthetic ones with --synthetic<br/>(saved in outputs/synthetic instead)
+    CLI->>Prepare: prepare_corpus(sources, PreparedCorpus(out), overwrite)
     loop every dataset
-        Prepare->>Registry: DATASETS[name].list_matches(raw_dir)
-        Registry-->>Prepare: match ids
+        Prepare->>Source: list_matches()
+        Source-->>Prepare: match ids
         loop every match
-            Prepare->>Prepared: is_prepared(out, dataset, match_id)?
+            Prepare->>Store: has(dataset, match_id)?
             alt not prepared yet, or --overwrite
-                Prepare->>Registry: DATASETS[name].load_match(raw_dir, match_id)
-                Registry->>Source: load_match(...)
-                Source->>Domain: Match, TrackingSequence at 25 Hz, MatchEvents
-                Source-->>Prepare: Match
-                Prepare->>Prepared: write_match(match, dataset, out)
-                Prepared->>Disk: match.json + tracking.npz
+                Prepare->>Source: load_match(match_id)
+                Source->>Parser: load_match(...)
+                Parser-->>Prepare: Match (tracking at 25 Hz, events)
+                Prepare->>Store: save(match, dataset)
+                Store->>Disk: match.json + tracking.npz
             end
             Prepare-->>CLI: PrepareStep (written or skipped)
             CLI-->>User: one progress line
@@ -144,20 +208,20 @@ situations: the first 5 s of each possession, or `situation_seconds` (`stratalig
 
 ```mermaid
 sequenceDiagram
-    participant Caller as evaluate, benchmark,<br/>PrecedentSearch.load
-    participant Corpus as evaluation/corpus.py
-    participant Prepared as prepared_corpus/matches.py
+    participant Caller as cli/evaluate.py, cli/benchmark.py,<br/>PrecedentSearch.load
+    participant Corpus as situation_corpus/corpus.py
+    participant Store as prepared_corpus/matches.py<br/>PreparedCorpus, a MatchStore
     participant Orient as pitch_orientation
     participant Poss as segmentation/possessions.py
     participant Sit as segmentation/situations.py
     participant Outcomes as segmentation/outcomes.py
     participant Inter as distance_similarity_functions/<br/>interaction.py
 
-    Caller->>Corpus: load_corpus(corpus_dir, datasets, situation_seconds)
-    Corpus->>Prepared: list_prepared(corpus_dir, [dataset])
+    Caller->>Corpus: load_corpus(store, datasets, situation_seconds)
+    Corpus->>Store: matches([dataset])
     loop every prepared match
-        Corpus->>Prepared: PreparedMatch.load() (read_match)
-        Prepared-->>Corpus: Match
+        Corpus->>Store: StoredMatch.load()
+        Store-->>Corpus: Match
         Corpus->>Orient: infer_attacking_directions(match.tracking)
         Corpus->>Poss: segment_possessions(match)
         Poss-->>Corpus: PossessionSegments
@@ -182,20 +246,20 @@ sequenceDiagram
 sequenceDiagram
     actor User
     participant CLI as cli/evaluate.py
-    participant Corpus as evaluation/corpus.py
-    participant Folders as evaluation/folders.py
+    participant Corpus as situation_corpus/corpus.py
+    participant Records as run_records
     participant Run as evaluation/run.py
     participant Methods as evaluation/methods.py
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
     participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, play2vec
     participant Classifiers as evaluation/classifiers.py
-    participant Report as evaluation/report.py and forecasting/
+    participant Report as evaluation/report.py and scoring.py
     participant Viz as visualization/calibration.py
 
     User->>CLI: stratalign evaluate --datasets ...
-    CLI->>Corpus: load_corpus (section 2)
-    CLI->>Folders: start_record, then write evaluation.json (running)
+    CLI->>Corpus: load_corpus(PreparedCorpus(corpus), ...) (section 2)
+    CLI->>Records: start_record, then write evaluation.json (running)
     loop runs_required: every dataset, then without SoccerTrack (D8)
         CLI->>Run: evaluate(corpus, config)
         loop every method
@@ -213,12 +277,13 @@ sequenceDiagram
             Classifiers-->>Run: classifier_forecasts, refitted per held-out match
         end
         Run->>Report: forecast_all (precedent, base-rate and classifier forecasts), comparisons (bootstrap)
-        CLI->>Run: write_result(result, folder)
-        Run->>Report: scores.csv, comparisons.csv
-        Run->>Viz: calibration.png
-        CLI->>Folders: add the run summary to evaluation.json
+        Run-->>CLI: EvaluationResult
+        CLI->>Viz: evaluation_calibration(result)
+        Viz-->>CLI: the reliability diagrams
+        CLI->>Records: write_result: scores.csv, comparisons.csv, calibration.png, run.json
+        CLI->>Records: add the run summary to evaluation.json
     end
-    CLI->>Folders: finish_record (complete, failed or interrupted)
+    CLI->>Records: finish_record (complete, failed or interrupted)
 ```
 
 ### `stratalign search` and `stratalign figure`: one moment of a match (D19)
@@ -234,9 +299,9 @@ sequenceDiagram
     participant Prepared as prepared_corpus/matches.py
     participant Live as precedent_search/live_match.py
     participant Search as precedent_search/search.py
-    participant Corpus as evaluation/corpus.py
+    participant Corpus as situation_corpus/corpus.py
     participant Index as nearest_neighbor_retrieval_algorithms/<br/>feature_index.py, state_index.py
-    participant Forecast as evaluation/forecasting/prediction.py
+    participant Forecast as situation_corpus/prediction.py
     participant Serialise as precedent_search/serialise.py
 
     User->>CLI: stratalign search --match ... --at MM:SS
@@ -245,7 +310,7 @@ sequenceDiagram
     CLI->>Live: LiveMatch(match): segment possessions, infer directions
     CLI->>Live: query_at(period, row)
     Live-->>CLI: LiveQuery (or NoQuery with the reason)
-    CLI->>Search: PrecedentSearch.load(corpus, datasets, methods)
+    CLI->>Search: PrecedentSearch.load(PreparedCorpus(corpus), datasets, methods)
     Search->>Corpus: load_corpus (section 2)
     loop every method: ball, multi_agent, interaction, end_state
         Search->>Index: FeatureIndex.build(distance, situations), StateIndex.build for end_state
@@ -269,15 +334,16 @@ sequenceDiagram
 `--index clustered`, a `ClusteredFeatureIndex` from `clustered_index.py`, and with
 `--index signatures` one ordered by prefix signatures, `prefix_signature_index.py`), and times
 real queries. With `--queries-from`, `load_query_pool` first builds the situations of other
-prepared matches (`list_prepared`, then `build_corpus` from section 2) and the queries
+prepared matches (from another `MatchStore`, with `build_corpus` from section 2) and the queries
 come from them instead, never indexed (D35). With `--prefix-seconds`, each query is cut to
 each length and searched in the index's `prefix`, as the live search does; for `end_state`
 the index is then a `StateIndex` (`state_index.py`). With `--growing` as well, each query is
 instead followed a frame at a time by a `GrowingSearch` (`growing_search.py`, D37), which
-updates its answer by growing DTW tables (`dtw/growing.py`). Results go to
-`outputs/benchmarks/<timestamp>/`, through `evaluation/folders.py`.
+updates its answer by growing DTW tables (`dtw/growing.py`). `cli/benchmark.py` then saves the
+results, with the machine they were measured on, in `outputs/benchmarks/<timestamp>/`, through
+`run_records`.
 
-## 4. The live browser (`tools/live_browser`)
+## 4. The live browser (`live_browser`)
 
 The one tool for looking through the prepared corpus (D28): the page replays a
 prepared match, with its possessions and events, and searches the possession in progress
@@ -302,7 +368,7 @@ sequenceDiagram
     Browser->>Playback: Corpus(corpus_dir, synthetic_dir): the prepared matches
     Main->>Server: make_server(browser, host, port)
     Main->>Browser: start_indexing(), in a background thread
-    Browser->>Search: PrecedentSearch.load(...) (load_corpus, then FeatureIndex or StateIndex per method)
+    Browser->>Search: PrecedentSearch.load(PreparedCorpus(corpus_dir), ...) (load_corpus, then an index per method)
 
     User->>Server: open the page, GET /api/status (polled)
     Server->>Browser: status(): indexing message, or ready
@@ -317,7 +383,7 @@ sequenceDiagram
         Browser->>Live: query_at(period, row)
         Browser->>Search: search(query, k)
         opt a synthetic match
-            Browser->>Browser: _labels: evaluation.corpus.build_corpus of this match alone
+            Browser->>Browser: _labels: situation_corpus.build_corpus of this match alone
         end
         Browser->>Serialise: query_dict, result_dict, outcome_dict
         Browser-->>Server: JSON: query, precedents, forecasts, actual outcome

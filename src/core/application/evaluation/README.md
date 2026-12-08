@@ -41,7 +41,7 @@ A whole run is built from these, one module per step:
   run is repeated without it.
 
 Run it with `stratalign evaluate`
-(see `src/cli/README.md`):
+(see `src/adapters/driving/cli/README.md`):
 
 ```bash
 uv run stratalign evaluate --datasets metrica        # about 30 s

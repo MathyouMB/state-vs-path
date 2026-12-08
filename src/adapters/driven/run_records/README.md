@@ -28,4 +28,5 @@ updates.csv                             with --growing: one row per update
 - `benchmark_files.py`: `write_benchmark` writes a benchmark's files, and `hardware_info` names
   the machine they were measured on.
 
-`evaluation_browser` and `benchmark_browser` show these folders as web pages.
+`evaluation_browser` and `benchmark_browser` show these folders as web pages. They take the file
+names and `read_record` from here, and two tests read back through them what was just written.

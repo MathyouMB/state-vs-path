@@ -16,4 +16,4 @@ uv run stratalign figure --match Sample_Game_1 --period 1 --at 12:34
 ```
 
 draws the query at that moment and its three nearest precedents under each distance with
-`comparison_figure`, and saves the PNG under `outputs/figures/` (see `src/cli/README.md`).
+`comparison_figure`, and saves the PNG under `outputs/figures/` (see `src/adapters/driving/cli/README.md`).

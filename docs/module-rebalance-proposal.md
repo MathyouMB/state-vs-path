@@ -1,7 +1,8 @@
 # Module rebalance: audit and proposal
 
-Status: **the subpackages are being made (D23); everything else is still a proposal.**
-Audited at `f63102b` (2026-11-28).
+Status: **done (D23 to D25, D42 and D44), except one method registry (F3), which is still an open
+question in `decisions.md`.** Audited at `f63102b` (2026-11-28). The paths below are from then;
+`src/README.md` shows the packages today.
 
 ## 1. How the packages flow today
 

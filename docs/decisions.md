@@ -28,7 +28,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew
 - **Decision:** add kloppy (PySport, BSD-3) as a dependency, and use it to read a dataset's files
   wherever it supports that format. Where it does not, `dataset_loaders/` keeps its own parser.
-  Either way the loaders return our own domain types, and nothing above `dataset_loaders` imports
+  Either way the loaders return our own domain types, and no other package imports
   kloppy. Metrica is migrated first; IDSSE and PFF follow once Metrica is shown to be unchanged.
 - **Why:** the research program names kloppy as the canonical loader (Section 2.2, and the S0.1
   data platform), and it saves writing several parsers by hand.
@@ -69,7 +69,7 @@ decisions at the end of the log, and move an open question into the log once it 
   there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
   image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
   retrieval input.
-- **Loader:** `dataset_loaders/sources/soccertrack.py`, our own parser (kloppy cannot read v2). The
+- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read v2). The
   multi-gigabyte GSR files are read with a byte-level scan, not a full JSON parse. SoccerTrack's
   y axis points toward the main camera, the mirror image of the other datasets, so the loader
   negates y for players and ball (checked against image positions in the raw files).
@@ -107,7 +107,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Method (PFF):** linear interpolation onto a 25 Hz grid on PFF's video clock (output frame `k`
   is at `k / 25` s), after dropping PFF's intentionally duplicated frames. A position is missing
   if either neighbouring source frame lacks it, or if they are more than 1.5 source frames apart.
-  Details are in `src/dataset_loaders/sources/pff.py`.
+  Details are in `src/adapters/driven/dataset_loaders/pff.py`.
 - **Why:** one frame rate means a 5 s situation is always 125 frames, and DTW windows, velocity
   lags and segmentation thresholds mean the same thing in every dataset.
 - **Consequences:** loaders resample; nothing downstream needs to know a dataset's native rate.
@@ -252,13 +252,13 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew
 - **Decision:**
   - **Entry points.** The project has one command, `stratalign`, with a subcommand per entry
-    point: `stratalign prepare` now, `stratalign evaluate` next. They live in the `src/cli`
+    point: `stratalign prepare` now, `stratalign evaluate` next. They live in the `cli`
     package, which only parses arguments, calls library code and prints the result. Pipeline
     logic stays in the other packages.
   - **Prepared corpus.** `stratalign prepare` writes whole normalised matches, not situations:
     one folder per match with `match.json` (metadata and events, readable JSON) and
     `tracking.npz` (the arrays, exactly as the loader returned them). The format is described
-    in `src/prepared_corpus/matches.py` (D42). Whole matches keep the tracking after each
+    in `src/adapters/driven/prepared_corpus/matches.py` (D42). Whole matches keep the tracking after each
     situation, so new outcomes or window lengths never need the raw data again.
   - **Targets.** `stratalign evaluate` starts with the three D6 targets only. Player-based
     targets need their own decision first.
@@ -292,6 +292,8 @@ decisions at the end of the log, and move an open question into the log once it 
   pipeline, and a web tool brings its own static files.
 - **Not yet decided:** `tools/` is outside `[tool.mypy] files` and the import contracts, which
   agents may not edit. Whether to add it (and as which layer) is for Matthew.
+- **Changed by D44:** the web pages are driving adapters, in `src/adapters/driving/`. They are run
+  the same way, and mypy and import-linter cover them.
 
 ### D14. P4-b is in scope, but P4-a comes first and master always stays submittable
 
@@ -400,7 +402,7 @@ decisions at the end of the log, and move an open question into the log once it 
   ground-truth tracking stands in for streaming tracking from broadcast video. There is no
   video, so the program's "OCR-aligned video clips" become a pitch preview of each precedent.
 - **Where:** one search interface, `precedent_search` (`LiveMatch`,
-  `PrecedentSearch`), used by `stratalign search` and by `tools/live_browser`.
+  `PrecedentSearch`), used by `stratalign search` and by `live_browser`.
 - **Why:** none of the remaining P4-b items (prefix signatures, clusters, the set-valued
   distance, Google Research Football) is needed for it: at the real corpus size a fresh exact
   search on each update takes milliseconds.
@@ -439,7 +441,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** they were for choosing the corpus, which is now settled (D1 and later). Nothing
   imported them, two of their six inspectors covered data the corpus excludes (SkillCorner, D1,
   and SoccerTrack v1), and the corpus datasets are now read through their loaders
-  (`stratalign prepare`) and can be viewed in `tools/live_browser` (D28). To look inside a new
+  (`stratalign prepare`) and can be viewed in `live_browser` (D28). To look inside a new
   dataset, write its loader.
 
 ### D23. Packages are split into subpackages, one PR each
@@ -487,6 +489,8 @@ decisions at the end of the log, and move an open question into the log once it 
   `evaluation` imports it.
 - **Not decided yet:** the `situation_corpus` layer (the other half of the proposal's
   section 4).
+- **Changed by D44:** `precedent_search` is beside `evaluation`, not above it. Both start from
+  `situation_corpus`, and neither imports the other.
 
 ### D26. A gradient-boosting classifier is the non-retrieval baseline
 
@@ -532,7 +536,7 @@ decisions at the end of the log, and move an open question into the log once it 
 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew
-- **Decision:** `tools/corpus_browser` is deleted. `tools/live_browser` is the one tool for
+- **Decision:** `tools/corpus_browser` is deleted. `live_browser` is the one tool for
   looking through the prepared corpus, and the P4-c demo. It took over what only the
   corpus browser had: the period's events (a tab beside the possessions, on the left, with
   the same filter), shot and set-piece ticks on the timeline, event labels on the pitch,
@@ -565,7 +569,7 @@ decisions at the end of the log, and move an open question into the log once it 
   exhaustive check identical.
 - **Checked:**
   - A mirrored copy is at distance exactly 0 under every distance, and mirroring either side
-    or both gives the same distance (`tests/distance_similarity_functions/test_mirror.py`,
+    or both gives the same distance (`tests/core/domain/distance_similarity_functions/test_mirror.py`,
     play2vec's tests, and the feature index's).
   - With `mirror_invariant=False` on every distance, `stratalign evaluate` on Metrica
     writes `scores.csv`, `comparisons.csv` and `calibration.png` byte-identical to master
@@ -673,7 +677,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `prepare` refuses `grf` without the flag). `SYNTHETIC_DATASETS` is a registry of its
   own, so `evaluate`, `benchmark`, `search` and `PrecedentSearch.load` never see GRF.
   The browser reads `outputs/synthetic/` for playback only.
-- **How the GRF data is read** (`dataset_loaders/sources/grf.py`): one step is 0.1 s
+- **How the GRF data is read** (`dataset_loaders/grf.py`): one step is 0.1 s
   (GRF's default of 10 physics steps per frame; the median player speed comes out at
   3.4 m/s), resampled to 25 Hz. GRF's pitch is not to scale, so x and y are stretched
   separately onto 105 x 68 m. GRF has no events, so they are derived from ball
@@ -901,7 +905,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Names:** the package is named after `stratalign prepare`, like `list_prepared` and
   `PreparedMatch`. The *prepared corpus* is the whole matches on disk (D12), which the research
   program and the proposal call the *unified corpus*. The *evaluation corpus* is the
-  situations cut from them (`evaluation.corpus`).
+  situations cut from them (`situation_corpus`).
 - **Not changed:** the files, their schema version and the function names. A corpus that is
   already prepared does not need `stratalign prepare` again.
 - **Also moved:** `freeze`, which makes a match's arrays read-only, went from the loaders'
@@ -910,6 +914,8 @@ decisions at the end of the log, and move an open question into the log once it 
   and written again, is byte-identical to the existing copy, and so is all of Metrica through
   `stratalign prepare`. `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give
   the same results as master (1150eae).
+- **Changed by D44:** `prepare_corpus` left the loaders for `corpus_preparation`, and
+  `prepared_corpus` is a driven adapter: the core no longer imports it.
 
 ### D43. Packages import each other from the package root
 
@@ -935,6 +941,63 @@ decisions at the end of the log, and move an open question into the log once it 
   must not also be the name of a file in the package: import-linter read `from evaluation import
   targets`, the function, as an import of the file.
 
+### D44. The code is a hexagon: a core, its ports, and the adapters around it
+
+- **Date:** 2026-12-08
+- **Agreed by:** Matthew ("I want to align the codebase to be a hexagonal architecture", "test
+  directory structure should follow the src", "have the folder structure more explicitly make it
+  obvious its hex", and on the plan, "yeah go do all of this").
+- **Decision:** `src/core` is the football and the methods (`domain`), what the core asks of the
+  outside (`ports`) and what you can do with it (`application`). `src/adapters` is what calls the
+  core (`driving`: the command line and the three web pages) and what it is connected to
+  (`driven`: raw data, the prepared corpus, result files, figures). Imports point inward. `tests/`
+  has the same folders. `src/README.md` shows it, and the rules are in `AGENTS.md`.
+- **Why:** the rule before, "imports only go downward", had the packages that read files at the
+  bottom, so everything could import them. 28 imports broke the new rules, 26 of them in
+  `evaluation` and `precedent_search`. On a copy of master, `segmentation` importing the raw-data
+  parsers, a distance importing matplotlib, `evaluation` importing kloppy (against D2) and an index
+  importing `subprocess` all passed the checks. They no longer do.
+- **New packages:**
+  - `match_ports`: the two ports. `MatchSource` is a raw dataset (`dataset_loaders` implements it),
+    and `MatchStore` the prepared matches (`prepared_corpus`).
+  - `corpus_preparation`: `prepare_corpus`, the same loop as before over those two ports.
+  - `situation_corpus`: matches to labelled situations, the targets and the forecasts, out of
+    `evaluation`. The experiments and the live search both start from it. This settles the open
+    question on such a layer. `LiveMatch` still cuts the possession in progress itself, with the
+    same `segmentation` and `pitch_orientation` functions.
+  - `run_records`: what a run leaves on disk (D16, D17), out of `evaluation`. The two results pages
+    read files by the names it writes them under.
+- **What it changes:** D13 (the web pages leave `tools/`), D25 (`precedent_search` is beside
+  `evaluation`), D42 (`prepare_corpus` leaves the loaders) and D23 (`evaluation/forecasting/` and
+  `dataset_loaders/sources/` are gone, each down to one thing).
+- **A port only where the core calls out.** Results and figures have none: the core returns them,
+  and the command line saves and draws them. A live tracking feed (D19) would build `LiveQuery`s,
+  which `PrecedentSearch.search` already takes.
+- **Coupled on purpose:** the indexes use the distances' compiled kernels directly, because that is
+  what makes them exact. numpy, numba, scikit-learn and the process pool stay in the core: they are
+  how it computes, not where its data comes from.
+- **The import rules:** `[tool.importlinter]` has one line per layer, and forbids the core to import
+  files, processes, plots or kloppy. Matthew allowed the agent to change it, `[tool.ruff]` and
+  `[tool.mypy]` for this.
+- **Worth knowing:**
+  - The folders are not packages, so import names did not change (D18). A package must be in one
+    of the five folders. Directly in `core/` it would make `core/` an import root, and hatch would
+    install `segmentation` as `domain.segmentation`. That is why `ports/` holds `match_ports`.
+  - Twelve test files find the raw data by counting folders up to the repository, and skip without
+    it. A wrong count after a move would skip them everywhere, without an error.
+    `tests/test_repository_paths.py` checks the counts.
+  - Start-up (D43): importing the live browser takes 0.13 s instead of 0.74 s, because it no longer
+    loads kloppy, scikit-learn and matplotlib. The two results pages take 0.72 s instead of 0.02 s,
+    because `run_records` needs `evaluation`'s result types. `stratalign` is as before.
+- **Checked (D14):**
+  - `evaluate` on Metrica with every method, and on Metrica and SoccerTrack with `ball` and
+    `end_state` and the D8 rerun, writes byte-identical `scores.csv`, `comparisons.csv` and
+    `calibration.png` to master's (f7bc4fe, before D42 and D43). `search`, `figure` and
+    `benchmark` give the same results, and `prepare` on Metrica the same files.
+  - All 1131 tests pass, the 30 that need the raw data among them.
+  - The three pages open on the real outputs: the live browser over all 83 matches, the 10 runs of
+    the 5 evaluations, and the 39 benchmarks.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -956,9 +1019,6 @@ Not decided yet. Do not act on these without asking the user.
 - **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
   short moving average) so that speeds and distances stop jumping, or use them as-is and let the
   with/without-SoccerTrack comparison (D8) show the effect.
-- **Module rebalance, a `situation_corpus` layer** (`docs/module-rebalance-proposal.md`,
-  section 4). A layer for the segment → extract → orient → label steps that `build_corpus`
-  and `LiveMatch` both perform. It needs a `[tool.importlinter]` change.
 - **The end-state distance (`end_state`).** It was designed on 26 development matches and
   checked once on the other 24; since D39 there are 41 test matches
   (`docs/methods/end_state.md`). How should the paper report it: as the main method, with

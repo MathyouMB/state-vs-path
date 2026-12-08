@@ -1,6 +1,6 @@
 # Gradient-boosting baseline
 
-Code: `src/evaluation/classifiers.py` (`GRADIENT_BOOSTING`, `classifier_forecasts`).
+Code: `src/core/application/evaluation/classifiers.py` (`GRADIENT_BOOSTING`, `classifier_forecasts`).
 
 A non-retrieval baseline, added at the professor's request (D23). It asks whether retrieving
 precedents is any better than training a standard classifier on the same state features and

@@ -8,7 +8,7 @@
 The possession in progress at that moment, from its first frame up to the moment (at
 most its first 5 s), is the query. Under each distance it prints the k nearest
 situations from *other* matches, compared over the same number of frames, and the
-outcome forecasts their labels give, as the live browser (``tools/live_browser``) shows
+outcome forecasts their labels give, as the live browser (``live_browser``) shows
 them. Both use ``precedent_search``.
 
 Times are the clock of the period (from its first frame), as in the live browser.

@@ -61,7 +61,7 @@ uv run stratalign --help                             # every command and option
 1. **`prepare`** loads each match through its dataset's loader, already normalised
    (metres from the centre spot, 25 Hz), and saves it as
    `outputs/corpus/<dataset>/<match>/` with a `match.json` and a `tracking.npz`. This is
-   the prepared corpus ([`src/prepared_corpus`](src/prepared_corpus/README.md)).
+   the prepared corpus ([`src/adapters/driven/prepared_corpus`](src/adapters/driven/prepared_corpus/README.md)).
    Matches already prepared are skipped. Run it once.
 2. **`evaluate`** reads the prepared corpus. Every situation's k nearest situations
    from *other* matches forecast what happens next, with each retrieval method, and
@@ -90,13 +90,14 @@ uv run stratalign --help                             # every command and option
 
 For `evaluate`, `--datasets`, `--methods`, `--targets`, `--situation-seconds`, `--k` and the other
 options choose what to run. `--config run.toml` reads them from a file. See `uv run stratalign <command> --help`
-and [`src/cli/README.md`](src/cli/README.md).
+and [`src/adapters/driving/cli/README.md`](src/adapters/driving/cli/README.md).
 
 ## Tools
 
-Interactive tools for working with the data live in `tools/`, one package each.
+Three local web pages for working with the data, beside the command line in
+`src/adapters/driving/`.
 
-- [`tools/live_browser`](tools/live_browser/README.md): a local web page for browsing the
+- [`src/adapters/driving/live_browser`](src/adapters/driving/live_browser/README.md): a local web page for browsing the
   prepared corpus, and the P4-c demo. Play a match back on a pitch with its possessions
   and events, as if it were live, while the possession in progress is searched for
   precedents under every distance as it unfolds, with their outcome forecasts side by side;
@@ -108,7 +109,7 @@ Interactive tools for working with the data live in `tools/`, one package each.
   uv run python -m live_browser --open   # serves outputs/corpus/ at http://127.0.0.1:8768/
   ```
 
-- [`tools/evaluation_browser`](tools/evaluation_browser/README.md): a local web page for
+- [`src/adapters/driving/evaluation_browser`](src/adapters/driving/evaluation_browser/README.md): a local web page for
   reading the results of `stratalign evaluate`: every evaluation in `outputs/evaluations/`,
   newest first, with scores by k, the planned comparisons with their intervals,
   calibration and each run's settings; any two runs can be overlaid.
@@ -117,7 +118,7 @@ Interactive tools for working with the data live in `tools/`, one package each.
   uv run python -m evaluation_browser --open   # serves outputs/evaluations/ at http://127.0.0.1:8766/
   ```
 
-- [`tools/benchmark_browser`](tools/benchmark_browser/README.md): a local web page for
+- [`src/adapters/driving/benchmark_browser`](src/adapters/driving/benchmark_browser/README.md): a local web page for
   reading the results of `stratalign benchmark`: every benchmark in `outputs/benchmarks/`,
   newest first, with query latency by corpus size against the 1 s target, where the time
   goes, pruning, every size in a table, and each benchmark's record and hardware; any two
@@ -134,6 +135,11 @@ uv sync                               # install dependencies, including dev tool
 git config core.hooksPath .githooks   # run the quality gate before every commit
 scripts/check.sh                      # ruff, mypy, import contracts, tests
 ```
+
+The code is a hexagon (ports and adapters): `src/core/` is the football, the methods, the
+experiments and the live search, and `src/adapters/` connects it to files, plots, the command line
+and the web pages. `tests/` has the same folders. [`src/README.md`](src/README.md) shows how the
+packages fit together and what each command calls.
 
 Rules for AI coding agents, and the guardrails that enforce them, are in
 [AGENTS.md](AGENTS.md).

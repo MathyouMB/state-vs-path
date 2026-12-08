@@ -14,21 +14,22 @@ uv run stratalign --help
 This package only handles the command line. A subcommand defines its arguments,
 calls library code in the other packages, and prints the result. Pipeline logic
 belongs in those packages, not here, so it can be tested and reused without the CLI.
-`cli` is the top layer: it may import any package, and none may import it.
+`cli` is a driving adapter (D44): it opens the driven ones (the raw datasets, the prepared corpus,
+the run records), passes them to the core, and passes on what comes back.
 
 - `main.py`: `main()`, the `stratalign` command (registered under `[project.scripts]`
   in `pyproject.toml`), and `build_parser()`, which adds every subcommand.
 - `prepare.py`: `stratalign prepare`. Options: `--datasets` (default: all four),
   `--raw-dir` (default `data/raw`), `--out` (default `outputs/corpus`) and
-  `--overwrite`. Calls `dataset_loaders.prepare.prepare_corpus`. `--synthetic` prepares
+  `--overwrite`. Calls `corpus_preparation.prepare_corpus`. `--synthetic` prepares
   synthetic play instead (Google Research Football, `grf`), by default into
   `outputs/synthetic`, never the corpus folder (D15, D34); a corpus dataset with
   `--synthetic`, or `grf` without it, is refused.
-- `evaluate.py`: `stratalign evaluate`. Calls `evaluation.corpus.load_corpus`, then
-  `evaluation.run.evaluate` and `write_result` for each run `runs_required` gives
+- `evaluate.py`: `stratalign evaluate`. Calls `situation_corpus.load_corpus`, then
+  `evaluation.evaluate` and `run_records.write_result` for each run `runs_required` gives
   (with SoccerTrack included, a second run without it goes to the evaluation folder's
   `without_soccertrack/`, per D8). Each evaluation is written to a new timestamped
-  folder under `--runs-dir`, with an `evaluation.json` (`evaluation.folders`). Options:
+  folder under `--runs-dir`, with an `evaluation.json` (`run_records`). Options:
 
   | Group | Options (defaults) |
   |---|---|
@@ -43,7 +44,7 @@ belongs in those packages, not here, so it can be tested and reused without the 
   the settings actually used are saved in `run.json` with the results.
 
 - `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
-  `evaluation.benchmark.speed.run_benchmark` and `write_benchmark`.
+  `evaluation.run_benchmark` and `run_records.write_benchmark`.
   Options: `--method` (`multi_agent`, `ball`, `interaction` or `end_state`), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
   exhaustive search), `--seed`, `--corpus`, `--datasets`. Like `evaluate` (D16, D17),
@@ -82,7 +83,7 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   and loads the match the options name (exiting if it has no such period), and
   `describe_moment` is the moment as both commands print it.
 - `figure.py`: `stratalign figure`. The same query and search as `search`, saved as a PNG
-  (`visualization.pitch.comparison_figure`): the query once, then one row per distance with
+  (`visualization.comparison_figure`): the query once, then one row per distance with
   its three nearest precedents. Each panel is cut from its prepared match with
   `LiveMatch.window`, so it shows what happened next in the possession as well. Takes
   the same moment and corpus options (`moments.py`), plus `--out` (default

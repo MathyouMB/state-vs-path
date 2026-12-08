@@ -38,20 +38,33 @@ pre-commit hook and in CI (`.github/workflows/check.yml`).
 
 ## Architecture
 
-Packages live in `src/` and may only import downward (enforced by import-linter):
+The code is a hexagon (ports and adapters, D44). `src/core` is the football, the methods, the
+experiments and the live search. `src/adapters` connects it to everything else: files, kloppy,
+matplotlib, the command line, web pages. Imports point inward, and import-linter enforces it. A
+package may import only from the lines below its own:
 
 ```
-cli                            <- the `stratalign` command: arguments and output only
-precedent_search               <- the live search (P4-c) over the evaluation corpus
-evaluation
-visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms
-segmentation  | distance_similarity_functions
-dataset_loaders
-prepared_corpus                <- the only code that writes or reads the prepared matches
-soccer_situation_domain        <- depends on nothing in the project
+src/adapters/driving    cli | live_browser | evaluation_browser | benchmark_browser
+src/adapters/driven     dataset_loaders | prepared_corpus | run_records | visualization
+src/core/application    corpus_preparation | evaluation | precedent_search
+                        situation_corpus                  <- what the last two start from
+src/core/ports          match_ports                       <- what the core asks of the outside
+src/core/domain         nearest_neighbor_retrieval_algorithms
+                        segmentation | pitch_orientation | distance_similarity_functions
+                        soccer_situation_domain           <- depends on nothing in the project
 ```
 
-If a change seems to need an upward import, move the shared piece down a layer instead.
+- **The core touches no files, processes or plots:** no `pathlib`, `json`, `subprocess`,
+  `matplotlib` or kloppy in it. It is handed a `MatchStore` and returns its results.
+- **The core needs something from the outside:** describe it as a protocol in `src/core/ports` and
+  implement it in a driven adapter. The caller (`cli`, the live browser, a test) passes it in. If the
+  core only has something to give, return it.
+- **Adapters on the same side never import each other.** A driving adapter opens the driven ones
+  and connects them to the core.
+- **An import points outward:** move the shared piece inward instead.
+- **The folders are not packages.** Write `from evaluation import evaluate`, never a path through
+  `core` or `adapters`. A package goes in one of the five folders, never directly in `core/` or
+  `adapters/` (D44).
 
 [`src/README.md`](src/README.md) draws this as Mermaid diagrams: the package dependencies,
 and a sequence diagram for each entry point (`stratalign prepare`, loading the prepared
@@ -82,14 +95,15 @@ behaviour stays byte-identical, one theme per commit, refactors are kept apart f
 
 - Python 3.13+. Fully type-annotate everything in `src/` (mypy enforces it).
 - Keep changes small and focused; do not reformat or refactor code unrelated to the task.
-- New behaviour comes with tests under `tests/<package>/`, mirroring `src/`.
+- New behaviour comes with tests. `tests/` has the same folders as `src/`, so the tests of
+  `src/core/domain/segmentation` are in `tests/core/domain/segmentation`.
 - Write tests to be read. Each test has three sections, setup, the call under test and the
   checks, separated by a blank line and never marked with `# Arrange`/`# Act`/`# Assert`
   comments. Make the call before the checks rather than inside an `assert`. A
   `with pytest.raises(...)` block is both the call and the check.
 - Each package has a `README.md`; update it when you change what the package does.
-- Import another package's names from its root: `from evaluation import load_corpus`, never
-  `from evaluation.corpus import load_corpus` (D43; import-linter enforces it). Each package's
+- Import another package's names from its root: `from situation_corpus import load_corpus`, never
+  `from situation_corpus.corpus import load_corpus` (D43; import-linter enforces it). Each package's
   `__init__.py` exports what other packages use; when you need another name, add it there. A
   package's own tests import the names it does not export from their file.
 - Inside a package, prefer sibling-relative imports (`from .base import X`); never `from ..`, and

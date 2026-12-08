@@ -89,8 +89,9 @@ forecasts.
   period. `tracking_chunk` encodes a slice of rows as float32: little-endian, shaped
   `(rows, 1 + n_home + n_away, 2)`, the ball then the home slots then the away slots, each
   `(x, y)`; NaN where not tracked.
-- `live.py`: what is served. `LiveBrowser` uses `playback.Corpus` for playback and builds an `precedent_search.search.PrecedentSearch` in a background
-  thread (`start_indexing`); `live` answers a moment with `LiveMatch.query_at` and
+- `live.py`: what is served. `LiveBrowser` uses `playback.Corpus` for playback and builds a
+  `precedent_search.PrecedentSearch` over the prepared corpus in a background thread
+  (`start_indexing`); `live` answers a moment with `LiveMatch.query_at` and
   `PrecedentSearch.search` (the interface `stratalign search` uses too), `situations`
   marks which possessions are in the corpus, and `situation` gives a precedent's
   oriented tracking for the preview.
@@ -103,10 +104,4 @@ forecasts.
   a time and two chunks ahead of the playhead. The other tools' stylesheets follow this
   one, so they look alike.
 
-Tests are in `tests/live_browser/`.
-
-## Checks
-
-`tools/` is linted and formatted by ruff, and its tests run with the suite. It is not
-covered by mypy or the import contracts (D13). It passes
-`MYPYPATH=tools:src uv run mypy tools/live_browser` when run by hand.
+Tests are in `tests/adapters/driving/live_browser/`.

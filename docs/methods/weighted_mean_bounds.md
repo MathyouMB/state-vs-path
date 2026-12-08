@@ -1,6 +1,6 @@
 # Lower bounds for variable-weight frame costs
 
-Code: `src/distance_similarity_functions/dtw/weighted_mean_bounds.py` (`variable_weight_lower_bounds`).
+Code: `src/core/domain/distance_similarity_functions/dtw/weighted_mean_bounds.py` (`variable_weight_lower_bounds`).
 
 `grouped_cost_lower_bounds` (`lower_bounds`) needs every cost term counted in every
 frame pair. The interaction distance's frame cost does not have that shape: an

@@ -72,7 +72,8 @@ Files are read on every request, so a new evaluation shows up when the page is r
 ## Code
 
 - `results.py`: what is served. `Results` finds the evaluations and their runs, and reads
-  one run's files (and its evaluation's `evaluation.json`) into plain data. CSV numbers are parsed (empty cells and NaN become `null`, since JSON has no
+  one run's files (and its evaluation's `evaluation.json`) into plain data, by the names
+  `run_records` wrote them under. CSV numbers are parsed (empty cells and NaN become `null`, since JSON has no
   NaN); `target`, `method`, `metric` and `baseline` stay text.
 - `server.py`: the HTTP routes (listed at the top of the file). A request can only reach a
   run that `Results.runs` found, and only files directly in `static/`.
@@ -81,10 +82,4 @@ Files are read on every request, so a new evaluation shows up when the page is r
   browser's. Method colours are fixed by the order of `config.methods`, then `config.classifiers`, in `run.json`, so a
   method keeps its colour across targets, metrics and runs.
 
-Tests are in `tests/evaluation_browser/`.
-
-## Checks
-
-As for the other tools: `tools/` is linted and formatted by ruff, and its tests run with
-the suite, but it is **not** yet covered by mypy or the import contracts (D13). It passes
-`uv run mypy tools/evaluation_browser` when run by hand.
+Tests are in `tests/adapters/driving/evaluation_browser/`.

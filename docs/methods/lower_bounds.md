@@ -1,6 +1,6 @@
 # Lower bounds on the banded DTW distances
 
-Code: `src/distance_similarity_functions/dtw/lower_bounds.py` (`grouped_cost_lower_bounds`).
+Code: `src/core/domain/distance_similarity_functions/dtw/lower_bounds.py` (`grouped_cost_lower_bounds`).
 
 `grouped_cost_lower_bounds(query, candidates, terms, window)` returns, for each
 candidate, a value that is never larger than `grouped_cost_dtw` with the same

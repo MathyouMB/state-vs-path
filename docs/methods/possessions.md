@@ -1,6 +1,6 @@
 # Possession segmentation
 
-Code: `src/segmentation/possessions.py` (`segment_possessions`). Every corpus situation is the
+Code: `src/core/domain/segmentation/possessions.py` (`segment_possessions`). Every corpus situation is the
 first 5 s of a possession (`segmentation/situations.py`), so these rules decide what the corpus
 contains.
 

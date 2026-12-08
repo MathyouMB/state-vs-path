@@ -1,7 +1,7 @@
 # Attacking direction
 
-Code: `src/pitch_orientation/attacking_direction.py`. Every situation is oriented with it
-before a distance sees it (`evaluation.corpus`, `precedent_search.live_match`), so that the
+Code: `src/core/domain/pitch_orientation/attacking_direction.py`. Every situation is oriented with it
+before a distance sees it (`situation_corpus`, `precedent_search.live_match`), so that the
 team in possession always attacks toward +x.
 
 ## A half-turn, not a reflection

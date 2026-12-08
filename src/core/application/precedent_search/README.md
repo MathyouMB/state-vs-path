@@ -1,7 +1,7 @@
 # precedent_search
 
 Precedent search for one moment of a match: the interface `stratalign search`,
-`stratalign figure` and the live browser (`tools/live_browser`, P4-c, D19) share. Its corpus,
+`stratalign figure` and the live browser (`live_browser`, P4-c, D19) share. Its corpus,
 targets and forecasts are `situation_corpus`'s, the ones the experiments use. It does not import
 the experiments (`evaluation`). Why it works this way: `docs/methods/precedent_search.md`.
 

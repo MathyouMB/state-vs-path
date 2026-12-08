@@ -74,7 +74,8 @@ their sources, so pruning there is probably easier than on real data of the same
 
 - `benchmarks.py`: what is served. `Benchmarks` finds the benchmark folders and reads one
   benchmark's `results.csv` (numbers and `True`/`False` parsed, NaN as `null`, rows sorted
-  by size, then query length), `run.json` and `benchmark.json` into plain data.
+  by size, then query length), `run.json` and `benchmark.json` into plain data, by the names
+  `run_records` wrote them under.
 - `server.py`: the HTTP routes (listed at the top of the file). A request can only reach a
   benchmark that `Benchmarks.benchmarks` found, and only files directly in `static/`.
 - `__main__.py`: the command line.
@@ -82,10 +83,4 @@ their sources, so pruning there is probably easier than on real data of the same
   browser's (which follows the live browser's), so the tools look alike; the
   benchmark-only parts are at the end of `style.css`.
 
-Tests are in `tests/benchmark_browser/`.
-
-## Checks
-
-As for the other tools: `tools/` is linted and formatted by ruff, and its tests run with
-the suite, but it is **not** yet covered by mypy or the import contracts (D13). It passes
-`uv run mypy tools/benchmark_browser` when run by hand.
+Tests are in `tests/adapters/driving/benchmark_browser/`.
