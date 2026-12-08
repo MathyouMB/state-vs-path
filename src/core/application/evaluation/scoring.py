@@ -99,9 +99,6 @@ class BootstrapInterval:
     high: float
     n_resamples: int
 
-    def excludes_zero(self) -> bool:
-        return self.low > 0 or self.high < 0
-
 
 def paired_bootstrap(
     scores_a: NDArray[np.float64],

@@ -112,7 +112,6 @@ def test_bootstrap_of_identical_scores_is_zero() -> None:
     interval = paired_bootstrap(scores_a, scores_a.copy())
 
     assert (interval.mean, interval.low, interval.high) == (0.0, 0.0, 0.0)
-    assert not interval.excludes_zero()
 
 
 def test_bootstrap_of_constant_difference_is_that_difference() -> None:
@@ -122,7 +121,6 @@ def test_bootstrap_of_constant_difference_is_that_difference() -> None:
 
     assert interval.mean == pytest.approx(-0.1)
     assert interval.low == pytest.approx(-0.1) and interval.high == pytest.approx(-0.1)
-    assert interval.excludes_zero()
 
 
 def test_bootstrap_is_seeded_and_brackets_the_mean() -> None:
