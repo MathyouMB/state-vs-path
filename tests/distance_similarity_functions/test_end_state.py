@@ -5,21 +5,22 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
-from distance_similarity_functions.ball_dtw import MissingBallObservationError
-from distance_similarity_functions.base import (
+from distance_similarity_functions import (
+    MIN_FRAMES,
+    STATE_FRAMES,
     BatchDistanceFunction,
     DistanceFunction,
+    EndStateDistance,
     GroupedCostDistance,
+    MissingBallObservationError,
+    grouped_cost_dtw,
+    mirrored_situation,
 )
-from distance_similarity_functions.dtw.banded import grouped_cost_dtw
 from distance_similarity_functions.end_state import (
     FEATURE_NAMES,
     FEATURE_SCALES,
-    MIN_FRAMES,
     MIRROR_COLUMNS,
-    STATE_FRAMES,
     UNDEFINED_VALUES,
-    EndStateDistance,
     backward_velocity,
     end_state_features,
     end_state_trajectory,
@@ -27,10 +28,8 @@ from distance_similarity_functions.end_state import (
     in_shooting_cone,
     normalize_state,
 )
-from distance_similarity_functions.mirror import mirrored_situation
 from distance_similarity_functions.multi_agent import MissingPlayerObservationError
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain import Situation, TrackingSequence
 
 NAN = float("nan")
 N = 20

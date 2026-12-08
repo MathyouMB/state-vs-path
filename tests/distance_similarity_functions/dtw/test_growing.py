@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.dtw.banded import CostTerm, grouped_cost_dtw
-from distance_similarity_functions.dtw.growing import CORNER, empty_edges, grow_tables
+from distance_similarity_functions import CostTerm, empty_edges, grouped_cost_dtw, grow_tables
+from distance_similarity_functions.dtw.growing import CORNER
 
 NAN = float("nan")
 TERMS = [

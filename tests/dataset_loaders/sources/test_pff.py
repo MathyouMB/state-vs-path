@@ -14,9 +14,8 @@ from dataset_loaders.sources.pff import (
     resample,
     translate,
 )
-from pitch_orientation.attacking_direction import infer_attacking_directions
-from segmentation.possessions import segment_possessions
-from segmentation.situations import extract_situations
+from pitch_orientation import infer_attacking_directions
+from segmentation import extract_situations, segment_possessions
 
 PFF_DIR = Path(__file__).resolve().parents[3] / "data/raw/pff-world-cup-2022"
 MATCH = "10505"

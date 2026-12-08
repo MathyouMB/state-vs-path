@@ -29,13 +29,20 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from evaluation.corpus import EvaluationCorpus, build_corpus
-from precedent_search.live_match import PREFIX_FRAMES, LiveMatch, LiveQuery
-from precedent_search.search import DEFAULT_K, SEARCH_METHODS, PrecedentSearch
-from precedent_search.serialise import outcome_dict, query_dict, result_dict
-from segmentation.situations import situation_id
-from soccer_situation_domain.events import SituationOutcome
-from soccer_situation_domain.situation import SituationKey
+from evaluation import EvaluationCorpus, build_corpus
+from precedent_search import (
+    DEFAULT_K,
+    PREFIX_FRAMES,
+    SEARCH_METHODS,
+    LiveMatch,
+    LiveQuery,
+    PrecedentSearch,
+    outcome_dict,
+    query_dict,
+    result_dict,
+)
+from segmentation import situation_id
+from soccer_situation_domain import SituationKey, SituationOutcome
 
 from .playback import Corpus
 

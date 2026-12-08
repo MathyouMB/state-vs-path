@@ -16,8 +16,7 @@ from typing import Literal
 
 import numpy as np
 
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import FRAME_SECONDS, Situation, TrackingSequence
 
 from .possessions import PossessionSegment, slice_tracking
 

@@ -88,4 +88,9 @@ behaviour stays byte-identical, one theme per commit, refactors are kept apart f
   comments. Make the call before the checks rather than inside an `assert`. A
   `with pytest.raises(...)` block is both the call and the check.
 - Each package has a `README.md`; update it when you change what the package does.
-- Prefer sibling-relative imports inside a package (`from .base import X`); never `from ..`.
+- Import another package's names from its root: `from evaluation import load_corpus`, never
+  `from evaluation.corpus import load_corpus` (D43). Each package's `__init__.py` exports what
+  other packages use; when you need another name, add it there. A package's own tests import
+  the names it does not export from their file.
+- Inside a package, prefer sibling-relative imports (`from .base import X`); never `from ..`, and
+  never from the package's own root, which would be a cycle.

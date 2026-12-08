@@ -56,8 +56,15 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_RATE_HZ,
+    HOME,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+)
 
 from .match_cache import MatchCache
 

@@ -30,9 +30,9 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.base import DistanceFunction
-from nearest_neighbor_retrieval_algorithms.base import Retriever
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from distance_similarity_functions import DistanceFunction
+from nearest_neighbor_retrieval_algorithms import Retriever
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
 

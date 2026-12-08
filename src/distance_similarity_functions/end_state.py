@@ -22,9 +22,16 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
-from soccer_situation_domain.pitch import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    GOAL_WIDTH_M,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    Situation,
+    SituationKey,
+    TrackingSequence,
+    situation_key,
+)
 
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .interaction import (

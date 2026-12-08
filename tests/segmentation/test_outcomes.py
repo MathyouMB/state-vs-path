@@ -4,20 +4,30 @@ import numpy as np
 import pytest
 
 from dataset_loaders.sources.metrica import load_match
-from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
+from pitch_orientation import infer_attacking_directions, normalize_window
+from segmentation import (
+    PossessionSegment,
+    SituationWindow,
+    extract_situations,
+    label_window,
+    segment_possessions,
+)
 from segmentation.outcomes import (
     ended_inside_window,
-    label_window,
     next_action,
     possession_end,
     reaches_final_third,
 )
-from segmentation.possessions import PossessionSegment, segment_possessions
-from segmentation.situations import SituationWindow, extract_situations
-from soccer_situation_domain.events import NextAction, PossessionEnd
-from soccer_situation_domain.match import EventType, MatchEvent
-from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    EventType,
+    MatchEvent,
+    NextAction,
+    Possession,
+    PossessionEnd,
+    Situation,
+    TrackingSequence,
+)
 
 NAN = float("nan")
 PREFIX_END = 125  # the window covers frames 1..125

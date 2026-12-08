@@ -3,20 +3,11 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import DistanceFunction
-from evaluation.forecasting.prediction import base_rate
-from evaluation.protocol import (
-    Target,
-    base_rate_forecasts,
-    cross_match_rankings,
-    held_out_base_rate,
-    per_fold_rankings,
-    precedent_forecasts,
-)
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions import BallDTWDistance, DistanceFunction
+from evaluation import Target, base_rate, held_out_base_rate, per_fold_rankings
+from evaluation.protocol import base_rate_forecasts, cross_match_rankings, precedent_forecasts
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
+from soccer_situation_domain import Situation, SituationKey, TrackingSequence, situation_key
 
 
 def situation(match: str, sid: str, x: float) -> Situation:

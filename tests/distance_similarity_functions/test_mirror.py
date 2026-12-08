@@ -5,23 +5,17 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.interaction import (
+from distance_similarity_functions import (
+    BallDTWDistance,
     InteractionAwareDistance,
     InteractionWeights,
-)
-from distance_similarity_functions.mirror import (
-    mirrored_features,
+    MultiAgentDistance,
     mirrored_situation,
     query_versions,
 )
-from distance_similarity_functions.multi_agent import (
-    FEATURE_NAMES,
-    MIRROR_COLUMNS,
-    MultiAgentDistance,
-)
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions.mirror import mirrored_features
+from distance_similarity_functions.multi_agent import FEATURE_NAMES, MIRROR_COLUMNS
+from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 FRAMES = 25
 SITUATION_IDS = [f"s{i}" for i in range(6)]

@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from soccer_situation_domain.match import Match
+from soccer_situation_domain import Match
 
 from . import grf, idsse, metrica, pff, soccertrack
 

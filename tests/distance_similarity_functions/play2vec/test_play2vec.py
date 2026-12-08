@@ -3,15 +3,17 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.mirror import mirrored_situation
-from distance_similarity_functions.play2vec.model import (
+from distance_similarity_functions import (
+    DistanceFunction,
     Play2VecConfig,
-    Play2VecDistance,
     Play2VecFitter,
+    mirrored_situation,
+    precompute_features,
+)
+from distance_similarity_functions.play2vec.model import (
+    Play2VecDistance,
     Play2VecModel,
     fit_play2vec_distance,
-    precompute_features,
 )
 from distance_similarity_functions.play2vec.sequence import (
     GRUParams,
@@ -26,10 +28,9 @@ from distance_similarity_functions.play2vec.tokens import (
     kmeans,
     segment_features,
 )
-from evaluation.protocol import per_fold_rankings
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from evaluation import per_fold_rankings
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
+from soccer_situation_domain import Situation, TrackingSequence
 
 N = 40  # frames per synthetic situation
 SMALL = Play2VecConfig(

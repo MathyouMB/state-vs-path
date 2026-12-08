@@ -3,24 +3,25 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance, MissingBallObservationError
-from distance_similarity_functions.base import DistanceFunction
+from distance_similarity_functions import (
+    BallDTWDistance,
+    DistanceFunction,
+    MissingBallObservationError,
+    MultiAgentDistance,
+)
 from distance_similarity_functions.multi_agent import (
     FEATURE_NAMES,
     FEATURE_SCALES,
     MIN_PLAYERS_PER_TEAM,
     FeatureWeights,
     MissingPlayerObservationError,
-    MultiAgentDistance,
     observed_teams,
     possessing_team,
     team_shape_features,
 )
-from pitch_orientation.attacking_direction import normalize_window
-from segmentation.possessions import PossessionSegment
-from segmentation.situations import SituationWindow
-from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from pitch_orientation import normalize_window
+from segmentation import PossessionSegment, SituationWindow
+from soccer_situation_domain import Possession, Situation, TrackingSequence
 
 NAN = float("nan")
 N = 30
@@ -312,9 +313,8 @@ def test_unequal_lengths_rejected() -> None:
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_every_valid_real_situation_meets_completeness() -> None:
     from dataset_loaders.sources.metrica import load_match
-    from pitch_orientation.attacking_direction import infer_attacking_directions
-    from segmentation.possessions import segment_possessions
-    from segmentation.situations import extract_situations
+    from pitch_orientation import infer_attacking_directions
+    from segmentation import extract_situations, segment_possessions
 
     match = load_match(REAL_GAMES / "Sample_Game_1")
     directions = infer_attacking_directions(match.tracking)

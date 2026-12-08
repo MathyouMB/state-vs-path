@@ -1,14 +1,19 @@
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.mirror import mirrored_situation
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms import growing_search
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
-from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch
-from soccer_situation_domain.situation import Situation
+from distance_similarity_functions import (
+    BallDTWDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+    mirrored_situation,
+)
+from nearest_neighbor_retrieval_algorithms import (
+    FeatureIndex,
+    GrowingSearch,
+    IndexHit,
+    growing_search,
+)
+from soccer_situation_domain import Situation
 
 from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut, team_corpus
 

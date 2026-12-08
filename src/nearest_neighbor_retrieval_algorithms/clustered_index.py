@@ -22,16 +22,16 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.base import GroupedCostDistance
-from distance_similarity_functions.dtw.banded import CostTerm
-from distance_similarity_functions.dtw.lower_bounds import (
+from distance_similarity_functions import (
     SAFETY_FACTOR,
+    CostTerm,
+    GroupedCostDistance,
+    always_active_terms,
     blocked,
     box_lower_bounds,
     query_envelope,
 )
-from distance_similarity_functions.dtw.weighted_mean_bounds import always_active_terms
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .base import check_k, check_positive_integer
 from .feature_index import (

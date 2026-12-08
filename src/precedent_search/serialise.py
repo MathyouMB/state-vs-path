@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from soccer_situation_domain.events import SituationOutcome
+from soccer_situation_domain import SituationOutcome
 
 from .live_match import PREFIX_FRAMES, LiveQuery, NoQuery
 from .search import Forecast, MethodSearch, Precedent

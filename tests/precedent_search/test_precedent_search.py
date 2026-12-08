@@ -2,26 +2,35 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.end_state import EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from evaluation.corpus import EvaluationCorpus, build_corpus
-from evaluation.forecasting.prediction import base_rate, precedent_distribution
-from evaluation.targets import targets
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from precedent_search.live_match import (
-    MIN_PREFIX_FRAMES,
+from distance_similarity_functions import (
+    BallDTWDistance,
+    DistanceFunction,
+    EndStateDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+)
+from evaluation import EvaluationCorpus, base_rate, build_corpus, precedent_distribution, targets
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
+from precedent_search import (
     PREFIX_FRAMES,
+    SEARCH_METHODS,
     LiveMatch,
     LiveQuery,
     NoQuery,
+    PrecedentSearch,
 )
-from precedent_search.search import SEARCH_METHODS, PrecedentSearch
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from precedent_search.live_match import MIN_PREFIX_FRAMES
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_SECONDS,
+    HOME,
+    EventType,
+    Match,
+    MatchEvent,
+    Situation,
+    TrackingSequence,
+    situation_key,
+)
 
 POSSESSION = 220  # frames per possession in the synthetic matches
 PERIOD = 12 * POSSESSION

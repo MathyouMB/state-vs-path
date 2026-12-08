@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions import BallDTWDistance, MultiAgentDistance
 from evaluation.benchmark.augmentation import (
     AugmentationSettings,
     augment,
@@ -13,8 +12,7 @@ from evaluation.benchmark.augmentation import (
     permute_players,
     time_warp,
 )
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence, mirrored
+from soccer_situation_domain import Situation, TrackingSequence, mirrored
 
 N = 25
 

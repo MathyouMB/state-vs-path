@@ -3,15 +3,13 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import (
+from distance_similarity_functions import (
     BallDTWDistance,
+    DistanceFunction,
     MissingBallObservationError,
-    check_window,
-    dtw_distance,
 )
-from distance_similarity_functions.base import DistanceFunction
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions.ball_dtw import check_window, dtw_distance
+from soccer_situation_domain import Situation, TrackingSequence
 
 N = 125  # 5 s at 25 Hz
 

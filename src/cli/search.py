@@ -21,14 +21,18 @@ import json
 import time
 from typing import Any
 
-from precedent_search.live_match import LiveMatch, LiveQuery, NoQuery
-from precedent_search.search import (
+from precedent_search import (
     DEFAULT_K,
+    LiveMatch,
+    LiveQuery,
     MethodSearch,
+    NoQuery,
     PrecedentSearch,
+    outcome_dict,
+    query_dict,
+    result_dict,
 )
-from precedent_search.serialise import outcome_dict, query_dict, result_dict
-from soccer_situation_domain.tracking import FRAME_RATE_HZ
+from soccer_situation_domain import FRAME_RATE_HZ
 
 from .moments import add_moment_arguments, clock, describe_moment, load_moment_match
 

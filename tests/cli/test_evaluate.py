@@ -9,11 +9,15 @@ import pytest
 
 from cli import evaluate as cli_evaluate
 from cli.main import build_parser, main
-from evaluation.corpus import EvaluationCorpus
-from evaluation.run import EvaluationConfig
-from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from evaluation import EvaluationConfig, EvaluationCorpus
+from soccer_situation_domain import (
+    NextAction,
+    PossessionEnd,
+    Situation,
+    SituationOutcome,
+    TrackingSequence,
+    situation_key,
+)
 
 
 def parse(argv: list[str]) -> argparse.Namespace:

@@ -23,11 +23,10 @@ from typing import Any
 
 from matplotlib.figure import Figure
 
-from distance_similarity_functions.end_state import VELOCITY_LAG_FRAMES
-from segmentation.situations import PREFIX_SECONDS
-from soccer_situation_domain.situation import situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS
-from visualization.calibration import ReliabilityCurve, calibration_figure
+from distance_similarity_functions import VELOCITY_LAG_FRAMES
+from segmentation import PREFIX_SECONDS
+from soccer_situation_domain import FRAME_SECONDS, situation_key
+from visualization import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus

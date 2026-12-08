@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain import Situation
 
 from .dtw.banded import CostTerm
 

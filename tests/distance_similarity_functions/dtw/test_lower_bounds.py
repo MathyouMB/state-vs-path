@@ -1,21 +1,23 @@
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import GroupedCostDistance, LowerBoundedDistance
-from distance_similarity_functions.dtw.banded import CostTerm, grouped_cost_dtw
-from distance_similarity_functions.dtw.lower_bounds import (
+from distance_similarity_functions import (
     SAFETY_FACTOR,
+    BallDTWDistance,
+    CostTerm,
+    GroupedCostDistance,
+    InteractionAwareDistance,
+    LowerBoundedDistance,
+    MultiAgentDistance,
     blocked,
     box_lower_bounds,
+    grouped_cost_dtw,
     grouped_cost_lower_bounds,
+    max_threads,
     query_envelope,
 )
-from distance_similarity_functions.dtw.threads import max_threads
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import FeatureWeights, MultiAgentDistance
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions.multi_agent import FeatureWeights
+from soccer_situation_domain import Situation, TrackingSequence
 
 TERMS = [CostTerm((0, 1, 2), 0.5), CostTerm((3, 4), 2.0, "norm"), CostTerm((5,), 1.0)]
 

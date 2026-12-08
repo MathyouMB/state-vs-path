@@ -27,8 +27,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from distance_similarity_functions.base import DistanceFunction, LowerBoundedDistance
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from distance_similarity_functions import DistanceFunction, LowerBoundedDistance
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .base import (
     SearchResult,

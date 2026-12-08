@@ -8,7 +8,7 @@ match needs neither the raw data nor the provider parsers in `dataset_loaders`.
 ```python
 from pathlib import Path
 
-from prepared_corpus.matches import list_prepared
+from prepared_corpus import list_prepared
 
 for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
     match = prepared.load()  # a soccer_situation_domain Match

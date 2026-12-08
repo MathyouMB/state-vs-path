@@ -21,7 +21,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from distance_similarity_functions.mirror import mirrored_situation
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .sequence import SequenceAutoencoder, train_autoencoder
 from .skipgram import train_skipgram

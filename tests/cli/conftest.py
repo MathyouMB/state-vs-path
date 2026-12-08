@@ -6,9 +6,16 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from prepared_corpus.matches import write_match
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from prepared_corpus import write_match
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_SECONDS,
+    HOME,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+)
 
 POSSESSION = 220
 PERIOD = 8 * POSSESSION

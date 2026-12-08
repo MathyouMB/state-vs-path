@@ -12,8 +12,8 @@ from live_browser.playback import (
     tracking_chunk,
 )
 
-from prepared_corpus.matches import write_match
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
+from prepared_corpus import write_match
+from soccer_situation_domain import AWAY, HOME, EventType, Match, MatchEvent
 
 
 def test_overview_converts_frame_numbers_to_rows(sample_match: Match) -> None:

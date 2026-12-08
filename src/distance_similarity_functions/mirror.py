@@ -15,8 +15,7 @@ from dataclasses import replace
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import mirrored
+from soccer_situation_domain import Situation, mirrored
 
 
 def mirrored_features(

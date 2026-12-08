@@ -9,9 +9,16 @@ import pytest
 from live_browser.live import LiveBrowser
 from numpy.typing import NDArray
 
-from prepared_corpus.matches import write_match
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from prepared_corpus import write_match
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_SECONDS,
+    HOME,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+)
 
 NAN = float("nan")
 POSSESSION = 220  # frames per possession

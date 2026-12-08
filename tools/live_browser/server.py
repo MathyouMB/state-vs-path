@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from precedent_search.search import DEFAULT_K
+from precedent_search import DEFAULT_K
 
 from .live import LiveBrowser, NotReadyError, UnknownSituationError
 from .playback import UnknownMatchError
