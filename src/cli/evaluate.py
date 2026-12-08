@@ -43,7 +43,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders import DATASETS
 from evaluation import (
     BRUTE,
     CLASSIFIERS,
@@ -70,6 +69,7 @@ from evaluation import (
     write_record,
     write_result,
 )
+from soccer_situation_domain import CORPUS_DATASETS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder
@@ -113,8 +113,8 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
     data.add_argument(
         "--datasets",
         nargs="+",
-        choices=list(DATASETS),
-        default=list(DATASETS),
+        choices=list(CORPUS_DATASETS),
+        default=list(CORPUS_DATASETS),
         help="datasets to evaluate on (default: all)",
     )
     data.add_argument(

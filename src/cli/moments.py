@@ -8,10 +8,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from dataset_loaders import DATASETS
 from precedent_search import SEARCH_METHODS
 from prepared_corpus import PreparedMatch, list_prepared
-from soccer_situation_domain import FRAME_RATE_HZ, Match
+from soccer_situation_domain import CORPUS_DATASETS, FRAME_RATE_HZ, Match
 
 from .prepare import DEFAULT_CORPUS_DIR
 
@@ -21,7 +20,7 @@ def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
 
     parser.add_argument("--match", required=True, help="the match ID (as in the live browser)")
     parser.add_argument(
-        "--dataset", choices=list(DATASETS), help="its dataset, if the ID is ambiguous"
+        "--dataset", choices=list(CORPUS_DATASETS), help="its dataset, if the ID is ambiguous"
     )
     parser.add_argument("--period", type=int, default=1, help="period (default: 1)")
     parser.add_argument(
@@ -36,7 +35,7 @@ def add_moment_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--datasets",
         nargs="+",
-        choices=list(DATASETS),
+        choices=list(CORPUS_DATASETS),
         help="datasets searched (default: every prepared one)",
     )
     parser.add_argument(

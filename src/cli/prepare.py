@@ -15,7 +15,8 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders import DATASETS, SYNTHETIC_DATASETS, PrepareStep, prepare_corpus
+from dataset_loaders import PrepareStep, prepare_corpus
+from soccer_situation_domain import CORPUS_DATASETS, SYNTHETIC_DATASETS
 
 DEFAULT_RAW_DIR = Path("data") / "raw"
 DEFAULT_CORPUS_DIR = Path("outputs") / "corpus"
@@ -36,8 +37,8 @@ def add_parser(commands: Any) -> None:
     parser.add_argument(
         "--datasets",
         nargs="+",
-        choices=[*DATASETS, *SYNTHETIC_DATASETS],
-        default=list(DATASETS),
+        choices=[*CORPUS_DATASETS, *SYNTHETIC_DATASETS],
+        default=list(CORPUS_DATASETS),
         help="datasets to prepare (default: every corpus dataset, or with --synthetic every "
         "synthetic one)",
     )
@@ -73,16 +74,16 @@ def _print_step(step: PrepareStep) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    registry = SYNTHETIC_DATASETS if args.synthetic else DATASETS
+    known = SYNTHETIC_DATASETS if args.synthetic else CORPUS_DATASETS
     datasets, out = args.datasets, args.out
     if args.synthetic:
         # Synthetic play must not land in the corpus folder (D15), so the corpus defaults
         # give way to the synthetic ones.
-        if datasets == list(DATASETS):
+        if datasets == list(CORPUS_DATASETS):
             datasets = list(SYNTHETIC_DATASETS)
         if out == DEFAULT_CORPUS_DIR:
             out = DEFAULT_SYNTHETIC_DIR
-    wrong = [name for name in datasets if name not in registry]
+    wrong = [name for name in datasets if name not in known]
     if wrong:
         kind = "corpus" if args.synthetic else "synthetic"
         flag = "without" if args.synthetic else "with"

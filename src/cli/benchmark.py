@@ -35,7 +35,6 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders import DATASETS
 from distance_similarity_functions import max_threads
 from evaluation import (
     BENCHMARK_FILE,
@@ -58,7 +57,7 @@ from evaluation import (
     write_record,
 )
 from precedent_search import PREFIX_FRAMES
-from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS
+from soccer_situation_domain import CORPUS_DATASETS, FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder
@@ -95,8 +94,8 @@ def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--datasets",
         nargs="+",
-        choices=list(DATASETS),
-        default=list(DATASETS),
+        choices=list(CORPUS_DATASETS),
+        default=list(CORPUS_DATASETS),
         help="datasets whose situations seed the corpus (default: all)",
     )
     parser.add_argument(

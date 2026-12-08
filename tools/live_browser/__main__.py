@@ -14,9 +14,9 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
-from dataset_loaders import DATASETS
 from precedent_search import SEARCH_METHODS
 from prepared_corpus import list_prepared
+from soccer_situation_domain import CORPUS_DATASETS
 
 from .live import LiveBrowser
 from .server import make_server
@@ -49,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--datasets",
         nargs="+",
-        choices=list(DATASETS),
+        choices=list(CORPUS_DATASETS),
         help="datasets searched for precedents (default: every prepared one); any match "
         "can be watched",
     )

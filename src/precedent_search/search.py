@@ -22,7 +22,6 @@ from pathlib import Path
 
 import numpy as np
 
-from dataset_loaders import DATASETS
 from distance_similarity_functions import (
     BallDTWDistance,
     EndStateDistance,
@@ -43,7 +42,13 @@ from evaluation import (
 )
 from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
 from prepared_corpus import list_prepared
-from soccer_situation_domain import Situation, SituationKey, SituationOutcome, situation_key
+from soccer_situation_domain import (
+    CORPUS_DATASETS,
+    Situation,
+    SituationKey,
+    SituationOutcome,
+    situation_key,
+)
 
 from .live_match import LiveQuery
 
@@ -166,7 +171,7 @@ class PrecedentSearch:
 
         if datasets is None:
             present = {prepared.dataset for prepared in list_prepared(corpus_dir)}
-            datasets = [dataset for dataset in DATASETS if dataset in present]
+            datasets = [dataset for dataset in CORPUS_DATASETS if dataset in present]
 
         def loaded(dataset: str, match_id: str) -> None:
             if on_progress is not None:
