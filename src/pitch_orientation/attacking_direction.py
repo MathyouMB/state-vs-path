@@ -20,8 +20,7 @@ from dataclasses import replace
 import numpy as np
 from numpy.typing import NDArray
 
-from segmentation import SituationWindow
-from soccer_situation_domain import AWAY, HOME, TrackingSequence
+from soccer_situation_domain import AWAY, HOME, SituationWindow, TrackingSequence
 
 MIN_GOALKEEPER_DEPTH_M = 25.0  # goalkeeper mean |x| must exceed this to count as evidence
 MIN_PRESENCE = 0.5  # fraction of a period's frames a goalkeeper candidate must be on the pitch

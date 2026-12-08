@@ -69,8 +69,13 @@ from nearest_neighbor_retrieval_algorithms import (
     StateIndex,
 )
 from prepared_corpus import list_prepared
-from segmentation import slice_tracking
-from soccer_situation_domain import FRAME_SECONDS, Situation, SituationKey, situation_key
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    Situation,
+    SituationKey,
+    situation_key,
+    slice_tracking,
+)
 
 from .augmentation import augmented_corpus
 

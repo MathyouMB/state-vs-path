@@ -1,8 +1,13 @@
 import numpy as np
 import pytest
 
-from segmentation import PossessionSegment, SituationWindow
-from soccer_situation_domain import Possession, Situation, TrackingSequence
+from soccer_situation_domain import (
+    Possession,
+    PossessionSegment,
+    Situation,
+    SituationWindow,
+    TrackingSequence,
+)
 from visualization import PanelSpec, comparison_figure
 from visualization.pitch import X_LIMITS, Y_LIMITS
 

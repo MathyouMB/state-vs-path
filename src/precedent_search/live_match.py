@@ -10,17 +10,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from pitch_orientation import infer_attacking_directions, normalize_window, orient_tracking
-from segmentation import (
+from segmentation import ball_rejection, cut_window, segment_possessions, situation_id
+from soccer_situation_domain import (
+    FRAME_SECONDS,
     PREFIX_SECONDS,
+    Match,
     PossessionSegment,
+    Situation,
+    SituationKey,
     SituationWindow,
-    ball_rejection,
-    cut_window,
-    segment_possessions,
-    situation_id,
     slice_tracking,
 )
-from soccer_situation_domain import FRAME_SECONDS, Match, Situation, SituationKey
 
 PREFIX_FRAMES = round(PREFIX_SECONDS / FRAME_SECONDS)  # 125: a corpus situation's length
 MIN_PREFIX_SECONDS = 1.0

@@ -18,7 +18,8 @@ from soccer_situation_domain import (
     Match,
     MatchEvent,
     Possession,
-    TrackingSequence,
+    PossessionSegment,
+    slice_tracking,
 )
 
 OPENING_TYPES = frozenset({EventType.SET_PIECE, EventType.RECOVERY})
@@ -33,29 +34,6 @@ CLOSING_REASONS = frozenset(event_type.value for event_type in CLOSING_TYPES)
 UNMARKED_TURNOVER = "unmarked_turnover"
 
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
-
-
-@dataclass(frozen=True)
-class PossessionSegment:
-    """A Possession plus how it was derived. Frames are inclusive, as in Match.frames."""
-
-    possession: Possession
-    start_frame: int
-    end_frame: int
-    events: tuple[MatchEvent, ...]
-    start_reason: str  # "SET PIECE" | "RECOVERY" | "inferred"
-    end_reason: str  # closing event type | "unmarked_turnover" | "next_restart" | "period_end"
-
-
-def slice_tracking(tracking: TrackingSequence, start: int, stop: int) -> TrackingSequence:
-    """Rows [start, stop) of a tracking sequence (views, no copy)."""
-
-    return TrackingSequence(
-        timestamps=tracking.timestamps[start:stop],
-        ball=tracking.ball[start:stop],
-        home_players=tracking.home_players[start:stop],
-        away_players=tracking.away_players[start:stop],
-    )
 
 
 @dataclass

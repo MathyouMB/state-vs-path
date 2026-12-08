@@ -43,10 +43,10 @@ from soccer_situation_domain import (
     NextAction,
     PossessionEnd,
     SituationOutcome,
+    SituationWindow,
 )
 
 from .possessions import CLOSING_REASONS, UNMARKED_TURNOVER
-from .situations import SituationWindow
 
 NEXT_ACTIONS: dict[EventType, NextAction] = {
     EventType.PASS: NextAction.PASS,

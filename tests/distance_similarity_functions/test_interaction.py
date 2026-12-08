@@ -16,8 +16,13 @@ from distance_similarity_functions.interaction import (
 )
 from distance_similarity_functions.multi_agent import MissingPlayerObservationError
 from pitch_orientation import normalize_window
-from segmentation import PossessionSegment, SituationWindow
-from soccer_situation_domain import Possession, Situation, TrackingSequence
+from soccer_situation_domain import (
+    Possession,
+    PossessionSegment,
+    Situation,
+    SituationWindow,
+    TrackingSequence,
+)
 
 NAN = float("nan")
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"

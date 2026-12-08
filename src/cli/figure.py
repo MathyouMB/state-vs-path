@@ -22,7 +22,7 @@ from typing import Any
 from matplotlib.figure import Figure
 
 from precedent_search import LiveMatch, LiveQuery, MethodSearch, PrecedentSearch
-from segmentation import SituationWindow
+from soccer_situation_domain import SituationWindow
 from visualization import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 
 from .moments import add_moment_arguments, clock, describe_moment, find_match, load_moment_match

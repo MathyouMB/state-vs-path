@@ -16,11 +16,15 @@ from typing import Literal
 
 import numpy as np
 
-from soccer_situation_domain import FRAME_SECONDS, Situation, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    PREFIX_SECONDS,
+    PossessionSegment,
+    Situation,
+    SituationWindow,
+    slice_tracking,
+)
 
-from .possessions import PossessionSegment, slice_tracking
-
-PREFIX_SECONDS = 5.0
 # Prototype default: any missing ball frame rejects the prefix, because BallDTWDistance
 # rejects NaN rather than interpolating. Loosen these once gaps are handled downstream.
 MAX_MISSING_BALL_FRACTION = 0.0
@@ -28,17 +32,6 @@ MAX_BALL_GAP_SECONDS = 0.0
 
 BallRejection = Literal["ball_missing_at_prefix_end", "ball_missing_fraction", "ball_gap_too_long"]
 Rejection = Literal["too_short"] | BallRejection
-
-
-@dataclass(frozen=True)
-class SituationWindow:
-    """An observation prefix (the Situation) and what followed it in the same possession."""
-
-    situation: Situation
-    continuation: TrackingSequence
-    segment: PossessionSegment
-    prefix_start_frame: int
-    prefix_end_frame: int  # inclusive
 
 
 @dataclass(frozen=True)

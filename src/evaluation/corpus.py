@@ -23,14 +23,16 @@ from pathlib import Path
 from distance_similarity_functions import InteractionAwareDistance
 from pitch_orientation import infer_attacking_directions, normalize_window
 from prepared_corpus import list_prepared
-from segmentation import (
+from segmentation import extract_situations, label_window, segment_possessions
+from soccer_situation_domain import (
     PREFIX_SECONDS,
+    Match,
+    Situation,
+    SituationKey,
+    SituationOutcome,
     SituationWindow,
-    extract_situations,
-    label_window,
-    segment_possessions,
+    situation_key,
 )
-from soccer_situation_domain import Match, Situation, SituationKey, SituationOutcome, situation_key
 
 ENDED_INSIDE_WINDOW = "possession ended inside the window"
 

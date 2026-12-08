@@ -20,8 +20,13 @@ from distance_similarity_functions.multi_agent import (
     team_shape_features,
 )
 from pitch_orientation import normalize_window
-from segmentation import PossessionSegment, SituationWindow
-from soccer_situation_domain import Possession, Situation, TrackingSequence
+from soccer_situation_domain import (
+    Possession,
+    PossessionSegment,
+    Situation,
+    SituationWindow,
+    TrackingSequence,
+)
 
 NAN = float("nan")
 N = 30

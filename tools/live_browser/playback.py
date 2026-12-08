@@ -19,8 +19,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from prepared_corpus import PreparedMatch, list_prepared
-from segmentation import PossessionSegment, segment_possessions
-from soccer_situation_domain import FRAME_RATE_HZ, Match, MatchEvent, TrackingSequence
+from segmentation import segment_possessions
+from soccer_situation_domain import (
+    FRAME_RATE_HZ,
+    Match,
+    MatchEvent,
+    PossessionSegment,
+    TrackingSequence,
+)
 
 # A tracking chunk is float32, little-endian, shaped (frames, 1 + n_home + n_away, 2):
 # per frame the ball, then the home slots, then the away slots, each as (x, y) in metres.

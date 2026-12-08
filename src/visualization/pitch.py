@@ -19,8 +19,14 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, Rectangle
 from numpy.typing import NDArray
 
-from segmentation import PREFIX_SECONDS, SituationWindow
-from soccer_situation_domain import GOAL_WIDTH_M, PITCH_LENGTH_M, PITCH_WIDTH_M, TrackingSequence
+from soccer_situation_domain import (
+    GOAL_WIDTH_M,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    PREFIX_SECONDS,
+    SituationWindow,
+    TrackingSequence,
+)
 
 MARGIN = 4.0
 X_LIMITS = (-PITCH_LENGTH_M / 2 - MARGIN, PITCH_LENGTH_M / 2 + MARGIN)

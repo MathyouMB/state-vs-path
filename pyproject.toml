@@ -162,7 +162,6 @@ ignore_imports = [
     "evaluation.benchmark.speed -> prepared_corpus",
     "evaluation.corpus -> prepared_corpus",
     "evaluation.run -> visualization",
-    "pitch_orientation.attacking_direction -> segmentation",
     "precedent_search.search -> dataset_loaders",
     "precedent_search.search -> evaluation",
     "precedent_search.search -> prepared_corpus",

@@ -16,6 +16,17 @@ class TrackingSequence:
     away_players: NDArray[np.float64]
 
 
+def slice_tracking(tracking: TrackingSequence, start: int, stop: int) -> TrackingSequence:
+    """Rows [start, stop) of a tracking sequence (views, no copy)."""
+
+    return TrackingSequence(
+        timestamps=tracking.timestamps[start:stop],
+        ball=tracking.ball[start:stop],
+        home_players=tracking.home_players[start:stop],
+        away_players=tracking.away_players[start:stop],
+    )
+
+
 def mirrored(tracking: TrackingSequence) -> TrackingSequence:
     """The same tracking reflected across the pitch's long axis (y -> -y)."""
 

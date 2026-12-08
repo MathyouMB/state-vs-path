@@ -22,8 +22,7 @@ from numpy.typing import NDArray
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from distance_similarity_functions import InteractionAwareDistance
-from segmentation import PREFIX_SECONDS
-from soccer_situation_domain import SituationKey, situation_key
+from soccer_situation_domain import PREFIX_SECONDS, SituationKey, situation_key
 
 from .corpus import EvaluationCorpus
 from .protocol import (

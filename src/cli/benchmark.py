@@ -58,8 +58,7 @@ from evaluation import (
     write_record,
 )
 from precedent_search import PREFIX_FRAMES
-from segmentation import PREFIX_SECONDS
-from soccer_situation_domain import FRAME_SECONDS
+from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder

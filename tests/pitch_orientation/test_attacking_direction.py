@@ -10,8 +10,13 @@ from pitch_orientation.attacking_direction import (
     AmbiguousAttackingDirectionError,
     infer_period_directions,
 )
-from segmentation import PossessionSegment, SituationWindow
-from soccer_situation_domain import Possession, Situation, TrackingSequence
+from soccer_situation_domain import (
+    Possession,
+    PossessionSegment,
+    Situation,
+    SituationWindow,
+    TrackingSequence,
+)
 
 NAN = float("nan")
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
