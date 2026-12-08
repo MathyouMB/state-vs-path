@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import BallDTWDistance, DistanceFunction
-from evaluation import Target, base_rate, held_out_base_rate, per_fold_rankings
+from evaluation import per_fold_rankings
 from evaluation.protocol import base_rate_forecasts, cross_match_rankings, precedent_forecasts
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
+from situation_corpus import Target, base_rate, held_out_base_rate
 from soccer_situation_domain import Situation, SituationKey, TrackingSequence, situation_key
 
 

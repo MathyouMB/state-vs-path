@@ -29,7 +29,9 @@ from distance_similarity_functions import (
     MultiAgentDistance,
     max_threads,
 )
-from evaluation import (
+from match_ports import MatchStore
+from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
+from situation_corpus import (
     DEFAULT_PRIOR_STRENGTH,
     PRIMARY_K,
     EvaluationCorpus,
@@ -39,8 +41,6 @@ from evaluation import (
     precedent_distribution,
     targets,
 )
-from match_ports import MatchStore
-from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
 from soccer_situation_domain import (
     CORPUS_DATASETS,
     Situation,

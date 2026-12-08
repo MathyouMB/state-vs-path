@@ -47,8 +47,6 @@ from distance_similarity_functions import (
     MultiAgentDistance,
     check_threads,
 )
-from evaluation.corpus import EvaluationCorpus, build_corpus
-from evaluation.forecasting.prediction import PRIMARY_K
 from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import (
     ClusteredFeatureIndex,
@@ -60,6 +58,7 @@ from nearest_neighbor_retrieval_algorithms import (
     PrefixSignatureIndex,
     StateIndex,
 )
+from situation_corpus import PRIMARY_K, EvaluationCorpus, build_corpus
 from soccer_situation_domain import (
     FRAME_SECONDS,
     Situation,

@@ -5,9 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from evaluation import BASE, EvaluationConfig, EvaluationCorpus, evaluate
+from evaluation import BASE, EvaluationConfig, evaluate
 from evaluation.methods import BALL
 from run_records import write_result
+from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import (
     NextAction,
     PossessionEnd,

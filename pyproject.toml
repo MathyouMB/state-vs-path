@@ -25,6 +25,7 @@ packages = [
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
     "src/match_ports",
+    "src/situation_corpus",
     "src/evaluation",
     "src/precedent_search",
     "src/dataset_loaders",
@@ -138,6 +139,7 @@ root_packages = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "match_ports",
+    "situation_corpus",
     "evaluation",
     "precedent_search",
     "dataset_loaders",
@@ -157,6 +159,7 @@ layers = [
     "cli | live_browser | evaluation_browser | benchmark_browser",  # driving adapters
     "dataset_loaders | prepared_corpus | run_records | visualization",  # driven adapters
     "evaluation | precedent_search",  # application
+    "situation_corpus",  # application, shared by the last two
     "match_ports",  # ports
     "nearest_neighbor_retrieval_algorithms",  # domain
     "segmentation | pitch_orientation | distance_similarity_functions",  # domain
@@ -164,7 +167,6 @@ layers = [
 ]
 ignore_imports = [
     "dataset_loaders.prepare -> prepared_corpus",
-    "precedent_search.search -> evaluation",
     "run_records.evaluation_files -> visualization",
 ]
 
@@ -179,6 +181,7 @@ source_modules = [
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
     "match_ports",
+    "situation_corpus",
     "evaluation",
     "precedent_search",
 ]
@@ -207,6 +210,7 @@ forbidden_modules = [
     "pitch_orientation",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
+    "situation_corpus",
     "evaluation",
     "precedent_search",
 ]
@@ -247,6 +251,12 @@ name = "match_ports is imported from its root"
 type = "protected"
 protected_modules = ["match_ports.*"]
 allowed_importers = ["match_ports"]
+
+[[tool.importlinter.contracts]]
+name = "situation_corpus is imported from its root"
+type = "protected"
+protected_modules = ["situation_corpus.*"]
+allowed_importers = ["situation_corpus"]
 
 [[tool.importlinter.contracts]]
 name = "evaluation is imported from its root"

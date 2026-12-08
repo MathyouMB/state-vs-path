@@ -43,7 +43,6 @@ from evaluation import (
     BenchmarkConfig,
     BenchmarkResult,
     format_results,
-    load_corpus,
     load_query_pool,
     run_benchmark,
 )
@@ -61,6 +60,7 @@ from run_records import (
     write_benchmark,
     write_record,
 )
+from situation_corpus import load_corpus
 from soccer_situation_domain import CORPUS_DATASETS, FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR

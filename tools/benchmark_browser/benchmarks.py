@@ -4,7 +4,7 @@
 ``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size and query
 length), ``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
 record: status, start and end time, command, git commit, versions, settings, method,
-hardware and a per-size summary; written by ``evaluation.folders``).
+hardware and a per-size summary; written by ``run_records``).
 
 ``Benchmarks`` is pointed at either:
 
@@ -30,7 +30,7 @@ from typing import Any
 
 RESULTS = "results.csv"
 RUN_RECORD = "run.json"
-BENCHMARK_RECORD = "benchmark.json"  # written by evaluation.folders (D17)
+BENCHMARK_RECORD = "benchmark.json"  # written by run_records (D17)
 
 METHOD_NAMES = {
     "ball": "Ball only",

@@ -35,9 +35,9 @@ from distance_similarity_functions import (
     precompute_features,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
+from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import SituationKey
 
-from .corpus import EvaluationCorpus
 from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
 
 BALL = "ball"

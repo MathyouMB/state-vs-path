@@ -49,15 +49,11 @@ from evaluation import (
     K_GRID,
     MAX_NEIGHBOURS,
     METHODS,
-    PRIMARY_K,
     RETRIEVERS,
-    TARGET_NAMES,
     EvaluationConfig,
-    EvaluationCorpus,
     evaluate,
     format_comparisons,
     format_table,
-    load_corpus,
     runs_required,
 )
 from prepared_corpus import PreparedCorpus
@@ -72,6 +68,7 @@ from run_records import (
     write_record,
     write_result,
 )
+from situation_corpus import PRIMARY_K, TARGET_NAMES, EvaluationCorpus, load_corpus
 from soccer_situation_domain import CORPUS_DATASETS
 
 from .prepare import DEFAULT_CORPUS_DIR

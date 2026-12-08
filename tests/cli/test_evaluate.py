@@ -9,7 +9,8 @@ import pytest
 
 from cli import evaluate as cli_evaluate
 from cli.main import build_parser, main
-from evaluation import EvaluationConfig, EvaluationCorpus
+from evaluation import EvaluationConfig
+from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import (
     NextAction,
     PossessionEnd,

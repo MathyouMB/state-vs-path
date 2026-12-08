@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from evaluation import EvaluationConfig, EvaluationCorpus, EvaluationResult
+from evaluation import EvaluationConfig, EvaluationResult
 from run_records import (
     BENCHMARK_FILE,
     COMPLETE,
@@ -19,6 +19,7 @@ from run_records import (
     write_record,
 )
 from run_records.folders import METADATA_FILE, RUNNING, read_record, slug, versions
+from situation_corpus import EvaluationCorpus
 
 NOW = datetime(2026, 11, 28, 10, 15, 2)
 

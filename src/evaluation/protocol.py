@@ -14,7 +14,7 @@ Steps
    instead, which refits it for each held-out match on the other matches only.
 2. ``precedent_forecasts`` / ``base_rate_forecasts``: for one target and one k, the
    forecast for every query whose label is defined.
-3. ``evaluation.forecasting.scoring``: score the forecasts.
+3. ``scoring``: score the forecasts.
 
 A target's ``labels`` map must cover exactly the situations being evaluated: the
 base rate is computed from it, and queries or neighbours whose label is None are
@@ -23,7 +23,7 @@ skipped for that target.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 
@@ -32,35 +32,19 @@ from numpy.typing import NDArray
 
 from distance_similarity_functions import DistanceFunction
 from nearest_neighbor_retrieval_algorithms import Retriever
+from situation_corpus import (
+    DEFAULT_PRIOR_STRENGTH,
+    Target,
+    held_out_base_rate,
+    precedent_distribution,
+)
 from soccer_situation_domain import Situation, SituationKey, situation_key
-
-from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, base_rate, precedent_distribution
 
 Ranking = tuple[SituationKey, ...]  # one query's neighbours: nearest first, other matches only
 Rankings = dict[SituationKey, Ranking]
 
 # Queries are sent to workers in batches, several per worker so that the load evens out.
 BATCHES_PER_WORKER = 8
-
-
-@dataclass(frozen=True)
-class Target:
-    """One outcome to forecast: its class names and each situation's class index."""
-
-    name: str
-    classes: tuple[str, ...]
-    labels: Mapping[SituationKey, int | None]
-
-    def __post_init__(self) -> None:
-        if len(self.classes) < 2:
-            raise ValueError(f"{self.name}: need at least two classes")
-        out_of_range = [
-            key
-            for key, label in self.labels.items()
-            if label is not None and not 0 <= label < len(self.classes)
-        ]
-        if out_of_range:
-            raise ValueError(f"{self.name}: labels out of range for {out_of_range[:3]}")
 
 
 @dataclass(frozen=True)
@@ -248,20 +232,6 @@ def per_fold_rankings(
     return {  # in input order
         situation_key(situation): rankings[situation_key(situation)] for situation in situations
     }
-
-
-def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np.float64]:
-    """The target's base rate over every match but ``held_out_match`` (None: every match)."""
-
-    training_labels = np.array(
-        [
-            label
-            for (match, _), label in target.labels.items()
-            if match != held_out_match and label is not None
-        ],
-        dtype=np.int64,
-    )
-    return base_rate(training_labels, len(target.classes))
 
 
 def _held_out_base_rates(

@@ -22,16 +22,10 @@ from numpy.typing import NDArray
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from distance_similarity_functions import InteractionAwareDistance
+from situation_corpus import EvaluationCorpus, Target, held_out_base_rate
 from soccer_situation_domain import PREFIX_SECONDS, SituationKey, situation_key
 
-from .corpus import EvaluationCorpus
-from .protocol import (
-    Forecasts,
-    Target,
-    held_out_base_rate,
-    labelled_queries,
-    observed_forecasts,
-)
+from .protocol import Forecasts, labelled_queries, observed_forecasts
 
 GRADIENT_BOOSTING = "gradient_boosting"
 

@@ -21,17 +21,18 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from situation_corpus import Target
 from soccer_situation_domain import SituationKey
 
-from .forecasting.scoring import (
+from .methods import ABLATIONS, BALL
+from .protocol import Forecasts, Rankings, base_rate_forecasts, precedent_forecasts
+from .scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     BootstrapInterval,
     brier_scores,
     log_losses,
     paired_bootstrap,
 )
-from .methods import ABLATIONS, BALL
-from .protocol import Forecasts, Rankings, Target, base_rate_forecasts, precedent_forecasts
 
 BASE = "base_rate"
 METRICS = ("brier", "log_loss")

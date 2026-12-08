@@ -9,7 +9,6 @@ from distance_similarity_functions import (
     InteractionAwareDistance,
     MultiAgentDistance,
 )
-from evaluation import EvaluationCorpus, base_rate, build_corpus, precedent_distribution, targets
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
 from precedent_search import (
     PREFIX_FRAMES,
@@ -20,6 +19,13 @@ from precedent_search import (
     PrecedentSearch,
 )
 from precedent_search.live_match import MIN_PREFIX_FRAMES
+from situation_corpus import (
+    EvaluationCorpus,
+    base_rate,
+    build_corpus,
+    precedent_distribution,
+    targets,
+)
 from soccer_situation_domain import (
     AWAY,
     FRAME_SECONDS,

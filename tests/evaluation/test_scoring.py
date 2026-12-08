@@ -6,7 +6,7 @@ import pytest
 from numpy.typing import NDArray
 
 from evaluation import calibration_bins
-from evaluation.forecasting.scoring import (
+from evaluation.scoring import (
     LOG_LOSS_FLOOR,
     brier_scores,
     log_losses,

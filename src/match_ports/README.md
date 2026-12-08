@@ -12,8 +12,8 @@ Whoever runs the core, `cli` or the live browser, chooses the adapter and passes
 ```python
 from pathlib import Path
 
-from evaluation import load_corpus
 from prepared_corpus import PreparedCorpus
+from situation_corpus import load_corpus
 
 corpus = load_corpus(PreparedCorpus(Path("outputs/corpus")), ["metrica"])
 ```

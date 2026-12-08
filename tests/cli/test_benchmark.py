@@ -8,8 +8,9 @@ import pytest
 
 from cli import benchmark as cli_benchmark
 from cli.main import build_parser, main
-from evaluation import BenchmarkConfig, EvaluationCorpus
+from evaluation import BenchmarkConfig
 from prepared_corpus import PreparedCorpus
+from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 

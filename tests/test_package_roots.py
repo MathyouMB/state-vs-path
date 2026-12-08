@@ -52,13 +52,16 @@ def test_tests_import_exported_names_from_the_root() -> None:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("from evaluation import load_corpus", []),
-        ("from evaluation.corpus import load_corpus", ["evaluation.corpus.load_corpus"]),
+        ("from situation_corpus import load_corpus", []),
         (
-            "def f():\n    from evaluation.corpus import load_corpus",
-            ["evaluation.corpus.load_corpus"],
+            "from situation_corpus.corpus import load_corpus",
+            ["situation_corpus.corpus.load_corpus"],
         ),
-        ("from evaluation.corpus import ENDED_INSIDE_WINDOW", []),
+        (
+            "def f():\n    from situation_corpus.corpus import load_corpus",
+            ["situation_corpus.corpus.load_corpus"],
+        ),
+        ("from situation_corpus.corpus import ENDED_INSIDE_WINDOW", []),
         ("from cli.main import main", []),
         ("from collections.abc import Sequence", []),
     ],

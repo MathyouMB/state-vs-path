@@ -1,7 +1,7 @@
 """What the browser serves: the evaluations on disk, their runs, and each run's files.
 
 ``stratalign evaluate`` writes each **evaluation** into its own timestamped folder under
-``outputs/evaluations/`` (``evaluation.folders``), with an ``evaluation.json`` describing
+``outputs/evaluations/`` (``run_records``), with an ``evaluation.json`` describing
 it. Inside, the evaluation's **runs**: the run on every chosen dataset in the folder
 itself (``scores.csv``, ``comparisons.csv``, ``calibration.png``, ``run.json``), and under
 D8 a rerun without SoccerTrack in a subfolder. A run is any folder, the evaluation's own
@@ -34,7 +34,7 @@ SCORES = "scores.csv"
 COMPARISONS = "comparisons.csv"
 CALIBRATION = "calibration.png"
 RUN_RECORD = "run.json"
-EVALUATION_RECORD = "evaluation.json"  # written by evaluation.folders
+EVALUATION_RECORD = "evaluation.json"  # written by run_records
 
 # CSV columns kept as text; every other column is read as a number (empty means None).
 TEXT_COLUMNS = frozenset({"target", "method", "metric", "baseline"})

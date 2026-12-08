@@ -19,15 +19,19 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from distance_similarity_functions import VELOCITY_LAG_FRAMES
+from situation_corpus import (
+    DEFAULT_PRIOR_STRENGTH,
+    PRIMARY_K,
+    TARGET_NAMES,
+    EvaluationCorpus,
+    Target,
+    targets,
+)
 from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS, situation_key
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
-from .corpus import EvaluationCorpus
-from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
-from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
-from .outcome_targets import TARGET_NAMES, targets
-from .protocol import Rankings, Target
+from .protocol import Rankings
 from .report import (
     Comparison,
     Scored,
@@ -35,6 +39,7 @@ from .report import (
     forecast_all,
     score,
 )
+from .scoring import DEFAULT_BOOTSTRAP_RESAMPLES
 
 K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
 MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label

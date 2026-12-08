@@ -10,12 +10,36 @@ A situation whose label is undefined for one target is skipped for that target o
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
 
 from soccer_situation_domain import NextAction, PossessionEnd, SituationKey, SituationOutcome
 
-from .protocol import Target
+from .prediction import base_rate
 
 TARGET_NAMES = ("next_action", "possession_end", "final_third")
+
+
+@dataclass(frozen=True)
+class Target:
+    """One outcome to forecast: its class names and each situation's class index."""
+
+    name: str
+    classes: tuple[str, ...]
+    labels: Mapping[SituationKey, int | None]
+
+    def __post_init__(self) -> None:
+        if len(self.classes) < 2:
+            raise ValueError(f"{self.name}: need at least two classes")
+        out_of_range = [
+            key
+            for key, label in self.labels.items()
+            if label is not None and not 0 <= label < len(self.classes)
+        ]
+        if out_of_range:
+            raise ValueError(f"{self.name}: labels out of range for {out_of_range[:3]}")
 
 
 def _index(value: object, options: Sequence[object]) -> int | None:
@@ -52,3 +76,17 @@ def targets(
         ),
     }
     return [built[name] for name in TARGET_NAMES if name in names]
+
+
+def held_out_base_rate(target: Target, held_out_match: str | None) -> NDArray[np.float64]:
+    """The target's base rate over every match but ``held_out_match`` (None: every match)."""
+
+    training_labels = np.array(
+        [
+            label
+            for (match, _), label in target.labels.items()
+            if match != held_out_match and label is not None
+        ],
+        dtype=np.int64,
+    )
+    return base_rate(training_labels, len(target.classes))

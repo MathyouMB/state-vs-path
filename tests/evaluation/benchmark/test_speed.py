@@ -14,17 +14,12 @@ from distance_similarity_functions import (
     InteractionAwareDistance,
     MultiAgentDistance,
 )
-from evaluation import (
-    BenchmarkConfig,
-    EvaluationCorpus,
-    format_results,
-    load_query_pool,
-    run_benchmark,
-)
+from evaluation import BenchmarkConfig, format_results, load_query_pool, run_benchmark
 from evaluation.benchmark import speed
 from evaluation.benchmark.speed import benchmark_distance, prefix_query
 from prepared_corpus import PreparedCorpus
 from run_records import hardware_info
+from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 N = 20

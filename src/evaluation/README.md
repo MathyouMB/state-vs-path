@@ -3,38 +3,22 @@
 The predictive-validity pilot (P4-a, step 4): does the outcome distribution of a
 situation's retrieved precedents forecast what actually happens next better than the
 global base rate, and better than ball-only retrieval? Targets and protocol are
-recorded in `docs/decisions.md` (D6). The live search over the same corpus is the
-`precedent_search` package, one layer up (D25).
+recorded in `docs/decisions.md` (D6). The situations, the targets and the forecasts come from
+`situation_corpus`, which the live search (`precedent_search`) starts from too.
 
 - `protocol.py`: leave-one-match-out evaluation. `cross_match_rankings` ranks each
   situation's nearest situations from *other* matches under one distance;
   `precedent_forecasts` and `base_rate_forecasts` turn those rankings and the labels
-  into one forecast per query. A query's own match never informs its forecast;
-  `held_out_base_rate` is a target's base rate without one match.
+  into one forecast per query. A query's own match never informs its forecast.
   `per_fold_rankings` does the same for a distance learned from data (the play2vec
   baseline): it refits the distance once per held-out match, on the other matches only.
   `workers=n` runs folds in `n` processes, with identical results.
-
-`forecasting/` is the maths of a forecast and its score, with no other project imports:
-
-- `prediction.py`: the forecasts. The base rate is add-one-smoothed class frequencies
-  of the training matches. A precedent forecast is the k neighbours' outcome
-  frequencies, shrunk toward that base rate by `prior_strength` pseudo-observations.
-  The protocol's defaults (D6) are defined here: `PRIMARY_K` = 20 neighbours and
-  `DEFAULT_PRIOR_STRENGTH` = 1. The evaluation and the live search use both, and the
-  speed benchmark searches for `PRIMARY_K` neighbours.
 - `scoring.py`: multi-class Brier score and log-loss (proper scoring rules),
-  reliability-diagram bins, and a paired bootstrap for differences between methods.
+  reliability-diagram bins, and a paired bootstrap for differences between methods. It has no
+  other project imports.
 
 A whole run is built from these, one module per step:
 
-- `corpus.py`: `EvaluationCorpus`, every evaluable situation with its labels and
-  possessing team, plus a count of the situations left out and why. `build_corpus`
-  builds it from matches. `load_corpus` builds it from the prepared corpus
-  (`stratalign prepare`). Both take `situation_seconds`, how much of each possession's
-  start is a situation (default 5 s, D40). `without_dataset` drops one dataset's matches.
-- `outcome_targets.py`: the three D6 targets (`next_action`, `possession_end`,
-  `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
   for play2vec. `last_frames` makes a fixed distance compare only that many of each
@@ -56,7 +40,7 @@ A whole run is built from these, one module per step:
   returns an `EvaluationResult`. `runs_required` applies D8: with SoccerTrack in the corpus, the
   run is repeated without it.
 
-Outcome labels come from `segmentation.outcomes`. Run it with `stratalign evaluate`
+Run it with `stratalign evaluate`
 (see `src/cli/README.md`):
 
 ```bash

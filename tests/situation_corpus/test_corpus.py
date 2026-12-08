@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from dataset_loaders import DATASETS, METRICA_GAMES
-from evaluation import build_corpus, load_corpus, targets
-from evaluation.corpus import ENDED_INSIDE_WINDOW
 from prepared_corpus import PreparedCorpus, write_match
+from situation_corpus import build_corpus, load_corpus, targets
+from situation_corpus.corpus import ENDED_INSIDE_WINDOW
 from soccer_situation_domain import (
     AWAY,
     FRAME_SECONDS,

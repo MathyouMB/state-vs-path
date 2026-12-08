@@ -3,7 +3,7 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from evaluation import BASE, TARGET_NAMES, EvaluationConfig, EvaluationCorpus, Target, evaluate
+from evaluation import BASE, EvaluationConfig, evaluate
 from evaluation.classifiers import (
     GRADIENT_BOOSTING,
     SUMMARY_BLOCKS,
@@ -16,6 +16,7 @@ from evaluation.classifiers import (
 )
 from evaluation.methods import BALL
 from evaluation.protocol import base_rate_forecasts
+from situation_corpus import TARGET_NAMES, EvaluationCorpus, Target
 from soccer_situation_domain import (
     FRAME_SECONDS,
     NextAction,

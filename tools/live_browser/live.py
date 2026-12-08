@@ -29,7 +29,6 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from evaluation import EvaluationCorpus, build_corpus
 from precedent_search import (
     DEFAULT_K,
     PREFIX_FRAMES,
@@ -43,6 +42,7 @@ from precedent_search import (
 )
 from prepared_corpus import PreparedCorpus
 from segmentation import situation_id
+from situation_corpus import EvaluationCorpus, build_corpus
 from soccer_situation_domain import SituationKey, SituationOutcome
 
 from .playback import Corpus
