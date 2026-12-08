@@ -8,10 +8,8 @@ import pytest
 
 from cli import benchmark as cli_benchmark
 from cli.main import build_parser, main
-from evaluation.benchmark.speed import BenchmarkConfig
-from evaluation.corpus import EvaluationCorpus
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from evaluation import BenchmarkConfig, EvaluationCorpus
+from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 
 def test_defaults_are_the_benchmark_defaults() -> None:

@@ -27,8 +27,9 @@ than the old one? This is D18 applied to existing code.
    the matching `docs/methods/` page and `git log -p` for the lines in question. Code that looks
    odd is often a recorded dataset quirk (see the list below).
 4. **Follow the conventions in AGENTS.md** and don't impose outside preferences: imports only go
-   downward, sibling imports are relative, method terms are used as names, constants are named,
-   `Literal`/`Enum` types are used for closed sets, and docstrings are short.
+   downward, other packages are imported from their root, sibling imports are relative, method
+   terms are used as names, constants are named, `Literal`/`Enum` types are used for closed sets,
+   and docstrings are short.
 5. **Keep a refactor apart from other changes.** It goes in its own PR, never mixed with a
    feature or a bug fix. Each commit has one theme, and each PR can be reviewed in one sitting.
 6. **Stay in scope.** Don't rename or change the signature of a public name that another package

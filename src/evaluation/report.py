@@ -23,7 +23,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import SituationKey
+from soccer_situation_domain import SituationKey
 
 from .forecasting.scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,

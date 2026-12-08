@@ -3,8 +3,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from distance_similarity_functions.base import DistanceFunction
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from distance_similarity_functions import DistanceFunction
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 
 @dataclass(frozen=True)

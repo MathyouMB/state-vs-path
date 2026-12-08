@@ -48,27 +48,29 @@ from typing import Any, Literal
 import numba
 import numpy as np
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import GroupedCostDistance
-from distance_similarity_functions.dtw.threads import check_threads
-from distance_similarity_functions.end_state import EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
+from distance_similarity_functions import (
+    BallDTWDistance,
+    EndStateDistance,
+    GroupedCostDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+    check_threads,
+)
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from evaluation.forecasting.prediction import PRIMARY_K
-from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
-from nearest_neighbor_retrieval_algorithms.feature_index import (
+from nearest_neighbor_retrieval_algorithms import (
+    ClusteredFeatureIndex,
     FeatureIndex,
+    GrowingSearch,
+    GrowingSearchStats,
     IndexHit,
     IndexSearchStats,
+    PrefixSignatureIndex,
+    StateIndex,
 )
-from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch, GrowingSearchStats
-from nearest_neighbor_retrieval_algorithms.prefix_signature_index import PrefixSignatureIndex
-from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
-from prepared_corpus.matches import list_prepared
-from segmentation.possessions import slice_tracking
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS
+from prepared_corpus import list_prepared
+from segmentation import slice_tracking
+from soccer_situation_domain import FRAME_SECONDS, Situation, SituationKey, situation_key
 
 from .augmentation import augmented_corpus
 

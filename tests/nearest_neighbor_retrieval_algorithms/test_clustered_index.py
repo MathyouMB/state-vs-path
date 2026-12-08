@@ -1,15 +1,13 @@
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.clustered_index import (
-    ClusteredFeatureIndex,
-    expand_ranges,
-    similarity_order,
+from distance_similarity_functions import (
+    BallDTWDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
 )
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from nearest_neighbor_retrieval_algorithms import ClusteredFeatureIndex, FeatureIndex
+from nearest_neighbor_retrieval_algorithms.clustered_index import expand_ranges, similarity_order
 
 from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut, team_corpus
 

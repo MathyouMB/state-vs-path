@@ -4,18 +4,14 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
+from distance_similarity_functions import BallDTWDistance
+from pitch_orientation import infer_attacking_directions, normalize_window, orient_tracking
 from pitch_orientation.attacking_direction import (
     AmbiguousAttackingDirectionError,
-    infer_attacking_directions,
     infer_period_directions,
-    normalize_window,
-    orient_tracking,
 )
-from segmentation.possessions import PossessionSegment
-from segmentation.situations import SituationWindow
-from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from segmentation import PossessionSegment, SituationWindow
+from soccer_situation_domain import Possession, Situation, TrackingSequence
 
 NAN = float("nan")
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"

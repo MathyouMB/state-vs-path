@@ -4,7 +4,7 @@ from pathlib import Path
 
 from live_browser.live import LiveBrowser
 
-from precedent_search.live_match import PREFIX_FRAMES, LiveMatch
+from precedent_search import PREFIX_FRAMES, LiveMatch
 
 
 def test_synthetic_games_are_listed_but_not_indexed(synthetic_browser: LiveBrowser) -> None:

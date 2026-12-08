@@ -24,16 +24,19 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.base import FlaggedGroupedCostDistance, GroupedCostDistance
-from distance_similarity_functions.dtw.banded import CostTerm, grouped_cost_dtw
-from distance_similarity_functions.dtw.lower_bounds import grouped_cost_lower_bounds
-from distance_similarity_functions.dtw.threads import check_threads
-from distance_similarity_functions.dtw.weighted_mean_bounds import (
+from distance_similarity_functions import (
+    CostTerm,
+    FlaggedGroupedCostDistance,
+    GroupedCostDistance,
     always_active_lower_bounds,
+    check_threads,
+    grouped_cost_dtw,
+    grouped_cost_lower_bounds,
+    nearer,
+    query_versions,
     variable_weight_lower_bounds,
 )
-from distance_similarity_functions.mirror import nearer, query_versions
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .base import check_k, check_positive_integer, check_prefix_frames
 

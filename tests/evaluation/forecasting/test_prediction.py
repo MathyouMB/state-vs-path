@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from evaluation.forecasting.prediction import base_rate, precedent_distribution
+from evaluation import base_rate, precedent_distribution
 
 
 def labels(values: list[int]) -> np.ndarray:

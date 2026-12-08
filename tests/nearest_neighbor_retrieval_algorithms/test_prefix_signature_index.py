@@ -2,18 +2,22 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.dtw.banded import CostTerm
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.clustered_index import ClusteredFeatureIndex
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex
+from distance_similarity_functions import (
+    BallDTWDistance,
+    CostTerm,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+)
+from nearest_neighbor_retrieval_algorithms import (
+    ClusteredFeatureIndex,
+    FeatureIndex,
+    PrefixSignatureIndex,
+)
 from nearest_neighbor_retrieval_algorithms.prefix_signature_index import (
     SIGNATURE_BLOCK_FRAMES,
-    PrefixSignatureIndex,
     prefix_signatures,
 )
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain import Situation
 
 from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut, team_corpus
 

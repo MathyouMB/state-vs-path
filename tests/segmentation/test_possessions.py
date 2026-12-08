@@ -5,10 +5,8 @@ import numpy as np
 import pytest
 
 from dataset_loaders.sources.metrica import load_match
-from segmentation.possessions import segment_possessions
-from segmentation.situations import ball_rejection, extract_situations
-from soccer_situation_domain.match import EventType, Match, MatchEvent
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from segmentation import ball_rejection, extract_situations, segment_possessions
+from soccer_situation_domain import FRAME_SECONDS, EventType, Match, MatchEvent, TrackingSequence
 
 NAN = float("nan")
 PREFIX = 125  # 5 s at 25 Hz

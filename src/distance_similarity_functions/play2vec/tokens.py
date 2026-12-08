@@ -28,9 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME
-from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.situation import Situation
+from soccer_situation_domain import AWAY, HOME, PITCH_LENGTH_M, PITCH_WIDTH_M, Situation
 
 DISPLACEMENT_SCALE_M = 10.0
 GRID_X = 6

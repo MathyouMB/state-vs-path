@@ -141,6 +141,9 @@ root_packages = [
     "evaluation",
     "precedent_search",
     "cli",
+    "evaluation_browser",
+    "benchmark_browser",
+    "live_browser",
 ]
 
 [[tool.importlinter.contracts]]
@@ -172,6 +175,67 @@ layers = [
     "prepared_corpus",
     "soccer_situation_domain",
 ]
+
+# Packages import each other from the root, never from a file inside (D43).
+[[tool.importlinter.contracts]]
+name = "soccer_situation_domain is imported from its root"
+type = "protected"
+protected_modules = ["soccer_situation_domain.*"]
+allowed_importers = ["soccer_situation_domain"]
+
+[[tool.importlinter.contracts]]
+name = "prepared_corpus is imported from its root"
+type = "protected"
+protected_modules = ["prepared_corpus.*"]
+allowed_importers = ["prepared_corpus"]
+
+[[tool.importlinter.contracts]]
+name = "dataset_loaders is imported from its root"
+type = "protected"
+protected_modules = ["dataset_loaders.*"]
+allowed_importers = ["dataset_loaders"]
+
+[[tool.importlinter.contracts]]
+name = "segmentation is imported from its root"
+type = "protected"
+protected_modules = ["segmentation.*"]
+allowed_importers = ["segmentation"]
+
+[[tool.importlinter.contracts]]
+name = "pitch_orientation is imported from its root"
+type = "protected"
+protected_modules = ["pitch_orientation.*"]
+allowed_importers = ["pitch_orientation"]
+
+[[tool.importlinter.contracts]]
+name = "visualization is imported from its root"
+type = "protected"
+protected_modules = ["visualization.*"]
+allowed_importers = ["visualization"]
+
+[[tool.importlinter.contracts]]
+name = "distance_similarity_functions is imported from its root"
+type = "protected"
+protected_modules = ["distance_similarity_functions.*"]
+allowed_importers = ["distance_similarity_functions"]
+
+[[tool.importlinter.contracts]]
+name = "nearest_neighbor_retrieval_algorithms is imported from its root"
+type = "protected"
+protected_modules = ["nearest_neighbor_retrieval_algorithms.*"]
+allowed_importers = ["nearest_neighbor_retrieval_algorithms"]
+
+[[tool.importlinter.contracts]]
+name = "evaluation is imported from its root"
+type = "protected"
+protected_modules = ["evaluation.*"]
+allowed_importers = ["evaluation"]
+
+[[tool.importlinter.contracts]]
+name = "precedent_search is imported from its root"
+type = "protected"
+protected_modules = ["precedent_search.*"]
+allowed_importers = ["precedent_search"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

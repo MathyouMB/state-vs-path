@@ -5,26 +5,25 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import (
+from distance_similarity_functions import (
     BallDTWDistance,
+    CostTerm,
     MissingBallObservationError,
-    dtw_distance,
+    grouped_cost_dtw,
+    max_threads,
 )
+from distance_similarity_functions.ball_dtw import dtw_distance
 from distance_similarity_functions.dtw.banded import (
     CANDIDATE_CHUNK,
     KIND_CODES,
-    CostTerm,
     band_cells,
     banded_dtw,
     check_term_columns,
     cost_arrays,
-    grouped_cost_dtw,
     in_chunks,
 )
-from distance_similarity_functions.dtw.threads import max_threads
 from distance_similarity_functions.multi_agent import dtw_from_cost_matrix
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain import Situation, TrackingSequence
 
 NAN = float("nan")
 UNKNOWN_KIND: Any = "mean"  # not a TermKind; typed Any so the call below can pass it

@@ -21,9 +21,9 @@ import numpy as np
 from numpy.typing import NDArray
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from segmentation.situations import PREFIX_SECONDS
-from soccer_situation_domain.situation import SituationKey, situation_key
+from distance_similarity_functions import InteractionAwareDistance
+from segmentation import PREFIX_SECONDS
+from soccer_situation_domain import SituationKey, situation_key
 
 from .corpus import EvaluationCorpus
 from .protocol import (

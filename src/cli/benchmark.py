@@ -35,33 +35,31 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders.sources.registry import DATASETS
-from distance_similarity_functions.dtw.threads import max_threads
-from evaluation.benchmark.speed import (
+from dataset_loaders import DATASETS
+from distance_similarity_functions import max_threads
+from evaluation import (
+    BENCHMARK_FILE,
+    COMPLETE,
     DEFAULT_SIZES,
+    FAILED,
     INDEX_KINDS,
+    INTERRUPTED,
     METHOD_NAMES,
     BenchmarkConfig,
     BenchmarkResult,
+    finish_record,
     format_results,
+    git_state,
+    load_corpus,
     load_query_pool,
     run_benchmark,
-    write_benchmark,
-)
-from evaluation.corpus import load_corpus
-from evaluation.folders import (
-    BENCHMARK_FILE,
-    COMPLETE,
-    FAILED,
-    INTERRUPTED,
-    finish_record,
-    git_state,
     start_record,
+    write_benchmark,
     write_record,
 )
-from precedent_search.live_match import PREFIX_FRAMES
-from segmentation.situations import PREFIX_SECONDS
-from soccer_situation_domain.tracking import FRAME_SECONDS
+from precedent_search import PREFIX_FRAMES
+from segmentation import PREFIX_SECONDS
+from soccer_situation_domain import FRAME_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder

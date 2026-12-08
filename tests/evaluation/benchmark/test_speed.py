@@ -9,25 +9,25 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.end_state import MIN_FRAMES, EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from evaluation.benchmark import speed
-from evaluation.benchmark.speed import (
+from distance_similarity_functions import (
+    MIN_FRAMES,
+    BallDTWDistance,
+    EndStateDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+)
+from evaluation import (
     BenchmarkConfig,
-    benchmark_distance,
+    EvaluationCorpus,
     format_results,
-    hardware_info,
     load_query_pool,
-    prefix_query,
     run_benchmark,
     write_benchmark,
 )
-from evaluation.corpus import EvaluationCorpus
-from prepared_corpus.matches import PreparedMatch
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from evaluation.benchmark import speed
+from evaluation.benchmark.speed import benchmark_distance, hardware_info, prefix_query
+from prepared_corpus import PreparedMatch
+from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 N = 20
 

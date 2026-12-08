@@ -20,15 +20,17 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
-from prepared_corpus.matches import list_prepared
-from segmentation.outcomes import label_window
-from segmentation.possessions import segment_possessions
-from segmentation.situations import PREFIX_SECONDS, SituationWindow, extract_situations
-from soccer_situation_domain.events import SituationOutcome
-from soccer_situation_domain.match import Match
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from distance_similarity_functions import InteractionAwareDistance
+from pitch_orientation import infer_attacking_directions, normalize_window
+from prepared_corpus import list_prepared
+from segmentation import (
+    PREFIX_SECONDS,
+    SituationWindow,
+    extract_situations,
+    label_window,
+    segment_possessions,
+)
+from soccer_situation_domain import Match, Situation, SituationKey, SituationOutcome, situation_key
 
 ENDED_INSIDE_WINDOW = "possession ended inside the window"
 

@@ -56,9 +56,17 @@ from kloppy import metrica as kloppy_metrica
 from kloppy.domain import Frame, Player
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_RATE_HZ,
+    HOME,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+)
 
 from .match_cache import MatchCache
 

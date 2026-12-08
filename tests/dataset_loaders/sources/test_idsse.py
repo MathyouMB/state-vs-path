@@ -13,9 +13,8 @@ from dataset_loaders.sources.idsse import (
     load_match,
     period_starts,
 )
-from pitch_orientation.attacking_direction import infer_attacking_directions
-from segmentation.possessions import segment_possessions
-from segmentation.situations import extract_situations
+from pitch_orientation import infer_attacking_directions
+from segmentation import extract_situations, segment_possessions
 
 IDSSE_DIR = Path(__file__).resolve().parents[3] / "data/raw/idsse"
 MATCH = "DFL-MAT-J03WMX"

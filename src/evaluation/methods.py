@@ -22,20 +22,20 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import DistanceFunction
-from distance_similarity_functions.end_state import STATE_FRAMES, EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from distance_similarity_functions.play2vec.model import (
+from distance_similarity_functions import (
+    STATE_FRAMES,
+    BallDTWDistance,
+    DistanceFunction,
+    EndStateDistance,
+    InteractionAwareDistance,
+    InteractionWeights,
+    MultiAgentDistance,
     Play2VecConfig,
     Play2VecFitter,
     precompute_features,
 )
-from nearest_neighbor_retrieval_algorithms.base import Retriever
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from nearest_neighbor_retrieval_algorithms.cascade import CascadeRetriever
-from soccer_situation_domain.situation import SituationKey
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
+from soccer_situation_domain import SituationKey
 
 from .corpus import EvaluationCorpus
 from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings

@@ -4,11 +4,9 @@ import numpy as np
 import pytest
 
 from cli.main import build_parser, main
-from dataset_loaders import prepare
-from dataset_loaders.sources.registry import Dataset
-from prepared_corpus.matches import list_prepared
-from soccer_situation_domain.match import Match
-from soccer_situation_domain.tracking import TrackingSequence
+from dataset_loaders import Dataset, prepare
+from prepared_corpus import list_prepared
+from soccer_situation_domain import Match, TrackingSequence
 
 
 def tiny_match(match_id: str) -> Match:

@@ -5,19 +5,17 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.end_state import EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance, InteractionWeights
-from distance_similarity_functions.mirror import mirrored_situation
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from nearest_neighbor_retrieval_algorithms.feature_index import (
-    FeatureIndex,
-    IndexHit,
-    ScoredSituations,
+from distance_similarity_functions import (
+    BallDTWDistance,
+    EndStateDistance,
+    InteractionAwareDistance,
+    InteractionWeights,
+    MultiAgentDistance,
+    mirrored_situation,
 )
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, FeatureIndex, IndexHit
+from nearest_neighbor_retrieval_algorithms.feature_index import ScoredSituations
+from soccer_situation_domain import Situation, TrackingSequence
 
 Distance = BallDTWDistance | MultiAgentDistance | EndStateDistance
 

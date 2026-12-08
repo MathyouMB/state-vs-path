@@ -4,16 +4,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from prepared_corpus.matches import (
-    MATCH_FILE,
-    PreparedMatchError,
-    is_prepared,
-    list_prepared,
-    read_match,
-    write_match,
-)
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.tracking import TrackingSequence
+from prepared_corpus import is_prepared, list_prepared, read_match, write_match
+from prepared_corpus.matches import MATCH_FILE, PreparedMatchError
+from soccer_situation_domain import AWAY, HOME, EventType, Match, MatchEvent, TrackingSequence
 
 NAN = float("nan")
 

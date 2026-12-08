@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from prepared_corpus.matches import is_prepared, write_match
+from prepared_corpus import is_prepared, write_match
 
 from .sources.registry import DATASETS, SYNTHETIC_DATASETS
 

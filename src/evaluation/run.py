@@ -23,17 +23,17 @@ from typing import Any
 
 from matplotlib.figure import Figure
 
-from distance_similarity_functions.end_state import VELOCITY_LAG_FRAMES
-from segmentation.situations import PREFIX_SECONDS
-from soccer_situation_domain.situation import situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS
-from visualization.calibration import ReliabilityCurve, calibration_figure
+from distance_similarity_functions import VELOCITY_LAG_FRAMES
+from segmentation import PREFIX_SECONDS
+from soccer_situation_domain import FRAME_SECONDS, situation_key
+from visualization import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
 from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
+from .outcome_targets import TARGET_NAMES, targets
 from .protocol import Rankings, Target
 from .report import (
     Comparison,
@@ -44,7 +44,6 @@ from .report import (
     write_comparisons_csv,
     write_scores_csv,
 )
-from .targets import TARGET_NAMES, targets
 
 K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
 MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefined label

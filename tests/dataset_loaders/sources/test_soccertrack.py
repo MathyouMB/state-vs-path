@@ -18,10 +18,8 @@ from dataset_loaders.sources.soccertrack import (
     scan_half,
     translate,
 )
-from pitch_orientation.attacking_direction import infer_attacking_directions, normalize_window
-from segmentation.outcomes import label_window
-from segmentation.possessions import segment_possessions
-from segmentation.situations import extract_situations
+from pitch_orientation import infer_attacking_directions, normalize_window
+from segmentation import extract_situations, label_window, segment_possessions
 
 ST_DIR = Path(__file__).resolve().parents[3] / "data/raw/soccertrack-v2"
 MATCH = "117092"

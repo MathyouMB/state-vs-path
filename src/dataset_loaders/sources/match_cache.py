@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from soccer_situation_domain.match import Match, freeze
+from soccer_situation_domain import Match, freeze
 
 DEFAULT_SIZE = 4  # matches kept per loader; one match is roughly 70-150 MB
 

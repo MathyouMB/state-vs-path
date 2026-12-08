@@ -6,7 +6,7 @@ import pytest
 from numpy.typing import NDArray
 
 from dataset_loaders.sources.match_cache import MatchCache
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain import TrackingSequence
 
 
 @dataclass(frozen=True)

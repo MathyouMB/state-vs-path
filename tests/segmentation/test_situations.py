@@ -1,9 +1,7 @@
 import numpy as np
 
-from segmentation.possessions import PossessionSegment
-from segmentation.situations import cut_window
-from soccer_situation_domain.situation import Possession
-from soccer_situation_domain.tracking import TrackingSequence
+from segmentation import PossessionSegment, cut_window
+from soccer_situation_domain import Possession, TrackingSequence
 
 START_FRAME = 1000
 

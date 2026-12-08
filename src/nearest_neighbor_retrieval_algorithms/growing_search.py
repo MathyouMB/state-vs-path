@@ -29,19 +29,19 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.dtw.growing import TableEdges, empty_edges, grow_tables
-from distance_similarity_functions.dtw.lower_bounds import (
-    grouped_cost_lower_bounds,
-    query_envelope,
-)
-from distance_similarity_functions.dtw.threads import CHUNKS_PER_THREAD
-from distance_similarity_functions.dtw.weighted_mean_bounds import (
+from distance_similarity_functions import (
+    CHUNKS_PER_THREAD,
+    TableEdges,
     VariableWeightEnvelope,
+    empty_edges,
+    grouped_cost_lower_bounds,
+    grow_tables,
+    nearer,
+    query_envelope,
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
-from distance_similarity_functions.mirror import nearer
-from soccer_situation_domain.situation import Situation, situation_key
+from soccer_situation_domain import Situation, situation_key
 
 from .base import check_k
 from .feature_index import (

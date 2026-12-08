@@ -4,12 +4,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance, MissingBallObservationError
-from distance_similarity_functions.base import DistanceFunction
-from nearest_neighbor_retrieval_algorithms.base import Retriever, SearchResult
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions import (
+    BallDTWDistance,
+    DistanceFunction,
+    MissingBallObservationError,
+)
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, Retriever
+from nearest_neighbor_retrieval_algorithms.base import SearchResult
+from soccer_situation_domain import Situation, TrackingSequence
 
 REAL_GAMES = Path(__file__).resolve().parents[2] / "data/raw/metrica/data"
 
@@ -185,8 +187,7 @@ def test_satisfies_retriever_and_distance_protocols() -> None:
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
 def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     from dataset_loaders.sources.metrica import load_match
-    from segmentation.possessions import segment_possessions
-    from segmentation.situations import extract_situations
+    from segmentation import extract_situations, segment_possessions
 
     def situations(game: str) -> list[Situation]:
         match = load_match(REAL_GAMES / game)

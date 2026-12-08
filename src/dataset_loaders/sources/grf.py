@@ -46,9 +46,18 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent, freeze
-from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_RATE_HZ,
+    HOME,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+    freeze,
+)
 
 from .match_cache import CacheKey, file_key
 

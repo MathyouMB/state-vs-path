@@ -18,8 +18,13 @@ from dataclasses import dataclass, field, fields, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    Situation,
+    SituationKey,
+    TrackingSequence,
+    situation_key,
+)
 
 from .ball_dtw import (
     DEFAULT_WINDOW_FRAMES,

@@ -20,8 +20,8 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.dtw.banded import CostTerm
-from soccer_situation_domain.tracking import FRAME_SECONDS
+from distance_similarity_functions import CostTerm
+from soccer_situation_domain import FRAME_SECONDS
 
 from .clustered_index import ClusteredFeatureIndex, column_scales
 

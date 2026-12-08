@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from distance_similarity_functions.base import BatchDistanceFunction, DistanceFunction
-from soccer_situation_domain.situation import Situation, situation_key
+from distance_similarity_functions import BatchDistanceFunction, DistanceFunction
+from soccer_situation_domain import Situation, situation_key
 
 from .base import SearchResult, check_k, checked_distance, nearest, other_candidates
 

@@ -15,8 +15,8 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.base import StateTrajectoryDistance
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from distance_similarity_functions import StateTrajectoryDistance
+from soccer_situation_domain import Situation, SituationKey, situation_key
 
 from .base import check_prefix_frames
 from .feature_index import BUILD_BLOCK, FeatureIndex

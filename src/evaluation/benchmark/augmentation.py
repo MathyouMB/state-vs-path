@@ -36,8 +36,13 @@ from dataclasses import dataclass, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import TrackingSequence, mirrored
+from soccer_situation_domain import (
+    Situation,
+    SituationKey,
+    TrackingSequence,
+    mirrored,
+    situation_key,
+)
 
 AUGMENTED_MARKER = "+aug"
 

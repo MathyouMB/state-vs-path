@@ -911,6 +911,30 @@ decisions at the end of the log, and move an open question into the log once it 
   `stratalign prepare`. `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give
   the same results as master (1150eae).
 
+### D43. Packages import each other from the package root
+
+- **Date:** 2026-12-08
+- **Agreed by:** Matthew ("instead of "from evaluation.corpus import X" I'd want "from evaluation
+  import X"")
+- **Decision:** each package's `__init__.py` exports the names other packages use, in `__all__`,
+  and other packages, the tools and the tests import them from there. This includes names in
+  subpackages (`from distance_similarity_functions import CostTerm`, not `.dtw.banded`).
+- **What is exported:** only what another package, a tool or another package's tests use.
+  `cli` exports nothing, since nothing imports it.
+- **Still imported from a file:** siblings inside a package (`from .base import X`), and a
+  subpackage's imports from its own package (`evaluation/benchmark/speed.py`), because the root
+  would be a cycle. Also, in tests only, the names a package does not export, and Metrica's
+  `load_match`, since every parser has a function of that name.
+- **Enforced by:** import-linter, for `src/` and `tools/`: one `protected` contract per package in
+  `pyproject.toml`, so a new package needs one too. The tests are not a package, so
+  `tests/test_package_roots.py` checks that they import exported names from the root.
+- **Cost:** importing one name loads the whole package. `evaluation` brings in scikit-learn and
+  matplotlib, so importing the live browser takes about 0.8 s instead of 0.2 s. The `stratalign`
+  command already loaded everything and takes as long as before.
+- **Renamed:** `evaluation/targets.py` is now `evaluation/outcome_targets.py`. An exported name
+  must not also be the name of a file in the package: import-linter read `from evaluation import
+  targets`, the function, as an import of the file.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

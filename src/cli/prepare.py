@@ -15,8 +15,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders.prepare import PrepareStep, prepare_corpus
-from dataset_loaders.sources.registry import DATASETS, SYNTHETIC_DATASETS
+from dataset_loaders import DATASETS, SYNTHETIC_DATASETS, PrepareStep, prepare_corpus
 
 DEFAULT_RAW_DIR = Path("data") / "raw"
 DEFAULT_CORPUS_DIR = Path("outputs") / "corpus"

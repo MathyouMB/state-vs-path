@@ -4,12 +4,11 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from nearest_neighbor_retrieval_algorithms.base import Retriever, SearchResult
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from nearest_neighbor_retrieval_algorithms.cascade import CascadeRetriever, SearchStats
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import TrackingSequence
+from distance_similarity_functions import BallDTWDistance
+from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
+from nearest_neighbor_retrieval_algorithms.base import SearchResult
+from nearest_neighbor_retrieval_algorithms.cascade import SearchStats
+from soccer_situation_domain import Situation, TrackingSequence
 
 
 def ball_situation(sid: str, ball: NDArray[np.float64], match: str = "m1") -> Situation:

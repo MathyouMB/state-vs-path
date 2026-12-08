@@ -1,11 +1,13 @@
 import numpy as np
 import pytest
 
-from distance_similarity_functions.end_state import MIN_FRAMES, EndStateDistance
-from nearest_neighbor_retrieval_algorithms import state_index
-from nearest_neighbor_retrieval_algorithms.brute_force import BruteForceRetriever
-from nearest_neighbor_retrieval_algorithms.feature_index import IndexHit
-from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
+from distance_similarity_functions import MIN_FRAMES, EndStateDistance
+from nearest_neighbor_retrieval_algorithms import (
+    BruteForceRetriever,
+    IndexHit,
+    StateIndex,
+    state_index,
+)
 
 from .test_feature_index import carrier_corpus, cut, team_corpus
 

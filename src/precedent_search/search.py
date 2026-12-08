@@ -22,26 +22,28 @@ from pathlib import Path
 
 import numpy as np
 
-from dataset_loaders.sources.registry import DATASETS
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.base import GroupedCostDistance
-from distance_similarity_functions.dtw.threads import max_threads
-from distance_similarity_functions.end_state import EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from evaluation.corpus import EvaluationCorpus, load_corpus
-from evaluation.forecasting.prediction import (
+from dataset_loaders import DATASETS
+from distance_similarity_functions import (
+    BallDTWDistance,
+    EndStateDistance,
+    GroupedCostDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+    max_threads,
+)
+from evaluation import (
     DEFAULT_PRIOR_STRENGTH,
     PRIMARY_K,
+    EvaluationCorpus,
+    Target,
+    held_out_base_rate,
+    load_corpus,
     precedent_distribution,
+    targets,
 )
-from evaluation.protocol import Target, held_out_base_rate
-from evaluation.targets import targets
-from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
-from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
-from prepared_corpus.matches import list_prepared
-from soccer_situation_domain.events import SituationOutcome
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
+from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
+from prepared_corpus import list_prepared
+from soccer_situation_domain import Situation, SituationKey, SituationOutcome, situation_key
 
 from .live_match import LiveQuery
 

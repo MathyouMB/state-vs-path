@@ -43,31 +43,33 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from dataset_loaders.sources.registry import DATASETS
-from evaluation.classifiers import CLASSIFIERS
-from evaluation.corpus import EvaluationCorpus, load_corpus
-from evaluation.folders import (
+from dataset_loaders import DATASETS
+from evaluation import (
+    BRUTE,
+    CLASSIFIERS,
     COMPLETE,
     FAILED,
     INTERRUPTED,
-    finish_record,
-    git_state,
-    run_summary,
-    start_record,
-    write_record,
-)
-from evaluation.forecasting.prediction import PRIMARY_K
-from evaluation.methods import BRUTE, METHODS, RETRIEVERS
-from evaluation.report import format_comparisons, format_table
-from evaluation.run import (
     K_GRID,
     MAX_NEIGHBOURS,
+    METHODS,
+    PRIMARY_K,
+    RETRIEVERS,
+    TARGET_NAMES,
     EvaluationConfig,
+    EvaluationCorpus,
     evaluate,
+    finish_record,
+    format_comparisons,
+    format_table,
+    git_state,
+    load_corpus,
+    run_summary,
     runs_required,
+    start_record,
+    write_record,
     write_result,
 )
-from evaluation.targets import TARGET_NAMES
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder

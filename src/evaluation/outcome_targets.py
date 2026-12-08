@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import SituationKey
+from soccer_situation_domain import NextAction, PossessionEnd, SituationKey, SituationOutcome
 
 from .protocol import Target
 

@@ -33,7 +33,7 @@ A whole run is built from these, one module per step:
   builds it from matches. `load_corpus` builds it from the prepared corpus
   (`stratalign prepare`). Both take `situation_seconds`, how much of each possession's
   start is a situation (default 5 s, D40). `without_dataset` drops one dataset's matches.
-- `targets.py`: the three D6 targets (`next_action`, `possession_end`,
+- `outcome_targets.py`: the three D6 targets (`next_action`, `possession_end`,
   `final_third`) as `Target`s.
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`

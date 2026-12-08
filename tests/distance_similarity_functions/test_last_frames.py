@@ -5,11 +5,12 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from distance_similarity_functions import (
+    BallDTWDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
+)
+from soccer_situation_domain import FRAME_SECONDS, Situation, TrackingSequence
 
 FRAMES = 30
 LAST = 8

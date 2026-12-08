@@ -44,8 +44,14 @@ from typing import Any
 
 import numpy as np
 
-from soccer_situation_domain.match import EventType, Match, MatchEvent, freeze
-from soccer_situation_domain.tracking import FRAME_RATE_HZ, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_RATE_HZ,
+    EventType,
+    Match,
+    MatchEvent,
+    TrackingSequence,
+    freeze,
+)
 
 SCHEMA_VERSION = 1
 MATCH_FILE = "match.json"

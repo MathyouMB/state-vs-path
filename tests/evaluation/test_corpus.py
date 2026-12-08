@@ -3,14 +3,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dataset_loaders.sources.registry import DATASETS, METRICA_GAMES
-from evaluation.corpus import ENDED_INSIDE_WINDOW, build_corpus, load_corpus
-from evaluation.targets import targets
-from prepared_corpus.matches import write_match
-from soccer_situation_domain.events import NextAction
-from soccer_situation_domain.match import AWAY, HOME, EventType, Match, MatchEvent
-from soccer_situation_domain.situation import situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from dataset_loaders import DATASETS, METRICA_GAMES
+from evaluation import build_corpus, load_corpus, targets
+from evaluation.corpus import ENDED_INSIDE_WINDOW
+from prepared_corpus import write_match
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_SECONDS,
+    HOME,
+    EventType,
+    Match,
+    MatchEvent,
+    NextAction,
+    TrackingSequence,
+    situation_key,
+)
 
 RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
 needs_metrica = pytest.mark.skipif(

@@ -16,10 +16,16 @@ from dataclasses import dataclass, field, fields
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.match import AWAY, HOME
-from soccer_situation_domain.pitch import PITCH_LENGTH_M, PITCH_WIDTH_M
-from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from soccer_situation_domain import (
+    AWAY,
+    HOME,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    Situation,
+    SituationKey,
+    TrackingSequence,
+    situation_key,
+)
 
 from .ball_dtw import (
     DEFAULT_WINDOW_FRAMES,

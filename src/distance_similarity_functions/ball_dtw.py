@@ -27,8 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain.situation import Situation
-from soccer_situation_domain.tracking import FRAME_SECONDS
+from soccer_situation_domain import FRAME_SECONDS, Situation
 
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope

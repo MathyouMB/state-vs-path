@@ -3,6 +3,7 @@ from collections import Counter
 import numpy as np
 import pytest
 
+from evaluation import TARGET_NAMES, EvaluationConfig, EvaluationCorpus, Target, evaluate
 from evaluation.classifiers import (
     GRADIENT_BOOSTING,
     SUMMARY_BLOCKS,
@@ -13,15 +14,18 @@ from evaluation.classifiers import (
     summary_blocks,
     summary_features,
 )
-from evaluation.corpus import EvaluationCorpus
 from evaluation.methods import BALL
-from evaluation.protocol import Target, base_rate_forecasts
+from evaluation.protocol import base_rate_forecasts
 from evaluation.report import BASE
-from evaluation.run import EvaluationConfig, evaluate
-from evaluation.targets import TARGET_NAMES
-from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    NextAction,
+    PossessionEnd,
+    Situation,
+    SituationOutcome,
+    TrackingSequence,
+    situation_key,
+)
 
 NAN = float("nan")
 PLAYERS_PER_TEAM = 7

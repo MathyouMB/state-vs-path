@@ -8,32 +8,36 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from distance_similarity_functions.ball_dtw import BallDTWDistance
-from distance_similarity_functions.end_state import EndStateDistance
-from distance_similarity_functions.interaction import InteractionAwareDistance
-from distance_similarity_functions.multi_agent import MultiAgentDistance
-from evaluation.corpus import EvaluationCorpus
-from evaluation.forecasting.scoring import BootstrapInterval
-from evaluation.methods import (
-    ABLATIONS,
-    BALL,
-    END_STATE,
-    INTERACTION,
-    METHODS,
-    Method,
+from distance_similarity_functions import (
+    BallDTWDistance,
+    EndStateDistance,
+    InteractionAwareDistance,
+    MultiAgentDistance,
 )
-from evaluation.report import BASE, comparisons, format_comparisons, format_table, verdict
-from evaluation.run import (
-    WITHOUT_SOCCERTRACK,
+from evaluation import (
+    METHODS,
+    TARGET_NAMES,
     EvaluationConfig,
+    EvaluationCorpus,
     evaluate,
+    format_comparisons,
+    format_table,
     runs_required,
+    targets,
     write_result,
 )
-from evaluation.targets import TARGET_NAMES, targets
-from soccer_situation_domain.events import NextAction, PossessionEnd, SituationOutcome
-from soccer_situation_domain.situation import Situation, situation_key
-from soccer_situation_domain.tracking import TrackingSequence
+from evaluation.forecasting.scoring import BootstrapInterval
+from evaluation.methods import ABLATIONS, BALL, END_STATE, INTERACTION, Method
+from evaluation.report import BASE, comparisons, verdict
+from evaluation.run import WITHOUT_SOCCERTRACK
+from soccer_situation_domain import (
+    NextAction,
+    PossessionEnd,
+    Situation,
+    SituationOutcome,
+    TrackingSequence,
+    situation_key,
+)
 
 ACTIONS, ENDS = list(NextAction), list(PossessionEnd)
 DTW_DISTANCES = (BallDTWDistance, MultiAgentDistance, InteractionAwareDistance)

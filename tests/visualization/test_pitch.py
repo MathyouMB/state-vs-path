@@ -3,11 +3,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from segmentation.possessions import PossessionSegment
-from segmentation.situations import SituationWindow
-from soccer_situation_domain.situation import Possession, Situation
-from soccer_situation_domain.tracking import TrackingSequence
-from visualization.pitch import X_LIMITS, Y_LIMITS, PanelSpec, draw_pitch, retrieval_figure
+from segmentation import PossessionSegment, SituationWindow
+from soccer_situation_domain import Possession, Situation, TrackingSequence
+from visualization import PanelSpec
+from visualization.pitch import X_LIMITS, Y_LIMITS, draw_pitch, retrieval_figure
 
 
 def tracking(ball: np.ndarray) -> TrackingSequence:

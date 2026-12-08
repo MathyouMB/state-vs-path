@@ -12,9 +12,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from soccer_situation_domain.match import EventType, Match, MatchEvent
-from soccer_situation_domain.situation import Possession
-from soccer_situation_domain.tracking import FRAME_SECONDS, TrackingSequence
+from soccer_situation_domain import (
+    FRAME_SECONDS,
+    EventType,
+    Match,
+    MatchEvent,
+    Possession,
+    TrackingSequence,
+)
 
 OPENING_TYPES = frozenset({EventType.SET_PIECE, EventType.RECOVERY})
 CONTINUING_TYPES = frozenset({EventType.PASS})
