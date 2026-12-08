@@ -23,7 +23,9 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import unquote, urlsplit
 
-from .results import CALIBRATION, Results, UnknownRunError
+from run_records import CALIBRATION_FILE
+
+from .results import Results, UnknownRunError
 
 STATIC_DIR = Path(__file__).parent / "static"
 # The project logo, served from the repository rather than copied, so there is one logo.
@@ -84,7 +86,7 @@ class ResultsRequestHandler(BaseHTTPRequestHandler):
                 self._json(self.results.listing())
             case ["api", "runs", run_id]:
                 self._json(self.results.run(run_id))
-            case ["api", "runs", run_id, name] if name == CALIBRATION:
+            case ["api", "runs", run_id, name] if name == CALIBRATION_FILE:
                 self._file(self.results.calibration(run_id))
             case _:
                 self._error(HTTPStatus.NOT_FOUND, "not found")

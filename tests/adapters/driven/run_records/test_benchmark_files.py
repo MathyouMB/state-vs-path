@@ -1,12 +1,22 @@
 import csv
 import json
+from dataclasses import fields
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
-from evaluation import BenchmarkConfig, run_benchmark
-from run_records import hardware_info, write_benchmark
+from benchmark_browser.benchmarks import Benchmarks
+from evaluation import BenchmarkConfig, SizeResult, run_benchmark
+from run_records import (
+    BENCHMARK_FILE,
+    COMPLETE,
+    finish_record,
+    hardware_info,
+    start_record,
+    write_benchmark,
+    write_record,
+)
 from soccer_situation_domain import Situation, TrackingSequence
 
 N = 20
@@ -65,3 +75,31 @@ def test_hardware_info_names_the_machine() -> None:
     info = hardware_info()
 
     assert info["cpu"] and info["cores"] >= 1 and info["numba"]
+
+
+def test_the_benchmark_browser_reads_back_what_was_written(tmp_path: Path) -> None:
+    situations, teams = real_situations(12)
+    config = BenchmarkConfig("ball", (12, 30), 3, 3, 1)
+    result = run_benchmark(situations, teams, config)
+    hardware = hardware_info()
+    folder = tmp_path / "2026-12-08_10-00-00_small"
+    record = start_record(
+        folder,
+        name="Small",
+        command="stratalign benchmark --method ball",
+        corpus_dir=tmp_path,
+        datasets=["metrica"],
+        config=config,
+        git=None,
+    )
+    write_benchmark(result, hardware, folder)
+    write_record(folder, finish_record({**record, "method": "ball"}, COMPLETE), BENCHMARK_FILE)
+
+    (listed,) = Benchmarks(tmp_path).listing()
+    benchmark = Benchmarks(tmp_path).benchmark(listed["id"])
+
+    assert (listed["label"], listed["status"], listed["method"]) == ("Small", "complete", "ball")
+    assert (listed["sizes"], listed["lengths"], listed["exact"]) == ([12, 30], [N], True)
+    assert listed["cpu"] == hardware["cpu"]
+    assert listed["largest"]["latency_ms_median"] == result.sizes[-1].latency_ms_median
+    assert set(benchmark["results"][0]) == {field.name for field in fields(SizeResult)}

@@ -21,16 +21,13 @@ only routes and encodes.
 from __future__ import annotations
 
 import csv
-import json
 import math
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-RESULTS = "results.csv"
-RUN_RECORD = "run.json"
-BENCHMARK_RECORD = "benchmark.json"  # written by run_records (D17)
+from run_records import BENCHMARK_FILE, RESULTS_FILE, RUN_FILE, read_record
 
 METHOD_NAMES = {
     "ball": "Ball only",
@@ -85,7 +82,7 @@ class Benchmark:
         started = (self.record or {}).get("started_at")
         if started:
             return str(started)
-        results = self.path / RESULTS
+        results = self.path / RESULTS_FILE
         source = results if results.is_file() else self.path
         return datetime.fromtimestamp(source.stat().st_mtime).astimezone().isoformat("T", "seconds")
 
@@ -178,7 +175,7 @@ class Benchmarks:
     def single(self) -> bool:
         """True when the folder is one benchmark rather than a folder of them."""
 
-        return (self.root / RESULTS).is_file() or (self.root / BENCHMARK_RECORD).is_file()
+        return (self.root / RESULTS_FILE).is_file() or (self.root / BENCHMARK_FILE).is_file()
 
     def benchmarks(self) -> list[Benchmark]:
         """Every benchmark, newest first (by start time, then folder name)."""
@@ -193,12 +190,15 @@ class Benchmarks:
                 folder
                 for folder in root.iterdir()
                 if folder.is_dir()
-                and ((folder / BENCHMARK_RECORD).is_file() or (folder / RESULTS).is_file())
+                and ((folder / BENCHMARK_FILE).is_file() or (folder / RESULTS_FILE).is_file())
             ]
         )
         found = [
             Benchmark(
-                folder.name, folder, _json(folder / BENCHMARK_RECORD), _json(folder / RUN_RECORD)
+                folder.name,
+                folder,
+                read_record(folder, BENCHMARK_FILE),
+                read_record(folder, RUN_FILE),
             )
             for folder in folders
         ]
@@ -236,12 +236,5 @@ class Benchmarks:
 
 
 def _results(folder: Path) -> list[dict[str, Any]]:
-    path = folder / RESULTS
+    path = folder / RESULTS_FILE
     return read_results(path) if path.is_file() else []
-
-
-def _json(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    record: dict[str, Any] = json.loads(path.read_text())
-    return record

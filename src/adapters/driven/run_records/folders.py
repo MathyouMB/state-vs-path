@@ -61,6 +61,7 @@ if TYPE_CHECKING:
 SCHEMA_VERSION = 1
 METADATA_FILE = "evaluation.json"
 BENCHMARK_FILE = "benchmark.json"
+RUN_FILE = "run.json"  # one run's settings and results, beside its CSV files
 ALL_RUN_ID = "all"
 TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
 VERSIONED_PACKAGES = ("stratalign2", "numpy", "numba", "kloppy")

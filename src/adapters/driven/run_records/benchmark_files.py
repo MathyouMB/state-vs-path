@@ -21,6 +21,11 @@ import numpy as np
 
 from evaluation import BenchmarkResult, GrowingUpdate, SizeResult
 
+from .folders import RUN_FILE
+
+RESULTS_FILE = "results.csv"
+UPDATES_FILE = "updates.csv"
+
 
 def hardware_info(threads: int = 1) -> dict[str, Any]:
     cpu = platform.processor() or platform.machine()
@@ -57,15 +62,15 @@ def write_benchmark(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     rows = [asdict(size_result) for size_result in result.sizes]
-    csv_path = output_dir / "results.csv"
+    csv_path = output_dir / RESULTS_FILE
     _write_csv(csv_path, list(SizeResult.__dataclass_fields__), rows)
     written = [csv_path]
     if result.updates:
-        updates_path = output_dir / "updates.csv"
+        updates_path = output_dir / UPDATES_FILE
         updates = [asdict(update) for update in result.updates]
         _write_csv(updates_path, list(GrowingUpdate.__dataclass_fields__), updates)
         written.append(updates_path)
-    json_path = output_dir / "run.json"
+    json_path = output_dir / RUN_FILE
     record = {
         "config": asdict(result.config),
         "hardware": dict(hardware),

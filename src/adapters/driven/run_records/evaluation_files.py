@@ -16,8 +16,11 @@ from matplotlib.figure import Figure
 
 from evaluation import BASE, Comparison, EvaluationResult, Scored
 
-from .folders import ALL_RUN_ID
+from .folders import ALL_RUN_ID, RUN_FILE
 
+SCORES_FILE = "scores.csv"
+COMPARISONS_FILE = "comparisons.csv"
+CALIBRATION_FILE = "calibration.png"
 CALIBRATION_DPI = 130
 
 
@@ -34,7 +37,7 @@ def write_result(
     """
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    written = [output_dir / "scores.csv", output_dir / "comparisons.csv"]
+    written = [output_dir / SCORES_FILE, output_dir / COMPARISONS_FILE]
     write_scores_csv(
         written[0], {name: target_result.by_k for name, target_result in result.targets.items()}
     )
@@ -44,11 +47,11 @@ def write_result(
     )
 
     if calibration is not None:
-        path = output_dir / "calibration.png"
+        path = output_dir / CALIBRATION_FILE
         calibration.savefig(path, dpi=CALIBRATION_DPI)
         written.append(path)
 
-    path = output_dir / "run.json"
+    path = output_dir / RUN_FILE
     path.write_text(json.dumps(_run_record(result), indent=2) + "\n")
     written.append(path)
     return written

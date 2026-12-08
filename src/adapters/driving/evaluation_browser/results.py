@@ -23,18 +23,20 @@ only routes and encodes.
 from __future__ import annotations
 
 import csv
-import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-ROOT_RUN_ID = "all"
-SCORES = "scores.csv"
-COMPARISONS = "comparisons.csv"
-CALIBRATION = "calibration.png"
-RUN_RECORD = "run.json"
-EVALUATION_RECORD = "evaluation.json"  # written by run_records
+from run_records import (
+    ALL_RUN_ID,
+    CALIBRATION_FILE,
+    COMPARISONS_FILE,
+    METADATA_FILE,
+    RUN_FILE,
+    SCORES_FILE,
+    read_record,
+)
 
 # CSV columns kept as text; every other column is read as a number (empty means None).
 TEXT_COLUMNS = frozenset({"target", "method", "metric", "baseline"})
@@ -88,12 +90,12 @@ class Evaluation:
         def run(local_id: str, path: Path) -> Run:
             return Run(f"{self.prefix}{local_id}", path, self.evaluation_id, local_id)
 
-        top = [run(ROOT_RUN_ID, self.path)] if (self.path / SCORES).is_file() else []
+        top = [run(ALL_RUN_ID, self.path)] if (self.path / SCORES_FILE).is_file() else []
         # a subfolder named like the top run would be ambiguous, so it is skipped
         subfolder_runs = [
             run(folder.name, folder)
             for folder in sorted(self.path.iterdir())
-            if folder.name != ROOT_RUN_ID and folder.is_dir() and (folder / SCORES).is_file()
+            if folder.name != ALL_RUN_ID and folder.is_dir() and (folder / SCORES_FILE).is_file()
         ]
         return top + subfolder_runs
 
@@ -130,7 +132,7 @@ def evaluation_summary(evaluation: Evaluation) -> dict[str, Any]:
 def run_label(run_id: str) -> str:
     """A name for the sidebar: ``all`` -> "All datasets", ``without_pff`` -> "Without PFF"."""
 
-    if run_id == ROOT_RUN_ID:
+    if run_id == ALL_RUN_ID:
         return "All datasets"
     if run_id.startswith("without_"):
         dataset = run_id.removeprefix("without_")
@@ -188,7 +190,7 @@ class Results:
         """True when the folder is one evaluation rather than a folder of them."""
 
         root = self.evaluation_dir
-        return (root / SCORES).is_file() or (root / EVALUATION_RECORD).is_file()
+        return (root / SCORES_FILE).is_file() or (root / METADATA_FILE).is_file()
 
     def evaluations(self) -> list[Evaluation]:
         """Every evaluation, newest first (by start time, else folder name)."""
@@ -197,14 +199,12 @@ class Results:
         if not root.is_dir():
             return []
         if self.single:
-            return [Evaluation(root.name, root, _json(root / EVALUATION_RECORD))]
+            return [Evaluation(root.name, root, read_record(root))]
         found = [
-            Evaluation(
-                folder.name, folder, _json(folder / EVALUATION_RECORD), prefix=f"{folder.name}/"
-            )
+            Evaluation(folder.name, folder, read_record(folder), prefix=f"{folder.name}/")
             for folder in root.iterdir()
             if folder.is_dir()
-            and ((folder / EVALUATION_RECORD).is_file() or (folder / SCORES).is_file())
+            and ((folder / METADATA_FILE).is_file() or (folder / SCORES_FILE).is_file())
         ]
 
         def newest_first(evaluation: Evaluation) -> tuple[str, str]:
@@ -265,7 +265,7 @@ class Results:
             for candidate in self.evaluations()
             if candidate.evaluation_id == run.evaluation_id
         )
-        comparisons = run.path / COMPARISONS
+        comparisons = run.path / COMPARISONS_FILE
         record = _record(run.path)
         return {
             "id": run.run_id,
@@ -273,10 +273,10 @@ class Results:
             "label": run.label,
             "path": str(run.path),
             "summary": corpus_summary(record),
-            "scores": read_csv(run.path / SCORES),
+            "scores": read_csv(run.path / SCORES_FILE),
             "comparisons": read_csv(comparisons) if comparisons.is_file() else [],
             "record": record,
-            "calibration": (run.path / CALIBRATION).is_file(),
+            "calibration": (run.path / CALIBRATION_FILE).is_file(),
             "evaluation": {
                 "id": evaluation.evaluation_id,
                 "label": evaluation.label,
@@ -287,15 +287,8 @@ class Results:
     def calibration(self, run_id: str) -> Path:
         """The run's reliability-diagram image (it may not exist)."""
 
-        return self._find(run_id).path / CALIBRATION
-
-
-def _json(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    record: dict[str, Any] = json.loads(path.read_text())
-    return record
+        return self._find(run_id).path / CALIBRATION_FILE
 
 
 def _record(folder: Path) -> dict[str, Any] | None:
-    return _json(folder / RUN_RECORD)
+    return read_record(folder, RUN_FILE)

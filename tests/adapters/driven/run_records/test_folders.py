@@ -11,14 +11,16 @@ from run_records import (
     BENCHMARK_FILE,
     COMPLETE,
     FAILED,
+    METADATA_FILE,
     finish_record,
     git_state,
     new_evaluation_dir,
+    read_record,
     run_summary,
     start_record,
     write_record,
 )
-from run_records.folders import METADATA_FILE, RUNNING, read_record, slug, versions
+from run_records.folders import RUNNING, slug, versions
 from situation_corpus import EvaluationCorpus
 
 NOW = datetime(2026, 11, 28, 10, 15, 2)

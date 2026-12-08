@@ -4,20 +4,20 @@ from pathlib import Path
 import pytest
 
 from evaluation_browser.results import (
-    ROOT_RUN_ID,
     Results,
     UnknownRunError,
     corpus_summary,
     read_csv,
     run_label,
 )
+from run_records import ALL_RUN_ID
 
 
 def test_finds_the_top_run_then_the_subfolder_runs(evaluation_dir: Path) -> None:
     runs = Results(evaluation_dir).runs()
 
     assert [(r.run_id, r.path) for r in runs] == [
-        (ROOT_RUN_ID, evaluation_dir),
+        (ALL_RUN_ID, evaluation_dir),
         ("without_soccertrack", evaluation_dir / "without_soccertrack"),
     ]
 
@@ -34,7 +34,7 @@ def test_a_subfolder_named_like_the_top_run_is_skipped(
     tmp_path: Path, write_run: Callable[[Path], None]
 ) -> None:
     write_run(tmp_path)
-    write_run(tmp_path / ROOT_RUN_ID)
+    write_run(tmp_path / ALL_RUN_ID)
 
     runs = Results(tmp_path).runs()
 

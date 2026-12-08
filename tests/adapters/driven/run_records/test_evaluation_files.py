@@ -7,7 +7,15 @@ import numpy as np
 
 from evaluation import BASE, EvaluationConfig, evaluate
 from evaluation.methods import BALL
-from run_records import write_result
+from evaluation_browser.results import Results
+from run_records import (
+    COMPLETE,
+    finish_record,
+    run_summary,
+    start_record,
+    write_record,
+    write_result,
+)
 from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import (
     NextAction,
@@ -95,3 +103,31 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     names = [p.name for p in write_result(result, evaluation_calibration(result), tmp_path)]
 
     assert "calibration.png" not in names
+
+
+def test_the_evaluation_browser_reads_back_what_was_written(tmp_path: Path) -> None:
+    result = evaluate(corpus(), SMALL)
+    folder = tmp_path / "2026-12-08_10-00-00_small"
+    record = start_record(
+        folder,
+        name="Small",
+        command="stratalign evaluate --methods ball",
+        corpus_dir=tmp_path,
+        datasets=["metrica", "idsse"],
+        config=SMALL,
+        git=None,
+    )
+    write_result(result, evaluation_calibration(result), folder)
+    record["runs"].append(run_summary("", result))
+    write_record(folder, finish_record(record, COMPLETE))
+
+    (evaluation,) = Results(tmp_path).evaluation_listing()
+    run = Results(tmp_path).run(evaluation["runs"][0]["id"])
+
+    assert (evaluation["label"], evaluation["status"]) == ("Small", "complete")
+    assert (evaluation["methods"], evaluation["datasets"]) == (["ball"], ["metrica", "idsse"])
+    assert run["summary"] == {"datasets": ["metrica", "idsse"], "matches": 3, "situations": 24}
+    assert {row["method"] for row in run["scores"]} == {BASE, BALL}
+    assert all(isinstance(row["brier"], float) for row in run["scores"])
+    assert {row["baseline"] for row in run["comparisons"]} == {BASE}
+    assert run["calibration"]
