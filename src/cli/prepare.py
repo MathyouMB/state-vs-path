@@ -5,7 +5,7 @@
     stratalign prepare --overwrite                # rewrite matches already prepared
     stratalign prepare --synthetic                # Google Research Football, apart from the corpus
 
-The work is done by ``dataset_loaders.prepare.prepare_corpus``. ``unified_corpus.matches``
+The work is done by ``dataset_loaders.prepare.prepare_corpus``. ``prepared_corpus.matches``
 describes the files it writes.
 """
 

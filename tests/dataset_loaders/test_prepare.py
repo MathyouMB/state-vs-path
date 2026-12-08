@@ -6,9 +6,9 @@ import pytest
 from dataset_loaders import prepare
 from dataset_loaders.prepare import PrepareStep, prepare_corpus
 from dataset_loaders.sources.registry import DATASETS, SYNTHETIC_DATASETS, Dataset
+from prepared_corpus.matches import read_match
 from soccer_situation_domain.match import HOME, EventType, Match, MatchEvent
 from soccer_situation_domain.tracking import TrackingSequence
-from unified_corpus.matches import read_match
 
 
 def match(match_id: str) -> Match:

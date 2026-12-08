@@ -65,10 +65,10 @@ from nearest_neighbor_retrieval_algorithms.feature_index import (
 from nearest_neighbor_retrieval_algorithms.growing_search import GrowingSearch, GrowingSearchStats
 from nearest_neighbor_retrieval_algorithms.prefix_signature_index import PrefixSignatureIndex
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
+from prepared_corpus.matches import list_prepared
 from segmentation.possessions import slice_tracking
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
 from soccer_situation_domain.tracking import FRAME_SECONDS
-from unified_corpus.matches import list_prepared
 
 from .augmentation import augmented_corpus
 

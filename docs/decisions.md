@@ -258,7 +258,7 @@ decisions at the end of the log, and move an open question into the log once it 
   - **Prepared corpus.** `stratalign prepare` writes whole normalised matches, not situations:
     one folder per match with `match.json` (metadata and events, readable JSON) and
     `tracking.npz` (the arrays, exactly as the loader returned them). The format is described
-    in `src/unified_corpus/matches.py` (D42). Whole matches keep the tracking after each
+    in `src/prepared_corpus/matches.py` (D42). Whole matches keep the tracking after each
     situation, so new outcomes or window lengths never need the raw data again.
   - **Targets.** `stratalign evaluate` starts with the three D6 targets only. Player-based
     targets need their own decision first.
@@ -880,13 +880,13 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Not changed:** the velocities' 0.2 s lag, `end_state`'s scales (fitted at 0.2 s), and
   `benchmark`, `search`, `figure` and the live browser, which keep the defaults.
 
-### D42. Writing and reading the unified corpus is its own package, `unified_corpus`
+### D42. Writing and reading the prepared corpus is its own package, `prepared_corpus`
 
-- **Date:** 2026-12-07
+- **Date:** 2026-12-08
 - **Agreed by:** Matthew ("I think we should have a dedicated module for read/writing the
-  unified corpus")
+  unified corpus", and on its name, "I think "prepared_corpus" would honestly be a better name")
 - **Decision:** `dataset_loaders/prepared.py` is split in two. Writing, listing and reading
-  prepared matches is now the top-level package `unified_corpus` (`matches.py`), and no other
+  prepared matches is now the top-level package `prepared_corpus` (`matches.py`), and no other
   code touches the files. It imports only `soccer_situation_domain`, and is a layer of its own
   between that package and `dataset_loaders`. Loading the raw matches and saving them
   (`prepare_corpus`) stays with the loaders, in `dataset_loaders/prepare.py`.
@@ -895,21 +895,21 @@ decisions at the end of the log, and move an open question into the log once it 
   reading a prepared match also imported kloppy and every parser. `evaluation` no longer
   imports `dataset_loaders` at all. `stratalign prepare` runs it, and the rest of `cli`,
   `precedent_search` and the live browser take only the dataset names from its registry.
-- **Import contract:** `unified_corpus` is in `[tool.importlinter]` as a root package, in the
+- **Import contract:** `prepared_corpus` is in `[tool.importlinter]` as a root package, in the
   domain contract's forbidden modules, and as the layer between `dataset_loaders` and
   `soccer_situation_domain`. import-linter therefore rejects a parser import inside it.
-- **Names:** the *unified corpus* is the whole matches on disk, which the docs also call the
-  *prepared corpus* (D12). The *evaluation corpus* is the situations cut from them
-  (`evaluation.corpus`).
+- **Names:** the package is named after `stratalign prepare`, like `list_prepared` and
+  `PreparedMatch`. The *prepared corpus* is the whole matches on disk (D12), which the research
+  program and the proposal call the *unified corpus*. The *evaluation corpus* is the
+  situations cut from them (`evaluation.corpus`).
 - **Not changed:** the files, their schema version and the function names. A corpus that is
   already prepared does not need `stratalign prepare` again.
 - **Also moved:** `freeze`, which makes a match's arrays read-only, went from the loaders'
   match cache to `soccer_situation_domain/match.py`, since both packages use it.
 - **Checked:** one match of every dataset (and one synthetic game), loaded from the raw files
   and written again, is byte-identical to the existing copy, and so is all of Metrica through
-  `stratalign prepare`.
-  `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give the same results as
-  master (1150eae).
+  `stratalign prepare`. `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give
+  the same results as master (1150eae).
 
 ## Open questions
 

@@ -1,9 +1,8 @@
-"""Write and read the unified corpus: every dataset's matches, on disk in one format.
+"""Write and read the prepared corpus: every dataset's matches, on disk in one format.
 
 ``stratalign prepare`` loads every match through its dataset's loader and writes it here
-(``dataset_loaders.prepare``), so it is also called the prepared corpus. Everything after
-that reads the prepared copy, which is faster than parsing the raw files and needs no
-provider code.
+(``dataset_loaders.prepare``). Everything after that reads the prepared copy, which is
+faster than parsing the raw files and needs no provider code.
 
 Layout (one folder per match)::
 

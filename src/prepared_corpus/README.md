@@ -1,13 +1,14 @@
-# unified_corpus
+# prepared_corpus
 
-Writes and reads the unified corpus: the matches of every dataset, on disk in one format.
-Nothing else touches these files (D42). The package imports only `soccer_situation_domain`,
-so reading a match needs neither the raw data nor the provider parsers in `dataset_loaders`.
+Writes and reads the prepared corpus: the matches of every dataset, on disk in one format.
+(The research program and the proposal call it the *unified corpus*, P4-a.) Nothing else
+touches these files (D42). The package imports only `soccer_situation_domain`, so reading a
+match needs neither the raw data nor the provider parsers in `dataset_loaders`.
 
 ```python
 from pathlib import Path
 
-from unified_corpus.matches import list_prepared
+from prepared_corpus.matches import list_prepared
 
 for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
     match = prepared.load()  # a soccer_situation_domain Match
@@ -23,8 +24,7 @@ for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
   - `PreparedMatchError` means the folder is unfinished, or was written with another
     `SCHEMA_VERSION` or frame rate.
 
-**What fills it:** `stratalign prepare`, through `dataset_loaders.prepare`. The docs also call
-it the *prepared corpus*, after that command.
+**What fills it:** `stratalign prepare`, through `dataset_loaders.prepare`.
 
 **What is in it:** whole matches, not situations. Possessions and 5 s situations are cut from
 the matches afterwards (`evaluation.corpus`), so a new situation length or outcome label

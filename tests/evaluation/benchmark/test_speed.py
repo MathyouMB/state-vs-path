@@ -25,9 +25,9 @@ from evaluation.benchmark.speed import (
     write_benchmark,
 )
 from evaluation.corpus import EvaluationCorpus
+from prepared_corpus.matches import PreparedMatch
 from soccer_situation_domain.situation import Situation, situation_key
 from soccer_situation_domain.tracking import TrackingSequence
-from unified_corpus.matches import PreparedMatch
 
 N = 20
 

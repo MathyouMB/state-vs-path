@@ -72,9 +72,9 @@ what the pipeline uses: team, type, period and start/end frame.
   path, size and modification time.
 
 `prepare.py`: `prepare_corpus` loads every match of the chosen datasets (with
-`synthetic=True`, of `SYNTHETIC_DATASETS`) and writes it to the unified corpus, skipping
+`synthetic=True`, of `SYNTHETIC_DATASETS`) and writes it to the prepared corpus, skipping
 ones already prepared. `stratalign prepare` runs it. The files themselves belong to
-`unified_corpus`, which is what everything above this package reads matches from (D42).
+`prepared_corpus`, which is what everything above this package reads matches from (D42).
 
 To see a loader's matches end to end, prepare them and draw a moment with
 `stratalign figure --match <match> --at MM:SS` (see `src/cli/README.md`).

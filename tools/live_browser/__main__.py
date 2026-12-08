@@ -16,7 +16,7 @@ from pathlib import Path
 
 from dataset_loaders.sources.registry import DATASETS
 from precedent_search.search import SEARCH_METHODS
-from unified_corpus.matches import list_prepared
+from prepared_corpus.matches import list_prepared
 
 from .live import LiveBrowser
 from .server import make_server

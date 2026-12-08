@@ -47,7 +47,7 @@ evaluation
 visualization | pitch_orientation | nearest_neighbor_retrieval_algorithms
 segmentation  | distance_similarity_functions
 dataset_loaders
-unified_corpus                 <- the only code that writes or reads the prepared matches
+prepared_corpus                <- the only code that writes or reads the prepared matches
 soccer_situation_domain        <- depends on nothing in the project
 ```
 

@@ -39,9 +39,9 @@ from evaluation.protocol import Target, held_out_base_rate
 from evaluation.targets import targets
 from nearest_neighbor_retrieval_algorithms.feature_index import FeatureIndex, IndexHit
 from nearest_neighbor_retrieval_algorithms.state_index import StateIndex
+from prepared_corpus.matches import list_prepared
 from soccer_situation_domain.events import SituationOutcome
 from soccer_situation_domain.situation import Situation, SituationKey, situation_key
-from unified_corpus.matches import list_prepared
 
 from .live_match import LiveQuery
 
