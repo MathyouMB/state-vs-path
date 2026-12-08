@@ -228,14 +228,6 @@ class Results:
                 return run
         raise UnknownRunError(run_id)
 
-    def listing(self) -> list[dict[str, Any]]:
-        """Every run, with enough of its corpus to describe it in the sidebar."""
-
-        return [
-            {"id": run.run_id, "label": run.label, **corpus_summary(_record(run.path))}
-            for run in self.runs()
-        ]
-
     def evaluation_listing(self) -> list[dict[str, Any]]:
         """Every evaluation, newest first, with its runs (an unfinished one may have none)."""
 

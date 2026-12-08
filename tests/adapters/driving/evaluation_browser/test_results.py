@@ -94,11 +94,12 @@ def test_read_csv_rejects_a_malformed_number(tmp_path: Path) -> None:
 
 
 def test_listing_summarises_each_run_corpus(evaluation_dir: Path) -> None:
-    listing = Results(evaluation_dir).listing()
+    (evaluation,) = Results(evaluation_dir).evaluation_listing()
 
-    assert listing == [
+    assert evaluation["runs"] == [
         {
             "id": "all",
+            "local_id": "all",
             "label": "All datasets",
             "datasets": ["metrica", "soccertrack"],
             "matches": 3,
@@ -106,6 +107,7 @@ def test_listing_summarises_each_run_corpus(evaluation_dir: Path) -> None:
         },
         {
             "id": "without_soccertrack",
+            "local_id": "without_soccertrack",
             "label": "Without SoccerTrack",
             "datasets": ["metrica"],
             "matches": 2,
