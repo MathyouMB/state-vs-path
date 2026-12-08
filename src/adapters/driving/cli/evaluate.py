@@ -68,8 +68,7 @@ from run_records import (
     write_record,
     write_result,
 )
-from situation_corpus import PRIMARY_K, TARGET_NAMES, EvaluationCorpus, load_corpus
-from soccer_situation_domain import CORPUS_DATASETS
+from situation_corpus import CORPUS_DATASETS, PRIMARY_K, TARGET_NAMES, EvaluationCorpus, load_corpus
 from visualization import evaluation_calibration
 
 from .prepare import DEFAULT_CORPUS_DIR

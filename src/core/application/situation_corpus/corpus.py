@@ -33,6 +33,7 @@ from soccer_situation_domain import (
     situation_key,
 )
 
+CORPUS_DATASETS = ("metrica", "idsse", "pff", "soccertrack")  # closed (D9), in corpus order
 ENDED_INSIDE_WINDOW = "possession ended inside the window"
 
 

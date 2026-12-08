@@ -10,7 +10,8 @@ from pathlib import Path
 
 from precedent_search import SEARCH_METHODS
 from prepared_corpus import PreparedMatch, list_prepared
-from soccer_situation_domain import CORPUS_DATASETS, FRAME_RATE_HZ, Match
+from situation_corpus import CORPUS_DATASETS
+from soccer_situation_domain import FRAME_RATE_HZ, Match
 
 from .prepare import DEFAULT_CORPUS_DIR
 

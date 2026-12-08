@@ -915,7 +915,8 @@ decisions at the end of the log, and move an open question into the log once it 
   `stratalign prepare`. `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give
   the same results as master (1150eae).
 - **Changed by D44:** `prepare_corpus` left the loaders for `corpus_preparation`, and
-  `prepared_corpus` is a driven adapter: the core no longer imports it.
+  `prepared_corpus` is a driven adapter: the core no longer imports it. Only `stratalign prepare`
+  takes the dataset names from the registry. The others take them from `situation_corpus`.
 
 ### D43. Packages import each other from the package root
 
@@ -963,8 +964,9 @@ decisions at the end of the log, and move an open question into the log once it 
   - `corpus_preparation`: `prepare_corpus`, the same loop as before over those two ports.
   - `situation_corpus`: matches to labelled situations, the targets and the forecasts, out of
     `evaluation`. The experiments and the live search both start from it. This settles the open
-    question on such a layer. `LiveMatch` still cuts the possession in progress itself, with the
-    same `segmentation` and `pitch_orientation` functions.
+    question on such a layer. It also names the corpus datasets (D9), so that the live search and
+    the live browser do not import every parser for four names. `LiveMatch` still cuts the
+    possession in progress itself, with the same `segmentation` and `pitch_orientation` functions.
   - `run_records`: what a run leaves on disk (D16, D17), out of `evaluation`. The two results pages
     read files by the names it writes them under.
 - **What it changes:** D13 (the web pages leave `tools/`), D25 (`precedent_search` is beside
@@ -994,7 +996,7 @@ decisions at the end of the log, and move an open question into the log once it 
     `end_state` and the D8 rerun, writes byte-identical `scores.csv`, `comparisons.csv` and
     `calibration.png` to master's (f7bc4fe, before D42 and D43). `search`, `figure` and
     `benchmark` give the same results, and `prepare` on Metrica the same files.
-  - All 1136 tests pass, the 30 that need the raw data among them.
+  - All 1137 tests pass, the 30 that need the raw data among them.
   - The three pages open on the real outputs: the live browser over all 83 matches, the 10 runs of
     the 5 evaluations, and the 39 benchmarks.
 

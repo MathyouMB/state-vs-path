@@ -32,6 +32,7 @@ from distance_similarity_functions import (
 from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
 from situation_corpus import (
+    CORPUS_DATASETS,
     DEFAULT_PRIOR_STRENGTH,
     PRIMARY_K,
     EvaluationCorpus,
@@ -41,13 +42,7 @@ from situation_corpus import (
     precedent_distribution,
     targets,
 )
-from soccer_situation_domain import (
-    CORPUS_DATASETS,
-    Situation,
-    SituationKey,
-    SituationOutcome,
-    situation_key,
-)
+from soccer_situation_domain import Situation, SituationKey, SituationOutcome, situation_key
 
 from .live_match import LiveQuery
 

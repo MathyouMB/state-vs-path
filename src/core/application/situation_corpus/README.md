@@ -10,7 +10,7 @@ same situations, outcomes and forecasts.
   (`pitch_orientation`) and label what happened next. `load_corpus` builds it from the prepared
   matches of a `MatchStore` (`match_ports`). Both take `situation_seconds`, how much of each
   possession's start is a situation (default 5 s, D40). `without_dataset` drops one dataset's
-  matches.
+  matches. `CORPUS_DATASETS` names the datasets of the corpus, in order (D9).
 - `outcome_targets.py`: the three D6 targets (`next_action`, `possession_end`, `final_third`) as
   `Target`s, and `held_out_base_rate`, a target's base rate without one match.
 - `prediction.py`: the forecasts, with no other project imports. The base rate is

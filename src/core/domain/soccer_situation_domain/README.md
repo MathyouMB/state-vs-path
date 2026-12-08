@@ -16,6 +16,4 @@ given one, and see what happened next.
   everywhere a corpus is indexed, ranked or labelled
 - `pitch.py`: the 105 x 68 m pitch (`PITCH_LENGTH_M`, `PITCH_WIDTH_M`) and the
   final-third line used to label territory (`FINAL_THIRD_X_M`)
-- `datasets.py`: the dataset names: `CORPUS_DATASETS`, in corpus order (D9), and
-  `SYNTHETIC_DATASETS`, which never enter the corpus (D15). `dataset_loaders` reads them
 - `events.py`: outcome labels (`NextAction`, `PossessionEnd`, `SituationOutcome`)

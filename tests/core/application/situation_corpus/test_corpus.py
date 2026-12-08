@@ -7,7 +7,7 @@ import pytest
 
 from dataset_loaders import DATASETS, METRICA_GAMES
 from prepared_corpus import PreparedCorpus, write_match
-from situation_corpus import build_corpus, load_corpus, targets
+from situation_corpus import CORPUS_DATASETS, build_corpus, load_corpus, targets
 from situation_corpus.corpus import ENDED_INSIDE_WINDOW
 from soccer_situation_domain import (
     AWAY,
@@ -142,3 +142,9 @@ def test_a_match_id_seen_twice_is_an_error() -> None:
 def test_a_dataset_that_was_not_prepared_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="stratalign prepare --datasets pff"):
         load_corpus(PreparedCorpus(tmp_path), ["pff"])
+
+
+def test_the_corpus_datasets_are_the_ones_with_a_loader() -> None:
+    with_a_loader = list(DATASETS)
+
+    assert with_a_loader == list(CORPUS_DATASETS)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from precedent_search import SEARCH_METHODS
 from prepared_corpus import list_prepared
-from soccer_situation_domain import CORPUS_DATASETS
+from situation_corpus import CORPUS_DATASETS
 
 from .live import LiveBrowser
 from .server import make_server

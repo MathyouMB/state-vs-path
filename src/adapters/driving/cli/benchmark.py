@@ -60,8 +60,8 @@ from run_records import (
     write_benchmark,
     write_record,
 )
-from situation_corpus import load_corpus
-from soccer_situation_domain import CORPUS_DATASETS, FRAME_SECONDS, PREFIX_SECONDS
+from situation_corpus import CORPUS_DATASETS, load_corpus
+from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder
