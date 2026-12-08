@@ -20,7 +20,6 @@
   --baseline: #64748b;
   /* categorical slots, one per method in the run's order (validated on the card surface) */
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
-  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
   --good: #0ca30c;
   --good-text: #006300;
   --bad: #d03b3b;
@@ -47,7 +46,6 @@
     --axis: #333946;
     --baseline: #8b93a3;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-    --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
     --good-text: #3ccf3c;
     --bad-text: #f07a7a;
     color-scheme: dark;
@@ -71,7 +69,6 @@
   --axis: #333946;
   --baseline: #8b93a3;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
   --good-text: #3ccf3c;
   --bad-text: #f07a7a;
   color-scheme: dark;
@@ -201,10 +198,6 @@ select:hover { border-color: var(--faint); }
 .run.active { background: var(--accent-soft); color: var(--accent); }
 .run.active b { font-weight: 650; }
 
-/* One group per evaluation folder: its name and status, then its runs, indented. */
-.evaluation { padding: 6px 0 8px; border-top: 1px solid var(--border); }
-.evaluation:first-child { border-top: 0; }
-.evaluation-head { padding: 4px 10px 4px; }
 .evaluation-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .evaluation-title b {
   font-weight: 650;
@@ -213,9 +206,6 @@ select:hover { border-color: var(--faint); }
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.evaluation-head small { display: block; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.evaluation .run { padding-left: 18px; }
-.evaluation-empty { margin: 2px 18px 4px; color: var(--faint); font-size: 11.5px; }
 .status-pill {
   border-radius: 999px;
   padding: 1px 7px;
@@ -240,14 +230,6 @@ select:hover { border-color: var(--faint); }
 .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .kv dd.text { font-variant-numeric: normal; max-width: 150px; overflow-wrap: anywhere; }
 
-.bars { list-style: none; margin: 0; padding: 0 16px; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
-.bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
-.bars .label { color: var(--muted); }
-.bars .value { text-align: right; font-variant-numeric: tabular-nums; }
-.bars .track { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden; }
-.bars .fill { height: 100%; border-radius: 4px; background: var(--accent); }
-.bars .fill.series { background: var(--c); }
-.bars .detail { grid-column: 1 / -1; color: var(--faint); font-size: 11.5px; margin-top: -2px; }
 .total { padding: 8px 16px 0; color: var(--faint); font-size: 11.5px; }
 .path { padding: 0 16px; color: var(--faint); font: 11px ui-monospace, SFMono-Regular, monospace; overflow-wrap: anywhere; }
 
@@ -330,7 +312,6 @@ select:hover { border-color: var(--faint); }
 .tile { padding: 14px 16px; }
 .tile .label { color: var(--muted); font-size: 12px; }
 .tile .value { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
-.tile .value.named { font-size: 17px; line-height: 1.3; margin-top: 6px; }
 .tile .value small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
 .tile .note { color: var(--faint); font-size: 12px; margin-top: 2px; }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--c); }
@@ -361,14 +342,10 @@ select:hover { border-color: var(--faint); }
 .chart text { fill: var(--muted); stroke: none; font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .grid line { stroke: var(--grid); stroke-width: 1; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
-.chart .primary-band { fill: var(--accent-soft); stroke: none; }
-.chart .primary-label { fill: var(--accent); font-weight: 600; }
 .chart .series path { stroke-width: 2; fill: none; transition: opacity 0.12s; }
 .chart .series circle { stroke: var(--card); stroke-width: 2; transition: opacity 0.12s; }
 .chart .series.dim { opacity: 0.15; }
 .chart .series.focus path { stroke-width: 3; }
-.chart .baseline-line { stroke: var(--baseline); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.chart .baseline-label { fill: var(--muted); font-weight: 600; }
 .chart .hit { fill: transparent; stroke: none; }
 .chart .crosshair { stroke: var(--faint); stroke-width: 1; }
 
@@ -474,7 +451,6 @@ kbd {
 
 .tile .value.good, .scores td.good { color: var(--good-text); }
 .tile .value.bad, .scores td.bad { color: var(--bad-text); }
-.pill-method { color: var(--muted); background: var(--hover); }
 
 @media (max-width: 640px) {
   .split-row { grid-template-columns: 64px minmax(0, 1fr) 74px; }
