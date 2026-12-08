@@ -70,13 +70,6 @@ def test_unknown_or_outside_paths_are_not_found(base_url: str, path: str) -> Non
     assert status == 404
 
 
-def test_lists_runs(base_url: str) -> None:
-    status, _, body = get(base_url + "/api/runs")
-
-    assert status == 200
-    assert [r["id"] for r in json.loads(body)] == ["all", "without_soccertrack"]
-
-
 def test_serves_one_run(base_url: str) -> None:
     status, content_type, body = get(base_url + "/api/runs/without_soccertrack")
     run = json.loads(body)  # strict JSON: the NaN in scores.csv arrives as null

@@ -4,7 +4,6 @@
     GET /static/<file>                       the page's scripts and styles
     GET /logo.svg                            the project logo (assets/logo.svg)
     GET /api/evaluations                     every evaluation, newest first, with its runs
-    GET /api/runs                            [{"id", "label", "datasets", "matches", "situations"}]
     GET /api/runs/<run_id>                   one run's files as JSON (results.Results.run)
     GET /api/runs/<run_id>/calibration.png   the run's reliability diagrams
 
@@ -82,8 +81,6 @@ class ResultsRequestHandler(BaseHTTPRequestHandler):
                 self._file(LOGO)
             case ["api", "evaluations"]:
                 self._json(self.results.evaluation_listing())
-            case ["api", "runs"]:
-                self._json(self.results.listing())
             case ["api", "runs", run_id]:
                 self._json(self.results.run(run_id))
             case ["api", "runs", run_id, name] if name == CALIBRATION_FILE:
