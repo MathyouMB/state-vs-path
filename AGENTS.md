@@ -90,6 +90,11 @@ behaviour stays byte-identical, one theme per commit, refactors are kept apart f
   (scales, thresholds, earlier versions, diagnostic numbers) goes in `docs/methods/<method>.md`.
 - A helper used by another module is public; never import a `_private` name across modules.
 - Comments are for what the code cannot say: a source's quirk, a reference, a non-obvious why.
+- Write code in paragraphs (D45). Put a blank line where you would pause if you explained the code
+  aloud: between the checks, the setup, the main work and the result, and after an indented block.
+  Keep a value next to the lines that use it, and a loop next to the lines that set it up. A short
+  function that is one thought needs no blank lines. `tests/test_code_paragraphs.py` finds code in
+  `src/` that runs on, but it cannot tell where a thought ends, so do not stop at making it pass.
 
 ## Code standards
 
