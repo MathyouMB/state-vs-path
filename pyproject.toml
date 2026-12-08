@@ -19,30 +19,37 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "src/soccer_situation_domain",
-    "src/segmentation",
-    "src/pitch_orientation",
-    "src/distance_similarity_functions",
-    "src/nearest_neighbor_retrieval_algorithms",
-    "src/match_ports",
-    "src/situation_corpus",
-    "src/corpus_preparation",
-    "src/evaluation",
-    "src/precedent_search",
-    "src/dataset_loaders",
-    "src/prepared_corpus",
-    "src/run_records",
-    "src/visualization",
-    "src/cli",
-    "tools/live_browser",
-    "tools/evaluation_browser",
-    "tools/benchmark_browser",
+    "src/core/domain/soccer_situation_domain",
+    "src/core/domain/segmentation",
+    "src/core/domain/pitch_orientation",
+    "src/core/domain/distance_similarity_functions",
+    "src/core/domain/nearest_neighbor_retrieval_algorithms",
+    "src/core/ports/match_ports",
+    "src/core/application/situation_corpus",
+    "src/core/application/corpus_preparation",
+    "src/core/application/evaluation",
+    "src/core/application/precedent_search",
+    "src/adapters/driven/dataset_loaders",
+    "src/adapters/driven/prepared_corpus",
+    "src/adapters/driven/run_records",
+    "src/adapters/driven/visualization",
+    "src/adapters/driving/cli",
+    "src/adapters/driving/live_browser",
+    "src/adapters/driving/evaluation_browser",
+    "src/adapters/driving/benchmark_browser",
 ]
 
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-src = ["src", "scripts"]
+src = [
+    "src/core/domain",
+    "src/core/ports",
+    "src/core/application",
+    "src/adapters/driving",
+    "src/adapters/driven",
+    "scripts",
+]
 extend-exclude = ["data/raw", "data/interim"]
 
 [tool.ruff.lint]
@@ -109,7 +116,13 @@ dev = [
 
 [tool.mypy]
 python_version = "3.13"
-mypy_path = ["src"]
+mypy_path = [
+    "src/core/domain",
+    "src/core/ports",
+    "src/core/application",
+    "src/adapters/driving",
+    "src/adapters/driven",
+]
 files = ["src"]
 explicit_package_bases = true
 check_untyped_defs = true

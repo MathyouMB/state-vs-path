@@ -14,7 +14,7 @@ COUNTED_PARENT = re.compile(r"Path\(__file__\)(?:\.resolve\(\))?\.parents\[(\d+)
 
 
 def test_every_counted_parent_is_the_repository() -> None:
-    files = [file for top in ("src", "tests", "tools") for file in (REPOSITORY / top).rglob("*.py")]
+    files = [file for top in ("src", "tests") for file in (REPOSITORY / top).rglob("*.py")]
 
     counted = {
         str(file.relative_to(REPOSITORY)): file.parents[int(count)]
