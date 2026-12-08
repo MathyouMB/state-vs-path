@@ -70,6 +70,7 @@ from run_records import (
 )
 from situation_corpus import PRIMARY_K, TARGET_NAMES, EvaluationCorpus, load_corpus
 from soccer_situation_domain import CORPUS_DATASETS
+from visualization import evaluation_calibration
 
 from .prepare import DEFAULT_CORPUS_DIR
 from .run_folders import command_line, output_folder
@@ -372,7 +373,7 @@ def _evaluate_run(
         print(format_table(target_result.target, target_result.by_k, config.k))
         print(format_comparisons(target_result.comparisons))
     output_dir = folder / label if label else folder
-    written = write_result(result, output_dir)
+    written = write_result(result, evaluation_calibration(result), output_dir)
     record["runs"].append(run_summary(label, result))
     write_record(folder, record)
     print(f"\nSaved {', '.join(path.name for path in written)} to {output_dir}")

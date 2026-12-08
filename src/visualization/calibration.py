@@ -1,8 +1,4 @@
-"""Reliability diagrams: one small panel per method, for one class of one target.
-
-Takes curves already binned (``evaluation.calibration_bins``), so this
-module draws only and depends on nothing above it.
-"""
+"""Reliability diagrams: one small panel per method, for one class of one target."""
 
 from __future__ import annotations
 
@@ -15,7 +11,11 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from numpy.typing import NDArray
 
+from evaluation import EvaluationResult, calibration_bins
+
 INK, MUTED, GRID, CURVE = "#262624", "#6b6a65", "#e4e2dc", "#2a78d6"
+CALIBRATION_TARGET = "final_third"
+CALIBRATION_BINS = 10
 MAX_COLUMNS = 4
 # A bin's dot area in points²: a floor, plus this much per unit share of all forecasts.
 MIN_DOT_AREA = 6
@@ -29,6 +29,27 @@ class ReliabilityCurve:
     mean_predicted: NDArray[np.float64]
     observed_rate: NDArray[np.float64]
     count: NDArray[np.int64]
+
+
+def evaluation_calibration(result: EvaluationResult) -> Figure | None:
+    """Each method's reliability diagram at the primary k, for the final-third target; None if the
+    run did not forecast it."""
+
+    if CALIBRATION_TARGET not in result.targets:
+        return None
+    target_result, k = result.targets[CALIBRATION_TARGET], result.config.k
+    last_class = len(target_result.target.classes) - 1
+    curves = {}
+    for method, scored in target_result.by_k[k].items():
+        bins = calibration_bins(
+            scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
+        )
+        curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
+    title = (
+        f"Calibration, {target_result.target.name.replace('_', ' ')} (k = {k}). Diagonal = "
+        "perfectly calibrated; dot size = number of forecasts in the bin"
+    )
+    return calibration_figure(curves, title)
 
 
 def calibration_figure(curves: Mapping[str, ReliabilityCurve], title: str) -> Figure:

@@ -5,9 +5,9 @@ Matplotlib plots on a 105 x 68 m centre-origin pitch.
 - `pitch.py`: `draw_pitch`; `retrieval_figure` for a query plus up to three retrieved
   situations (observed 5 s solid, continuation dashed); and `comparison_figure`, the query
   once and one row of up to three precedents per distance (`stratalign figure`)
-- `calibration.py`: `calibration_figure`, one reliability diagram per method from
-  already-binned `ReliabilityCurve`s. `stratalign evaluate` uses it for
-  `calibration.png`.
+- `calibration.py`: `evaluation_calibration(result)`, one reliability diagram per method for the
+  final-third target of an `EvaluationResult`. `stratalign evaluate` draws it, and `run_records`
+  saves it as `calibration.png`.
 
 ## Drawing one moment's precedents
 

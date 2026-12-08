@@ -167,9 +167,6 @@ layers = [
     "segmentation | pitch_orientation | distance_similarity_functions",  # domain
     "soccer_situation_domain",  # domain
 ]
-ignore_imports = [
-    "run_records.evaluation_files -> visualization",
-]
 
 [[tool.importlinter.contracts]]
 name = "The core does not touch files, processes or plots"

@@ -25,4 +25,4 @@ An adapter names its port (`class PreparedCorpus(MatchStore)`), so mypy checks t
 everything the core asks. A test can pass any object with the same methods.
 
 **Results and figures have no port.** The core never calls out to save or draw anything. It
-returns its results.
+returns its results, and `cli` hands them to `visualization` and `run_records`.

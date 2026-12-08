@@ -17,6 +17,7 @@ from soccer_situation_domain import (
     TrackingSequence,
     situation_key,
 )
+from visualization import evaluation_calibration
 
 ACTIONS, ENDS = list(NextAction), list(PossessionEnd)
 
@@ -61,7 +62,7 @@ SMALL = EvaluationConfig(
 def test_write_result_writes_every_file(tmp_path: Path) -> None:
     result = evaluate(corpus(), SMALL)
 
-    written = write_result(result, tmp_path / "out")
+    written = write_result(result, evaluation_calibration(result), tmp_path / "out")
     with (tmp_path / "out" / "scores.csv").open() as handle:
         rows = list(csv.DictReader(handle))
     record = json.loads((tmp_path / "out" / "run.json").read_text())
@@ -91,6 +92,6 @@ def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) ->
     )
     result = evaluate(corpus(), config)
 
-    names = [p.name for p in write_result(result, tmp_path)]
+    names = [p.name for p in write_result(result, evaluation_calibration(result), tmp_path)]
 
     assert "calibration.png" not in names

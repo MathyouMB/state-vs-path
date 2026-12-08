@@ -14,22 +14,21 @@ from typing import Any
 
 from matplotlib.figure import Figure
 
-from evaluation import BASE, Comparison, EvaluationResult, Scored, TargetResult, calibration_bins
-from visualization import ReliabilityCurve, calibration_figure
+from evaluation import BASE, Comparison, EvaluationResult, Scored
 
 from .folders import ALL_RUN_ID
 
-CALIBRATION_TARGET = "final_third"
-CALIBRATION_BINS = 10
 CALIBRATION_DPI = 130
 
 
-def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
+def write_result(
+    result: EvaluationResult, calibration: Figure | None, output_dir: Path
+) -> list[Path]:
     """Write the run's files to ``output_dir``; returns their paths.
 
     scores.csv        mean Brier / log-loss per target, method and k
     comparisons.csv   paired-bootstrap 95% intervals at the primary k
-    calibration.png   reliability diagrams for the final-third target (if evaluated)
+    calibration.png   the ``calibration`` figure, if there is one
     run.json          the settings, the corpus, the ranking time per method and the
                       fitting time per classifier
     """
@@ -44,10 +43,9 @@ def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
         {name: target_result.comparisons for name, target_result in result.targets.items()},
     )
 
-    if CALIBRATION_TARGET in result.targets:
+    if calibration is not None:
         path = output_dir / "calibration.png"
-        figure = _draw_calibration(result.targets[CALIBRATION_TARGET], result.config.k)
-        figure.savefig(path, dpi=CALIBRATION_DPI)
+        calibration.savefig(path, dpi=CALIBRATION_DPI)
         written.append(path)
 
     path = output_dir / "run.json"
@@ -99,23 +97,6 @@ def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison
                         comparison.interval.high,
                     ]
                 )
-
-
-def _draw_calibration(target_result: TargetResult, k: int) -> Figure:
-    """Each method's reliability diagram at ``k``, for the target's last class."""
-
-    last_class = len(target_result.target.classes) - 1
-    curves = {}
-    for method, scored in target_result.by_k[k].items():
-        bins = calibration_bins(
-            scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
-        )
-        curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
-    title = (
-        f"Calibration, {target_result.target.name.replace('_', ' ')} (k = {k}). Diagonal = "
-        "perfectly calibrated; dot size = number of forecasts in the bin"
-    )
-    return calibration_figure(curves, title)
 
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:
