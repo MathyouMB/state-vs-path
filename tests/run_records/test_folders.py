@@ -6,12 +6,11 @@ from typing import Any
 
 import pytest
 
-from evaluation import (
+from evaluation import EvaluationConfig, EvaluationCorpus, EvaluationResult
+from run_records import (
     BENCHMARK_FILE,
     COMPLETE,
     FAILED,
-    EvaluationConfig,
-    EvaluationCorpus,
     finish_record,
     git_state,
     new_evaluation_dir,
@@ -19,8 +18,7 @@ from evaluation import (
     start_record,
     write_record,
 )
-from evaluation.folders import METADATA_FILE, RUNNING, read_record, slug, versions
-from evaluation.run import EvaluationResult
+from run_records.folders import METADATA_FILE, RUNNING, read_record, slug, versions
 
 NOW = datetime(2026, 11, 28, 10, 15, 2)
 

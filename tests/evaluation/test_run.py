@@ -1,9 +1,6 @@
-import csv
-import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +12,7 @@ from distance_similarity_functions import (
     MultiAgentDistance,
 )
 from evaluation import (
+    BASE,
     METHODS,
     TARGET_NAMES,
     EvaluationConfig,
@@ -24,11 +22,10 @@ from evaluation import (
     format_table,
     runs_required,
     targets,
-    write_result,
 )
 from evaluation.forecasting.scoring import BootstrapInterval
 from evaluation.methods import ABLATIONS, BALL, END_STATE, INTERACTION, Method
-from evaluation.report import BASE, comparisons, verdict
+from evaluation.report import comparisons, verdict
 from evaluation.run import WITHOUT_SOCCERTRACK
 from soccer_situation_domain import (
     NextAction,
@@ -264,44 +261,6 @@ def test_the_cascade_retriever_gives_identical_results() -> None:
 def test_one_match_cannot_be_evaluated() -> None:
     with pytest.raises(ValueError, match="at least two matches"):
         evaluate(corpus({"A": "metrica"}), SMALL)
-
-
-def test_write_result_writes_every_file(tmp_path: Path) -> None:
-    result = evaluate(corpus(), SMALL)
-
-    written = write_result(result, tmp_path / "out")
-    with (tmp_path / "out" / "scores.csv").open() as handle:
-        rows = list(csv.DictReader(handle))
-    record = json.loads((tmp_path / "out" / "run.json").read_text())
-
-    assert [p.name for p in written] == [
-        "scores.csv",
-        "comparisons.csv",
-        "calibration.png",
-        "run.json",
-    ]
-    assert len(rows) == 3 * 2 * 2  # targets x k values x (base rate, ball)
-    assert {r["k"] for r in rows if r["method"] == BASE} == {""}
-    assert (tmp_path / "out" / "calibration.png").read_bytes()[:4] == b"\x89PNG"
-    assert record["config"]["methods"] == ["ball"]
-    assert record["corpus"]["situations"] == 24
-    assert record["corpus"]["matches"] == {"metrica": ["A", "B"], "idsse": ["C"]}
-
-
-def test_no_calibration_figure_without_the_final_third_target(tmp_path: Path) -> None:
-    config = EvaluationConfig(
-        methods=(BALL,),
-        classifiers=(),
-        targets=("next_action",),
-        k=3,
-        k_grid=(3,),
-        max_neighbours=6,
-    )
-    result = evaluate(corpus(), config)
-
-    names = [p.name for p in write_result(result, tmp_path)]
-
-    assert "calibration.png" not in names
 
 
 def test_planned_comparisons_include_ball_and_ablations() -> None:

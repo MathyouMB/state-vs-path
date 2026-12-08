@@ -19,7 +19,7 @@ Each evaluation goes into a new timestamped folder, so nothing is overwritten::
 
 with an ``evaluation.json`` describing it: status, start and end time, the command, the
 git commit, package versions, the settings and a summary of each run
-(``evaluation.folders``). ``--output-dir`` writes into one exact folder instead.
+(``run_records``). ``--output-dir`` writes into one exact folder instead.
 
 A ``--config`` file is TOML whose keys are the option names, for example::
 
@@ -46,9 +46,6 @@ from typing import Any
 from evaluation import (
     BRUTE,
     CLASSIFIERS,
-    COMPLETE,
-    FAILED,
-    INTERRUPTED,
     K_GRID,
     MAX_NEIGHBOURS,
     METHODS,
@@ -58,18 +55,23 @@ from evaluation import (
     EvaluationConfig,
     EvaluationCorpus,
     evaluate,
-    finish_record,
     format_comparisons,
     format_table,
-    git_state,
     load_corpus,
-    run_summary,
     runs_required,
+)
+from prepared_corpus import PreparedCorpus
+from run_records import (
+    COMPLETE,
+    FAILED,
+    INTERRUPTED,
+    finish_record,
+    git_state,
+    run_summary,
     start_record,
     write_record,
     write_result,
 )
-from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import CORPUS_DATASETS
 
 from .prepare import DEFAULT_CORPUS_DIR

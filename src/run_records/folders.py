@@ -55,8 +55,6 @@ from importlib import metadata as package_metadata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .run import EvaluationResult
-
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
@@ -180,18 +178,6 @@ def start_record(
         "config": json.loads(json.dumps(asdict(config))),  # tuples become lists, as on disk
         "runs": [],
         "error": None,
-    }
-
-
-def run_summary(run_id: str, result: EvaluationResult) -> dict[str, Any]:
-    """One finished run, for the ``runs`` list of ``evaluation.json``."""
-
-    return {
-        "id": run_id or ALL_RUN_ID,
-        "folder": run_id or ".",
-        "matches": len(result.corpus.matches),
-        "situations": len(result.corpus.situations),
-        "ranking_seconds": round(sum(result.ranking_seconds.values()), 1),
     }
 
 

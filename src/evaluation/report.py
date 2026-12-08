@@ -1,4 +1,4 @@
-"""Scores, planned comparisons, and their outputs (CSV files and text tables).
+"""Scores, planned comparisons, and their text tables.
 
 Planned comparisons (docs/decisions.md, D6), at the primary k:
 
@@ -13,11 +13,9 @@ log-loss. A negative difference means the method scores lower, i.e. better.
 
 from __future__ import annotations
 
-import csv
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -131,51 +129,6 @@ def verdict(interval: BootstrapInterval) -> str:
     if interval.low > 0:
         return "worse"
     return "no clear difference"
-
-
-def write_scores_csv(path: Path, results: Mapping[str, Mapping[int, Mapping[str, Scored]]]) -> None:
-    """Mean Brier score and log-loss per target, method and k (k blank for the base rate)."""
-
-    with path.open("w", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["target", "method", "k", "n", "brier", "log_loss"])
-        for target, by_k in results.items():
-            for k, scored in by_k.items():
-                for method, scores in scored.items():
-                    k_value = "" if method == BASE else k
-                    writer.writerow(
-                        [
-                            target,
-                            method,
-                            k_value,
-                            len(scores.brier),
-                            scores.brier.mean(),
-                            scores.log_loss.mean(),
-                        ]
-                    )
-
-
-def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison]]) -> None:
-    """Every planned comparison's mean difference and 95% interval, per target."""
-
-    with path.open("w", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(
-            ["target", "metric", "method", "baseline", "mean_diff", "ci_low", "ci_high"]
-        )
-        for target, rows in compared.items():
-            for comparison in rows:
-                writer.writerow(
-                    [
-                        target,
-                        comparison.metric,
-                        comparison.method,
-                        comparison.baseline,
-                        comparison.interval.mean,
-                        comparison.interval.low,
-                        comparison.interval.high,
-                    ]
-                )
 
 
 def format_table(target: Target, by_k: Mapping[int, Mapping[str, Scored]], primary_k: int) -> str:

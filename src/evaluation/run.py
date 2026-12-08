@@ -1,9 +1,10 @@
-"""One evaluation run, end to end: rank, fit the classifiers, forecast, score, compare, write.
+"""One evaluation run, end to end: rank, fit the classifiers, forecast, score, compare.
 
     config = EvaluationConfig(methods=("ball", "multi_agent"))
-    for label, corpus in runs_required(load_corpus(corpus_dir, ["metrica", "pff"])):
+    for label, corpus in runs_required(load_corpus(store, ["metrica", "pff"])):
         result = evaluate(corpus, config)
-        write_result(result, output_dir / label)
+
+``run_records.write_result`` saves a result.
 
 ``runs_required`` applies D8: when SoccerTrack is in the corpus, every result is also
 produced without it. Everything here is deterministic; ``workers`` and ``retriever`` only
@@ -12,25 +13,18 @@ change speed.
 
 from __future__ import annotations
 
-import json
 import math
 import time
-from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any
-
-from matplotlib.figure import Figure
+from dataclasses import dataclass, field
 
 from distance_similarity_functions import VELOCITY_LAG_FRAMES
 from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS, situation_key
-from visualization import ReliabilityCurve, calibration_figure
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .corpus import EvaluationCorpus
 from .forecasting.prediction import DEFAULT_PRIOR_STRENGTH, PRIMARY_K
-from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES, calibration_bins
+from .forecasting.scoring import DEFAULT_BOOTSTRAP_RESAMPLES
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
 from .outcome_targets import TARGET_NAMES, targets
 from .protocol import Rankings, Target
@@ -40,8 +34,6 @@ from .report import (
     comparisons,
     forecast_all,
     score,
-    write_comparisons_csv,
-    write_scores_csv,
 )
 
 K_GRID = (5, 10, 20, 40)  # a sensitivity check, never used to pick a k
@@ -49,9 +41,6 @@ MAX_NEIGHBOURS = 60  # > max(K_GRID), leaving room for neighbours with an undefi
 SOCCERTRACK = "soccertrack"
 WITHOUT_SOCCERTRACK = "without_soccertrack"
 MIN_SITUATION_SECONDS = 1.0
-CALIBRATION_TARGET = "final_third"
-CALIBRATION_BINS = 10
-CALIBRATION_DPI = 130
 
 
 @dataclass(frozen=True)
@@ -243,79 +232,3 @@ def evaluate(
         )
         results[target.name] = TargetResult(target, by_k, compared)
     return EvaluationResult(config, corpus, results, ranking_seconds, classifier_seconds)
-
-
-def _run_record(result: EvaluationResult) -> dict[str, Any]:
-    corpus = result.corpus
-    by_dataset = Counter(corpus.datasets[situation.match_id] for situation in corpus.situations)
-    return {
-        "config": asdict(result.config),
-        "corpus": {
-            "matches": {
-                dataset: sorted(
-                    match
-                    for match, match_dataset in corpus.datasets.items()
-                    if match_dataset == dataset
-                )
-                for dataset in dict.fromkeys(corpus.datasets.values())
-            },
-            "situations": len(corpus.situations),
-            "situations_by_dataset": dict(by_dataset),
-            "excluded": dict(corpus.excluded.most_common()),
-        },
-        "ranking_seconds": {
-            method: round(seconds, 1) for method, seconds in result.ranking_seconds.items()
-        },
-        "classifier_seconds": {
-            name: round(seconds, 1) for name, seconds in result.classifier_seconds.items()
-        },
-    }
-
-
-def _draw_calibration(target_result: TargetResult, k: int) -> Figure:
-    """Each method's reliability diagram at ``k``, for the target's last class."""
-
-    last_class = len(target_result.target.classes) - 1
-    curves = {}
-    for method, scored in target_result.by_k[k].items():
-        bins = calibration_bins(
-            scored.forecasts.probs, scored.forecasts.y, last_class, n_bins=CALIBRATION_BINS
-        )
-        curves[method] = ReliabilityCurve(bins.mean_predicted, bins.observed_rate, bins.count)
-    title = (
-        f"Calibration, {target_result.target.name.replace('_', ' ')} (k = {k}). Diagonal = "
-        "perfectly calibrated; dot size = number of forecasts in the bin"
-    )
-    return calibration_figure(curves, title)
-
-
-def write_result(result: EvaluationResult, output_dir: Path) -> list[Path]:
-    """Write the run's files to ``output_dir``; returns their paths.
-
-    scores.csv        mean Brier / log-loss per target, method and k
-    comparisons.csv   paired-bootstrap 95% intervals at the primary k
-    calibration.png   reliability diagrams for the final-third target (if evaluated)
-    run.json          the settings, the corpus, the ranking time per method and the
-                      fitting time per classifier
-    """
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    written = [output_dir / "scores.csv", output_dir / "comparisons.csv"]
-    write_scores_csv(
-        written[0], {name: target_result.by_k for name, target_result in result.targets.items()}
-    )
-    write_comparisons_csv(
-        written[1],
-        {name: target_result.comparisons for name, target_result in result.targets.items()},
-    )
-
-    if CALIBRATION_TARGET in result.targets:
-        path = output_dir / "calibration.png"
-        figure = _draw_calibration(result.targets[CALIBRATION_TARGET], result.config.k)
-        figure.savefig(path, dpi=CALIBRATION_DPI)
-        written.append(path)
-
-    path = output_dir / "run.json"
-    path.write_text(json.dumps(_run_record(result), indent=2) + "\n")
-    written.append(path)
-    return written

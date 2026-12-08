@@ -29,6 +29,7 @@ packages = [
     "src/precedent_search",
     "src/dataset_loaders",
     "src/prepared_corpus",
+    "src/run_records",
     "src/visualization",
     "src/cli",
     "tools/live_browser",
@@ -141,6 +142,7 @@ root_packages = [
     "precedent_search",
     "dataset_loaders",
     "prepared_corpus",
+    "run_records",
     "visualization",
     "cli",
     "live_browser",
@@ -153,7 +155,7 @@ name = "Dependencies point inward, from the adapters to the core"
 type = "layers"
 layers = [
     "cli | live_browser | evaluation_browser | benchmark_browser",  # driving adapters
-    "dataset_loaders | prepared_corpus | visualization",  # driven adapters
+    "dataset_loaders | prepared_corpus | run_records | visualization",  # driven adapters
     "evaluation | precedent_search",  # application
     "match_ports",  # ports
     "nearest_neighbor_retrieval_algorithms",  # domain
@@ -162,8 +164,8 @@ layers = [
 ]
 ignore_imports = [
     "dataset_loaders.prepare -> prepared_corpus",
-    "evaluation.run -> visualization",
     "precedent_search.search -> evaluation",
+    "run_records.evaluation_files -> visualization",
 ]
 
 [[tool.importlinter.contracts]]
@@ -193,26 +195,6 @@ forbidden_modules = [
     "pathlib",
     "platform",
     "subprocess",
-]
-ignore_imports = [
-    "evaluation.benchmark.speed -> csv",
-    "evaluation.benchmark.speed -> json",
-    "evaluation.benchmark.speed -> os",
-    "evaluation.benchmark.speed -> pathlib",
-    "evaluation.benchmark.speed -> platform",
-    "evaluation.benchmark.speed -> subprocess",
-    "evaluation.folders -> datetime",
-    "evaluation.folders -> importlib",
-    "evaluation.folders -> json",
-    "evaluation.folders -> os",
-    "evaluation.folders -> pathlib",
-    "evaluation.folders -> platform",
-    "evaluation.folders -> subprocess",
-    "evaluation.report -> csv",
-    "evaluation.report -> pathlib",
-    "evaluation.run -> json",
-    "evaluation.run -> matplotlib",
-    "evaluation.run -> pathlib",
 ]
 
 [[tool.importlinter.contracts]]
@@ -289,6 +271,12 @@ name = "prepared_corpus is imported from its root"
 type = "protected"
 protected_modules = ["prepared_corpus.*"]
 allowed_importers = ["prepared_corpus"]
+
+[[tool.importlinter.contracts]]
+name = "run_records is imported from its root"
+type = "protected"
+protected_modules = ["run_records.*"]
+allowed_importers = ["run_records"]
 
 [[tool.importlinter.contracts]]
 name = "visualization is imported from its root"

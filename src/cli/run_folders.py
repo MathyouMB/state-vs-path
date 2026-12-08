@@ -6,7 +6,7 @@ import argparse
 import shlex
 from pathlib import Path
 
-from evaluation import new_evaluation_dir
+from run_records import new_evaluation_dir
 
 
 def output_folder(args: argparse.Namespace) -> Path:

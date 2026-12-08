@@ -1,5 +1,3 @@
-import csv
-import json
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -22,11 +20,11 @@ from evaluation import (
     format_results,
     load_query_pool,
     run_benchmark,
-    write_benchmark,
 )
 from evaluation.benchmark import speed
-from evaluation.benchmark.speed import benchmark_distance, hardware_info, prefix_query
+from evaluation.benchmark.speed import benchmark_distance, prefix_query
 from prepared_corpus import PreparedCorpus
+from run_records import hardware_info
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 N = 20
@@ -135,20 +133,6 @@ def test_growing_queries_give_a_row_per_length_and_keep_every_update(method: str
     assert any("a frame at a time" in m for m in messages)
 
 
-def test_growing_updates_are_written_one_per_row(tmp_path: Path) -> None:
-    situations, teams = real_situations(10)
-    config = BenchmarkConfig("ball", (10,), 2, 3, 1, prefix_frames=(15, N), growing=True)
-    result = run_benchmark(situations, teams, config)
-
-    written = write_benchmark(result, tmp_path / "out")
-    with written[1].open() as handle:
-        updates = list(csv.DictReader(handle))
-
-    assert [p.name for p in written] == ["results.csv", "updates.csv", "run.json"]
-    assert [int(u["frames"]) for u in updates] == list(range(15, N + 1)) * 2
-    assert json.loads(written[2].read_text())["config"]["growing"] is True
-
-
 def test_without_prefix_lengths_each_row_is_the_whole_query() -> None:
     situations, teams = real_situations(12)
 
@@ -251,28 +235,6 @@ def test_a_folder_without_prepared_matches_is_no_query_pool(tmp_path: Path) -> N
         load_query_pool(PreparedCorpus(tmp_path), 4, seed=0)
 
 
-def test_results_are_written_with_the_hardware(tmp_path: Path) -> None:
-    situations, teams = real_situations(10)
-    result = run_benchmark(situations, teams, BenchmarkConfig("ball", (10, 25), 2, 3, 1))
-
-    written = write_benchmark(result, tmp_path / "out")
-    with written[0].open() as handle:
-        rows = list(csv.DictReader(handle))
-    record = json.loads(written[1].read_text())
-
-    assert [p.name for p in written] == ["results.csv", "run.json"]
-    assert [int(r["size"]) for r in rows] == [10, 25]
-    assert record["config"]["method"] == "ball"
-    assert record["hardware"]["threads_per_query"] == 1
-    assert "D15" in record["note"]
-
-
-def test_hardware_info_names_the_machine() -> None:
-    info = hardware_info()
-
-    assert info["cpu"] and info["cores"] >= 1 and info["numba"]
-
-
 @pytest.mark.parametrize(
     ("name", "kind"),
     [
@@ -342,5 +304,5 @@ def test_the_thread_count_is_recorded_and_changes_no_result() -> None:
 
     result = run_benchmark(situations, teams, config)
 
-    assert result.hardware["threads_per_query"] == 2
+    assert hardware_info(config.threads)["threads_per_query"] == 2
     assert all(r.verified_identical for r in result.sizes)

@@ -25,7 +25,7 @@ Each benchmark goes into a new timestamped folder, as evaluations do (D16, D17):
         updates.csv                                   with --growing: one row per update
 
 ``benchmark.json`` is the same record as an evaluation's ``evaluation.json``
-(``evaluation.folders``), with the benchmark's settings as ``config``, plus the method,
+(``run_records``), with the benchmark's settings as ``config``, plus the method,
 the hardware and a per-size summary. ``--output-dir`` writes into one exact folder instead.
 """
 
@@ -37,27 +37,30 @@ from typing import Any
 
 from distance_similarity_functions import max_threads
 from evaluation import (
-    BENCHMARK_FILE,
-    COMPLETE,
     DEFAULT_SIZES,
-    FAILED,
     INDEX_KINDS,
-    INTERRUPTED,
     METHOD_NAMES,
     BenchmarkConfig,
     BenchmarkResult,
-    finish_record,
     format_results,
-    git_state,
     load_corpus,
     load_query_pool,
     run_benchmark,
+)
+from precedent_search import PREFIX_FRAMES
+from prepared_corpus import PreparedCorpus
+from run_records import (
+    BENCHMARK_FILE,
+    COMPLETE,
+    FAILED,
+    INTERRUPTED,
+    finish_record,
+    git_state,
+    hardware_info,
     start_record,
     write_benchmark,
     write_record,
 )
-from precedent_search import PREFIX_FRAMES
-from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import CORPUS_DATASETS, FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
@@ -282,11 +285,10 @@ def _start_benchmark(
     return folder, record
 
 
-def _print_results(config: BenchmarkConfig, result: BenchmarkResult) -> None:
+def _print_results(config: BenchmarkConfig, result: BenchmarkResult, cpu: str) -> None:
     """The settings and machine the benchmark ran with, then its table of results."""
 
     threads = "one thread" if config.threads == 1 else f"{config.threads} threads"
-    cpu = result.hardware["cpu"]
     print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
     if config.growing:
         print("Growing: each row times the updates reaching its length; the first one starts.")
@@ -306,6 +308,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"{pool_size} matches to draw the queries from (never indexed, D35)")
     folder, record = _start_benchmark(args, config)
     try:
+        hardware = hardware_info(config.threads)
         result = run_benchmark(
             list(corpus.situations),
             corpus.teams,
@@ -313,7 +316,7 @@ def run(args: argparse.Namespace) -> int:
             on_progress=print,
             query_pool=query_pool,
         )
-        written = write_benchmark(result, folder)
+        written = write_benchmark(result, hardware, folder)
     except KeyboardInterrupt:
         write_record(folder, finish_record(record, INTERRUPTED), BENCHMARK_FILE)
         raise
@@ -321,8 +324,8 @@ def run(args: argparse.Namespace) -> int:
         failed = finish_record(record, FAILED, f"{type(error).__name__}: {error}")
         write_record(folder, failed, BENCHMARK_FILE)
         raise
-    record = {**record, "hardware": result.hardware, "results": summary(result)}
+    record = {**record, "hardware": hardware, "results": summary(result)}
     write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
-    _print_results(config, result)
+    _print_results(config, result, hardware["cpu"])
     print(f"\nSaved {', '.join(path.name for path in written)} and {BENCHMARK_FILE} to {folder}")
     return 0

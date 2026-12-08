@@ -26,26 +26,17 @@ times the updates that reach its length, and every update is kept (``updates.csv
 
 Latency is one query at a time. Bounding every candidate (most of a query's time on a
 large index) runs on ``config.threads`` threads; the rest of a query is single-threaded.
-``hardware_info`` records the machine and the thread count, as the program's
+``run_records`` saves the machine and the thread count with the results, as the program's
 latency-honesty rule asks (Section 9).
 """
 
 from __future__ import annotations
 
-import contextlib
-import csv
-import json
-import os
-import platform
-import subprocess
-import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any, Literal
+from dataclasses import dataclass, field
+from typing import Literal
 
-import numba
 import numpy as np
 
 from distance_similarity_functions import (
@@ -192,36 +183,8 @@ class GrowingUpdate:
 @dataclass(frozen=True)
 class BenchmarkResult:
     config: BenchmarkConfig
-    hardware: dict[str, Any]
     sizes: list[SizeResult] = field(default_factory=list)
     updates: list[GrowingUpdate] = field(default_factory=list)  # every update, when growing
-
-
-def hardware_info(threads: int = 1) -> dict[str, Any]:
-    cpu = platform.processor() or platform.machine()
-    if sys.platform == "darwin":
-        with contextlib.suppress(OSError, subprocess.SubprocessError):
-            cpu = subprocess.run(
-                ["sysctl", "-n", "machdep.cpu.brand_string"],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=5,
-            ).stdout.strip()
-    try:
-        memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    except (ValueError, OSError, AttributeError):
-        memory = None
-    return {
-        "cpu": cpu,
-        "cores": os.cpu_count(),
-        "memory_bytes": memory,
-        "platform": platform.platform(),
-        "python": platform.python_version(),
-        "numpy": np.__version__,
-        "numba": numba.__version__,
-        "threads_per_query": threads,
-    }
 
 
 def load_query_pool(store: MatchStore, matches: int, seed: int) -> EvaluationCorpus:
@@ -277,7 +240,7 @@ def run_benchmark(
     lengths = _query_lengths(picked, config)
     queries = {} if config.growing else {f: _cut_queries(picked, f, all_teams) for f in lengths}
     distance = benchmark_distance(config.method, all_teams)
-    result = BenchmarkResult(config, hardware_info(config.threads))
+    result = BenchmarkResult(config)
 
     for size in config.sizes:
         say(f"size {size:,}: building the index")
@@ -576,35 +539,3 @@ def format_results(result: BenchmarkResult) -> str:
             f"{row.pruned_fraction_median:>7.1%}  {exact}"
         )
     return "\n".join(lines)
-
-
-def write_benchmark(result: BenchmarkResult, output_dir: Path) -> list[Path]:
-    """``results.csv`` (one row per size and query length) and ``run.json`` (settings,
-    hardware, results); for a growing search also ``updates.csv``, one row per update."""
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    rows = [asdict(size_result) for size_result in result.sizes]
-    csv_path = output_dir / "results.csv"
-    _write_csv(csv_path, list(SizeResult.__dataclass_fields__), rows)
-    written = [csv_path]
-    if result.updates:
-        updates_path = output_dir / "updates.csv"
-        updates = [asdict(update) for update in result.updates]
-        _write_csv(updates_path, list(GrowingUpdate.__dataclass_fields__), updates)
-        written.append(updates_path)
-    json_path = output_dir / "run.json"
-    record = {
-        "config": asdict(result.config),
-        "hardware": result.hardware,
-        "results": rows,
-        "note": "augmented situations: speed and pruning only, never quality (D15)",
-    }
-    json_path.write_text(json.dumps(record, indent=2) + "\n")
-    return [*written, json_path]
-
-
-def _write_csv(path: Path, fields: list[str], rows: list[dict[str, Any]]) -> None:
-    with path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
