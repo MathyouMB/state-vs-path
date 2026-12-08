@@ -71,6 +71,7 @@ def ended_inside_window(window: SituationWindow) -> bool:
     segment = window.segment
     if segment.end_reason not in CLOSING_REASONS:
         return False
+
     closing = segment.events[-1]
     return closing.start_frame <= window.prefix_end_frame
 
@@ -79,8 +80,10 @@ def next_action(window: SituationWindow) -> NextAction | None:
     for event in window.segment.events:
         if event.start_frame > window.prefix_end_frame and event.type in NEXT_ACTIONS:
             return NEXT_ACTIONS[event.type]
+
     if window.segment.end_reason == UNMARKED_TURNOVER:
         return NextAction.LOSS
+
     return None
 
 
@@ -101,6 +104,7 @@ def label_window(window: SituationWindow) -> SituationOutcome | None:
 
     if ended_inside_window(window):
         return None
+
     return SituationOutcome(
         next_action=next_action(window),
         possession_end=possession_end(window),

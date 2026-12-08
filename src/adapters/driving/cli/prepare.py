@@ -34,6 +34,7 @@ def add_parser(commands: Any) -> None:
             "types, and write one folder per match (match.json + tracking.npz)."
         ),
     )
+
     parser.add_argument(
         "--datasets",
         nargs="+",
@@ -42,18 +43,21 @@ def add_parser(commands: Any) -> None:
         help="datasets to prepare (default: every corpus dataset, or with --synthetic every "
         "synthetic one)",
     )
+
     parser.add_argument(
         "--synthetic",
         action="store_true",
         help=f"prepare synthetic play ({', '.join(SYNTHETIC_DATASETS)}) instead of the corpus, "
         f"by default into {DEFAULT_SYNTHETIC_DIR}; it is never searched as precedents",
     )
+
     parser.add_argument(
         "--raw-dir",
         type=Path,
         default=DEFAULT_RAW_DIR,
         help=f"the raw data directory (default: {DEFAULT_RAW_DIR})",
     )
+
     parser.add_argument(
         "--out",
         type=Path,
@@ -61,11 +65,13 @@ def add_parser(commands: Any) -> None:
         help=f"where to write the prepared matches (default: {DEFAULT_CORPUS_DIR}; with "
         f"--synthetic, {DEFAULT_SYNTHETIC_DIR}, never the corpus folder)",
     )
+
     parser.add_argument(
         "--overwrite",
         action="store_true",
         help="rewrite matches that are already prepared (default: skip them)",
     )
+
     parser.set_defaults(run=run)
 
 
@@ -83,12 +89,14 @@ def run(args: argparse.Namespace) -> int:
             datasets = list(SYNTHETIC_DATASETS)
         if out == DEFAULT_CORPUS_DIR:
             out = DEFAULT_SYNTHETIC_DIR
+
     wrong = [name for name in datasets if name not in known]
     if wrong:
         kind = "corpus" if args.synthetic else "synthetic"
         flag = "without" if args.synthetic else "with"
         print(f"{', '.join(wrong)} is {kind} data; prepare it {flag} --synthetic")
         return 2
+
     print(f"Preparing {', '.join(datasets)} from {args.raw_dir} into {out}")
     steps = prepare_corpus(
         raw_sources(args.raw_dir, datasets, synthetic=args.synthetic),
@@ -99,6 +107,7 @@ def run(args: argparse.Namespace) -> int:
     if not steps:
         print(f"No matches found. Is the raw data in {args.raw_dir}?")
         return 1
+
     written = sum(step.action == "written" for step in steps)
     print(f"Done: {written} written, {len(steps) - written} already prepared.")
     return 0

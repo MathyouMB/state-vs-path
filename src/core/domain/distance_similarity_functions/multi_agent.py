@@ -71,6 +71,7 @@ def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
     groups: dict[str, list[int]] = {}
     for column, group in enumerate(groups_in_order):
         groups.setdefault(group, []).append(column)
+
     return groups
 
 
@@ -119,6 +120,7 @@ def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.floa
         raise MissingPlayerObservationError(
             f"{team}: {int(full.sum())} observed players, need >= {MIN_PLAYERS_PER_TEAM}"
         )
+
     return positions[:, full]
 
 
@@ -155,9 +157,11 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
 
     if possessing_team not in (HOME, AWAY):
         raise ValueError(f"possessing_team must be {HOME!r} or {AWAY!r}, got {possessing_team!r}")
+
     ball = np.asarray(tracking.ball, dtype=np.float64)
     if ball.ndim != 2 or ball.shape[1] < 2 or len(ball) == 0:
         raise ValueError(f"expected non-empty (T, 2+) ball positions, got {ball.shape}")
+
     ball = ball[:, :2]
     if np.isnan(ball).any():
         raise MissingBallObservationError(
@@ -170,6 +174,7 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
 
     att_centroid, att_compactness, att_width, att_depth = _shape(att_outfield)
     def_centroid, def_compactness, def_width, def_depth = _shape(def_outfield)
+
     features = np.column_stack(
         [
             ball,
@@ -186,6 +191,7 @@ def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDA
     )
     if not np.isfinite(features).all():
         raise ValueError("tracking contains infinite values")
+
     return features
 
 
@@ -205,9 +211,11 @@ def _frame_costs(
         weight = getattr(weights, name)
         if weight == 0:
             continue
+
         difference = a[:, None, columns] - b[None, :, columns]
         total += weight * np.sqrt((difference**2).mean(axis=-1))
         weight_sum += weight
+
     return total / weight_sum
 
 
@@ -246,10 +254,12 @@ class MultiAgentDistance:
         team = possessing_team(self.possessing_teams, key)
         if self.cache and key in self._memo:
             return self._memo[key]
+
         raw = team_shape_features(situation.tracking, team)
         normalized = last_rows(normalize_features(raw), self.last_frames)
         if self.cache:
             self._memo[key] = normalized
+
         return normalized
 
     @property
@@ -264,6 +274,7 @@ class MultiAgentDistance:
             raise ValueError(
                 f"situations must have equal length, got {len(a_features)} and {len(b_features)}"
             )
+
         return min(
             dtw_from_cost_matrix(_frame_costs(version, b_features, self.weights), self.window)
             for version in query_versions(a_features, self.mirror_columns)
@@ -276,6 +287,7 @@ class MultiAgentDistance:
 
         if not candidates:
             return self._empty(query)
+
         versions = query_versions(self.features(query), self.mirror_columns)
         terms = self._cost_terms()
 
@@ -297,6 +309,7 @@ class MultiAgentDistance:
 
         if not candidates:
             return self._empty(query)
+
         versions = query_versions(self.features(query), self.mirror_columns)
         envelopes = [query_envelope(version, self.window) for version in versions]
         terms = self._cost_terms()
@@ -352,5 +365,7 @@ class MultiAgentDistance:
                     "situations must have equal length, "
                     f"got {len(query_features)} and {len(candidate_features)}"
                 )
+
             stacked.append(candidate_features)
+
         return np.stack(stacked, axis=-1)

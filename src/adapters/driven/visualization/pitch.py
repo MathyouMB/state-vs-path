@@ -87,6 +87,7 @@ def draw_pitch(ax: Axes) -> None:
     _draw_outline_and_centre(ax)
     for side in (-1, 1):
         _draw_goal_end(ax, side)
+
     _fit_axes_to_pitch(ax)
 
 
@@ -117,6 +118,7 @@ def _draw_goal_end(ax: Axes, side: int) -> None:
         ax.add_patch(
             Rectangle((min(goal_line, inner_x), -width / 2), depth, width, **MARKING_STYLE)
         )
+
     goal_back_x = goal_line + side * GOAL_DEPTH
     ax.add_patch(
         Rectangle(
@@ -126,8 +128,10 @@ def _draw_goal_end(ax: Axes, side: int) -> None:
             **MARKING_STYLE,
         )
     )
+
     spot_x = goal_line - side * PENALTY_SPOT_DISTANCE
     ax.plot(spot_x, 0, marker="o", markersize=1.5, color=LINE_COLOUR, zorder=1)
+
     facing_centre = 0 if side < 0 else 180
     ax.add_patch(
         Arc(
@@ -222,11 +226,13 @@ def panel_title(spec: PanelSpec) -> str:
     situation = spec.window.situation
     team = spec.window.segment.possession.team_id
     future_s = len(spec.window.continuation.timestamps) * _frame_seconds(spec.window)
+
     head = (
         spec.label
         if spec.distance is None
         else f"{spec.label}  ·  {spec.score_format.format(spec.distance)}"
     )
+
     return (
         f"{head}\n{situation.id}\n"
         f"{situation.match_id}  ·  period {situation.period}  ·  {team} in possession"
@@ -321,12 +327,14 @@ def comparison_figure(
         raise ValueError("need at least one method row")
     if any(len(neighbours) > MAX_NEIGHBOURS_PER_ROW for _, neighbours in rows):
         raise ValueError(f"at most {MAX_NEIGHBOURS_PER_ROW} neighbours per method row")
+
     n_rows = len(rows)
     fig = Figure(figsize=(21, 4.6 * n_rows + 1.2), layout="constrained")
     grid = fig.add_gridspec(n_rows, 1 + MAX_NEIGHBOURS_PER_ROW)
     _draw_panel(fig.add_subplot(grid[:, 0]), query, PANEL_TITLE_FONT_SIZE)
     for row, (method, neighbours) in enumerate(rows):
         _draw_method_row(fig, grid, row, method, neighbours)
+
     _add_legend_and_title(fig, legend_columns=6, title=title)
     return fig
 
@@ -342,6 +350,7 @@ def _draw_method_row(
         if col >= len(neighbours):
             ax.set_visible(False)
             continue
+
         _draw_panel(ax, neighbours[col], NEIGHBOUR_TITLE_FONT_SIZE)
         if col == 0:
             ax.set_ylabel(method, fontsize=12, fontweight="bold")

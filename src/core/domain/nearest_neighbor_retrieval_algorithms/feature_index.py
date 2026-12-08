@@ -114,6 +114,7 @@ class FeatureIndex:
             raise ValueError(f"expected float64 features (n, F, {len(keys)}), got {features.shape}")
         if len(set(keys)) != len(keys):
             raise ValueError("duplicate situation keys in the index")
+
         check_positive_integer("batch", batch)
         check_threads(threads)
         flagged = isinstance(distance, FlaggedGroupedCostDistance)
@@ -123,19 +124,24 @@ class FeatureIndex:
             raise ValueError(
                 f"expected flags ({features.shape[0]}, {len(keys)}), got {flags.shape}"
             )
+
         self.distance = distance
         self.threads = threads
+
         self.flags = None if flags is None else np.ascontiguousarray(flags, dtype=np.bool_)
         self.flag_weight = (
             distance.flag_weight if isinstance(distance, FlaggedGroupedCostDistance) else 0.0
         )
+
         self.features = np.ascontiguousarray(features)
         self.keys: tuple[SituationKey, ...] = tuple(keys)
         self.batch = batch
+
         self.terms: list[CostTerm] = distance.cost_terms(features.shape[1])
         self.variable_weights = self.flags is not None or any(
             term.kind == "rms_if_defined" for term in self.terms
         )
+
         self._row = {key: i for i, key in enumerate(self.keys)}
         matches = sorted({m for m, _ in self.keys})
         self._match_code = {m: i for i, m in enumerate(matches)}
@@ -163,6 +169,7 @@ class FeatureIndex:
         assert count is not None
         if count < 1:
             raise ValueError("an index needs at least one situation")
+
         keys: list[SituationKey] = []
         features: NDArray[np.float64] | None = None
         flags: NDArray[np.bool_] | None = None
@@ -183,6 +190,7 @@ class FeatureIndex:
             values, situation_flags = _frame_features_and_flags(distance, situation)
             if situation_flags is not None:
                 flag_block.append(situation_flags)
+
             if features is None:
                 features = np.empty((*values.shape, count))
                 flags = np.empty((values.shape[0], count), dtype=np.bool_) if flagged else None
@@ -191,16 +199,21 @@ class FeatureIndex:
                     f"{situation_key(situation)}: features {values.shape}, expected "
                     f"{features.shape[:2]} (every situation needs the same length)"
                 )
+
             if len(keys) == count:
                 raise ValueError(f"more than size={count} situations")
+
             keys.append(situation_key(situation))
             block.append(values)
             if len(block) == BUILD_BLOCK:
                 flush()
+
         if block:
             flush()
+
         if features is None or len(keys) != count:
             raise ValueError(f"expected {count} situations, got {len(keys)}")
+
         return cls(distance, features, keys, batch, threads, flags)
 
     def __len__(self) -> int:
@@ -228,6 +241,7 @@ class FeatureIndex:
         check_prefix_frames(frames, self.frames)
         if frames == self.frames:
             return self
+
         if frames not in self._prefixes:
             # A shallow copy shares the keys and lookups (so this is O(1), not O(N)); the
             # leading-axis slices of C-ordered arrays are C-ordered views.
@@ -235,6 +249,7 @@ class FeatureIndex:
             cut.cut_to(frames)
             cut._prefixes = {}
             self._prefixes[frames] = cut
+
         return self._prefixes[frames]
 
     def cut_to(self, frames: int) -> None:
@@ -270,6 +285,7 @@ class FeatureIndex:
             initial = np.argpartition(bounds, first - 1)[:first]
         else:
             initial = np.arange(len(candidates))
+
         self._score(versions, query_flags, candidates[initial], scored)
         done = np.zeros(len(candidates), dtype=np.bool_)
         done[initial] = True
@@ -285,6 +301,7 @@ class FeatureIndex:
             refine_seconds=time.perf_counter() - bounded - second_seconds,
             second_stage=second_stage,
         )
+
         return hits, stats
 
     def _refine(
@@ -314,14 +331,17 @@ class FeatureIndex:
             second_stage = len(remaining)
             second_seconds = time.perf_counter() - second_stage_start
             remaining = remaining[bounds[remaining] <= threshold]
+
         remaining = remaining[np.argsort(bounds[remaining], kind="stable")]
         for begin in range(0, len(remaining), self.batch):
             chunk = remaining[begin : begin + self.batch]
             chunk = chunk[bounds[chunk] <= threshold]
             if len(chunk) == 0:
                 break  # sorted by bound: nothing later can pass either
+
             self._score(versions, query_flags, candidates[chunk], scored)
             threshold = scored.threshold()
+
         return second_stage, second_seconds
 
     def exhaustive_search(
@@ -333,6 +353,7 @@ class FeatureIndex:
         versions, query_flags, candidates = self._query(query, exclude_match)
         if len(candidates) == 0:
             return []
+
         scored = ScoredSituations(k)
         self._score(versions, query_flags, candidates, scored)
         return self.nearest(scored.rows, scored.distances, k)
@@ -348,6 +369,7 @@ class FeatureIndex:
         own = self.row_of(situation_key(query))
         if own is not None:
             allowed[own] = False
+
         return versions, query_flags, np.flatnonzero(allowed)
 
     def outside_match(self, match_id: str | None) -> NDArray[np.bool_]:
@@ -357,6 +379,7 @@ class FeatureIndex:
         allowed = np.ones(len(self), dtype=np.bool_)
         if match_id is not None and match_id in self._match_code:
             allowed &= self._matches != self._match_code[match_id]
+
         return allowed
 
     def row_of(self, key: SituationKey) -> int | None:
@@ -375,6 +398,7 @@ class FeatureIndex:
             raise ValueError(
                 f"query features {query_features.shape}, index has {self.features.shape[:2]}"
             )
+
         return query_versions(query_features, self.distance.mirror_columns), query_flags
 
     def _bounds(self, versions: list[NDArray[np.float64]]) -> NDArray[np.float64]:
@@ -395,6 +419,7 @@ class FeatureIndex:
                     for query_features in versions
                 ]
             )
+
         return nearer(
             [
                 always_active_lower_bounds(
@@ -469,12 +494,14 @@ class FeatureIndex:
                 if self.threads == 1
                 else gather_rows(self.features, np.ascontiguousarray(chunk, np.int64))
             )
+
             values = nearer(
                 [
                     self._scored_chunk(query_features, query_flags, gathered, chunk)
                     for query_features in versions
                 ]
             )
+
             self.check_distances(chunk, values)
             scored.add(chunk, values)
 
@@ -491,6 +518,7 @@ class FeatureIndex:
             return grouped_cost_dtw(
                 query_features, gathered, self.terms, self.distance.window, threads=self.threads
             )
+
         return grouped_cost_dtw(
             query_features,
             gathered,
@@ -511,6 +539,7 @@ def _frame_features_and_flags(
     if isinstance(distance, FlaggedGroupedCostDistance):
         raw, raw_flags = distance.frame_features_and_flags(situation)
         return np.asarray(raw, dtype=np.float64), np.asarray(raw_flags, dtype=np.bool_)
+
     return np.asarray(distance.frame_features(situation), dtype=np.float64), None
 
 
@@ -536,4 +565,5 @@ def gather_rows(features: NDArray[np.float64], rows: NDArray[np.int64]) -> NDArr
         for j in range(n):
             for f in range(width):
                 out[j, f, p] = features[j, f, r]
+
     return out

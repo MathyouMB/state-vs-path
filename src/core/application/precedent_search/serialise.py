@@ -17,6 +17,7 @@ def outcome_dict(outcome: SituationOutcome | None) -> dict[str, str | bool | Non
 
     if outcome is None:
         return None
+
     return {
         "next_action": None if outcome.next_action is None else outcome.next_action.value,
         "possession_end": None if outcome.possession_end is None else outcome.possession_end.value,
@@ -41,6 +42,7 @@ def query_dict(query: LiveQuery | NoQuery) -> dict[str, Any]:
             "start_row": query.start_row,
             "frames": query.frames,
         }
+
     return {
         "searchable": True,
         "possession_id": query.possession_id,

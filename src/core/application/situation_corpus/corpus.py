@@ -72,6 +72,7 @@ class EvaluationCorpus:
         keep = {match for match, source in self.datasets.items() if source != dataset}
         situations = tuple(situation for situation in self.situations if situation.match_id in keep)
         keys = {situation_key(situation) for situation in situations}
+
         return EvaluationCorpus(
             situations=situations,
             outcomes={key: outcome for key, outcome in self.outcomes.items() if key in keys},
@@ -118,8 +119,10 @@ def build_corpus(
     for dataset, match in matches:
         if match.match_id in datasets:
             raise ValueError(f"match id {match.match_id!r} appears twice")
+
         if on_match is not None:
             on_match(dataset, match.match_id)
+
         datasets[match.match_id] = dataset
         excluded_by_match[match.match_id] = Counter()
         found = _windows(match, situation_seconds, excluded_by_match[match.match_id])
@@ -129,8 +132,10 @@ def build_corpus(
     teams = {
         situation_key(window.situation): window.segment.possession.team_id for window in windows
     }
+
     kept, outcomes = _evaluable_situations(windows, teams, excluded_by_match)
     kept_keys = set(outcomes)
+
     return EvaluationCorpus(
         situations=tuple(kept),
         outcomes=outcomes,
@@ -158,13 +163,16 @@ def _evaluable_situations(
         if outcome is None:
             excluded[ENDED_INSIDE_WINDOW] += 1
             continue
+
         try:
             interaction.features(window.situation)
         except ValueError as error:  # incomplete tracking: every method must see the same set
             excluded[f"incomplete tracking: {type(error).__name__}"] += 1
             continue
+
         kept.append(window.situation)
         outcomes[situation_key(window.situation)] = outcome
+
     return kept, outcomes
 
 
@@ -183,6 +191,7 @@ def load_corpus(
             f"no prepared matches for {', '.join(missing)} in {store}; "
             f"run `stratalign prepare --datasets {' '.join(missing)}` first"
         )
+
     return build_corpus(
         ((dataset, match.load()) for dataset in datasets for match in prepared[dataset]),
         situation_seconds,

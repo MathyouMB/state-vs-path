@@ -36,6 +36,7 @@ class StateIndex:
 
         if trajectories.ndim != 3 or trajectories.shape[2] != len(keys):
             raise ValueError(f"expected states (frames, F, {len(keys)}), got {trajectories.shape}")
+
         self.distance = distance
         self.trajectories = np.ascontiguousarray(trajectories, dtype=np.float64)
         self.keys: tuple[SituationKey, ...] = tuple(keys)
@@ -62,6 +63,7 @@ class StateIndex:
         assert count is not None
         if count < 1:
             raise ValueError("an index needs at least one situation")
+
         keys: list[SituationKey] = []
         trajectories: NDArray[np.float64] | None = None
         block: list[NDArray[np.float64]] = []
@@ -81,16 +83,21 @@ class StateIndex:
                     f"{situation_key(situation)}: states {trajectory.shape}, expected "
                     f"{trajectories.shape[:2]} (every situation needs the same length)"
                 )
+
             if len(keys) == count:
                 raise ValueError(f"more than size={count} situations")
+
             keys.append(situation_key(situation))
             block.append(trajectory)
             if len(block) == BUILD_BLOCK:
                 flush()
+
         if block:
             flush()
+
         if trajectories is None or len(keys) != count:
             raise ValueError(f"expected {count} situations, got {len(keys)}")
+
         return cls(distance, trajectories, keys, threads)
 
     def __len__(self) -> int:
@@ -118,7 +125,9 @@ class StateIndex:
             states = self.trajectories[frames - 1 : frames]
             if not np.isfinite(states).all():
                 raise ValueError(f"the stored situations have no state after {frames} frames")
+
             self._prefixes[frames] = FeatureIndex(
                 self.distance, states, self.keys, threads=self.threads
             )
+
         return self._prefixes[frames]

@@ -89,6 +89,7 @@ class Method:
         if self.fit is not None:
             if last_frames is not None:
                 raise ValueError(f"{self.name} always reads the whole situation")
+
             return per_fold_rankings(
                 situations,
                 self.fit(corpus),
@@ -97,6 +98,7 @@ class Method:
                 progress=progress,
                 workers=workers,
             )
+
         assert self.distance is not None  # checked in __post_init__
         return cross_match_rankings(
             situations,

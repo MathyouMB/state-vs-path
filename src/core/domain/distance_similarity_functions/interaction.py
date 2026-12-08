@@ -132,6 +132,7 @@ def interaction_features(
     attackers, defenders = observed_teams(tracking, possessing_team)
     ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
     times = np.asarray(tracking.timestamps, dtype=np.float64)
+
     carrier, carrier_distance = _assign_carrier(attackers, ball, max_carrier_distance)
     values = _carrier_interactions(attackers, defenders, times, carrier, velocity_lag_frames)
     return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
@@ -175,11 +176,13 @@ def _carrier_interactions(
     for frame in np.flatnonzero(carrier >= 0):
         carrier_index = carrier[frame]
         carrier_position = attackers[frame, carrier_index]
+
         opponent_distances = np.linalg.norm(defenders[frame] - carrier_position, axis=-1)
-        teammates = np.delete(attackers[frame], carrier_index, axis=0)
-        teammate_distances = np.sort(np.linalg.norm(teammates - carrier_position, axis=-1))
         nearest_opponent = int(opponent_distances.argmin())
         values[frame, PRESSURE] = opponent_distances[nearest_opponent]
+
+        teammates = np.delete(attackers[frame], carrier_index, axis=0)
+        teammate_distances = np.sort(np.linalg.norm(teammates - carrier_position, axis=-1))
         values[frame, SUPPORT_NEAREST] = teammate_distances[0]
         values[frame, SUPPORT_MEAN3] = teammate_distances[:SUPPORT_TEAMMATES].mean()
 
@@ -190,11 +193,13 @@ def _carrier_interactions(
                 raise ValueError(
                     f"timestamps must increase, got {times[lagged_frame]} then {times[frame]}"
                 )
+
             distance_before = np.linalg.norm(
                 defenders[lagged_frame, nearest_opponent] - attackers[lagged_frame, carrier_index]
             )
             distance_now = opponent_distances[nearest_opponent]
             values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
+
     return values
 
 
@@ -261,9 +266,11 @@ class InteractionAwareDistance:
     def representation(self, situation: Situation) -> _Representation:
         if not self.cache:
             return self._representation(situation)
+
         key = situation_key(situation)
         if key not in self._memo:
             self._memo[key] = self._representation(situation)
+
         return self._memo[key]
 
     def _representation(self, situation: Situation) -> _Representation:
@@ -285,14 +292,17 @@ class InteractionAwareDistance:
             group_weight = getattr(self.shape_weights, group)
             total += group_weight * _rms(a.shape[:, columns], b.shape[:, columns])
             weight += group_weight
+
         for group, columns in INTERACTION_GROUPS.items():
             group_weight = getattr(self.interaction_weights, group)
             if group_weight == 0:
                 continue
+
             cost = _rms(a.interaction[:, columns], b.interaction[:, columns])  # NaN if undefined
             defined = ~np.isnan(cost)
             total += np.where(defined, group_weight * cost, 0.0)
             weight += group_weight * defined
+
         carrier_status_weight = self.interaction_weights.carrier_status
         total += carrier_status_weight * (a.assigned[:, None] != b.assigned[None, :])
         weight += carrier_status_weight
@@ -310,10 +320,12 @@ class InteractionAwareDistance:
         a_frames, b_frames = len(a_representation.shape), len(b_representation.shape)
         if a_frames != b_frames:
             raise ValueError(f"situations must have equal length, got {a_frames} and {b_frames}")
+
         versions = [a_representation]
         if self.mirror_invariant:
             mirrored = mirrored_features(a_representation.shape, MIRROR_COLUMNS)
             versions.append(replace(a_representation, shape=mirrored))
+
         return min(
             dtw_from_cost_matrix(self.frame_costs(version, b_representation), self.window)
             for version in versions
@@ -326,6 +338,7 @@ class InteractionAwareDistance:
 
         if not candidates:
             return self._empty(query)
+
         query_features, query_flags = self.frame_features_and_flags(query)
         versions = query_versions(query_features, self.mirror_columns)
         terms = self.cost_terms(query_features.shape[1])
@@ -356,6 +369,7 @@ class InteractionAwareDistance:
 
         if not candidates:
             return self._empty(query)
+
         query_features, query_flags = self.frame_features_and_flags(query)
         versions = query_versions(query_features, self.mirror_columns)
         terms = self.cost_terms(query_features.shape[1])
@@ -414,6 +428,7 @@ class InteractionAwareDistance:
                 f"expected {len(FEATURES) + len(INTERACTION_FEATURES)} feature columns, "
                 f"got {features}"
             )
+
         return self._cost_terms(n_shape)
 
     def _cost_terms(self, n_shape: int) -> list[CostTerm]:
@@ -445,7 +460,9 @@ class InteractionAwareDistance:
                     "situations must have equal length, "
                     f"got {len(query_representation.shape)} and {len(representation.shape)}"
                 )
+
             representations.append(representation)
+
         # Shape and interaction features side by side: columns [0, S) and [S, S + 4).
         return _Stacked(
             candidates=np.stack(  # (n, S + 4, B)

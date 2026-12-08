@@ -82,6 +82,7 @@ class Benchmark:
         started = (self.record or {}).get("started_at")
         if started:
             return str(started)
+
         results = self.path / RESULTS_FILE
         source = results if results.is_file() else self.path
         return datetime.fromtimestamp(source.stat().st_mtime).astimezone().isoformat("T", "seconds")
@@ -92,14 +93,17 @@ def _cell(value: str) -> str | int | float | bool | None:
         return None
     if value in ("True", "False"):
         return value == "True"
+
     try:
         return int(value)
     except ValueError:
         pass
+
     try:
         number = float(value)
     except ValueError:
         return value
+
     return number if math.isfinite(number) else None  # JSON has no NaN
 
 
@@ -131,6 +135,7 @@ def summary(benchmark: Benchmark, results: list[dict[str, Any]]) -> dict[str, An
     git = record.get("git") or {}
     hardware = record.get("hardware") or (benchmark.run or {}).get("hardware") or {}
     largest = results[-1] if results else None
+
     return {
         "id": benchmark.benchmark_id,
         "label": benchmark.label,
@@ -183,6 +188,7 @@ class Benchmarks:
         root = self.root
         if not root.is_dir():
             return []
+
         folders = (
             [root]
             if self.single
@@ -226,6 +232,7 @@ class Benchmarks:
 
         benchmark = self._find(benchmark_id)
         results = _results(benchmark.path)
+
         return {
             **summary(benchmark, results),
             "path": str(benchmark.path),

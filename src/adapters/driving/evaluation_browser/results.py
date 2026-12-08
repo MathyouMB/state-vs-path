@@ -113,6 +113,7 @@ def evaluation_summary(evaluation: Evaluation) -> dict[str, Any]:
     record = evaluation.record or {}
     config = record.get("config") or {}
     git = record.get("git") or {}
+
     return {
         "id": evaluation.evaluation_id,
         "label": evaluation.label,
@@ -134,9 +135,11 @@ def run_label(run_id: str) -> str:
 
     if run_id == ALL_RUN_ID:
         return "All datasets"
+
     if run_id.startswith("without_"):
         dataset = run_id.removeprefix("without_")
         return f"Without {DATASET_NAMES.get(dataset, dataset.replace('_', ' '))}"
+
     return run_id.replace("_", " ").capitalize()
 
 
@@ -145,10 +148,12 @@ def _cell(column: str, value: str) -> str | int | float | None:
         return value
     if value == "":
         return None
+
     try:
         return int(value)
     except ValueError:
         pass
+
     number = float(value)  # a malformed number is an error, not text
     return number if math.isfinite(number) else None  # JSON has no NaN
 
@@ -200,6 +205,7 @@ class Results:
             return []
         if self.single:
             return [Evaluation(root.name, root, read_record(root))]
+
         found = [
             Evaluation(folder.name, folder, read_record(folder), prefix=f"{folder.name}/")
             for folder in root.iterdir()
@@ -257,8 +263,10 @@ class Results:
             for candidate in self.evaluations()
             if candidate.evaluation_id == run.evaluation_id
         )
+
         comparisons = run.path / COMPARISONS_FILE
         record = _record(run.path)
+
         return {
             "id": run.run_id,
             "local_id": run.local_id,

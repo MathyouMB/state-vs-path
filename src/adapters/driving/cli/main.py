@@ -25,12 +25,14 @@ def build_parser() -> argparse.ArgumentParser:
         prog="stratalign",
         description="StratAlign 2.0: multi-agent precedent retrieval over soccer tracking data.",
     )
+
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     prepare.add_parser(commands)
     evaluate.add_parser(commands)
     benchmark.add_parser(commands)
     search.add_parser(commands)
     figure.add_parser(commands)
+
     return parser
 
 
@@ -39,6 +41,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if hasattr(args, "resolve"):  # a subcommand that reads option values from a file
         args = args.resolve(args, argv)
+
     args.argv = argv  # the command line as typed, for records such as evaluation.json
     status: int = args.run(args)
     return status

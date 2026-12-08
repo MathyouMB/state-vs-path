@@ -99,4 +99,5 @@ def raw_sources(
     unknown = [name for name in datasets if name not in registry]
     if unknown:
         raise ValueError(f"unknown datasets {unknown}; choose from {sorted(registry)}")
+
     return [RawDataset(registry[name], raw_root) for name in datasets]

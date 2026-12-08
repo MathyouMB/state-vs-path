@@ -50,9 +50,11 @@ AUGMENTED_MARKER = "+aug"
 def time_warp(tracking: TrackingSequence, strength: float) -> TrackingSequence:
     if not -1.0 < strength < 1.0:
         raise ValueError(f"strength must be in (-1, 1), got {strength}")
+
     n = len(tracking.timestamps)
     if n < 2:
         return tracking
+
     k = np.arange(n, dtype=np.float64)
     position = k + strength * (n - 1) / math.pi * np.sin(math.pi * k / (n - 1))
     position = np.clip(position, 0.0, n - 1.0)
@@ -118,6 +120,7 @@ def augment(
 
     if rng.random() < settings.mirror_probability:
         tracking = mirrored(tracking)
+
     tracking = time_warp(tracking, rng.uniform(-settings.max_time_warp, settings.max_time_warp))
     tracking = permute_players(tracking, rng)
     return jitter(tracking, settings.jitter_sigma_m, rng)
@@ -143,6 +146,7 @@ def augmented_corpus(
 
     if size < 1 or not situations:
         raise ValueError("need size >= 1 and at least one situation")
+
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(situations))
     if size <= len(situations):
@@ -150,8 +154,10 @@ def augmented_corpus(
             situation = situations[i]
             yield situation, teams[situation_key(situation)]
         return
+
     for situation in situations:
         yield situation, teams[situation_key(situation)]
+
     for variant_number in range(size - len(situations)):
         source = situations[int(order[variant_number % len(situations)])]
         variant = Situation(

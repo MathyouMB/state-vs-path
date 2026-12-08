@@ -86,9 +86,11 @@ class LiveMatch:
 
         if period not in self.match.tracking:
             raise KeyError(f"{self.match.match_id} has no period {period}")
+
         current = self._possession_at(period, row)
         if current is None:
             return NoQuery("no possession: the ball is dead or between teams")
+
         start, end, segment = current
         possession = segment.possession
         frames = min(row - start + 1, PREFIX_FRAMES)
@@ -100,15 +102,18 @@ class LiveMatch:
                 start,
                 frames,
             )
+
         prefix = slice_tracking(possession.tracking, 0, frames)
         rejected = ball_rejection(prefix.ball)
         if rejected:
             return NoQuery(
                 f"cannot search: {rejected.replace('_', ' ')}", possession.id, start, frames
             )
+
         direction = self.directions.get((period, possession.team_id))
         if direction is None:
             return NoQuery("cannot search: no attacking direction for this team", possession.id)
+
         situation = Situation(
             id=f"{possession.id}-live{frames}",
             match_id=possession.match_id,
@@ -136,6 +141,7 @@ class LiveMatch:
                 current = (start, end, segment)
             elif start > row:
                 break
+
         return current
 
     def window(self, period: int, start_row: int, frames: int) -> SituationWindow:
@@ -161,4 +167,5 @@ class LiveMatch:
         )
         if segment is None:
             raise KeyError(f"no possession starts at row {start_row} of period {period}")
+
         return segment

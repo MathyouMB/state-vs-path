@@ -97,6 +97,7 @@ def summary_features(
         )
     if len(frame_features) < blocks:
         raise ValueError(f"need at least {blocks} frames, got {len(frame_features)}")
+
     columns = np.column_stack([frame_features, carrier_assigned.astype(np.float64)])
     means = [block_means(block) for block in np.array_split(columns, blocks)]
     return np.concatenate([*means, columns[-1]])
@@ -114,6 +115,7 @@ def situation_features(
         features[situation_key(situation)] = summary_features(
             frame_features, carrier_assigned, blocks
         )
+
     return features
 
 
@@ -140,6 +142,7 @@ def fold_probabilities(
         informative = ~np.isnan(training_features).all(axis=0)
         model = config.classifier().fit(training_features[:, informative], training_labels)
         fitted = model.predict_proba(query_features[:, informative])
+
     absent = np.setdiff1d(np.arange(len(prior)), present)
     probs = np.empty((len(query_features), len(prior)))
     probs[:, present] = fitted * (1.0 - prior[absent].sum())
@@ -164,6 +167,7 @@ def classifier_forecasts(
     for held_out in dict.fromkeys(match for match, _ in queries):
         training = [key for key in labelled if key[0] != held_out]
         held_out_queries = [key for key in queries if key[0] == held_out]
+
         probs = fold_probabilities(
             np.array([features[key] for key in training]),
             np.array([target.labels[key] for key in training], dtype=np.int64),
@@ -172,4 +176,5 @@ def classifier_forecasts(
             config,
         )
         rows.update(zip(held_out_queries, probs, strict=True))
+
     return observed_forecasts(target, queries, [rows[key] for key in queries])

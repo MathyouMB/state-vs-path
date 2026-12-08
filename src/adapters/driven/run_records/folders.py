@@ -77,6 +77,7 @@ def slug(name: str) -> str:
     cleaned = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     if not cleaned:
         raise ValueError(f"name {name!r} has no letters or digits")
+
     return cleaned
 
 
@@ -89,6 +90,7 @@ def new_evaluation_dir(parent: Path, name: str | None = None, now: datetime | No
     stem = (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
     if name is not None:
         stem = f"{stem}_{slug(name)}"
+
     parent = Path(parent)
     parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(1, MAX_FOLDER_ATTEMPTS + 1):
@@ -97,7 +99,9 @@ def new_evaluation_dir(parent: Path, name: str | None = None, now: datetime | No
             folder.mkdir()
         except FileExistsError:
             continue
+
         return folder
+
     raise FileExistsError(f"could not create a new folder for {stem} in {parent}")
 
 
@@ -117,6 +121,7 @@ def _git(args: Sequence[str], cwd: Path) -> str | None:
         )
     except (OSError, subprocess.SubprocessError):
         return None
+
     return done.stdout.strip()
 
 
@@ -127,6 +132,7 @@ def git_state(cwd: Path | None = None) -> dict[str, Any] | None:
     commit = _git(["rev-parse", "HEAD"], where)
     if commit is None:
         return None
+
     status = _git(["status", "--porcelain", "--untracked-files=no"], where)
     return {
         "commit": commit,
@@ -144,6 +150,7 @@ def versions() -> dict[str, str | None]:
             found[package] = package_metadata.version(package)
         except package_metadata.PackageNotFoundError:
             found[package] = None
+
     return found
 
 
@@ -189,8 +196,10 @@ def finish_record(
 
     if status not in (COMPLETE, FAILED, INTERRUPTED):
         raise ValueError(f"not a final status: {status!r}")
+
     finished = (now or datetime.now()).astimezone()
     started = datetime.fromisoformat(record["started_at"])
+
     return {
         **record,
         "status": status,
@@ -216,5 +225,6 @@ def read_record(folder: Path, filename: str = METADATA_FILE) -> dict[str, Any] |
     path = Path(folder) / filename
     if not path.is_file():
         return None
+
     record: dict[str, Any] = json.loads(path.read_text())
     return record

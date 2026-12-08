@@ -54,16 +54,19 @@ def variable_weight_envelope(
 ) -> VariableWeightEnvelope:
     if query.ndim != 2 or len(query) == 0:
         raise ValueError(f"expected query (n, F) with n >= 1, got {query.shape}")
+
     n, features = query.shape
     band_cells(n, window)  # validates window
     flags = np.zeros(n, dtype=np.bool_) if query_flags is None else np.asarray(query_flags, bool)
     if flags.shape != (n,):
         raise ValueError(f"expected query flags ({n},), got {flags.shape}")
+
     lower = np.full((n, features), np.nan)
     upper = np.full((n, features), np.nan)
     defined = np.zeros((n, len(terms)), dtype=np.bool_)
     any_true = np.zeros(n, dtype=np.bool_)
     any_false = np.zeros(n, dtype=np.bool_)
+
     for j in range(n):
         band = slice(max(0, j - window), min(n, j + window + 1))
         frames = query[band]
@@ -76,9 +79,11 @@ def variable_weight_envelope(
                 values = values[np.isfinite(values).all(axis=1)]
                 if len(values) == 0:
                     continue
+
             defined[j, g] = True
             lower[j, columns] = values.min(axis=0)
             upper[j, columns] = values.max(axis=0)
+
     return VariableWeightEnvelope(lower, upper, defined, any_true, any_false)
 
 
@@ -116,12 +121,14 @@ def variable_weight_lower_bounds(
         )
     if not terms:
         raise ValueError("need at least one cost term")
+
     n, features = query.shape
     batch = candidates.shape[2]
     check_term_columns(terms, features)
     has_flags = query_flags is not None
     if has_flags != (candidate_flags is not None):
         raise ValueError("give both query_flags and candidate_flags, or neither")
+
     cf = (
         np.zeros((n, batch), dtype=np.bool_)
         if candidate_flags is None
@@ -129,12 +136,15 @@ def variable_weight_lower_bounds(
     )
     if cf.shape != (n, batch):
         raise ValueError(f"expected candidate flags ({n}, {batch}), got {cf.shape}")
+
     if envelope is None:
         envelope = variable_weight_envelope(
             np.asarray(query, np.float64), terms, window, query_flags
         )
+
     if envelope.lower.shape != query.shape or envelope.defined.shape != (n, len(terms)):
         raise ValueError("envelope does not match the query and terms")
+
     arguments = (
         envelope.lower,
         envelope.upper,
@@ -147,14 +157,17 @@ def variable_weight_lower_bounds(
         float(flag_weight),
         has_flags,
     )
+
     which = np.arange(batch, dtype=np.int64) if rows is None else np.asarray(rows, np.int64)
     if which.ndim != 1 or (len(which) and (which.min() < 0 or which.max() >= batch)):
         raise ValueError(f"rows must be candidate indices in [0, {batch})")
+
     if threads == 1:
         bounds = _kernel(*arguments, which)
     else:
         numba.set_num_threads(threads)
         bounds = _parallel_kernel(*arguments, which, threads * CHUNKS_PER_THREAD)
+
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
 
@@ -182,6 +195,7 @@ def always_active_lower_bounds(
     always, share = always_active_terms(terms, flag_weight, has_flags)
     if not always:
         return np.zeros(candidates.shape[2])
+
     bounds = grouped_cost_lower_bounds(query, candidates, always, window, threads=threads)
     result: NDArray[np.float64] = bounds * share * SAFETY_FACTOR
     return result
@@ -198,6 +212,7 @@ def always_active_terms(
     w_total = sum(float(t.weight) for t in terms) + (float(flag_weight) if has_flags else 0.0)
     if not always or w_always <= 0.0:
         return [], 0.0
+
     return always, w_always / w_total
 
 
@@ -221,8 +236,10 @@ def _term_bound(
         v = candidates[j, c, b]
         if v != v:
             return np.nan
+
         gap = max(v - upper[j, c], lower[j, c] - v, 0.0)
         squares += gap * gap
+
     mean = squares if kind == NORM else squares / (end - start)
     return float(np.sqrt(mean))
 
@@ -266,6 +283,7 @@ def _kernel(
         len(result),
         result,
     )
+
     return result
 
 
@@ -316,6 +334,7 @@ def _parallel_kernel(
                 end,
                 result,
             )
+
     return result
 
 
@@ -365,6 +384,7 @@ def _bounds_range(
                             optional_bound[k] = optional_bound[k - 1]
                             optional_weight[k] = optional_weight[k - 1]
                             k -= 1
+
                         optional_bound[k] = value
                         optional_weight[k] = weights[g]
                         m += 1
@@ -373,16 +393,20 @@ def _bounds_range(
                 else:
                     num += weights[g] * value
                     den += weights[g]
+
             if has_flags:
                 flag = candidate_flags[j, b]
                 differs_from_all = (flag and not any_true[j]) or (not flag and not any_false[j])
                 num += flag_weight * (1.0 if differs_from_all else 0.0)
                 den += flag_weight
+
             for k in range(m):  # add the optional terms that pull the mean down
                 if den > 0.0 and optional_bound[k] * den >= num:
                     break
                 num += optional_weight[k] * optional_bound[k]
                 den += optional_weight[k]
+
             if den > 0.0:
                 total += num / den
+
         result[p] = -np.inf if never_prune else total / n

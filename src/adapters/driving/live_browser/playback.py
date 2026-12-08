@@ -90,10 +90,12 @@ class Corpus:
             if key in self._cache:
                 self._cache.move_to_end(key)
                 return self._cache[key]
+
             match = self._find(dataset, match_id).load()
             self._cache[key] = match
             while len(self._cache) > self._cache_size:
                 self._cache.popitem(last=False)
+
             return match
 
     def overview(self, dataset: str, match_id: str) -> dict[str, Any]:
@@ -179,6 +181,7 @@ def tracking_chunk(match: Match, period: int, start: int, count: int) -> bytes:
         raise UnknownMatchError(f"{match.match_id} has no period {period}")
     if start < 0 or not 0 < count <= MAX_CHUNK_FRAMES:
         raise ValueError(f"bad slice: start={start}, count={count} (max {MAX_CHUNK_FRAMES})")
+
     tracking = match.tracking[period]
     rows = slice(start, start + count)
     stacked = np.concatenate(

@@ -51,9 +51,11 @@ def other_candidates(query: Situation, corpus: Sequence[Situation]) -> list[Situ
         key = situation_key(candidate)
         if key in seen:
             raise ValueError(f"duplicate situation in corpus: {key}")
+
         seen.add(key)
         if key != query_key:
             candidates.append(candidate)
+
     return candidates
 
 

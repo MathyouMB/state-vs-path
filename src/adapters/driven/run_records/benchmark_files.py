@@ -38,10 +38,12 @@ def hardware_info(threads: int = 1) -> dict[str, Any]:
                 check=True,
                 timeout=5,
             ).stdout.strip()
+
     try:
         memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (ValueError, OSError, AttributeError):
         memory = None
+
     return {
         "cpu": cpu,
         "cores": os.cpu_count(),
@@ -70,6 +72,7 @@ def write_benchmark(
         updates = [asdict(update) for update in result.updates]
         _write_csv(updates_path, list(GrowingUpdate.__dataclass_fields__), updates)
         written.append(updates_path)
+
     json_path = output_dir / RUN_FILE
     record = {
         "config": asdict(result.config),
@@ -78,6 +81,7 @@ def write_benchmark(
         "note": "augmented situations: speed and pruning only, never quality (D15)",
     }
     json_path.write_text(json.dumps(record, indent=2) + "\n")
+
     return [*written, json_path]
 
 

@@ -94,6 +94,7 @@ def benchmark_distance(
         return InteractionAwareDistance(teams)
     if method == "end_state":
         return EndStateDistance(teams)
+
     raise ValueError(f"unknown method {method!r}; choose from {list(METHOD_NAMES)}")
 
 
@@ -127,8 +128,10 @@ class BenchmarkConfig:
             raise ValueError("prefix lengths must be distinct and increasing")
         if self.prefix_frames and self.method == "end_state" and self.index != "flat":
             raise ValueError("end_state's prefixes are searched in a StateIndex, never clustered")
+
         if self.growing:
             self._check_growing()
+
         check_threads(self.threads)
 
     def _check_growing(self) -> None:
@@ -194,6 +197,7 @@ def load_query_pool(store: MatchStore, matches: int, seed: int) -> EvaluationCor
     prepared = store.matches()
     if not prepared:
         raise FileNotFoundError(f"no prepared matches in {store}")
+
     rng = np.random.default_rng(seed)
     picks = rng.choice(len(prepared), size=min(matches, len(prepared)), replace=False)
     chosen = [prepared[int(i)] for i in sorted(picks)]
@@ -206,6 +210,7 @@ def prefix_query(situation: Situation, frames: int) -> Situation:
 
     if frames == len(situation.tracking.timestamps):
         return situation
+
     return Situation(
         id=f"{situation.id}-first{frames}",
         match_id=situation.match_id,
@@ -235,6 +240,7 @@ def run_benchmark(
     all_teams: dict[SituationKey, str] = dict(teams)  # grows with variants and cut queries
     if query_pool is not None:
         all_teams.update(query_pool.teams)
+
     picked = _pick_queries(situations if query_pool is None else query_pool.situations, config)
     lengths = _query_lengths(picked, config)
     queries = {} if config.growing else {f: _cut_queries(picked, f, all_teams) for f in lengths}
@@ -250,16 +256,20 @@ def run_benchmark(
             assert isinstance(index, FeatureIndex)  # a StateIndex is never grown
             growing = GrowingQueries(index, picked, lengths, all_teams, config)
             result.sizes.extend(growing.rows(built, say, result.updates))
+
         for frames, length_queries in queries.items():
             searched = _searched_index(index, frames, config)
             say(f"size {size:,}: searching {len(length_queries)} queries of {_seconds(frames)} s")
             latencies, searches = _time_searches(searched, length_queries, config.k)
+
             identical = _verified(searched, length_queries[: config.verify], config.k, say)
             verified = min(config.verify, len(length_queries))
             result.sizes.append(
                 _size_result(built, frames, latencies, searches, verified, identical)
             )
+
         del index
+
     return result
 
 
@@ -279,6 +289,7 @@ def _query_lengths(queries: Sequence[Situation], config: BenchmarkConfig) -> tup
     whole = len(queries[0].tracking.timestamps)
     if any(frames > whole for frames in config.prefix_frames):
         raise ValueError(f"prefix lengths must be at most the queries' {whole} frames")
+
     return config.prefix_frames or (whole,)
 
 
@@ -291,6 +302,7 @@ def _cut_queries(
     cut = [prefix_query(query, frames) for query in queries]
     for query, part in zip(queries, cut, strict=True):
         all_teams[situation_key(part)] = all_teams[situation_key(query)]
+
     return cut
 
 
@@ -319,6 +331,7 @@ def _build_index(
     else:
         kind = INDEX_CLASSES[config.index]
         index = kind.build(distance, corpus(), size=size, threads=config.threads)
+
     return index, time.perf_counter() - start
 
 
@@ -330,6 +343,7 @@ def _searched_index(
 
     if config.prefix_frames:
         return index.prefix(frames)
+
     assert isinstance(index, FeatureIndex)  # a StateIndex is only built for prefixes
     return index
 
@@ -347,6 +361,7 @@ def _time_searches(
         _, stats = index.search_with_stats(query, k, exclude_match=query.match_id)
         latencies.append(time.perf_counter() - query_start)
         searches.append(stats)
+
     return latencies, searches
 
 
@@ -364,6 +379,7 @@ def _verified(
         say(f"verifying {query.match_id}/{query.id} against every candidate")
         fast = index.search(query, k, exclude_match=query.match_id)
         identical &= fast == index.exhaustive_search(query, k, query.match_id)
+
     return identical
 
 
@@ -407,6 +423,7 @@ class GrowingQueries:
             f"to {_seconds(last)} s, a frame at a time"
         )
         self._warm_up()
+
         latencies: dict[int, list[float]] = {frames: [] for frames in self.lengths}
         searches: dict[int, list[IndexSearchStats]] = {frames: [] for frames in self.lengths}
         checked: dict[int, list[tuple[Situation, list[IndexHit]]]] = {f: [] for f in self.lengths}
@@ -423,6 +440,7 @@ class GrowingQueries:
                     searches[frames].append(stats)
                     if number < self.config.verify:
                         checked[frames].append((part, hits))
+
         return [
             _size_result(
                 built,
@@ -459,6 +477,7 @@ class GrowingQueries:
                 part, self.config.k, part.match_id
             )
             identical &= hits == expected
+
         return identical
 
 
@@ -493,6 +512,7 @@ def _size_result(
         search.candidates if search.bounded is None else search.bounded for search in searches
     ]
     pruned = [search.pruned_fraction for search in searches]
+
     return SizeResult(
         size=built.size,
         frames=frames,
@@ -537,4 +557,5 @@ def format_results(result: BenchmarkResult) -> str:
             f"{row.refine_ms_median:>10.1f} {row.scored_median:>8.0f} "
             f"{row.pruned_fraction_median:>7.1%}  {exact}"
         )
+
     return "\n".join(lines)

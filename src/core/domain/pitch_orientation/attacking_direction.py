@@ -37,12 +37,14 @@ def _goalkeeper_mean_x(players: NDArray[np.float64]) -> float:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN columns (unused squad slots)
         mean_x = np.nanmean(players[..., 0], axis=0)
+
     presence = (~np.isnan(players[..., 0])).mean(axis=0)
     mean_x[presence < MIN_PRESENCE] = np.nan
     if np.isnan(mean_x).all():
         raise AmbiguousAttackingDirectionError(
             f"no player on the pitch for at least {MIN_PRESENCE:.0%} of the period"
         )
+
     return float(mean_x[np.nanargmax(np.abs(mean_x))])
 
 
@@ -58,6 +60,7 @@ def infer_period_directions(tracking: TrackingSequence) -> dict[str, int]:
             raise AmbiguousAttackingDirectionError(
                 f"{team} goalkeeper mean x {x:+.1f} m is too close to the centre line"
             )
+
     directions = {team: -int(np.sign(x)) for team, x in keeper_mean_x.items()}
     if directions[HOME] == directions[AWAY]:
         clear = [team for team, x in keeper_mean_x.items() if abs(x) >= CLEAR_GOALKEEPER_DEPTH_M]
@@ -65,11 +68,13 @@ def infer_period_directions(tracking: TrackingSequence) -> dict[str, int]:
             raise AmbiguousAttackingDirectionError(
                 f"both teams appear to attack {directions[HOME]:+d}x"
             )
+
         # One team's keeper is unmistakable; the other "keeper" was an outfield player
         # camped in the opponents' half. The teams attack opposite ways.
         decisive = clear[0]
         other = AWAY if decisive == HOME else HOME
         directions[other] = -directions[decisive]
+
     return directions
 
 
@@ -96,6 +101,7 @@ def orient_tracking(tracking: TrackingSequence, direction: int) -> TrackingSeque
 
     if direction not in (1, -1):
         raise ValueError(f"direction must be +1 or -1, got {direction!r}")
+
     return TrackingSequence(
         timestamps=np.array(tracking.timestamps, copy=True),
         ball=_rotate_xy(tracking.ball, direction),
@@ -117,6 +123,7 @@ def normalize_window(window: SituationWindow, directions: AttackingDirections) -
         raise KeyError(
             f"no attacking direction for period {possession.period}, team {possession.team_id!r}"
         )
+
     direction = directions[key]
     return replace(
         window,

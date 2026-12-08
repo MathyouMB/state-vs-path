@@ -71,6 +71,7 @@ class Play2VecModel:
         config = config or Play2VecConfig()
         if not situations:
             raise ValueError("cannot fit play2vec on no situations")
+
         rng = np.random.default_rng(config.seed)
         per_situation = [
             _features(situation, possessing_teams, config.segment_frames, features)
@@ -79,6 +80,7 @@ class Play2VecModel:
         tokenizer = SegmentTokenizer.fit(
             np.concatenate(per_situation), config.vocabulary_size, rng, config.kmeans_iterations
         )
+
         sentences = [tokenizer.tokens(situation_features) for situation_features in per_situation]
         embeddings = train_skipgram(
             sentences,
@@ -89,6 +91,7 @@ class Play2VecModel:
             negatives=config.skipgram_negatives,
             epochs=config.skipgram_epochs,
         )
+
         autoencoder, history = train_autoencoder(
             sentences,
             embeddings,
@@ -99,6 +102,7 @@ class Play2VecModel:
             learning_rate=config.learning_rate,
             mask_probability=config.mask_probability,
         )
+
         return cls(config, tokenizer, embeddings, autoencoder, tuple(history))
 
     def embed_features(self, features: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -169,7 +173,9 @@ class Play2VecDistance:
                 versions.append(
                     _features(mirrored, self.possessing_teams, frames, self.mirrored_features)
                 )
+
             self._cache[key] = tuple(self.model.embed_features(version) for version in versions)
+
         return self._cache[key]
 
     def __call__(self, a: Situation, b: Situation) -> float:
@@ -182,6 +188,7 @@ class Play2VecDistance:
 
         if not candidates:
             return np.zeros(0)
+
         stacked = np.array([self.vectors(c) for c in candidates])  # (B, versions, hidden)
         query_vectors = np.array(self.vectors(query))  # (versions, hidden)
         pairs = _euclidean(stacked[:, :, None], query_vectors[None, None])

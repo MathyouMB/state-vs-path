@@ -119,6 +119,7 @@ def write_match(match: Match, dataset: str, corpus_dir: Path) -> Path:
         for name in _ARRAYS:
             arrays[f"p{period}_{name}"] = getattr(sequence, name)
         arrays[f"p{period}_frames"] = match.frames[period]
+
     np.savez(folder / TRACKING_FILE, allow_pickle=False, **arrays)
 
     meta = {
@@ -130,6 +131,7 @@ def write_match(match: Match, dataset: str, corpus_dir: Path) -> Path:
         "events": [_event_json(event) for event in match.events],
     }
     (folder / MATCH_FILE).write_text(json.dumps(meta, indent=1) + "\n")
+
     return folder
 
 
@@ -137,6 +139,7 @@ def _read_meta(folder: Path) -> dict[str, Any]:
     path = folder / MATCH_FILE
     if not path.is_file():
         raise PreparedMatchError(f"{folder}: no {MATCH_FILE} (not prepared, or unfinished)")
+
     meta: dict[str, Any] = json.loads(path.read_text())
     if meta.get("schema_version") != SCHEMA_VERSION:
         raise PreparedMatchError(
@@ -145,6 +148,7 @@ def _read_meta(folder: Path) -> dict[str, Any]:
         )
     if meta["frame_rate_hz"] != FRAME_RATE_HZ:
         raise PreparedMatchError(f"{folder}: {meta['frame_rate_hz']} Hz, expected {FRAME_RATE_HZ}")
+
     return meta
 
 
@@ -159,6 +163,7 @@ def read_match(folder: Path) -> Match:
         for period in meta["periods"]:
             tracking[period] = TrackingSequence(*(arrays[f"p{period}_{name}"] for name in _ARRAYS))
             frames[period] = arrays[f"p{period}_frames"]
+
     events = tuple(_event_from_json(event) for event in meta["events"])
     return freeze(Match(meta["match_id"], tracking, frames, events))
 
@@ -173,6 +178,7 @@ def list_prepared(corpus_dir: Path, datasets: Sequence[str] | None = None) -> li
     names = sorted(p.name for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
     if datasets is not None:
         names = [n for n in names if n in datasets]
+
     return [
         PreparedMatch(name, folder.name, folder)
         for name in names

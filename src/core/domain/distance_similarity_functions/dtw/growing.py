@@ -67,6 +67,7 @@ class TableEdges:
 
         if other.frames != self.frames or other.cells.shape[0] != self.cells.shape[0]:
             raise ValueError("can only join tables of the same length and window")
+
         return TableEdges(
             np.concatenate([self.cells, other.cells], axis=1),
             np.concatenate([self.has_nan, other.has_nan]),
@@ -113,12 +114,14 @@ def grow_tables(
             f"expected query (n, F) and candidates (L, F, B), got {query.shape} and "
             f"{candidates.shape}"
         )
+
     n, features = query.shape
     frames, _, batch = candidates.shape
     if len(edges) != batch or edges.window != window:
         raise ValueError(f"expected edges of {batch} tables with window {window}")
     if n <= edges.frames:
         raise ValueError(f"the query must be longer than the tables' {edges.frames} frames")
+
     offset = n - frames
     if not 0 <= offset <= max(0, edges.frames - window):
         raise ValueError(
@@ -127,6 +130,7 @@ def grow_tables(
         )
     if not terms:
         raise ValueError("need at least one cost term")
+
     check_term_columns(terms, features)
     qf, cf = flag_arrays(query_flags, candidate_flags, n, frames, batch)
     check_threads(threads)
@@ -151,6 +155,7 @@ def grow_tables(
     else:
         numba.set_num_threads(threads)
         _parallel_grow_kernel(*arguments, min(batch, threads))
+
     edges.frames = n
     distances: NDArray[np.float64] = np.where(edges.has_nan, np.nan, edges.cells[CORNER] / n)
     return distances
@@ -186,6 +191,7 @@ def _grow_kernel(
     row = np.full((window + 2, batch), np.inf)  # row[window + 1] is outside the band
     column = np.full((window + 2, batch), np.inf)
     flags = (query_flags, candidate_flags, flag_weight, has_flags)
+
     for m in range(start, stop):
         last = m + 1
         for d in range(window, 0, -1):  # the new row, left to right
@@ -193,19 +199,23 @@ def _grow_kernel(
             if j < 1:
                 row[d, :] = np.inf
                 continue
+
             _costs(query, candidates, offset, last, j, cost_terms, flags, scratch, value, has_nan)
             for b in range(batch):
                 up = cells[CORNER, b] if d == 1 else cells[d - 1, b]  # (m, j)
                 row[d, b] = value[b] + min3(up, row[d + 1, b], cells[d, b])
+
         for d in range(window, 0, -1):  # the new column, top to bottom
             i = last - d
             if i < 1:
                 column[d, :] = np.inf
                 continue
+
             _costs(query, candidates, offset, i, last, cost_terms, flags, scratch, value, has_nan)
             for b in range(batch):
                 left = cells[CORNER, b] if d == 1 else cells[window + d - 1, b]  # (i, m)
                 column[d, b] = value[b] + min3(column[d + 1, b], left, cells[window + d, b])
+
         _costs(query, candidates, offset, last, last, cost_terms, flags, scratch, value, has_nan)
         for b in range(batch):
             cells[CORNER, b] = value[b] + min3(column[1, b], row[1, b], cells[CORNER, b])
@@ -233,6 +243,7 @@ def _costs(
     columns, starts, weights, kinds = cost_terms
     query_flags, candidate_flags, flag_weight, has_flags = flags
     total, weight, squares = scratch
+
     frames = candidates[j - 1 - offset]
     frame_costs(query[i - 1], frames, columns, starts, weights, kinds, total, weight, squares)
     if has_flags:
@@ -241,6 +252,7 @@ def _costs(
         for b in range(total.shape[0]):
             total[b] += flag_weight * (1.0 if q_flag != candidate_frame_flags[b] else 0.0)
             weight[b] += flag_weight
+
     for b in range(total.shape[0]):
         value[b] = total[b] / weight[b]
         if value[b] != value[b]:

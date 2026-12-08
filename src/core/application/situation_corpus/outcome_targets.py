@@ -33,6 +33,7 @@ class Target:
     def __post_init__(self) -> None:
         if len(self.classes) < 2:
             raise ValueError(f"{self.name}: need at least two classes")
+
         out_of_range = [
             key
             for key, label in self.labels.items()
@@ -54,6 +55,7 @@ def targets(
     unknown = [name for name in names if name not in TARGET_NAMES]
     if unknown:
         raise ValueError(f"unknown targets {unknown}; choose from {TARGET_NAMES}")
+
     actions, ends = list(NextAction), list(PossessionEnd)
     built = {
         "next_action": Target(
@@ -75,6 +77,7 @@ def targets(
             },
         ),
     }
+
     return [built[name] for name in TARGET_NAMES if name in names]
 
 

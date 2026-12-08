@@ -40,12 +40,14 @@ def query_envelope(
 
     if query.ndim != 2 or len(query) == 0:
         raise ValueError(f"expected query (n, F) with n >= 1, got {query.shape}")
+
     band_cells(len(query), window)  # validates window
     n = len(query)
     lower, upper = np.empty_like(query), np.empty_like(query)
     for j in range(n):
         frames = query[max(0, j - window) : min(n, j + window + 1)]
         lower[j], upper[j] = frames.min(axis=0), frames.max(axis=0)
+
     return lower, upper
 
 
@@ -78,15 +80,19 @@ def grouped_cost_lower_bounds(
         )
     if not terms:
         raise ValueError("need at least one cost term")
+
     unsupported = [t.kind for t in terms if t.kind not in _BOUNDED_KINDS]
     if unsupported:
         raise ValueError(f"no lower bound for cost term kinds {unsupported}")
+
     check_term_columns(terms, query.shape[1])
     if envelope is None:
         envelope = query_envelope(np.asarray(query, dtype=np.float64), window)
+
     lower, upper = envelope
     if lower.shape != query.shape or upper.shape != query.shape:
         raise ValueError(f"envelope must have the query's shape {query.shape}")
+
     arguments = (
         lower,
         upper,
@@ -98,6 +104,7 @@ def grouped_cost_lower_bounds(
     else:
         numba.set_num_threads(threads)
         bounds = _parallel_lower_bounds_kernel(*arguments, threads * CHUNKS_PER_THREAD)
+
     result: NDArray[np.float64] = bounds * SAFETY_FACTOR
     return result
 
@@ -143,6 +150,7 @@ def _parallel_lower_bounds_kernel(
             _bound_range(
                 lower, upper, candidates, columns, starts, weights, kinds, begin, end, result
             )
+
     return result
 
 
@@ -172,6 +180,7 @@ def _bound_range(
     total = np.empty(width)
     squares = np.empty(width)
     nans = np.zeros(width)
+
     for j in range(n):
         total[:] = 0.0
         weight = 0.0
@@ -188,6 +197,7 @@ def _bound_range(
                     gap = max(above, below, 0.0)  # NaN is caught by nans below
                     squares[b] += gap * gap
                     nans[b] += v - v
+
             w = weights[g]
             size = starts[g + 1] - starts[g]
             if kinds[g] == NORM:
@@ -196,9 +206,12 @@ def _bound_range(
             else:  # rms
                 for b in range(width):
                     total[b] += w * np.sqrt(squares[b] / size)
+
             weight += w
+
         for b in range(width):
             sums[b] += total[b] / weight
+
     for b in range(width):
         result[begin + b] = -np.inf if nans[b] != 0.0 else sums[b] / n  # NaN != 0
 
@@ -230,6 +243,7 @@ def box_lower_bounds(
     check_threads(threads)
     if not envelopes:
         raise ValueError("need at least one envelope")
+
     lowers = np.stack([lower for lower, _ in envelopes])
     uppers = np.stack([upper for _, upper in envelopes])
     if box_lower.shape != box_upper.shape or box_lower.shape[1:3] != lowers.shape[1:]:
@@ -241,10 +255,12 @@ def box_lower_bounds(
         raise ValueError(f"expected blocks and sizes of one shape (R,), got {blocks.shape}")
     if len(sizes) and (sizes.min() < 0 or sizes.max() > box_lower.shape[3]):
         raise ValueError(f"block sizes must lie in [0, {box_lower.shape[3]}]")
+
     columns, starts, weights, kinds = _term_arrays(tuple(terms))
     offsets = np.zeros(len(sizes) + 1, dtype=np.int64)
     np.cumsum(sizes, out=offsets[1:])
     result = np.empty(int(offsets[-1]))
+
     arguments = (
         lowers,
         uppers,
@@ -263,6 +279,7 @@ def box_lower_bounds(
     else:
         numba.set_num_threads(threads)
         _parallel_box_bounds_kernel(*arguments)
+
     bounds: NDArray[np.float64] = result * SAFETY_FACTOR
     return bounds
 
@@ -279,8 +296,10 @@ def blocked(array: NDArray[np.float64], width: int) -> NDArray[np.float64]:
         out[:full] = (
             array[:, :, : full * width].reshape(n, features, full, width).transpose(2, 0, 1, 3)
         )
+
     if full < blocks:
         out[full, :, :, : count - full * width] = array[:, :, full * width :]
+
     return out
 
 
@@ -291,6 +310,7 @@ def _term_arrays(terms: tuple[CostTerm, ...]) -> CostArrays:
     unsupported = [t.kind for t in terms if t.kind not in _BOUNDED_KINDS]
     if not terms or unsupported:
         raise ValueError(f"need rms or norm cost terms, got {[t.kind for t in terms]}")
+
     return cost_arrays(terms)
 
 
@@ -388,6 +408,7 @@ def _box_range(
     nans = np.zeros(width)
     for b in range(width):
         result[out + b] = np.inf
+
     for v in range(lowers.shape[0]):
         _box_sums(
             lowers[v],
@@ -405,6 +426,7 @@ def _box_range(
         )
         for b in range(width):
             result[out + b] = min(result[out + b], sums[b] / box_lower.shape[0])
+
     for b in range(width):
         if nans[b] != 0.0:  # NaN != 0
             result[out + b] = -np.inf
@@ -450,6 +472,7 @@ def _box_sums(
                     gap = max(above, below, 0.0)  # NaN is caught by nans
                     squares[b] += gap * gap
                     nans[b] += (low - low) + (high - high)
+
             w = weights[g]
             size = starts[g + 1] - starts[g]
             if kinds[g] == NORM:
@@ -458,6 +481,8 @@ def _box_sums(
             else:  # rms
                 for b in range(width):
                     total[b] += w * np.sqrt(squares[b] / size)
+
             weight += w
+
         for b in range(width):
             sums[b] += total[b] / weight

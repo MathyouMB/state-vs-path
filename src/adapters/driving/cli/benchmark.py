@@ -80,6 +80,7 @@ def add_parser(commands: Any) -> None:
             "FeatureIndex searches at each size, checking a few against exhaustive search."
         ),
     )
+
     _add_corpus_options(parser)
     _add_timing_options(parser)
     _add_output_options(parser)
@@ -95,6 +96,7 @@ def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
         default=DEFAULT_CORPUS_DIR,
         help=f"the prepared corpus (default: {DEFAULT_CORPUS_DIR})",
     )
+
     parser.add_argument(
         "--datasets",
         nargs="+",
@@ -102,6 +104,7 @@ def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
         default=list(CORPUS_DATASETS),
         help="datasets whose situations seed the corpus (default: all)",
     )
+
     parser.add_argument(
         "--queries-from",
         type=Path,
@@ -123,6 +126,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         default=BenchmarkConfig.method,
         help=f"distance to search with (default: {BenchmarkConfig.method})",
     )
+
     parser.add_argument(
         "--sizes",
         type=int,
@@ -130,6 +134,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
         default=list(DEFAULT_SIZES),
         help=f"corpus sizes (default: {' '.join(map(str, DEFAULT_SIZES))})",
     )
+
     parser.add_argument(
         "--queries",
         type=int,
@@ -139,6 +144,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             f"matches (default: {BenchmarkConfig.queries})"
         ),
     )
+
     parser.add_argument(
         "--prefix-seconds",
         type=float,
@@ -148,6 +154,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             "a possession in progress, e.g. 1 2 3 4 5 (default: the whole 5 s only)"
         ),
     )
+
     parser.add_argument(
         "--growing",
         action="store_true",
@@ -157,12 +164,14 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             "row times the updates that reach it (not for end_state)"
         ),
     )
+
     parser.add_argument(
         "--k",
         type=int,
         default=BenchmarkConfig.k,
         help=f"neighbours (default: {BenchmarkConfig.k})",
     )
+
     parser.add_argument(
         "--verify",
         type=int,
@@ -172,6 +181,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {BenchmarkConfig.verify})"
         ),
     )
+
     parser.add_argument(
         "--threads",
         type=int,
@@ -181,6 +191,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {BenchmarkConfig.threads}, at most {max_threads()})"
         ),
     )
+
     parser.add_argument(
         "--index",
         choices=list(INDEX_KINDS),
@@ -191,6 +202,7 @@ def _add_timing_options(parser: argparse.ArgumentParser) -> None:
             f"are only a prefix so far, D38 (results are identical; default: {BenchmarkConfig.index})"
         ),
     )
+
     parser.add_argument(
         "--seed", type=int, default=BenchmarkConfig.seed, help="augmentation and query seed"
     )
@@ -208,9 +220,11 @@ def _add_output_options(parser: argparse.ArgumentParser) -> None:
             f"(default: {DEFAULT_RUNS_DIR})"
         ),
     )
+
     parser.add_argument(
         "--name", help="a short label, added to the folder name and saved in benchmark.json"
     )
+
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -240,6 +254,7 @@ def prefix_frames(seconds: list[float]) -> tuple[int, ...]:
     frames = tuple(sorted({round(length / FRAME_SECONDS) for length in seconds}))
     if frames and frames[-1] > PREFIX_FRAMES:
         raise ValueError(f"--prefix-seconds: at most {PREFIX_SECONDS:g} s, a situation's length")
+
     return frames
 
 
@@ -276,12 +291,15 @@ def _start_benchmark(
         config=config,
         git=git_state(),
     )
+
     record["method"] = config.method
     record["queries_from"] = None if args.queries_from is None else str(args.queries_from)
     write_record(folder, record, BENCHMARK_FILE)
+
     print(f"Writing this benchmark to {folder}\n")
     if record["git"] and record["git"]["dirty"]:
         print("  note: the working tree has uncommitted changes (recorded in benchmark.json)\n")
+
     return folder, record
 
 
@@ -292,20 +310,24 @@ def _print_results(config: BenchmarkConfig, result: BenchmarkResult, cpu: str) -
     print(f"\n{config.method}, k={config.k}, {config.queries} queries, {threads} ({cpu})")
     if config.growing:
         print("Growing: each row times the updates reaching its length; the first one starts.")
+
     print(format_results(result))
 
 
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
+
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     corpus = load_corpus(PreparedCorpus(args.corpus), args.datasets)
     print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
+
     query_pool = None
     if args.queries_from is not None:
         print(f"Drawing {config.queries} matches to take the queries from, in {args.queries_from}")
         query_pool = load_query_pool(PreparedCorpus(args.queries_from), config.queries, config.seed)
         pool_size = f"{len(query_pool.situations)} situations from {len(query_pool.matches)}"
         print(f"{pool_size} matches to draw the queries from (never indexed, D35)")
+
     folder, record = _start_benchmark(args, config)
     try:
         hardware = hardware_info(config.threads)
@@ -316,6 +338,7 @@ def run(args: argparse.Namespace) -> int:
             on_progress=print,
             query_pool=query_pool,
         )
+
         written = write_benchmark(result, hardware, folder)
     except KeyboardInterrupt:
         write_record(folder, finish_record(record, INTERRUPTED), BENCHMARK_FILE)
@@ -324,6 +347,7 @@ def run(args: argparse.Namespace) -> int:
         failed = finish_record(record, FAILED, f"{type(error).__name__}: {error}")
         write_record(folder, failed, BENCHMARK_FILE)
         raise
+
     record = {**record, "hardware": hardware, "results": summary(result)}
     write_record(folder, finish_record(record, COMPLETE), BENCHMARK_FILE)
     _print_results(config, result, hardware["cpu"])

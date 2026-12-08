@@ -105,6 +105,7 @@ def prefix_index(
 
     if isinstance(distance, EndStateDistance):
         return StateIndex.build(distance, situations, threads)
+
     return FeatureIndex.build(distance, situations, threads=threads)
 
 
@@ -129,16 +130,20 @@ class PrecedentSearch:
             raise ValueError("need at least one method")
         if not corpus.situations:
             raise ValueError("the corpus has no situations")
+
         self.corpus = corpus
         self.methods = tuple(methods)
         self.threads = threads
+
         self._situations = {situation_key(situation): situation for situation in corpus.situations}
         self._targets: list[Target] = targets(corpus.outcomes)
+
         # The distances read the possessing team of every situation they see, queries
         # included: a query's team is added here for the length of its search.
         self._teams: dict[SituationKey, str] = dict(corpus.teams)
         self._lock = threading.Lock()
         self._base_rates: dict[str | None, list[tuple[float, ...]]] = {}
+
         self.indexes: dict[str, FeatureIndex | StateIndex] = {}
         for name in self.methods:
             started = time.perf_counter()
@@ -174,6 +179,7 @@ class PrecedentSearch:
         corpus = load_corpus(store, datasets, on_match=loaded)
         if on_progress is not None:
             on_progress(f"{len(corpus.situations)} situations from {len(corpus.matches)} matches")
+
         return cls(corpus, methods, max_threads() if threads is None else threads, on_progress)
 
     def __len__(self) -> int:
@@ -219,6 +225,7 @@ class PrecedentSearch:
         unknown = [method for method in chosen if method not in self.indexes]
         if unknown:
             raise ValueError(f"not indexed: {unknown}; this search has {list(self.methods)}")
+
         exclude_match = query.situation.match_id if exclude_own_match else None
         key = situation_key(query.situation)
         with self._lock:
@@ -246,6 +253,7 @@ class PrecedentSearch:
             hits, stats = index.search_with_stats(query.situation, k, exclude_match)
         except ValueError as error:  # e.g. too few players tracked for the team shape
             return MethodSearch(name, query.frames, error=str(error))
+
         return MethodSearch(
             method=name,
             frames=query.frames,
@@ -270,6 +278,7 @@ class PrecedentSearch:
             known = np.array([label for label in labels if label is not None], dtype=np.int64)
             prior = np.array(base_rate)
             forecast = precedent_distribution(known, prior, prior_strength)
+
             forecasts.append(
                 Forecast(
                     target=target.name,
@@ -279,6 +288,7 @@ class PrecedentSearch:
                     labelled=len(known),
                 )
             )
+
         return tuple(forecasts)
 
     def _held_out_base_rates(self, held_out_match: str | None) -> list[tuple[float, ...]]:
@@ -289,4 +299,5 @@ class PrecedentSearch:
                 tuple(float(rate) for rate in held_out_base_rate(target, held_out_match))
                 for target in self._targets
             ]
+
         return self._base_rates[held_out_match]

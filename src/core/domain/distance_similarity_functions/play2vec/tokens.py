@@ -50,8 +50,10 @@ def _occupancy(players: NDArray[np.float64]) -> NDArray[np.float64]:
     seen = ~np.isnan(players).any(axis=-1)  # (L, n)
     if not seen.any(axis=1).all():
         raise MissingSegmentObservationError("a frame has no observed player for a team")
+
     x = np.where(seen, players[..., 0], 0.0)  # unseen slots are masked out below
     y = np.where(seen, players[..., 1], 0.0)
+
     cell_column = np.clip(
         ((x / PITCH_LENGTH_M + 0.5) * GRID_X).astype(np.int64, copy=False), 0, GRID_X - 1
     )
@@ -59,10 +61,12 @@ def _occupancy(players: NDArray[np.float64]) -> NDArray[np.float64]:
         ((y / PITCH_WIDTH_M + 0.5) * GRID_Y).astype(np.int64, copy=False), 0, GRID_Y - 1
     )
     cells = np.where(seen, cell_column * GRID_Y + cell_row, 0)
+
     grid = np.zeros(GRID_X * GRID_Y)
     for frame in range(players.shape[0]):
         counts = np.bincount(cells[frame][seen[frame]], minlength=GRID_X * GRID_Y)
         grid += counts / seen[frame].sum()
+
     occupancy: NDArray[np.float64] = grid / players.shape[0]
     return occupancy
 
@@ -87,6 +91,7 @@ def segment_features(
         raise ValueError(f"segment_frames must be >= 2, got {segment_frames}")
     if possessing_team not in (HOME, AWAY):
         raise ValueError(f"possessing team must be {HOME!r} or {AWAY!r}, got {possessing_team!r}")
+
     tracking = situation.tracking
     attackers, defenders = (
         (tracking.home_players, tracking.away_players)
@@ -108,6 +113,7 @@ def segment_features(
             raise MissingSegmentObservationError(
                 f"situation {situation.match_id}/{situation.id}: ball missing in segment {segment}"
             )
+
         segment_attackers, segment_defenders = attackers[frames], defenders[frames]
         rows.append(
             np.concatenate(
@@ -121,6 +127,7 @@ def segment_features(
                 ]
             )
         )
+
     return np.array(rows, dtype=np.float64)
 
 
@@ -147,10 +154,12 @@ def kmeans(
     k = min(k, len(distinct))
     if k < 1:
         raise ValueError("cannot cluster an empty set")
+
     seeds = [distinct[rng.integers(len(distinct))]]
     for _ in range(1, k):
         nearest_seed = _squared_distances(distinct, np.array(seeds)).min(axis=1)
         seeds.append(distinct[rng.choice(len(distinct), p=nearest_seed / nearest_seed.sum())])
+
     centres = np.array(seeds)
     for _ in range(iterations):
         nearest_centre = _squared_distances(points, centres).argmin(axis=1)
@@ -159,9 +168,12 @@ def kmeans(
             members = points[nearest_centre == cluster]
             if len(members):
                 updated[cluster] = members.mean(axis=0)
+
         if np.allclose(updated, centres):
             break
+
         centres = updated
+
     return centres
 
 

@@ -88,9 +88,11 @@ class CascadeRetriever:
 
         if not candidates:
             return [], SearchStats(0, 0)
+
         bounds = np.asarray(distance.lower_bounds_to(query, candidates), dtype=np.float64)
         if bounds.shape != (len(candidates),) or np.isnan(bounds).any():
             raise ValueError("lower_bounds_to must return one non-NaN bound per candidate")
+
         keys = [situation_key(candidate) for candidate in candidates]
         order = sorted(range(len(candidates)), key=lambda i: (bounds[i], keys[i]))
 
@@ -99,6 +101,7 @@ class CascadeRetriever:
         while position < len(order):
             if len(scored) >= k and bounds[order[position]] > _kth_distance(scored, k):
                 break
+
             batch = [candidates[i] for i in order[position : position + self.batch]]
             values = distance.distances_to(query, batch)
             scored.extend(
@@ -106,6 +109,7 @@ class CascadeRetriever:
                 for value, candidate in zip(values, batch, strict=True)
             )
             position += len(batch)
+
         return nearest(scored, k), SearchStats(len(candidates), len(scored))
 
 

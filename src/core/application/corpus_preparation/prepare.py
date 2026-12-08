@@ -49,8 +49,10 @@ def prepare_corpus(
                 action = "written"
             else:
                 action = "skipped"
+
             step = PrepareStep(source.dataset, match_id, action, time.perf_counter() - start)
             steps.append(step)
             if on_step is not None:
                 on_step(step)
+
     return steps

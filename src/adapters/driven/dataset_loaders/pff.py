@@ -138,6 +138,7 @@ def resample(
 
     if len(times) < 2 or np.any(np.diff(times) <= 0):
         raise ValueError("need at least two strictly increasing source times")
+
     first = math.ceil(round(times[0] * FRAME_RATE_HZ, 6))
     last = math.floor(round(times[-1] * FRAME_RATE_HZ, 6))
     frames = np.arange(first, last + 1, dtype=np.int64)
@@ -147,10 +148,12 @@ def resample(
     hi = lo + 1
     span = times[hi] - times[lo]
     weight = np.clip((grid - times[lo]) / span, 0.0, 1.0)
+
     shape = (-1,) + (1,) * (values.ndim - 1)
     w = weight.reshape(shape)
     out = values[lo] * (1 - w) + values[hi] * w
     out = np.where(w == 0, values[lo], np.where(w == 1, values[hi], out))
+
     out[span > MAX_GAP_SOURCE_FRAMES / source_hz] = np.nan
     return frames, out
 
@@ -173,10 +176,12 @@ def _raw_ball(tracking_path: Path) -> dict[int, tuple[float, float]]:
             number = int(frame["frameNum"])
             if number in seen:
                 continue
+
             seen.add(number)
             balls = frame.get("balls") or []
             if len(balls) == 1 and balls[0].get("x") is not None:
                 ball[number] = (float(balls[0]["x"]), float(balls[0]["y"]))
+
     return ball
 
 
@@ -190,6 +195,7 @@ def _load_tracking(files: _Files) -> _Tracking:
     )
     if dataset.metadata.frame_rate is None:
         raise ValueError(f"{files.metadata.name}: no frame rate")
+
     fps = float(dataset.metadata.frame_rate)
     ids = _player_ids(dataset.metadata.teams, files.metadata.name)
     slot = {
@@ -197,11 +203,13 @@ def _load_tracking(files: _Files) -> _Tracking:
         for side in (HOME, AWAY)
         for index, player_id in enumerate(ids[side])
     }
+
     ordered = _unique_frames(dataset.records)
     frame_numbers, periods, ball, players = _read_frames(
         ordered, _raw_ball(files.tracking), ids, slot
     )
     tracking, frames = _resample_periods(frame_numbers, periods, ball, players, fps)
+
     side_of_player = {player_id: side for player_id, (side, _) in slot.items()}
     return _Tracking(tracking, frames, side_of_player)
 
@@ -213,6 +221,7 @@ def _player_ids(teams: Iterable[Team], metadata_name: str) -> dict[str, tuple[st
     by_side = {(HOME if team.ground == Ground.HOME else AWAY): team for team in teams}
     if set(by_side) != {HOME, AWAY}:
         raise ValueError(f"{metadata_name}: expected a home and an away team")
+
     return {
         side: tuple(str(player.player_id) for player in by_side[side].players)
         for side in (HOME, AWAY)
@@ -226,6 +235,7 @@ def _unique_frames(records: Iterable[Frame]) -> list[Frame]:
     unique: dict[int, Frame] = {}
     for frame in records:
         unique.setdefault(frame.frame_id, frame)
+
     return [unique[frame_id] for frame_id in sorted(unique)]
 
 
@@ -254,6 +264,7 @@ def _read_frames(
                 raise ValueError(f"tracking has player {key} not in the roster")
             side, index = slot[key]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+
     return frame_numbers, periods, ball, players
 
 
@@ -271,11 +282,13 @@ def _resample_periods(
     for period in sorted(set(periods.tolist())):
         if period > MAX_PERIOD:
             continue
+
         rows = periods == period
         times = frame_numbers[rows] / fps
         resampled_frames, home = resample(times, players[HOME][rows], fps)
         _, away = resample(times, players[AWAY][rows], fps)
         _, ball_25 = resample(times, ball[rows], fps)
+
         tracking[period] = TrackingSequence(
             timestamps=resampled_frames / FRAME_RATE_HZ,
             ball=ball_25,
@@ -283,6 +296,7 @@ def _resample_periods(
             away_players=away,
         )
         frames[period] = resampled_frames
+
     return tracking, frames
 
 
@@ -327,9 +341,11 @@ def translate(
     kind = game.get("gameEventType")
     if kind == "OUT":
         return [_Record(EventType.BALL_OUT, on_ball)] if on_ball else []
+
     home_team = game.get("homeTeam")
     if home_team is None:
         return []
+
     team = HOME if home_team else AWAY
     out: list[_Record] = []
 
@@ -357,7 +373,9 @@ def translate(
             fouled = _other(side_of_player[culprit])
         else:
             fouled = team
+
         out.append(_Record(EventType.FAULT_RECEIVED, fouled))
+
     return out
 
 
@@ -374,11 +392,13 @@ def _convert_events(
         period = int(event["gameEvents"]["period"])
         if period not in frames:
             continue
+
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(round(float(event["startTime"]) * FRAME_RATE_HZ), first), last)
         for record in translate(event, on_ball, side_of_player):
             if record.type in _ON_BALL:
                 on_ball = record.team
+
             converted.append(
                 MatchEvent(
                     team=record.team,
@@ -388,6 +408,7 @@ def _convert_events(
                     end_frame=None,
                 )
             )
+
     return tuple(converted)
 
 
@@ -402,6 +423,7 @@ def load_match(pff_dir: Path, match_id: str) -> Match:
     missing = [path.name for path in files.all() if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"PFF match {match_id} is missing {missing} under {pff_dir}")
+
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
 
 

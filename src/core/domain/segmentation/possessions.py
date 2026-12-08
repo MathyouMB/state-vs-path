@@ -83,24 +83,31 @@ def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
     for event in events:
         if event.type in IGNORED_TYPES:
             continue
+
         if event.type in OPENING_TYPES:
             close("next_restart" if event.type == EventType.SET_PIECE else UNMARKED_TURNOVER)
             current = _Open(event.team, event.type.value, [event])
             continue
+
         if event.type not in CONTINUING_TYPES | CLOSING_TYPES:
             continue  # unknown type: never let it decide possession
+
         if _is_late_turnover_record(event, current, closed):
             previous, _ = closed[-1]
             previous.events.append(event)
             closed[-1] = (previous, event.type.value)
             continue
+
         if current is not None and current.team != event.team:
             close(UNMARKED_TURNOVER)
+
         if current is None:
             current = _Open(event.team, "inferred", [])
+
         current.events.append(event)
         if event.type in CLOSING_TYPES:
             close(event.type.value)
+
     close("period_end")
     return closed
 
@@ -121,12 +128,14 @@ def segment_possessions(match: Match) -> list[PossessionSegment]:
             if index + 1 < len(groups):
                 next_group, _ = groups[index + 1]
                 end = min(end, next_group.events[0].start_frame - 1)
+
             end = min(end, last_frame)
             if end < start:
                 continue  # zero-length after clipping (simultaneous events)
 
             possession_id = f"{match.match_id}-P{period}-{len(segments):04d}"
             tracking = slice_tracking(period_tracking, start - first_frame, end - first_frame + 1)
+
             segments.append(
                 PossessionSegment(
                     possession=Possession(
@@ -143,4 +152,5 @@ def segment_possessions(match: Match) -> list[PossessionSegment]:
                     end_reason=end_reason,
                 )
             )
+
     return segments

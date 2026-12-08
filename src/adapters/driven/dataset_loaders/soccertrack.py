@@ -124,6 +124,7 @@ def list_matches(root: Path) -> list[str]:
     gsr = Path(root) / "gsr"
     if not gsr.is_dir():
         return []
+
     ids = (folder.name for folder in gsr.iterdir() if folder.is_dir())
     return sorted(
         match_id
@@ -148,6 +149,7 @@ def read_roster(path: Path) -> _Roster:
     }
     if sorted(side_of_team.values()) != [AWAY, HOME]:
         raise ValueError(f"{path.name}: expected one home and one away team")
+
     side_of_player: dict[str, str] = {}
     ids: dict[str, list[str]] = {HOME: [], AWAY: []}
     for player in root.findall("./players/player"):
@@ -169,8 +171,10 @@ def read_roster(path: Path) -> _Roster:
             ),
             None,
         )
+
         value = float(start) / MILLISECONDS_PER_SECOND if start not in (None, "nan") else math.nan
         starts[number] = value if math.isfinite(value) else (number - 1) * NOMINAL_HALF_S
+
     return _Roster(tuple(ids[HOME]), tuple(ids[AWAY]), side_of_player, starts)
 
 
@@ -194,6 +198,7 @@ def scan_half(path: Path, roster: _Roster) -> _Half:
             raise ValueError(f"{path.name}: no seq_length/frame_rate in the GSR info block")
         if float(rate.group(1)) != FRAME_RATE_HZ:
             raise ValueError(f"{path.name}: frame rate {rate.group(1).decode()}, expected 25")
+
         frame_count = int(length.group(1))
         players = {
             HOME: np.full((frame_count, len(roster.home_ids), 2), np.nan),
@@ -206,13 +211,17 @@ def scan_half(path: Path, roster: _Roster) -> _Half:
             player_id = player.decode()
             if player_id not in slot:
                 raise ValueError(f"{path.name}: player {player_id} is not in the match metadata")
+
             side, index = slot[player_id]
             row = int(frame) - 1
             if not 0 <= row < frame_count:
                 raise ValueError(f"{path.name}: frame {int(frame)} outside 1..{frame_count}")
+
             players[side][row, index] = float(x), -float(y)
             labels[(label.decode(), side)] += 1
+
         expected = len(_ANY_OBJECT.findall(data))
+
     if matched != expected:
         raise ValueError(f"{path.name}: parsed {matched} of {expected} object annotations")
 
@@ -220,8 +229,10 @@ def scan_half(path: Path, roster: _Roster) -> _Half:
     for label in {label for label, _ in labels}:
         home, away = labels[(label, HOME)], labels[(label, AWAY)]
         side_of_label[label] = HOME if home >= away else AWAY
+
     if sorted(side_of_label.values()) != [AWAY, HOME]:
         raise ValueError(f"{path.name}: team labels {dict(labels)} do not split into home/away")
+
     return _Half(
         np.arange(1, frame_count + 1, dtype=np.int64), players[HOME], players[AWAY], side_of_label
     )
@@ -236,8 +247,10 @@ def read_ball(path: Path, n: int) -> NDArray[np.float64]:
         y = archive["y"].astype(np.float64)
         if bool(archive["y_flipped"]):
             raise ValueError(f"{path.name}: y_flipped is set; the convention check does not apply")
+
     if np.any((frames < 1) | (frames > n)):
         raise ValueError(f"{path.name}: ball frames outside 1..{n}")
+
     ball = np.full((n, 2), np.nan)
     ball[frames - 1, 0] = x
     ball[frames - 1, 1] = -y
@@ -280,6 +293,7 @@ def translate(label: str, team: str, on_ball: str | None) -> list[_Record]:
         return [_Record(EventType.SHOT, team)]
     if label in CONTESTS and on_ball is not None and team != on_ball:
         return [_Record(EventType.RECOVERY, team)]
+
     return []
 
 
@@ -295,6 +309,7 @@ def _convert_events(
         period = _period(action)
         if period not in frames:
             continue
+
         player = str(action["player_id"]) if action.get("player_id") not in (None, "") else None
         team = (
             side_of_player[player]
@@ -303,11 +318,13 @@ def _convert_events(
         )
         if team is None:
             continue
+
         first, last = int(frames[period][0]), int(frames[period][-1])
         frame = min(max(int(action["frame"]), first), last)
         for record in translate(str(action["label"]), team, on_ball):
             if record.type != EventType.BALL_OUT:
                 on_ball = record.team
+
             converted.append(
                 MatchEvent(
                     team=record.team,
@@ -317,6 +334,7 @@ def _convert_events(
                     end_frame=None,
                 )
             )
+
     return tuple(converted)
 
 
@@ -333,6 +351,7 @@ def load_match(root: Path, match_id: str) -> Match:
         raise FileNotFoundError(
             f"SoccerTrack v2 match {match_id} is missing {missing} under {root}"
         )
+
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
 
 
@@ -344,6 +363,7 @@ def _parse_match(match_id: str, files: _Files) -> Match:
     for period in HALVES:
         half = scan_half(files.gsr[period], roster)
         ball = read_ball(files.ball[period], len(half.frames))
+
         tracking[period] = TrackingSequence(
             timestamps=(half.frames - 1) / FRAME_RATE_HZ + roster.period_start_s[period],
             ball=ball,

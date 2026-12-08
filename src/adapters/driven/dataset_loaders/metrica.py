@@ -108,6 +108,7 @@ def _read_header(path: Path, expected_team: str) -> tuple[str, ...]:
     player_names = name_row[_LEADING_COLUMNS:-2]
     if len(player_names) % 2 or any(player_names[1::2]):
         raise ValueError(f"{path.name}: player columns are not x,y pairs")
+
     return tuple(player_names[0::2])
 
 
@@ -124,12 +125,15 @@ def _check_rows(home_path: Path, away_path: Path) -> None:
         for name, row in (("home", home), ("away", away)):
             if row is None:
                 continue
+
             values = row[_LEADING_COLUMNS:]
             for x, y in zip(values[0::2], values[1::2], strict=True):
                 if math.isnan(float(x)) != math.isnan(float(y)):
                     raise ValueError(f"{name} frame {row[1]}: x and y are not missing together")
+
         home_rows += home is not None
         away_rows += away is not None
+
     if home_rows != away_rows:
         raise ValueError(f"home has {home_rows} frames, away has {away_rows}")
 
@@ -182,9 +186,11 @@ def _read_frames(
         periods[row] = frame.period.id
         if frame.ball_coordinates is not None:
             ball[row] = frame.ball_coordinates.x, frame.ball_coordinates.y
+
         for player, data in frame.players_data.items():
             side, index = slot[player]
             players[side][row, index] = data.coordinates.x, data.coordinates.y
+
     return frame_ids, periods, ball, players
 
 
@@ -207,6 +213,7 @@ def _split_periods(
             away_players=to_metres(players["away"][rows]),
         )
         frames[int(period)] = frame_ids[rows]
+
     return tracking, frames
 
 
@@ -249,6 +256,7 @@ def _game_files(game_dir: Path) -> tuple[Path, Path, Path]:
                 f"{path} not found (only the legacy CSV games are supported; "
                 "Sample_Game_3 uses FIFA EPTS)"
             )
+
     return paths
 
 
