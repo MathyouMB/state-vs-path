@@ -18,11 +18,10 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from distance_similarity_functions import InteractionAwareDistance
+from match_ports import MatchStore
 from pitch_orientation import infer_attacking_directions, normalize_window
-from prepared_corpus import list_prepared
 from segmentation import extract_situations, label_window, segment_possessions
 from soccer_situation_domain import (
     PREFIX_SECONDS,
@@ -169,18 +168,18 @@ def _evaluable_situations(
 
 
 def load_corpus(
-    corpus_dir: Path,
+    store: MatchStore,
     datasets: Sequence[str],
     situation_seconds: float = PREFIX_SECONDS,
     on_match: Callable[[str, str], None] | None = None,
 ) -> EvaluationCorpus:
     """The evaluation corpus of the prepared matches of ``datasets``, in that order."""
 
-    prepared = {dataset: list_prepared(corpus_dir, [dataset]) for dataset in datasets}
+    prepared = {dataset: store.matches([dataset]) for dataset in datasets}
     missing = [dataset for dataset, found in prepared.items() if not found]
     if missing:
         raise FileNotFoundError(
-            f"no prepared matches for {', '.join(missing)} in {corpus_dir}; "
+            f"no prepared matches for {', '.join(missing)} in {store}; "
             f"run `stratalign prepare --datasets {' '.join(missing)}` first"
         )
     return build_corpus(

@@ -5,7 +5,7 @@ live browser share (P4-c, D19).
 from other matches by the first as many frames as the query has (``live_match``), and the
 forecasts their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
 
-    search = PrecedentSearch.load(Path("outputs/corpus"))
+    search = PrecedentSearch.load(PreparedCorpus(Path("outputs/corpus")))
     query = LiveMatch(match).query_at(period=1, row=12_345)
     if isinstance(query, LiveQuery):
         for result in search.search(query):
@@ -18,7 +18,6 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
@@ -40,8 +39,8 @@ from evaluation import (
     precedent_distribution,
     targets,
 )
+from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
-from prepared_corpus import list_prepared
 from soccer_situation_domain import (
     CORPUS_DATASETS,
     Situation,
@@ -159,7 +158,7 @@ class PrecedentSearch:
     @classmethod
     def load(
         cls,
-        corpus_dir: Path,
+        store: MatchStore,
         datasets: Sequence[str] | None = None,
         methods: Sequence[str] = tuple(SEARCH_METHODS),
         threads: int | None = None,
@@ -170,14 +169,14 @@ class PrecedentSearch:
         every core."""
 
         if datasets is None:
-            present = {prepared.dataset for prepared in list_prepared(corpus_dir)}
+            present = {stored.dataset for stored in store.matches()}
             datasets = [dataset for dataset in CORPUS_DATASETS if dataset in present]
 
         def loaded(dataset: str, match_id: str) -> None:
             if on_progress is not None:
                 on_progress(f"loading {dataset}/{match_id}")
 
-        corpus = load_corpus(corpus_dir, datasets, on_match=loaded)
+        corpus = load_corpus(store, datasets, on_match=loaded)
         if on_progress is not None:
             on_progress(f"{len(corpus.situations)} situations from {len(corpus.matches)} matches")
         return cls(corpus, methods, max_threads() if threads is None else threads, on_progress)

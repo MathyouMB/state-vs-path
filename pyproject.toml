@@ -24,6 +24,7 @@ packages = [
     "src/pitch_orientation",
     "src/distance_similarity_functions",
     "src/nearest_neighbor_retrieval_algorithms",
+    "src/match_ports",
     "src/evaluation",
     "src/precedent_search",
     "src/dataset_loaders",
@@ -135,6 +136,7 @@ root_packages = [
     "pitch_orientation",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
+    "match_ports",
     "evaluation",
     "precedent_search",
     "dataset_loaders",
@@ -153,17 +155,15 @@ layers = [
     "cli | live_browser | evaluation_browser | benchmark_browser",  # driving adapters
     "dataset_loaders | prepared_corpus | visualization",  # driven adapters
     "evaluation | precedent_search",  # application
+    "match_ports",  # ports
     "nearest_neighbor_retrieval_algorithms",  # domain
     "segmentation | pitch_orientation | distance_similarity_functions",  # domain
     "soccer_situation_domain",  # domain
 ]
 ignore_imports = [
     "dataset_loaders.prepare -> prepared_corpus",
-    "evaluation.benchmark.speed -> prepared_corpus",
-    "evaluation.corpus -> prepared_corpus",
     "evaluation.run -> visualization",
     "precedent_search.search -> evaluation",
-    "precedent_search.search -> prepared_corpus",
 ]
 
 [[tool.importlinter.contracts]]
@@ -176,6 +176,7 @@ source_modules = [
     "pitch_orientation",
     "distance_similarity_functions",
     "nearest_neighbor_retrieval_algorithms",
+    "match_ports",
     "evaluation",
     "precedent_search",
 ]
@@ -200,7 +201,6 @@ ignore_imports = [
     "evaluation.benchmark.speed -> pathlib",
     "evaluation.benchmark.speed -> platform",
     "evaluation.benchmark.speed -> subprocess",
-    "evaluation.corpus -> pathlib",
     "evaluation.folders -> datetime",
     "evaluation.folders -> importlib",
     "evaluation.folders -> json",
@@ -213,7 +213,6 @@ ignore_imports = [
     "evaluation.run -> json",
     "evaluation.run -> matplotlib",
     "evaluation.run -> pathlib",
-    "precedent_search.search -> pathlib",
 ]
 
 [[tool.importlinter.contracts]]
@@ -260,6 +259,12 @@ name = "nearest_neighbor_retrieval_algorithms is imported from its root"
 type = "protected"
 protected_modules = ["nearest_neighbor_retrieval_algorithms.*"]
 allowed_importers = ["nearest_neighbor_retrieval_algorithms"]
+
+[[tool.importlinter.contracts]]
+name = "match_ports is imported from its root"
+type = "protected"
+protected_modules = ["match_ports.*"]
+allowed_importers = ["match_ports"]
 
 [[tool.importlinter.contracts]]
 name = "evaluation is imported from its root"

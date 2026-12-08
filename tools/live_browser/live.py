@@ -41,6 +41,7 @@ from precedent_search import (
     query_dict,
     result_dict,
 )
+from prepared_corpus import PreparedCorpus
 from segmentation import situation_id
 from soccer_situation_domain import SituationKey, SituationOutcome
 
@@ -107,8 +108,9 @@ class LiveBrowser:
             self._message = message
 
         try:
+            store = PreparedCorpus(self.corpus_dir)
             search = PrecedentSearch.load(
-                self.corpus_dir, self.datasets, self.methods, self.threads, progress
+                store, self.datasets, self.methods, self.threads, progress
             )
         except (OSError, ValueError, KeyError, RuntimeError) as error:  # shown on the page
             self._error = f"{type(error).__name__}: {error}"

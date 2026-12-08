@@ -22,6 +22,7 @@ from typing import Any
 from matplotlib.figure import Figure
 
 from precedent_search import LiveMatch, LiveQuery, MethodSearch, PrecedentSearch
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import SituationWindow
 from visualization import MAX_NEIGHBOURS_PER_ROW, PanelSpec, comparison_figure
 
@@ -114,7 +115,7 @@ def _search(args: argparse.Namespace, query: LiveQuery) -> list[MethodSearch]:
     """The query's nearest precedents under each distance, as many as a row of panels holds."""
 
     started = time.perf_counter()
-    search = PrecedentSearch.load(args.corpus, args.datasets, args.methods)
+    search = PrecedentSearch.load(PreparedCorpus(args.corpus), args.datasets, args.methods)
     print(f"corpus indexed in {time.perf_counter() - started:.1f} s")
     return search.search(
         query, k=MAX_NEIGHBOURS_PER_ROW, exclude_own_match=not args.include_own_match

@@ -32,6 +32,7 @@ from precedent_search import (
     query_dict,
     result_dict,
 )
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import FRAME_RATE_HZ
 
 from .moments import add_moment_arguments, clock, describe_moment, load_moment_match
@@ -130,7 +131,7 @@ def _load_search(args: argparse.Namespace) -> PrecedentSearch:
     started = time.perf_counter()
     quiet = args.json
     search = PrecedentSearch.load(
-        args.corpus,
+        PreparedCorpus(args.corpus),
         args.datasets,
         args.methods,
         on_progress=None if quiet else _print_progress,

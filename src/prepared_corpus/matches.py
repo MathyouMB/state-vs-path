@@ -38,12 +38,14 @@ orienting a situation depends on which team has the ball.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from match_ports import MatchStore
 from soccer_situation_domain import (
     FRAME_RATE_HZ,
     EventType,
@@ -161,7 +163,7 @@ def read_match(folder: Path) -> Match:
     return freeze(Match(meta["match_id"], tracking, frames, events))
 
 
-def list_prepared(corpus_dir: Path, datasets: list[str] | None = None) -> list[PreparedMatch]:
+def list_prepared(corpus_dir: Path, datasets: Sequence[str] | None = None) -> list[PreparedMatch]:
     """Every finished prepared match, by dataset then match ID.
 
     ``datasets`` limits the list to those datasets; the default is every dataset present.
@@ -177,3 +179,16 @@ def list_prepared(corpus_dir: Path, datasets: list[str] | None = None) -> list[P
         for folder in sorted((root / name).iterdir())
         if (folder / MATCH_FILE).is_file()
     ]
+
+
+@dataclass(frozen=True)
+class PreparedCorpus(MatchStore):
+    """The prepared matches in one folder."""
+
+    folder: Path
+
+    def __str__(self) -> str:
+        return str(self.folder)
+
+    def matches(self, datasets: Sequence[str] | None = None) -> list[PreparedMatch]:
+        return list_prepared(self.folder, datasets)

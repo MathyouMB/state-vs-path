@@ -6,7 +6,7 @@ import pytest
 from dataset_loaders import DATASETS, METRICA_GAMES
 from evaluation import build_corpus, load_corpus, targets
 from evaluation.corpus import ENDED_INSIDE_WINDOW
-from prepared_corpus import write_match
+from prepared_corpus import PreparedCorpus, write_match
 from soccer_situation_domain import (
     AWAY,
     FRAME_SECONDS,
@@ -63,7 +63,7 @@ def test_the_situation_length_sets_the_window_and_which_possessions_are_long_eno
 ) -> None:
     write_match(match_of_three_possessions(), "metrica", tmp_path)
 
-    corpus = load_corpus(tmp_path, ["metrica"], seconds)
+    corpus = load_corpus(PreparedCorpus(tmp_path), ["metrica"], seconds)
 
     lengths = [len(situation.tracking.timestamps) for situation in corpus.situations]
     assert lengths == [frames_in(seconds)] * situations
@@ -106,7 +106,7 @@ def test_the_prepared_corpus_gives_the_same_evaluation_corpus(tmp_path: Path) ->
     for dataset, match in metrica_matches():
         write_match(match, dataset, tmp_path)
 
-    from_prepared = load_corpus(tmp_path, ["metrica"])
+    from_prepared = load_corpus(PreparedCorpus(tmp_path), ["metrica"])
 
     assert [situation_key(s) for s in from_prepared.situations] == [
         situation_key(s) for s in from_raw.situations
@@ -126,4 +126,4 @@ def test_a_match_id_seen_twice_is_an_error() -> None:
 
 def test_a_dataset_that_was_not_prepared_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="stratalign prepare --datasets pff"):
-        load_corpus(tmp_path, ["pff"])
+        load_corpus(PreparedCorpus(tmp_path), ["pff"])

@@ -9,6 +9,7 @@ import pytest
 from cli import benchmark as cli_benchmark
 from cli.main import build_parser, main
 from evaluation import BenchmarkConfig, EvaluationCorpus
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 
@@ -225,10 +226,10 @@ def synthetic_pool() -> EvaluationCorpus:
 def test_queries_from_a_folder_are_drawn_from_its_matches_at_each_length(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    drawn: list[tuple[Path, int, int]] = []
+    drawn: list[tuple[PreparedCorpus, int, int]] = []
 
-    def pool(folder: Path, matches: int, seed: int) -> EvaluationCorpus:
-        drawn.append((folder, matches, seed))
+    def pool(store: PreparedCorpus, matches: int, seed: int) -> EvaluationCorpus:
+        drawn.append((store, matches, seed))
         return synthetic_pool()
 
     monkeypatch.setattr(cli_benchmark, "load_corpus", lambda *_: synthetic_corpus())
@@ -240,7 +241,7 @@ def test_queries_from_a_folder_are_drawn_from_its_matches_at_each_length(
     out = capsys.readouterr().out
 
     assert exit_code == 0
-    assert drawn == [(Path("outputs/synthetic"), 3, 0)]
+    assert drawn == [(PreparedCorpus(Path("outputs/synthetic")), 3, 0)]
     assert record["queries_from"] == "outputs/synthetic"
     assert [(r["size"], r["frames"]) for r in record["results"]] == [
         (12, 5),

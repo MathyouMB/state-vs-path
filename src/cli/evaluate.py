@@ -69,6 +69,7 @@ from evaluation import (
     write_record,
     write_result,
 )
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import CORPUS_DATASETS
 
 from .prepare import DEFAULT_CORPUS_DIR
@@ -382,7 +383,7 @@ def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     print(f"Situations: the first {config.situation_seconds:g} s of each possession")
-    corpus = load_corpus(args.corpus, args.datasets, config.situation_seconds)
+    corpus = load_corpus(PreparedCorpus(args.corpus), args.datasets, config.situation_seconds)
     folder, record = _start_evaluation(args, config)
     try:
         for label, run_corpus in runs_required(corpus):

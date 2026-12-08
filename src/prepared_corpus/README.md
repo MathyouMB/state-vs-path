@@ -2,8 +2,9 @@
 
 Writes and reads the prepared corpus: the matches of every dataset, on disk in one format.
 (The research program and the proposal call it the *unified corpus*, P4-a.) Nothing else
-touches these files (D42). The package imports only `soccer_situation_domain`, so reading a
-match needs neither the raw data nor the provider parsers in `dataset_loaders`.
+touches these files (D42). It is the `MatchStore` behind the core (`match_ports`), and imports
+only that port and `soccer_situation_domain`, so reading a match needs neither the raw data nor
+the provider parsers in `dataset_loaders`.
 
 ```python
 from pathlib import Path
@@ -21,6 +22,7 @@ for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
     an equal one back, with read-only arrays.
   - `list_prepared(corpus_dir, datasets)` finds the matches that were written completely, as
     `PreparedMatch`es that load on request. `is_prepared` looks for one match.
+  - `PreparedCorpus(folder)` is all of that as the `MatchStore` the core is handed.
   - `PreparedMatchError` means the folder is unfinished, or was written with another
     `SCHEMA_VERSION` or frame rate.
 

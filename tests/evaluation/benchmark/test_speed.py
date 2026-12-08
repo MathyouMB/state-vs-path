@@ -1,7 +1,7 @@
 import csv
 import json
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ from evaluation import (
 )
 from evaluation.benchmark import speed
 from evaluation.benchmark.speed import benchmark_distance, hardware_info, prefix_query
-from prepared_corpus import PreparedMatch
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 N = 20
@@ -204,23 +204,41 @@ def test_a_prefix_longer_than_the_queries_is_rejected() -> None:
         run_benchmark(situations, teams, config)
 
 
+@dataclass(frozen=True)
+class FakeMatch:
+    """A stored match that loads as its own ID."""
+
+    match_id: str
+    dataset: str = "grf"
+
+    def load(self) -> str:
+        return self.match_id
+
+
+@dataclass(frozen=True)
+class FakeStore:
+    stored: list[FakeMatch]
+
+    def matches(self, datasets: object = None) -> list[FakeMatch]:
+        return self.stored
+
+
 def test_a_query_pool_is_a_seeded_draw_of_the_prepared_matches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    prepared = [PreparedMatch("grf", f"grf-{i:04d}", Path(f"grf-{i:04d}")) for i in range(10)]
+    prepared = [FakeMatch(f"grf-{i:04d}") for i in range(10)]
+    store = FakeStore(prepared)
     drawn: list[list[str]] = []
 
     def corpus_of(matches: Iterable[tuple[str, str]]) -> EvaluationCorpus:
         drawn.append([match_id for _, match_id in matches])
         return query_pool(1)
 
-    monkeypatch.setattr(speed, "list_prepared", lambda _: prepared)
-    monkeypatch.setattr(PreparedMatch, "load", lambda match: match.match_id)
     monkeypatch.setattr(speed, "build_corpus", corpus_of)
 
-    load_query_pool(Path("outputs/synthetic"), 4, seed=0)
-    load_query_pool(Path("outputs/synthetic"), 4, seed=0)
-    load_query_pool(Path("outputs/synthetic"), 50, seed=0)
+    load_query_pool(store, 4, seed=0)
+    load_query_pool(store, 4, seed=0)
+    load_query_pool(store, 50, seed=0)
 
     first, again, everything = drawn
     assert len(set(first)) == 4 and first == sorted(first) and set(first) <= set(everything)
@@ -230,7 +248,7 @@ def test_a_query_pool_is_a_seeded_draw_of_the_prepared_matches(
 
 def test_a_folder_without_prepared_matches_is_no_query_pool(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="no prepared matches"):
-        load_query_pool(tmp_path, 4, seed=0)
+        load_query_pool(PreparedCorpus(tmp_path), 4, seed=0)
 
 
 def test_results_are_written_with_the_hardware(tmp_path: Path) -> None:

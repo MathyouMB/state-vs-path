@@ -57,6 +57,7 @@ from evaluation import (
     write_record,
 )
 from precedent_search import PREFIX_FRAMES
+from prepared_corpus import PreparedCorpus
 from soccer_situation_domain import CORPUS_DATASETS, FRAME_SECONDS, PREFIX_SECONDS
 
 from .prepare import DEFAULT_CORPUS_DIR
@@ -295,12 +296,12 @@ def _print_results(config: BenchmarkConfig, result: BenchmarkResult) -> None:
 def run(args: argparse.Namespace) -> int:
     config = to_config(args)  # validate the settings before any slow work
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
-    corpus = load_corpus(args.corpus, args.datasets)
+    corpus = load_corpus(PreparedCorpus(args.corpus), args.datasets)
     print(f"{len(corpus.situations)} real situations from {len(corpus.matches)} matches")
     query_pool = None
     if args.queries_from is not None:
         print(f"Drawing {config.queries} matches to take the queries from, in {args.queries_from}")
-        query_pool = load_query_pool(args.queries_from, config.queries, config.seed)
+        query_pool = load_query_pool(PreparedCorpus(args.queries_from), config.queries, config.seed)
         pool_size = f"{len(query_pool.situations)} situations from {len(query_pool.matches)}"
         print(f"{pool_size} matches to draw the queries from (never indexed, D35)")
     folder, record = _start_benchmark(args, config)

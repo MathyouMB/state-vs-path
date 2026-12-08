@@ -58,6 +58,7 @@ from distance_similarity_functions import (
 )
 from evaluation.corpus import EvaluationCorpus, build_corpus
 from evaluation.forecasting.prediction import PRIMARY_K
+from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import (
     ClusteredFeatureIndex,
     FeatureIndex,
@@ -68,7 +69,6 @@ from nearest_neighbor_retrieval_algorithms import (
     PrefixSignatureIndex,
     StateIndex,
 )
-from prepared_corpus import list_prepared
 from soccer_situation_domain import (
     FRAME_SECONDS,
     Situation,
@@ -224,14 +224,14 @@ def hardware_info(threads: int = 1) -> dict[str, Any]:
     }
 
 
-def load_query_pool(folder: Path, matches: int, seed: int) -> EvaluationCorpus:
-    """The situations of ``matches`` prepared matches in ``folder``, drawn with ``seed``:
+def load_query_pool(store: MatchStore, matches: int, seed: int) -> EvaluationCorpus:
+    """The situations of ``matches`` matches of the ``store``, drawn with ``seed``:
     a ``query_pool`` for ``run_benchmark``, such as Google Research Football games from
     ``outputs/synthetic`` (D35)."""
 
-    prepared = list_prepared(folder)
+    prepared = store.matches()
     if not prepared:
-        raise FileNotFoundError(f"no prepared matches in {folder}")
+        raise FileNotFoundError(f"no prepared matches in {store}")
     rng = np.random.default_rng(seed)
     picks = rng.choice(len(prepared), size=min(matches, len(prepared)), replace=False)
     chosen = [prepared[int(i)] for i in sorted(picks)]
