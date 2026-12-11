@@ -289,17 +289,61 @@ def end_state_trajectory(
     return trajectory
 
 
-def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
+@dataclass(frozen=True)
+class EndStateScaling:
+    """How raw end-state features are made comparable: each feature's scale, in
+    ``FEATURE_NAMES`` order, and the value an undefined carrier feature takes."""
+
+    scales: tuple[float, ...]
+    undefined_values: Mapping[str, float]
+
+    def __post_init__(self) -> None:
+        if len(self.scales) != len(FEATURE_NAMES):
+            raise ValueError(f"need {len(FEATURE_NAMES)} scales, got {len(self.scales)}")
+
+        flat = [name for name, scale in zip(FEATURE_NAMES, self.scales, strict=True) if scale <= 0]
+        if flat:
+            raise ValueError(f"every scale must be positive; {flat} are not (no spread?)")
+        if set(self.undefined_values) != set(UNDEFINED_VALUES):
+            raise ValueError(f"need undefined values for exactly {list(UNDEFINED_VALUES)}")
+
+    def parameters(self) -> dict[str, float]:
+        """Every scale and undefined value by name, such as ``scale:ball_x`` and
+        ``undefined:pressure``."""
+
+        return {
+            **{
+                f"scale:{name}": scale
+                for name, scale in zip(FEATURE_NAMES, self.scales, strict=True)
+            },
+            **{f"undefined:{name}": value for name, value in self.undefined_values.items()},
+        }
+
+
+# The scaling fitted on the evaluation corpus, which ``end_state`` uses.
+CORPUS_SCALING = EndStateScaling(tuple(FEATURES.values()), UNDEFINED_VALUES)
+
+
+def normalize_state(
+    features: NDArray[np.float64], scaling: EndStateScaling = CORPUS_SCALING
+) -> NDArray[np.float64]:
     """Raw end-state features (one state, or one per row), undefined carrier features
     filled in, divided by the scales."""
 
     filled = features.copy()
-    for name, value in UNDEFINED_VALUES.items():
+    for name, value in scaling.undefined_values.items():
         column = filled[..., FEATURE_NAMES.index(name)]
         column[np.isnan(column)] = value
 
-    normalized: NDArray[np.float64] = filled / FEATURE_SCALES
+    normalized: NDArray[np.float64] = filled / np.array(scaling.scales)
     return normalized
+
+
+def fit_scaling(raw_states: NDArray[np.float64]) -> EndStateScaling:
+    """The ``EndStateScaling`` of raw end states, one per row (``fit_scales``)."""
+
+    scales, undefined_values = fit_scales(raw_states)
+    return EndStateScaling(tuple(scales.values()), undefined_values)
 
 
 def fit_scales(raw_states: NDArray[np.float64]) -> tuple[dict[str, float], dict[str, float]]:
@@ -335,12 +379,16 @@ class EndStateDistance:
     Situations must be in canonical attacking-direction coordinates.
     ``possessing_teams`` maps ``situation_key(situation)`` to the team in
     possession, "Home" or "Away". ``state_frames`` is how many of the last frames are averaged.
+    ``scaling`` makes the features comparable, and ``raw_states``, if given, holds every
+    situation's raw ``end_state_features`` already computed, by key.
     """
 
     possessing_teams: Mapping[SituationKey, str] = field(repr=False)
     state_frames: int = STATE_FRAMES
     cache: bool = False
     mirror_invariant: bool = True
+    scaling: EndStateScaling = CORPUS_SCALING
+    raw_states: Mapping[SituationKey, NDArray[np.float64]] | None = field(default=None, repr=False)
     _memo: dict[SituationKey, NDArray[np.float64]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -361,7 +409,12 @@ class EndStateDistance:
         if self.cache and key in self._memo:
             return self._memo[key]
 
-        state = normalize_state(end_state_features(situation.tracking, team, self.state_frames))
+        if self.raw_states is not None and key in self.raw_states:
+            raw = self.raw_states[key]
+        else:
+            raw = end_state_features(situation.tracking, team, self.state_frames)
+
+        state = normalize_state(raw, self.scaling)
         if self.cache:
             self._memo[key] = state
 
@@ -374,7 +427,12 @@ class EndStateDistance:
 
         team = possessing_team(self.possessing_teams, situation_key(situation))
         raw = end_state_trajectory(situation.tracking, team, self.state_frames)
-        return normalize_state(raw)
+        return normalize_state(raw, self.scaling)
+
+    def fitted_parameters(self) -> dict[str, float]:
+        """The scaling, by name."""
+
+        return self.scaling.parameters()
 
     @property
     def window(self) -> int:

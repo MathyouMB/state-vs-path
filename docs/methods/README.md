@@ -8,6 +8,7 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 - [interaction.md](interaction.md): `InteractionAwareDistance`
 - [end_state.md](end_state.md): `EndStateDistance`, the ball, teams and carrier in the window's last 0.2 s
   ([end_state_development.md](end_state_development.md): every experiment behind it, and the findings along the way)
+- [end_state_dtw.md](end_state_dtw.md): `end_state_dtw` and `end_state_hybrid`, the same features through the window, and the experiment that separates the features from the temporal alignment (D46)
 - [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
 - [possessions.md](possessions.md): how events are grouped into possessions, the rules' limitations, and how often each rule applies
 - [attacking_direction.md](attacking_direction.md): how each team's attacking direction is found, and why situations are turned by a half-turn

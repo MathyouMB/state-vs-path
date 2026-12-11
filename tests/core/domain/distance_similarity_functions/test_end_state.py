@@ -6,19 +6,23 @@ import pytest
 from numpy.typing import ArrayLike
 
 from distance_similarity_functions import (
+    CORPUS_SCALING,
     MIN_FRAMES,
     STATE_FRAMES,
     BatchDistanceFunction,
     DistanceFunction,
     EndStateDistance,
+    EndStateScaling,
     GroupedCostDistance,
     MissingBallObservationError,
+    fit_scaling,
     grouped_cost_dtw,
     mirrored_situation,
 )
 from distance_similarity_functions.end_state import (
     FEATURE_NAMES,
     FEATURE_SCALES,
+    FEATURES,
     MIRROR_COLUMNS,
     UNDEFINED_VALUES,
     backward_velocity,
@@ -445,3 +449,75 @@ def test_cost_terms_need_every_feature() -> None:
 def test_distances_to_no_candidates_still_checks_the_query() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
         distance().distances_to(situation("unknown", scene()), [])
+
+
+def test_the_corpus_scaling_is_the_fitted_constants() -> None:
+    scaling = CORPUS_SCALING
+
+    assert scaling.scales == tuple(FEATURE_SCALES)
+    assert scaling.undefined_values == UNDEFINED_VALUES
+
+
+def test_a_scaling_needs_a_scale_for_every_feature() -> None:
+    with pytest.raises(ValueError, match="need 37 scales"):
+        EndStateScaling((1.0,) * (len(FEATURE_NAMES) - 1), UNDEFINED_VALUES)
+
+
+def test_a_scaling_names_the_features_without_a_positive_scale() -> None:
+    scales = [1.0] * len(FEATURE_NAMES)
+    scales[FEATURE_NAMES.index("carrier_assigned")] = 0.0
+
+    with pytest.raises(ValueError, match=r"\['carrier_assigned'\] are not"):
+        EndStateScaling(tuple(scales), UNDEFINED_VALUES)
+
+
+def test_fit_scaling_holds_what_fit_scales_returns() -> None:
+    raw = np.random.default_rng(0).normal(3.0, 2.0, (50, len(FEATURE_NAMES)))
+
+    scaling = fit_scaling(raw)
+
+    scales, undefined_values = fit_scales(raw)
+    assert scaling.scales == tuple(scales.values())
+    assert scaling.undefined_values == undefined_values
+
+
+def test_another_scaling_divides_by_its_own_scales_and_fills_its_own_values() -> None:
+    raw = np.arange(1.0, len(FEATURE_NAMES) + 1)
+    raw[FEATURE_NAMES.index("pressure")] = NAN
+    scaling = EndStateScaling(
+        tuple(np.full(len(FEATURE_NAMES), 2.0)), dict.fromkeys(UNDEFINED_VALUES, 4.0)
+    )
+
+    state = normalize_state(raw, scaling)
+
+    expected = raw / 2.0
+    expected[FEATURE_NAMES.index("pressure")] = 2.0
+    np.testing.assert_allclose(state, expected)
+
+
+def test_scaling_parameters_name_every_scale_and_undefined_value() -> None:
+    parameters = CORPUS_SCALING.parameters()
+
+    assert parameters["scale:ball_x"] == FEATURES["ball_x"]
+    assert parameters["undefined:pressure"] == UNDEFINED_VALUES["pressure"]
+    assert len(parameters) == len(FEATURE_NAMES) + len(UNDEFINED_VALUES)
+
+
+def test_the_distance_uses_its_scaling() -> None:
+    a, b = situation("a", drifting(1)), situation("b", drifting(2))
+    doubled = EndStateScaling(
+        tuple(2 * scale for scale in CORPUS_SCALING.scales), CORPUS_SCALING.undefined_values
+    )
+
+    plain, scaled = distance()(a, b), distance(scaling=doubled)(a, b)
+
+    assert scaled == pytest.approx(plain / 2)
+
+
+def test_precomputed_raw_states_are_used_in_place_of_the_tracking() -> None:
+    a, b = situation("a", drifting(1)), situation("b", drifting(2))
+    raw_states = {("M", "a"): end_state_features(b.tracking, "Home")}
+
+    value = distance(raw_states=raw_states)(a, b)
+
+    assert value == 0.0

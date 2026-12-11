@@ -21,9 +21,10 @@ A whole run is built from these, one module per step:
 
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
-  for play2vec. `last_frames` makes a fixed distance compare only that many of each
+  for a learned one (play2vec and the per-fold end states). `last_frames` makes a fixed distance compare only that many of each
   situation's last frames (`--last-seconds`, D41). `ABLATIONS` maps each interaction ablation
-  to `interaction`.
+  to `interaction`, and `ISOLATED_DIFFERENCES` lists the pairs of methods that differ in one
+  thing only, such as `end_state_dtw` and `end_state_per_fold` (temporal alignment).
   `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
   both give identical rankings.
 - `classifiers.py`: `CLASSIFIERS`, the non-retrieval baselines by name (so far
@@ -32,9 +33,19 @@ A whole run is built from these, one module per step:
   `HistGradientBoostingClassifier` once per held-out match, on the other matches only,
   and forecasts that match's situations. The forecast does not depend on k, so the
   same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
+- `end_state_folds.py`: the fits of `end_state_per_fold`, `end_state_dtw` and
+  `end_state_hybrid` for `per_fold_rankings`. Each fits the end-state scales and undefined
+  carrier values on the training matches only. The hybrid also chooses its weight there, by
+  forecasting 1,000 training situations from the other training matches
+  (`validate_weighting`). What each fold fitted is kept (`fold_parameters.csv`). See
+  `docs/methods/end_state_dtw.md`.
 - `report.py`: scores, the planned comparisons (against the base rate, against
-  ball-only, each ablation against the full interaction distance, and each retrieval
-  method against each classifier baseline) and the text tables.
+  ball-only, each ablation against the full interaction distance, each pair of
+  `ISOLATED_DIFFERENCES`, and each retrieval method against each classifier baseline) and the
+  text tables.
+- `summary.py`: the report's tables from a finished run's rows (`stratalign report`): each
+  method's accuracy and improvement over ball, the answer to each of `QUESTIONS`, the hybrid's
+  chosen weights, and accuracy beside latency.
 - `run.py`: `EvaluationConfig`, every setting with D6's values as defaults.
   `evaluate` runs ranking, fits the classifiers, then forecasting, scoring and comparing, and
   returns an `EvaluationResult`. `runs_required` applies D8: with SoccerTrack in the corpus, the

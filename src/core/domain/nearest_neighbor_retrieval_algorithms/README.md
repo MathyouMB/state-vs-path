@@ -47,6 +47,11 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   generator and its `size` for large generated corpora (the speed benchmark's), writing
   the states into one preallocated array in blocks of `BUILD_BLOCK` situations.
 
+- `hybrid_index.py`: `HybridFeatureIndex`, a `FeatureIndex` of `end_state_dtw`'s sequences
+  for the end-state hybrid, which is not one DTW: a candidate's bound is its exact end-state
+  part plus the DTW's lower bound, and its score the hybrid distance. Its results equal brute
+  force's (tested). Whole queries only (the speed benchmark's `end_state_hybrid`).
+
 - `growing_search.py`: `GrowingSearch`, the k nearest situations to a query that grows a
   frame at a time, such as the possession in progress (problem statement (iv), D37). Its
   answer at every length is exactly `FeatureIndex.prefix(m).search`'s. When a query

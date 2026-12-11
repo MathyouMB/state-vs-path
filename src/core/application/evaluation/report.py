@@ -5,6 +5,8 @@ Planned comparisons (docs/decisions.md, D6), at the primary k:
 - every method against the base rate;
 - every method against ball-only retrieval (StratAlign 1.0);
 - every interaction ablation against the full interaction distance;
+- each pair of ``ISOLATED_DIFFERENCES``, such as ``end_state_dtw`` against
+  ``end_state_per_fold`` (temporal alignment on the same features);
 - every retrieval method against each classifier baseline (``classifiers``).
 
 Each is a paired bootstrap interval on the mean score difference, for Brier score and
@@ -24,7 +26,7 @@ from numpy.typing import NDArray
 from situation_corpus import Target
 from soccer_situation_domain import SituationKey
 
-from .methods import ABLATIONS, BALL
+from .methods import ABLATIONS, BALL, ISOLATED_DIFFERENCES
 from .protocol import Forecasts, Rankings, base_rate_forecasts, precedent_forecasts
 from .scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
@@ -106,6 +108,12 @@ def comparisons(
     ]
     planned += [
         (method, base) for method, base in ABLATIONS.items() if method in scored and base in scored
+    ]
+
+    planned += [
+        (method, base)
+        for method, base in ISOLATED_DIFFERENCES
+        if method in scored and base in scored and (method, base) not in planned
     ]
 
     planned += [

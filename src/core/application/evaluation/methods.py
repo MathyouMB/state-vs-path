@@ -8,10 +8,15 @@
     interaction_no_closing_speed      `interaction`)
     end_state                      ball, teams and carrier in the window's last 0.2 s
     play2vec                       learned-embedding baseline, refitted per held-out match
+    end_state_per_fold             end_state, its scales fitted per held-out match
+    end_state_dtw                    the same features after every frame, under DTW
+    end_state_hybrid                 the two added, weighted on the training matches
 
 A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
 learned from data and refitted for each held-out match on the other matches only
-(``per_fold_rankings``). ``Method.rank`` hides the difference.
+(``per_fold_rankings``). ``Method.rank`` hides the difference. The three last ones fit
+their scales on the training matches of each fold (``end_state_folds``), so that they
+compare temporal alignment with no leakage from the held-out match.
 
 A fixed distance can be told to compare only a situation's last frames (``last_frames``).
 By default the DTW distances compare all of it and ``end_state`` averages the last 0.2 s.
@@ -33,16 +38,22 @@ from distance_similarity_functions import (
     Play2VecConfig,
     Play2VecFitter,
     precompute_features,
+    raw_state_sequences,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
-from situation_corpus import EvaluationCorpus
+from situation_corpus import TARGET_NAMES, EvaluationCorpus, targets
 from soccer_situation_domain import SituationKey
 
-from .protocol import Fit, Rankings, cross_match_rankings, per_fold_rankings
+from .end_state_folds import EndStateFoldFitter, EndStateHybridFitter
+from .protocol import Fit, OnFold, Rankings, cross_match_rankings, per_fold_rankings
 
 BALL = "ball"
+MULTI_AGENT = "multi_agent"
 INTERACTION = "interaction"
 END_STATE = "end_state"
+END_STATE_PER_FOLD = "end_state_per_fold"
+END_STATE_DTW = "end_state_dtw"
+END_STATE_HYBRID = "end_state_hybrid"
 
 Progress = Callable[[int, int], None]
 # A distance for a corpus, from its possessing teams and how many of each situation's last
@@ -74,13 +85,15 @@ class Method:
         progress: Progress | None = None,
         retriever: Retriever | None = None,
         last_frames: int | None = None,
+        on_fold: OnFold | None = None,
     ) -> Rankings:
         """Each situation's nearest situations from other matches under this method.
 
         ``retriever`` defaults to brute force. Every retriever in ``RETRIEVERS`` gives
         identical rankings; they differ only in speed. ``last_frames`` is how many of each
         situation's last frames are compared (None: the method's default); a learned method
-        always reads the whole situation.
+        always reads the whole situation. ``on_fold`` is told what a learned method fitted
+        for each held-out match (``per_fold_rankings``).
         """
 
         retriever = BruteForceRetriever() if retriever is None else retriever
@@ -97,6 +110,7 @@ class Method:
                 max_neighbours,
                 progress=progress,
                 workers=workers,
+                on_fold=on_fold,
             )
 
         assert self.distance is not None  # checked in __post_init__
@@ -141,11 +155,27 @@ def _play2vec(corpus: EvaluationCorpus) -> Fit:
     return Play2VecFitter(corpus.teams, config, features, mirrored)
 
 
+def _end_state_per_fold(corpus: EvaluationCorpus) -> Fit:
+    sequences = raw_state_sequences(corpus.situations, corpus.teams)
+    return EndStateFoldFitter(corpus.teams, sequences, "end_state")
+
+
+def _end_state_dtw(corpus: EvaluationCorpus) -> Fit:
+    sequences = raw_state_sequences(corpus.situations, corpus.teams)
+    return EndStateFoldFitter(corpus.teams, sequences, "end_state_dtw")
+
+
+def _end_state_hybrid(corpus: EvaluationCorpus) -> Fit:
+    sequences = raw_state_sequences(corpus.situations, corpus.teams)
+    labelled = tuple(targets(corpus.outcomes, TARGET_NAMES))
+    return EndStateHybridFitter(corpus.teams, sequences, labelled)
+
+
 METHODS: dict[str, Method] = {
     m.name: m
     for m in (
         Method(BALL, distance=_ball),
-        Method("multi_agent", distance=_multi_agent),
+        Method(MULTI_AGENT, distance=_multi_agent),
         Method(INTERACTION, distance=_interaction(InteractionWeights())),
         Method("interaction_no_pressure", distance=_interaction(InteractionWeights(pressure=0.0))),
         Method("interaction_no_support", distance=_interaction(InteractionWeights(support=0.0))),
@@ -155,6 +185,9 @@ METHODS: dict[str, Method] = {
         ),
         Method(END_STATE, distance=_end_state),
         Method("play2vec", fit=_play2vec),
+        Method(END_STATE_PER_FOLD, fit=_end_state_per_fold),
+        Method(END_STATE_DTW, fit=_end_state_dtw),
+        Method(END_STATE_HYBRID, fit=_end_state_hybrid),
     )
 }
 
@@ -170,3 +203,14 @@ RETRIEVERS: dict[str, Callable[[], Retriever]] = {
 
 # Each ablation is compared against the full interaction distance (D6).
 ABLATIONS = {name: INTERACTION for name in METHODS if name.startswith("interaction_no_")}
+
+# Pairs that each isolate one difference between two methods, compared like the ablations:
+# player interactions, fitting the scales per fold, temporal alignment on the same features,
+# and what the path adds to the end state (docs/methods/end_state_dtw.md).
+ISOLATED_DIFFERENCES = (
+    (INTERACTION, MULTI_AGENT),
+    (END_STATE_PER_FOLD, END_STATE),
+    (END_STATE_DTW, END_STATE_PER_FOLD),
+    (END_STATE_HYBRID, END_STATE_PER_FOLD),
+    (END_STATE_HYBRID, END_STATE_DTW),
+)

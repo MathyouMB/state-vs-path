@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import pytest
@@ -153,6 +154,48 @@ def test_per_fold_rankings_fit_without_the_held_out_match_and_match_fixed_rankin
     assert fitted_on == [{"B", "C"}, {"A", "C"}, {"A", "B"}]  # once per held-out match
     assert ranked == rankings()
     assert list(ranked) == [situation_key(s) for s in SITUATIONS]
+
+
+@dataclass(frozen=True)
+class FittedBallX:
+    """``ball_x_distance``, saying how many training situations it was fitted on."""
+
+    fitted_on: int
+
+    def __call__(self, a: Situation, b: Situation) -> float:
+        return ball_x_distance(a, b)
+
+    def fitted_parameters(self) -> dict[str, float]:
+        return {"training_situations": float(self.fitted_on)}
+
+
+def fit_ball_x(training: Sequence[Situation]) -> FittedBallX:
+    return FittedBallX(len(training))
+
+
+def test_per_fold_rankings_tell_what_each_fold_fitted() -> None:
+    told: dict[str, dict[str, float]] = {}
+
+    ranked = per_fold_rankings(
+        SITUATIONS, fit_ball_x, BruteForceRetriever(), 10, on_fold=told.__setitem__
+    )
+
+    assert ranked == rankings()
+    assert told == {match: {"training_situations": 4.0} for match in ("A", "B", "C")}
+
+
+def test_a_fold_whose_distance_says_nothing_tells_nothing() -> None:
+    told: list[dict[str, float]] = []
+
+    per_fold_rankings(
+        SITUATIONS,
+        lambda _: ball_x_distance,
+        BruteForceRetriever(),
+        3,
+        on_fold=lambda _, fitted: told.append(fitted),
+    )
+
+    assert told == [{}, {}, {}]
 
 
 def test_per_fold_rankings_report_progress() -> None:

@@ -27,6 +27,10 @@ const METHOD_NAMES = {
   interaction_no_pressure: "Interaction − pressure",
   interaction_no_support: "Interaction − support",
   interaction_no_closing_speed: "Interaction − closing speed",
+  end_state: "End state",
+  end_state_per_fold: "End state (per-fold scales)",
+  end_state_dtw: "End-state DTW",
+  end_state_hybrid: "End-state hybrid",
   play2vec: "play2vec",
   gradient_boosting: "Gradient boosting",
 };

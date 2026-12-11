@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -154,6 +155,16 @@ def cross_match_rankings(
 
 
 Fit = Callable[[Sequence[Situation]], DistanceFunction]
+FittedParameters = dict[str, float]  # parameter name -> the value a fold fitted
+# Told each fold's held-out match and what its distance fitted, as folds finish.
+OnFold = Callable[[str, FittedParameters], None]
+
+
+@runtime_checkable
+class ReportsFittedParameters(Protocol):
+    """A fitted distance that can say what it fitted, such as its scales or a weight."""
+
+    def fitted_parameters(self) -> FittedParameters: ...
 
 
 def _rank_fold(
@@ -162,16 +173,20 @@ def _rank_fold(
     fit: Fit,
     retriever: Retriever,
     max_neighbours: int,
-) -> Rankings:
-    """The held-out match's rankings, under the distance fitted on the other matches."""
+) -> tuple[Rankings, FittedParameters]:
+    """The held-out match's rankings, under the distance fitted on the other matches, and
+    what that distance fitted (nothing, if it does not say)."""
 
     training = [situation for situation in situations if situation.match_id != held_out]
     distance = fit(training)
-    return {
+    rankings = {
         situation_key(query): _nearest_keys(query, training, distance, retriever, max_neighbours)
         for query in situations
         if query.match_id == held_out
     }
+
+    fitted = distance.fitted_parameters() if isinstance(distance, ReportsFittedParameters) else {}
+    return rankings, fitted
 
 
 _FoldState = tuple[Sequence[Situation], Fit, Retriever, int]
@@ -184,7 +199,7 @@ def _init_fold_worker(
     _fold_worker["state"] = (situations, fit, retriever, max_neighbours)
 
 
-def _rank_fold_in_worker(held_out: str) -> Rankings:
+def _rank_fold_in_worker(held_out: str) -> tuple[Rankings, FittedParameters]:
     if "state" not in _fold_worker:
         raise RuntimeError("worker was not initialised")
     return _rank_fold(held_out, *_fold_worker["state"])
@@ -197,12 +212,15 @@ def per_fold_rankings(
     max_neighbours: int,
     progress: Callable[[int, int], None] | None = None,
     workers: int = 1,
+    on_fold: OnFold | None = None,
 ) -> Rankings:
     """Like ``cross_match_rankings``, for a distance that is learned from data.
 
     For each match in turn, ``fit`` is called on the situations of every *other* match,
     and the resulting distance ranks that match's situations against those same other
     matches. So the held-out match never informs the distance used for its queries.
+    ``on_fold``, if given, is told each held-out match and what its distance fitted
+    (``ReportsFittedParameters``).
 
     ``workers > 1`` runs folds in that many processes, with identical results as long
     as ``fit`` is deterministic; ``fit`` and the retriever must then be picklable.
@@ -217,24 +235,27 @@ def per_fold_rankings(
 
     rankings: Rankings = {}
 
-    def record(fold: Rankings) -> None:
-        rankings.update(fold)
+    def record(held_out: str, fold: tuple[Rankings, FittedParameters]) -> None:
+        fold_rankings, fitted = fold
+        rankings.update(fold_rankings)
+        if on_fold is not None:
+            on_fold(held_out, fitted)
+
         if progress is not None:
             progress(len(rankings), len(situations))
 
     if workers == 1:
         for held_out in matches:
-            record(_rank_fold(held_out, situations, fit, retriever, max_neighbours))
+            record(held_out, _rank_fold(held_out, situations, fit, retriever, max_neighbours))
     else:
         with ProcessPoolExecutor(
             max_workers=workers,
             initializer=_init_fold_worker,
             initargs=(tuple(situations), fit, retriever, max_neighbours),
         ) as pool:
-            for done in as_completed(
-                [pool.submit(_rank_fold_in_worker, match) for match in matches]
-            ):
-                record(done.result())
+            folds = {pool.submit(_rank_fold_in_worker, match): match for match in matches}
+            for done in as_completed(folds):
+                record(folds[done], done.result())
 
     return {  # in input order
         situation_key(situation): rankings[situation_key(situation)] for situation in situations

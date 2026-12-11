@@ -5,6 +5,7 @@
     stratalign benchmark  prepared corpus -> exact k-NN speed at 10^4-10^6 situations
     stratalign search     one moment of a match -> its precedents and forecasts (P4-c)
     stratalign figure     one moment of a match -> a pitch figure of it and its precedents
+    stratalign report     finished evaluation and benchmarks -> tables, figures and CSV files
 
 Each subcommand has its own module here. A module only defines the subcommand's
 arguments, calls library code in the other packages, and prints the result; no pipeline
@@ -17,7 +18,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from . import benchmark, evaluate, figure, prepare, search
+from . import benchmark, evaluate, figure, prepare, report, search
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_parser(commands)
     search.add_parser(commands)
     figure.add_parser(commands)
+    report.add_parser(commands)
 
     return parser
 

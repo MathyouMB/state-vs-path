@@ -33,7 +33,15 @@ swapped and compared.
   feature index and the speed benchmark use the same kernel as the DTW distances. It has
   no `lower_bounds_to`. `state_trajectory` gives its state after every frame of a
   situation (`base.StateTrajectoryDistance`), which the live search's `StateIndex` stores.
-  See `docs/methods/end_state.md`.
+  Its scaling (`EndStateScaling`: the scales and the undefined carrier values) is
+  `CORPUS_SCALING` by default; `fit_scaling` fits another one, as the evaluation does per
+  held-out match. See `docs/methods/end_state.md`.
+- `end_state_dtw.py`: the same 37 features followed through the window.
+  `EndStateDTWDistance` scales the end state after every frame (`raw_state_sequence`) like
+  `end_state` and compares the two sequences under the banded DTW, with the Euclidean distance
+  between two states as the frame cost. It is a `GroupedCostDistance` with a lower bound.
+  `EndStateHybridDistance` adds the end-state distance and that DTW, each divided by its
+  spread (`HybridWeighting`). See `docs/methods/end_state_dtw.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:

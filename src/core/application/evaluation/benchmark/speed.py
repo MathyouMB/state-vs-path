@@ -19,7 +19,7 @@ such as Google Research Football games, which are never indexed (D35). With
 ``config.prefix_frames`` the queries are searched at each of those lengths instead: cut
 to their first frames and searched in the index's ``prefix``, as the live search searches
 a possession in progress (D19); for ``end_state`` the index is then a ``StateIndex``
-(D32). There is one row of results per corpus size and query length. With
+(D32). ``end_state_hybrid`` is searched in a ``HybridFeatureIndex``, with whole queries only. There is one row of results per corpus size and query length. With
 ``config.growing`` each query is instead followed a frame at a time, from the first of
 those lengths to the last, by a ``GrowingSearch`` that updates its answer (D37): a row
 times the updates that reach its length, and every update is kept (``updates.csv``).
@@ -42,7 +42,10 @@ import numpy as np
 from distance_similarity_functions import (
     BallDTWDistance,
     EndStateDistance,
+    EndStateDTWDistance,
+    EndStateHybridDistance,
     GroupedCostDistance,
+    HybridWeighting,
     InteractionAwareDistance,
     MultiAgentDistance,
     check_threads,
@@ -53,6 +56,7 @@ from nearest_neighbor_retrieval_algorithms import (
     FeatureIndex,
     GrowingSearch,
     GrowingSearchStats,
+    HybridFeatureIndex,
     IndexHit,
     IndexSearchStats,
     PrefixSignatureIndex,
@@ -69,8 +73,23 @@ from soccer_situation_domain import (
 
 from .augmentation import augmented_corpus
 
-BenchmarkMethod = Literal["ball", "multi_agent", "interaction", "end_state"]
-METHOD_NAMES: tuple[BenchmarkMethod, ...] = ("ball", "multi_agent", "interaction", "end_state")
+BenchmarkMethod = Literal[
+    "ball", "multi_agent", "interaction", "end_state", "end_state_dtw", "end_state_hybrid"
+]
+METHOD_NAMES: tuple[BenchmarkMethod, ...] = (
+    "ball",
+    "multi_agent",
+    "interaction",
+    "end_state",
+    "end_state_dtw",
+    "end_state_hybrid",
+)
+# The methods searched with whole queries only: the DTW over end states has no live search,
+# and the hybrid's end state is its last frame.
+WHOLE_QUERIES_ONLY = ("end_state_dtw", "end_state_hybrid")
+# The hybrid's weighting in the benchmark: the median over the folds of the 83-match
+# evaluation (docs/methods/end_state_dtw.md). It changes the pruning, not the work per candidate.
+HYBRID_WEIGHTING = HybridWeighting(end_state_weight=0.7, end_state_spread=7.5, dtw_spread=7.7)
 DEFAULT_SIZES = (10_000, 100_000, 1_000_000)
 IndexKind = Literal["flat", "clustered", "signatures"]
 INDEX_KINDS: tuple[IndexKind, ...] = ("flat", "clustered", "signatures")
@@ -83,8 +102,9 @@ INDEX_CLASSES: dict[IndexKind, type[FeatureIndex]] = {
 
 def benchmark_distance(
     method: BenchmarkMethod, teams: Mapping[SituationKey, str]
-) -> GroupedCostDistance:
-    """The evaluation's distance by name (default window and weights), without caching."""
+) -> GroupedCostDistance | EndStateHybridDistance:
+    """The evaluation's distance by name (default window and weights), without caching. The
+    end-state family uses the corpus's scaling (``end_state``'s), not a fold's."""
 
     if method == "ball":
         return BallDTWDistance()
@@ -94,6 +114,10 @@ def benchmark_distance(
         return InteractionAwareDistance(teams)
     if method == "end_state":
         return EndStateDistance(teams)
+    if method == "end_state_dtw":
+        return EndStateDTWDistance(teams)
+    if method == "end_state_hybrid":
+        return EndStateHybridDistance(EndStateDTWDistance(teams), HYBRID_WEIGHTING)
 
     raise ValueError(f"unknown method {method!r}; choose from {list(METHOD_NAMES)}")
 
@@ -126,8 +150,13 @@ class BenchmarkConfig:
             raise ValueError("prefix lengths must be at least one frame")
         if list(self.prefix_frames) != sorted(set(self.prefix_frames)):
             raise ValueError("prefix lengths must be distinct and increasing")
+
         if self.prefix_frames and self.method == "end_state" and self.index != "flat":
             raise ValueError("end_state's prefixes are searched in a StateIndex, never clustered")
+        if self.method in WHOLE_QUERIES_ONLY and self.prefix_frames:
+            raise ValueError(f"{self.method} is searched with whole queries only")
+        if self.method == "end_state_hybrid" and self.index != "flat":
+            raise ValueError("end_state_hybrid is searched in its own flat index")
 
         if self.growing:
             self._check_growing()
@@ -307,7 +336,7 @@ def _cut_queries(
 
 
 def _build_index(
-    distance: GroupedCostDistance,
+    distance: GroupedCostDistance | EndStateHybridDistance,
     situations: Sequence[Situation],
     teams: Mapping[SituationKey, str],
     all_teams: dict[SituationKey, str],
@@ -317,7 +346,7 @@ def _build_index(
     """An index of ``size`` situations (the real ones, then augmented variants), and the
     seconds it took to build. Each variant's team is added to ``all_teams``, which the
     distance reads. ``end_state``'s prefixes need its states after every frame, a
-    ``StateIndex``."""
+    ``StateIndex``, and the hybrid its own index."""
 
     def corpus() -> Iterator[Situation]:
         for situation, team in augmented_corpus(situations, teams, size, config.seed):
@@ -326,7 +355,11 @@ def _build_index(
 
     start = time.perf_counter()
     index: FeatureIndex | StateIndex
-    if config.prefix_frames and isinstance(distance, EndStateDistance):
+    if isinstance(distance, EndStateHybridDistance):
+        index = HybridFeatureIndex.build_hybrid(
+            distance, corpus(), size=size, threads=config.threads
+        )
+    elif config.prefix_frames and isinstance(distance, EndStateDistance):
         index = StateIndex.build(distance, corpus(), config.threads, size=size)
     else:
         kind = INDEX_CLASSES[config.index]

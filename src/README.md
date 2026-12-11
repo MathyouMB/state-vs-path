@@ -21,8 +21,8 @@ and what runs when you use the entry points:
 1. [Preparing the corpus](#1-preparing-the-corpus-stratalign-prepare) (`stratalign prepare`)
 2. [Loading the corpus](#2-loading-the-prepared-corpus-load_corpus), the step every
    other entry point starts with
-3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark) (`stratalign evaluate`,
-   `search`, `figure`, `benchmark`)
+3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark-report) (`stratalign evaluate`,
+   `search`, `figure`, `benchmark`, `report`)
 4. [The live browser](#4-the-live-browser-live_browser) (`python -m live_browser`)
 
 > **Keep this page current.** When a package or module is added, moved, renamed or
@@ -41,7 +41,7 @@ enforces it (`pyproject.toml`, `[tool.importlinter]`).
 | | `evaluation_browser`, `benchmark_browser` | web pages for reading results |
 | `adapters/driven` | `dataset_loaders` | the raw data: one parser per dataset |
 | | `prepared_corpus` | the prepared corpus on disk (D42) |
-| | `run_records` | what a run leaves on disk: its folder, its record and its result files |
+| | `run_records` | what a run leaves on disk: its folder, its record and its result files, written and read back |
 | | `visualization` | figures |
 | `core/application` | `corpus_preparation` | raw matches in, matches in one format out |
 | | `evaluation` | the experiments: accuracy protocol, classifier baseline, speed benchmark |
@@ -236,7 +236,7 @@ sequenceDiagram
     Corpus-->>Caller: EvaluationCorpus (situations, outcomes, teams, start_rows)
 ```
 
-## 3. The CLI (`stratalign evaluate`, `search`, `figure`, `benchmark`)
+## 3. The CLI (`stratalign evaluate`, `search`, `figure`, `benchmark`, `report`)
 
 `cli/main.py` builds one parser and hands each subcommand its `run`.
 
@@ -252,7 +252,8 @@ sequenceDiagram
     participant Methods as evaluation/methods.py
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
-    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, play2vec
+    participant Fit as evaluation/end_state_folds.py<br/>per-fold scales and hybrid weight
+    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state,<br/>end_state_dtw, play2vec
     participant Classifiers as evaluation/classifiers.py
     participant Report as evaluation/report.py and scoring.py
     participant Viz as visualization/calibration.py
@@ -264,7 +265,11 @@ sequenceDiagram
         CLI->>Run: evaluate(corpus, config)
         loop every method
             Run->>Methods: Method.rank(corpus, ...)
-            Methods->>Protocol: cross_match_rankings, or per_fold_rankings for play2vec
+            Methods->>Protocol: cross_match_rankings, or per_fold_rankings for the learned methods
+            opt a learned method, once per held-out match
+                Protocol->>Fit: fit(training matches): scales, undefined values, the hybrid's weight
+                Fit-->>Protocol: the fold's distance, and what it fitted (fold_parameters)
+            end
             loop every query, other matches only
                 Protocol->>Retriever: search(query, corpus, distance, k)
                 Retriever->>Distance: distances_to, lower_bounds_to (dtw/ kernels, for the query and its mirror image, D29)
@@ -280,7 +285,7 @@ sequenceDiagram
         Run-->>CLI: EvaluationResult
         CLI->>Viz: evaluation_calibration(result)
         Viz-->>CLI: the reliability diagrams
-        CLI->>Records: write_result: scores.csv, comparisons.csv, calibration.png, run.json
+        CLI->>Records: write_result: scores.csv, comparisons.csv, calibration.png,<br/>fold_parameters.csv, run.json
         CLI->>Records: add the run summary to evaluation.json
     end
     CLI->>Records: finish_record (complete, failed or interrupted)
@@ -335,13 +340,40 @@ sequenceDiagram
 `--index signatures` one ordered by prefix signatures, `prefix_signature_index.py`), and times
 real queries. With `--queries-from`, `load_query_pool` first builds the situations of other
 prepared matches (from another `MatchStore`, with `build_corpus` from section 2) and the queries
-come from them instead, never indexed (D35). With `--prefix-seconds`, each query is cut to
+come from them instead, never indexed (D35). `end_state_hybrid` is searched in a
+`HybridFeatureIndex` (`hybrid_index.py`), whole queries only. With `--prefix-seconds`, each query is cut to
 each length and searched in the index's `prefix`, as the live search does; for `end_state`
 the index is then a `StateIndex` (`state_index.py`). With `--growing` as well, each query is
 instead followed a frame at a time by a `GrowingSearch` (`growing_search.py`, D37), which
 updates its answer by growing DTW tables (`dtw/growing.py`). `cli/benchmark.py` then saves the
 results, with the machine they were measured on, in `outputs/benchmarks/<timestamp>/`, through
 `run_records`.
+
+### `stratalign report`: report-ready tables and figures
+
+`report` recomputes nothing. It reads a finished evaluation and any speed benchmarks back
+through `run_records`, makes the tables in `evaluation/summary.py`, and draws them with
+`visualization/ablation.py`.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as cli/report.py
+    participant Records as run_records/read_results.py
+    participant Summary as evaluation/summary.py
+    participant Viz as visualization/ablation.py
+    participant Disk as <evaluation>/report
+
+    User->>CLI: stratalign report --evaluation ... --benchmarks ...
+    CLI->>Records: read_latencies(benchmark) for each benchmark
+    loop every run of the evaluation (all, without SoccerTrack)
+        CLI->>Records: read_run, read_scores, read_comparisons, read_fold_parameters
+        CLI->>Summary: method_summaries, answers (QUESTIONS), hybrid_weights, accuracy_latency
+        CLI->>Viz: report_figures(...)
+        CLI->>Disk: methods.csv, differences.csv, hybrid_weights.csv, *.png
+    end
+    CLI->>Disk: report.md, latency.csv
+```
 
 ## 4. The live browser (`live_browser`)
 

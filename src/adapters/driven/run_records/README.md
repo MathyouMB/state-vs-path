@@ -23,8 +23,12 @@ updates.csv                             with --growing: one row per update
   It holds the start and end time, the command, the git commit and whether tracked files had
   uncommitted changes, package versions (numba among them), the datasets, every setting and a
   summary of each run. The full field list is in the module docstring.
-- `evaluation_files.py`: `write_result` writes an evaluation run's files, and `run_summary` is
+- `evaluation_files.py`: `write_result` writes an evaluation run's files (with
+  `fold_parameters.csv` when a learned method says what each fold fitted), and `run_summary` is
   the run's entry in the record.
+- `read_results.py`: reads a finished run back for `stratalign report`: `read_scores`,
+  `read_comparisons`, `read_fold_parameters`, `read_run`, and `read_latencies` from a
+  benchmark.
 - `benchmark_files.py`: `write_benchmark` writes a benchmark's files, and `hardware_info` names
   the machine they were measured on.
 

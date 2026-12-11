@@ -1024,6 +1024,55 @@ decisions at the end of the log, and move an open question into the log once it 
   the first rule, without the exemptions, and would add a second linter.
 - **Not covered:** the tests, which have their own layout of three sections (`AGENTS.md`).
 
+### D46. End-state DTW and the end-state hybrid separate the features from the temporal alignment
+
+- **Date:** 2026-12-11
+- **Agreed by:** Matthew, from an experiment plan he gave ("StratAlign 2.0, additional research
+  experiments": is `end_state` better because of its 37 features or because temporal alignment is
+  unnecessary for prediction?).
+- **Decision:** three methods join `stratalign evaluate`, all refitted per held-out match
+  (`evaluation/end_state_folds.py`, `docs/methods/end_state_dtw.md`):
+  - `end_state_per_fold`: `end_state` with its scales and undefined carrier values fitted on the
+    fold's training matches.
+  - `end_state_dtw`: the same 37 features, computed after every frame of the window (the end state
+    of the frames so far), scaled the same way and compared under the DTW the other distances use
+    (0.4 s band), with the Euclidean distance between two states as the frame cost.
+  - `end_state_hybrid`: a weighted sum of the two, each part divided by its median over the
+    validation pairs, with the weight chosen on the training matches.
+  `end_state_dtw` against `end_state_per_fold` is the main comparison: the same features, with and
+  without temporal alignment.
+- **No leakage from the held-out match:** for these three, the scales (standard deviations) and
+  undefined carrier values (means) are fitted on the training matches of each fold and applied to
+  the held-out match. `end_state` keeps its scales fitted on all 83 matches (D36), so its recorded
+  results do not change; `end_state_per_fold` against `end_state` measures what that costs.
+- **The hybrid's weight** is chosen per fold from 0, 0.1, ..., 1 by forecasting 1,000 training
+  situations (drawn with seed 0) from their 20 nearest training situations of *other* training
+  matches, with the protocol's forecast rule, and taking the lowest mean Brier score over the three
+  targets (ties to the smaller weight). The held-out match's tracking and labels are never read; a
+  test changes them and checks that the fit does not change.
+- **D31:** choosing the weight reads the training matches' outcome labels, so the hybrid is not a
+  pure tracking-only distance as D31 defines one. It is one number tuned on training folds, the
+  tuning D6 allows on matches held out from the test set, and it is reported beside the other
+  retrieval methods with that caveat. Whether the paper should instead count it as a supervised
+  baseline is an open question (below).
+- **Also new:** planned comparisons for each pair that differs in one thing
+  (`ISOLATED_DIFFERENCES`: `interaction` against `multi_agent`, and the end-state pairs), so a run
+  with both methods of a pair has new rows in `comparisons.csv`; `fold_parameters.csv`, what each
+  learned method fitted per held-out match; `stratalign report`, which makes report-ready tables,
+  figures and CSV files from a finished evaluation and benchmarks without recomputing anything;
+  and `end_state_dtw` and `end_state_hybrid` in `stratalign benchmark` (whole queries only; the
+  hybrid in its own exact index, `HybridFeatureIndex`).
+- **Unchanged:** every other method, and so every recorded result. Synthetic and augmented
+  situations stay out of every accuracy result (D15). The default method list of `stratalign
+  evaluate` is still every method, so a default run now includes the three, about an hour more on
+  all 83 matches, most of it the hybrid's validation.
+- **Outcome (2026-12-11, `docs/methods/end_state_dtw.md`):** on all 83 matches `end_state_dtw` is
+  worse than `end_state_per_fold` on every target, in Brier score and log-loss, so `end_state`'s
+  lead comes from its features, not from leaving out the alignment. The hybrid is level with the
+  end state alone and better than `end_state_dtw`. In exact search at one million situations
+  `end_state` answers in 14 ms against 471 ms (hybrid) and 621 ms (`end_state_dtw`), so it is
+  both the fastest method and level with the most accurate.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -1051,7 +1100,12 @@ Not decided yet. Do not act on these without asking the user.
   the test-match figures as the clean estimate beside `stratalign evaluate`'s
   leave-one-match-out over all 83, or as an exploratory result? Its scales are standard
   deviations over all 83 matches (no labels, D36). Should they come from the development
-  matches only? (Whether the live search gets it: D32.)
+  matches only? (Whether the live search gets it: D32.) `end_state_per_fold` (D46) fits them on
+  each fold's training matches instead, so the evaluation now shows what fitting them on all 83
+  is worth.
+- **Is `end_state_hybrid` a retrieval distance or a supervised baseline (D31, D46)?** Its weight
+  is chosen on the training matches' outcomes. Report it beside the distances, with the caveat, or
+  beside the classifiers?
 - **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
   `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
   same names to the same distances, differing only in feature caching. Replace them with one

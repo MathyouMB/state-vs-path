@@ -20,6 +20,7 @@ from .folders import ALL_RUN_ID, RUN_FILE
 
 SCORES_FILE = "scores.csv"
 COMPARISONS_FILE = "comparisons.csv"
+FOLD_PARAMETERS_FILE = "fold_parameters.csv"
 CALIBRATION_FILE = "calibration.png"
 CALIBRATION_DPI = 130
 
@@ -32,6 +33,7 @@ def write_result(
     scores.csv        mean Brier / log-loss per target, method and k
     comparisons.csv   paired-bootstrap 95% intervals at the primary k
     calibration.png   the ``calibration`` figure, if there is one
+    fold_parameters.csv  what each learned method fitted per held-out match, if any said
     run.json          the settings, the corpus, the ranking time per method and the
                       fitting time per classifier
     """
@@ -50,6 +52,11 @@ def write_result(
     if calibration is not None:
         path = output_dir / CALIBRATION_FILE
         calibration.savefig(path, dpi=CALIBRATION_DPI)
+        written.append(path)
+
+    if result.fold_parameters:
+        path = output_dir / FOLD_PARAMETERS_FILE
+        write_fold_parameters_csv(path, result.fold_parameters)
         written.append(path)
 
     path = output_dir / RUN_FILE
@@ -101,6 +108,20 @@ def write_comparisons_csv(path: Path, compared: Mapping[str, Sequence[Comparison
                         comparison.interval.high,
                     ]
                 )
+
+
+def write_fold_parameters_csv(
+    path: Path, fold_parameters: Mapping[str, Mapping[str, Mapping[str, float]]]
+) -> None:
+    """One row per method, held-out match and fitted parameter, matches in sorted order."""
+
+    with path.open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["method", "held_out_match", "parameter", "value"])
+        for method, by_match in fold_parameters.items():
+            for match in sorted(by_match):
+                for parameter, value in by_match[match].items():
+                    writer.writerow([method, match, parameter, value])
 
 
 def _run_record(result: EvaluationResult) -> dict[str, Any]:

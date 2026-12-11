@@ -21,7 +21,14 @@ const SERIES = [
   { id: "latency_ms_p95", label: "p95", color: "var(--s2)" },
   { id: "latency_ms_max", label: "Max", color: "var(--s3)" },
 ];
-const METHOD_NAMES = { ball: "Ball only", multi_agent: "Multi-agent", interaction: "Interaction", end_state: "End state" };
+const METHOD_NAMES = {
+  ball: "Ball only",
+  multi_agent: "Multi-agent",
+  interaction: "Interaction",
+  end_state: "End state",
+  end_state_dtw: "End-state DTW",
+  end_state_hybrid: "End-state hybrid",
+};
 const DATASET_NAMES = { metrica: "Metrica", idsse: "IDSSE", pff: "PFF", soccertrack: "SoccerTrack" };
 const STATUS_NAMES = { running: "Running", complete: "Complete", failed: "Failed", interrupted: "Interrupted" };
 

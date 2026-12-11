@@ -11,6 +11,8 @@ from distance_similarity_functions import (
     MIN_FRAMES,
     BallDTWDistance,
     EndStateDistance,
+    EndStateDTWDistance,
+    EndStateHybridDistance,
     InteractionAwareDistance,
     MultiAgentDistance,
 )
@@ -43,7 +45,10 @@ def real_situations(count: int = 40) -> tuple[list[Situation], dict[tuple[str, s
     return out, {(s.match_id, s.id): "Home" for s in out}
 
 
-@pytest.mark.parametrize("method", ["ball", "multi_agent", "interaction", "end_state"])
+@pytest.mark.parametrize(
+    "method",
+    ["ball", "multi_agent", "interaction", "end_state", "end_state_dtw", "end_state_hybrid"],
+)
 def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
     situations, teams = real_situations()
     config = BenchmarkConfig(method=method, sizes=(30, 200), queries=6, k=5, verify=3)
@@ -53,6 +58,8 @@ def test_benchmark_runs_every_size_and_verifies_exactness(method: str) -> None:
         "multi_agent": (N, 13),
         "interaction": (N, 17),
         "end_state": (1, 37),
+        "end_state_dtw": (N - MIN_FRAMES + 1, 37),
+        "end_state_hybrid": (N - MIN_FRAMES + 1, 37),
     }[method]
 
     result = run_benchmark(situations, teams, config, on_progress=messages.append)
@@ -236,6 +243,8 @@ def test_a_folder_without_prepared_matches_is_no_query_pool(tmp_path: Path) -> N
         ("multi_agent", MultiAgentDistance),
         ("interaction", InteractionAwareDistance),
         ("end_state", EndStateDistance),
+        ("end_state_dtw", EndStateDTWDistance),
+        ("end_state_hybrid", EndStateHybridDistance),
     ],
 )
 def test_distances_by_name(name: str, kind: type) -> None:
@@ -269,6 +278,9 @@ def test_an_unknown_distance_name_is_rejected() -> None:
         ({"growing": True, "method": "end_state", "prefix_frames": (10,)}, "nothing to grow"),
         ({"growing": True, "index": "clustered", "prefix_frames": (10,)}, "flat index"),
         ({"growing": True, "index": "signatures", "prefix_frames": (10,)}, "flat index"),
+        ({"method": "end_state_dtw", "prefix_frames": (10,)}, "whole queries only"),
+        ({"method": "end_state_hybrid", "prefix_frames": (10,)}, "whole queries only"),
+        ({"method": "end_state_hybrid", "index": "clustered"}, "its own flat index"),
     ],
 )
 def test_bad_settings_are_rejected(kwargs: dict[str, Any], message: str) -> None:

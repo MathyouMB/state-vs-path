@@ -34,6 +34,8 @@ METHOD_NAMES = {
     "multi_agent": "Multi-agent",
     "interaction": "Interaction",
     "end_state": "End state",
+    "end_state_dtw": "End-state DTW",
+    "end_state_hybrid": "End-state hybrid",
 }
 
 

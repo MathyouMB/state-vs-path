@@ -8,6 +8,7 @@ uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<
 uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
 uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
+uv run stratalign report --evaluation outputs/evaluations/<time> --benchmarks ...  # tables and figures
 uv run stratalign --help
 ```
 
@@ -35,9 +36,9 @@ the run records), passes them to the core, and passes on what comes back.
   |---|---|
   | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--config` (a TOML file) |
   | output | `--runs-dir` (`outputs/evaluations`; a new `YYYY-MM-DD_HH-MM-SS` folder in it each time), `--name` (a label added to the folder name), `--output-dir` (write into exactly this folder instead) |
-  | methods and targets | `--methods` (all eight), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three), `--last-seconds` (`METHOD=SECONDS ...`, how much of each situation's end a method compares; by default 0.2 s for `end_state` and the whole situation for the others, D41) |
+  | methods and targets | `--methods` (all eleven), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three), `--last-seconds` (`METHOD=SECONDS ...`, how much of each situation's end a method compares; by default 0.2 s for `end_state` and the whole situation for the others, D41) |
   | protocol (D6) | `--situation-seconds` (5; how much of each possession's start is compared, at least 1, D40), `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
-  | speed | `--workers` (CPU count minus 2), `--retriever` (`brute`, or `cascade`: lower-bound pruning for every method but `end_state` and `play2vec`); results are identical for any value |
+  | speed | `--workers` (CPU count minus 2), `--retriever` (`brute`, or `cascade`: lower-bound pruning for every method but `end_state`, `end_state_per_fold` and `play2vec`); results are identical for any value |
 
   A `--config` file is TOML whose keys are the option names, for example
   `methods = ["ball", "interaction"]`. Options on the command line override it, and
@@ -45,7 +46,8 @@ the run records), passes them to the core, and passes on what comes back.
 
 - `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
   `evaluation.run_benchmark` and `run_records.write_benchmark`.
-  Options: `--method` (`multi_agent`, `ball`, `interaction` or `end_state`), `--sizes` (10000 100000 1000000),
+  Options: `--method` (`multi_agent`, `ball`, `interaction`, `end_state`, `end_state_dtw` or
+  `end_state_hybrid`, the last two with whole queries only), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
   exhaustive search), `--seed`, `--corpus`, `--datasets`. Like `evaluate` (D16, D17),
   each benchmark gets a new timestamped folder under `--runs-dir` (`outputs/benchmarks`),
@@ -89,3 +91,8 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   the same moment and corpus options (`moments.py`), plus `--out` (default
   `outputs/figures/<match>_P<period>_<MM>m<SS.s>s.png`). This replaced the scripts
   `demo_retrieval.py`, `compare_retrieval.py` and `demo_retrievals/` (D21).
+- `report.py`: `stratalign report`. Reads a finished evaluation (`--evaluation`) and any speed
+  benchmarks (`--benchmarks`) back through `run_records`, and writes report-ready tables, figures
+  and CSV files into `<evaluation>/report/` (`--out`): `report.md`, and per run `methods.csv`,
+  `differences.csv`, `hybrid_weights.csv` and the figures. `--latency-size` (10000) is the
+  benchmark size whose latency is set against accuracy. Nothing is recomputed (D46).

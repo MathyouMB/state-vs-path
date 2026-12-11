@@ -31,7 +31,7 @@ from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS, situation_key
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
-from .protocol import Rankings
+from .protocol import FittedParameters, Rankings
 from .report import (
     Comparison,
     Scored,
@@ -152,6 +152,8 @@ class EvaluationResult:
     targets: dict[str, TargetResult]
     ranking_seconds: dict[str, float] = field(default_factory=dict)
     classifier_seconds: dict[str, float] = field(default_factory=dict)
+    # method -> held-out match -> what the method fitted for it (methods that say)
+    fold_parameters: dict[str, dict[str, FittedParameters]] = field(default_factory=dict)
 
 
 def runs_required(corpus: EvaluationCorpus) -> list[tuple[str, EvaluationCorpus]]:
@@ -167,34 +169,48 @@ def runs_required(corpus: EvaluationCorpus) -> list[tuple[str, EvaluationCorpus]
     return runs
 
 
+@dataclass(frozen=True)
+class RankedMethods:
+    """Every method's rankings, the seconds each took, and what the learned methods fitted
+    for each held-out match (``EvaluationResult.fold_parameters``)."""
+
+    rankings: dict[str, Rankings]
+    seconds: dict[str, float]
+    fold_parameters: dict[str, dict[str, FittedParameters]]
+
+
 def rank_all(
     corpus: EvaluationCorpus,
     config: EvaluationConfig,
     on_progress: Callable[[str, int, int], None] | None = None,
-) -> tuple[dict[str, Rankings], dict[str, float]]:
-    """Every method's rankings, and the seconds each took."""
+) -> RankedMethods:
+    """Every method's rankings, the seconds each took and what each fold fitted."""
 
-    rankings: dict[str, Rankings] = {}
-    seconds: dict[str, float] = {}
+    ranked = RankedMethods({}, {}, {})
     for name in config.methods:
 
         def progress(done: int, total: int, name: str = name) -> None:
             if on_progress is not None:
                 on_progress(name, done, total)
 
+        def on_fold(match: str, fitted: FittedParameters, name: str = name) -> None:
+            if fitted:
+                ranked.fold_parameters.setdefault(name, {})[match] = fitted
+
         start = time.perf_counter()
-        rankings[name] = METHODS[name].rank(
+        ranked.rankings[name] = METHODS[name].rank(
             corpus,
             config.max_neighbours,
             config.workers,
             progress,
             RETRIEVERS[config.retriever](),
             config.last_frames(name),
+            on_fold,
         )
 
-        seconds[name] = time.perf_counter() - start
+        ranked.seconds[name] = time.perf_counter() - start
 
-    return rankings, seconds
+    return ranked
 
 
 def _classify_all(
@@ -228,7 +244,8 @@ def evaluate(
     if len(corpus.matches) < 2:
         raise ValueError("leave-one-match-out needs at least two matches")
 
-    rankings, ranking_seconds = rank_all(corpus, config, on_progress)
+    ranked = rank_all(corpus, config, on_progress)
+    rankings = ranked.rankings
     chosen = targets(corpus.outcomes, config.targets)
     classified, classifier_seconds = _classify_all(corpus, config, chosen)
 
@@ -250,4 +267,6 @@ def evaluate(
         )
         results[target.name] = TargetResult(target, by_k, compared)
 
-    return EvaluationResult(config, corpus, results, ranking_seconds, classifier_seconds)
+    return EvaluationResult(
+        config, corpus, results, ranked.seconds, classifier_seconds, ranked.fold_parameters
+    )

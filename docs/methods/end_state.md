@@ -352,6 +352,18 @@ Two things to read with it:
   `interaction_features`' per-frame loop for the carrier group, so 10^6 situations take 18
   minutes to index, like `interaction` (16 minutes) and unlike `ball` (2 minutes).
 
+## Features or temporal alignment? (D46)
+
+`end_state` differs from the DTW distances in its features and in comparing the end of the
+window only. `end_state_dtw` takes the same 37 features after every frame and compares them under
+the DTW, so the two can be told apart (`end_state_dtw.md`). Over all 83 matches, with the scales
+fitted per fold for both, the DTW on the same features is worse on every target (Brier +0.013,
++0.007 and +0.013, all clear; the same without SoccerTrack), though still better than `ball`
+(mean Brier gain +0.060 against +0.055). About a third of `end_state`'s lead over `ball` goes with
+the features and two thirds with dropping the alignment, and adding the path to the end state (the
+hybrid) gains nothing. Fitting the scales per fold instead of on all 83 matches changes its Brier
+score by at most 0.0003.
+
 ## Limits
 
 - It looks at the last 0.2 s only (plus 0.2 s of history for velocities), so two situations

@@ -117,7 +117,7 @@ def test_invalid_settings_are_rejected(make: Callable[[], EvaluationConfig], mes
         make()
 
 
-def test_methods_are_the_seven_distances_and_play2vec() -> None:
+def test_methods_are_the_seven_distances_play2vec_and_the_per_fold_end_states() -> None:
     names = list(METHODS)
 
     assert names == [
@@ -129,8 +129,16 @@ def test_methods_are_the_seven_distances_and_play2vec() -> None:
         "interaction_no_closing_speed",
         "end_state",
         "play2vec",
+        "end_state_per_fold",
+        "end_state_dtw",
+        "end_state_hybrid",
     ]
-    assert [m for m, method in METHODS.items() if method.learned] == ["play2vec"]
+    assert [m for m, method in METHODS.items() if method.learned] == [
+        "play2vec",
+        "end_state_per_fold",
+        "end_state_dtw",
+        "end_state_hybrid",
+    ]
     assert ABLATIONS == {
         "interaction_no_pressure": INTERACTION,
         "interaction_no_support": INTERACTION,
@@ -251,7 +259,23 @@ def test_planned_comparisons_include_ball_and_ablations() -> None:
         (INTERACTION, BALL),
         ("interaction_no_pressure", BALL),
         ("interaction_no_pressure", INTERACTION),
+        (INTERACTION, "multi_agent"),
     }
+
+
+def test_planned_comparisons_isolate_the_end_states_differences() -> None:
+    scored = dict(evaluate(corpus(), SMALL).targets["final_third"].by_k[3])
+    for name in (END_STATE, "end_state_per_fold", "end_state_dtw", "end_state_hybrid"):
+        scored[name] = scored[BALL]  # stand-ins: only which comparisons are planned is tested
+
+    planned = {(c.method, c.baseline) for c in comparisons(scored, n_resamples=10)}
+
+    assert {
+        ("end_state_per_fold", END_STATE),
+        ("end_state_dtw", "end_state_per_fold"),
+        ("end_state_hybrid", "end_state_per_fold"),
+        ("end_state_hybrid", "end_state_dtw"),
+    } < planned
 
 
 @pytest.mark.parametrize(

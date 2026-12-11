@@ -7,6 +7,9 @@ Matplotlib plots on a 105 x 68 m centre-origin pitch.
 - `calibration.py`: `evaluation_calibration(result)`, one reliability diagram per method for the
   final-third target of an `EvaluationResult`. `stratalign evaluate` draws it, and `run_records`
   saves it as `calibration.png`.
+- `ablation.py`: `report_figures`, the figures of `stratalign report`: accuracy by method, the
+  isolated differences (a forest plot of paired intervals), accuracy against latency, latency
+  against corpus size, and the hybrid's chosen weights.
 
 ## Drawing one moment's precedents
 
