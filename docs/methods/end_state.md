@@ -86,6 +86,41 @@ The largest changes are `nearest_attacker_distance` (3.5 to 4.1 m), `closing_spe
 and closing speed became 7.5 m and 1.1 m/s. On the 83 matches, 95.9% of each situation's 20
 nearest neighbours from other matches are the same under both sets of scales.
 
+**Fitted on fewer matches.** How much the scales move when fitted on a subset of the 83
+matches (2026-12-11, commit 2dacca6, `fit_scales` on the subset's raw end states). "Shift" is
+a feature's unrounded standard deviation on the subset against the one on all 83. "Overlap"
+is the share of each situation's 20 nearest neighbours from other matches, over all 83
+matches with mirroring, that stay the same as under `FEATURES`. No outcome labels and no
+forecasts are involved; Brier scores were not measured.
+
+| fitted on | situations | median feature shift | largest shift | rounded scales changed | overlap at k = 20 |
+|---|---|---|---|---|---|
+| the 41 test matches (D39) | 4,581 | 0.7% | `nearest_attacker_distance` -5% | 16 of 37 | 97.6% |
+| the 42 development matches | 4,507 | 0.7% | `nearest_attacker_distance` +5% | 18 of 37 | 98.0% |
+| the first 24 test matches | 2,856 | 1.2% | `nearest_attacker_distance` -21%, `nearest_defender_distance` -14% | 16 of 37 | 94.6% |
+
+On random draws of n matches (numpy `default_rng(0)`; 300 draws for the shifts, 5 for the
+overlap):
+
+| n | median feature shift | largest feature shift, median / 95th percentile | overlap at k = 20 |
+|---|---|---|---|
+| 5 | 3.3% | 29% / 78% | 90.6% |
+| 10 | 2.3% | 27% / 47% | 93.2% |
+| 20 | 1.5% | 22% / 32% | 94.9% |
+| 41 | 0.8% | 9% / 26% | 96.3% |
+| 60 | 0.5% | 6% / 16% | 97.5% |
+
+- From about 20 matches, a typical scale moves by 1-2%. About half the rounded scales still
+  change, because a 1% move often crosses a two-significant-figure boundary, but the
+  neighbours barely do.
+- The large shifts are almost all one feature: `nearest_attacker_distance` is the most
+  shifted in 247 of 300 draws of 20 matches (`closing_speed` in 30). Its spread comes from a
+  PFF-only tail: the largest value is 76 m in PFF and at most 28 m in the other datasets, and
+  dropping the top 0.5% of values over the corpus lowers its standard deviation from 4.1 to
+  3.1 m. Whether a subset holds those few situations decides its scale. A robust spread (the
+  interquartile range, say) for this feature would remove most of the shift; not tried.
+- Fitting on all 83, test matches included, is not a leak: the scales use no labels.
+
 **Undefined carrier features.** In a frame with no carrier, pressure, support and closing
 speed are undefined (`interaction.md`). Each is averaged over the frames where it is
 defined. If no carrier is assigned in any of the last 5 frames (48% of situations), each takes
@@ -360,4 +395,5 @@ Two things to read with it:
   the DTW distances'.
 - The scales come from this corpus. A different corpus would give slightly different
   scales, and so slightly different neighbours: growing it from 50 to 83 matches swapped
-  about 1 of each situation's 20 ("Refitted on 83 matches", above).
+  about 1 of each situation's 20 ("Refitted on 83 matches", above), and fitting on 20 random
+  matches about 1 ("Fitted on fewer matches", above).
