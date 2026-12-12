@@ -13,6 +13,7 @@ from .benchmark.speed import (
     run_benchmark,
 )
 from .classifiers import CLASSIFIERS
+from .development_split import DEVELOPMENT_MATCHES, TEST_MATCHES, half_split
 from .methods import BRUTE, METHODS, RETRIEVERS
 from .protocol import per_fold_rankings
 from .report import BASE, Comparison, Scored, format_comparisons, format_table
@@ -26,34 +27,69 @@ from .run import (
     runs_required,
 )
 from .scoring import calibration_bins
+from .state_versus_path import (
+    ALL_METHODS,
+    CELLS,
+    GRID,
+    REFERENCE_METHOD,
+    SIMILARITIES,
+    TEMPORALS,
+    FramesRead,
+    GridResult,
+    MethodComparison,
+    compare_methods,
+    cross_match_pairs,
+    frames_read,
+    gain_table,
+    run_grid,
+    sanity_pairs,
+)
 
 __all__ = [
+    "ALL_METHODS",
     "BASE",
     "BRUTE",
+    "CELLS",
     "CLASSIFIERS",
     "DEFAULT_SIZES",
+    "DEVELOPMENT_MATCHES",
+    "GRID",
     "INDEX_KINDS",
     "K_GRID",
     "MAX_NEIGHBOURS",
     "METHODS",
     "METHOD_NAMES",
+    "REFERENCE_METHOD",
     "RETRIEVERS",
+    "SIMILARITIES",
+    "TEMPORALS",
+    "TEST_MATCHES",
     "BenchmarkConfig",
     "BenchmarkResult",
     "Comparison",
     "EvaluationConfig",
     "EvaluationResult",
+    "FramesRead",
+    "GridResult",
     "GrowingUpdate",
+    "MethodComparison",
     "Scored",
     "SizeResult",
     "TargetResult",
     "calibration_bins",
+    "compare_methods",
+    "cross_match_pairs",
     "evaluate",
     "format_comparisons",
     "format_results",
     "format_table",
+    "frames_read",
+    "gain_table",
+    "half_split",
     "load_query_pool",
     "per_fold_rankings",
     "run_benchmark",
+    "run_grid",
     "runs_required",
+    "sanity_pairs",
 ]

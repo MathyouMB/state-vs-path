@@ -23,6 +23,12 @@ from .folders import (
     start_record,
     write_record,
 )
+from .state_versus_path_files import (
+    GRID_FILE,
+    SANITY_FILE,
+    TABLES_FILE,
+    write_state_versus_path,
+)
 
 __all__ = [
     "ALL_RUN_ID",
@@ -31,11 +37,14 @@ __all__ = [
     "COMPARISONS_FILE",
     "COMPLETE",
     "FAILED",
+    "GRID_FILE",
     "INTERRUPTED",
     "METADATA_FILE",
     "RESULTS_FILE",
     "RUN_FILE",
+    "SANITY_FILE",
     "SCORES_FILE",
+    "TABLES_FILE",
     "finish_record",
     "git_state",
     "hardware_info",
@@ -46,4 +55,5 @@ __all__ = [
     "write_benchmark",
     "write_record",
     "write_result",
+    "write_state_versus_path",
 ]

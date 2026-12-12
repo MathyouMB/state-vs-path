@@ -8,6 +8,7 @@ uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<
 uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
 uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
+uv run stratalign state-versus-path   # the state-versus-path grid, development matches only
 uv run stratalign --help
 ```
 
@@ -43,6 +44,14 @@ the run records), passes them to the core, and passes on what comes back.
   `methods = ["ball", "interaction"]`. Options on the command line override it, and
   the settings actually used are saved in `run.json` with the results.
 
+- `state_versus_path.py`: `stratalign state-versus-path`. Loads the corpus at 5 s, keeps the
+  development matches only (`evaluation.DEVELOPMENT_MATCHES`, D39; it stops if a test match gets
+  through), calls `evaluation.run_grid`, checks the frames each cell reads and compares the
+  neighbouring settings (the sanity check), and writes `grid.csv`, `tables.md`, `sanity.json` and
+  `evaluation.json` through `run_records.write_state_versus_path` into a new folder under
+  `--runs-dir`. Options: `--methods` (every grid cell, `end_state` and the last 0.2 s),
+  `--workers`, `--retriever` (`cascade`), `--corpus`, `--runs-dir`, `--name`, `--output-dir`.
+  The protocol (k = 20, prior strength 1, 5 s) is fixed.
 - `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
   `evaluation.run_benchmark` and `run_records.write_benchmark`.
   Options: `--method` (`multi_agent`, `ball`, `interaction` or `end_state`), `--sizes` (10000 100000 1000000),

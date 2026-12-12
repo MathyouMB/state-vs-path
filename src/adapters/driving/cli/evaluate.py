@@ -343,7 +343,7 @@ def _print_corpus(label: str, corpus: EvaluationCorpus) -> None:
         print(f"  excluded  {count:>5}  {reason}")
 
 
-def _progress_printer() -> Callable[[str, int, int], None]:
+def progress_printer() -> Callable[[str, int, int], None]:
     starts: dict[str, float] = {}
 
     def report(method: str, done: int, total: int) -> None:
@@ -390,7 +390,7 @@ def _evaluate_run(
 
     _print_corpus(label, corpus)
     print("\nRanking precedents (other matches only):")
-    result = evaluate(corpus, config, on_progress=_progress_printer())
+    result = evaluate(corpus, config, on_progress=progress_printer())
     for target_result in result.targets.values():
         print(format_table(target_result.target, target_result.by_k, config.k))
         print(format_comparisons(target_result.comparisons))

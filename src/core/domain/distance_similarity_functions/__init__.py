@@ -1,6 +1,6 @@
 """The distances between situations, and their DTW engine."""
 
-from .ball_dtw import BallDTWDistance, MissingBallObservationError
+from .ball_dtw import DEFAULT_WINDOW_FRAMES, BallDTWDistance, MissingBallObservationError
 from .base import (
     BatchDistanceFunction,
     DistanceFunction,
@@ -34,6 +34,7 @@ from .play2vec.model import Play2VecConfig, Play2VecFitter, precompute_features
 
 __all__ = [
     "CHUNKS_PER_THREAD",
+    "DEFAULT_WINDOW_FRAMES",
     "MIN_FRAMES",
     "SAFETY_FACTOR",
     "STATE_FRAMES",

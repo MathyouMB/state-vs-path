@@ -40,6 +40,15 @@ A whole run is built from these, one module per step:
   returns an `EvaluationResult`. `runs_required` applies D8: with SoccerTrack in the corpus, the
   run is repeated without it.
 
+- `development_split.py`: `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, the 42 and 41 matches of
+  D39, and `half_split`, the rule that drew them (a test checks that it reproduces both lists).
+- `state_versus_path.py`: the state-versus-path grid (`docs/methods/state_versus_path.md`).
+  `ball`, `multi_agent` and `interaction`, each with every frame under DTW, every frame aligned
+  without DTW (a band of 0), the last 1 s aligned and the last frame (`TEMPORALS`), plus
+  `end_state` as a reference and the last 0.2 s for the sanity check. `run_grid` ranks and scores
+  them under the protocol above; `frames_read`, `neighbour_agreement`, `forecast_agreement` and
+  `distance_agreement` are the sanity check. Run it with `stratalign state-versus-path`.
+
 Run it with `stratalign evaluate`
 (see `src/adapters/driving/cli/README.md`):
 

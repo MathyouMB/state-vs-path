@@ -22,7 +22,7 @@ and what runs when you use the entry points:
 2. [Loading the corpus](#2-loading-the-prepared-corpus-load_corpus), the step every
    other entry point starts with
 3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark) (`stratalign evaluate`,
-   `search`, `figure`, `benchmark`)
+   `search`, `figure`, `benchmark`, `state-versus-path`)
 4. [The live browser](#4-the-live-browser-live_browser) (`python -m live_browser`)
 
 > **Keep this page current.** When a package or module is added, moved, renamed or
@@ -342,6 +342,36 @@ instead followed a frame at a time by a `GrowingSearch` (`growing_search.py`, D3
 updates its answer by growing DTW tables (`dtw/growing.py`). `cli/benchmark.py` then saves the
 results, with the machine they were measured on, in `outputs/benchmarks/<timestamp>/`, through
 `run_records`.
+
+### `stratalign state-versus-path`: the state-versus-path grid (development matches only)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as cli/state_versus_path.py
+    participant Corpus as situation_corpus/corpus.py
+    participant Split as evaluation/development_split.py
+    participant Grid as evaluation/state_versus_path.py
+    participant Protocol as evaluation/protocol.py
+    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state
+    participant Report as evaluation/report.py
+    participant Records as run_records
+
+    User->>CLI: stratalign state-versus-path
+    CLI->>Corpus: load_corpus (section 2), then only_matches(DEVELOPMENT_MATCHES)
+    CLI->>Split: DEVELOPMENT_MATCHES, TEST_MATCHES (stops if a test match got through)
+    CLI->>Records: start_record, then write evaluation.json (running)
+    CLI->>Grid: run_grid(corpus, methods)
+    loop every grid cell, end_state and the last 0.2 s
+        Grid->>Distance: cell_distance: the distance with its band and last frames
+        Grid->>Protocol: cross_match_rankings (other matches only)
+    end
+    Grid->>Report: forecast_all at k = 20, every target
+    Grid-->>CLI: GridResult
+    CLI->>Grid: frames_read, compare_methods (the sanity check)
+    CLI->>Records: write_state_versus_path: grid.csv, tables.md, sanity.json
+    CLI->>Records: finish_record (complete or failed)
+```
 
 ## 4. The live browser (`live_browser`)
 
