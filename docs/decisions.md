@@ -1024,6 +1024,27 @@ decisions at the end of the log, and move an open question into the log once it 
   the first rule, without the exemptions, and would add a second linter.
 - **Not covered:** the tests, which have their own layout of three sections (`AGENTS.md`).
 
+### D47. The state-versus-path grid runs on the development matches, through its own command
+
+- **Date:** 2026-12-11
+- **Agreed by:** Matthew, at his supervisor's request (the "state versus path" framing of P4-a:
+  one channel for where everyone is now, one for how they got there).
+- **Decision:** `stratalign state-versus-path` scores `ball`, `multi_agent` and `interaction`, each
+  with every frame under DTW, every frame aligned without DTW, the last 1 s aligned and the last
+  frame, with `end_state` as a reference and the last 0.2 s as a sanity check
+  (`docs/methods/state_versus_path.md`). It runs D6's protocol (leave one match out, k = 20, 5 s,
+  prior strength 1) on the 42 development matches only; the test matches are not loaded. Each
+  distance keeps its features, scales, weights and mirror invariance; "without DTW" is its own DTW
+  kernel with a band of 0, so every distance is the summed frame cost divided by the frames
+  compared.
+- **D39's lists are now code:** `evaluation.DEVELOPMENT_MATCHES` and `TEST_MATCHES`, with
+  `half_split`, the rule that drew them (the first draw rounded up, the second, of the 33 added PFF
+  matches, rounded down to 16). A test checks that the rule reproduces both lists.
+- **Not in scope yet** (the supervisor's later items): a weighted history d_now + lambda * d_path,
+  tuning lambda, k or the feature-group weights on validation matches, bootstrap intervals over
+  matches, a single look at the test matches, query points at 10 and 15 s, timing per query.
+- **Numbering:** D46 is used on PR #244's branch, which is kept unmerged for context.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

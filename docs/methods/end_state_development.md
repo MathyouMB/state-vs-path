@@ -139,6 +139,11 @@ frame by frame (no DTW):
 So DTW adds nothing over frame-by-frame matching here, and the last frame alone beats
 the whole 5 s. This was the turning point.
 
+The equal +0.0598 for the last 1 s and the last 0.2 s is rounding: rebuilt on the same 26 matches
+(2026-12-11), they are +0.05973 and +0.05979, read different frames and share the same 20
+neighbours for 0.1% of queries. On the 42 development matches they are +0.0599 and +0.0629
+(`state_versus_path.md`, "Sanity check").
+
 ## 5. Which features
 
 From here on, every feature is standardised (z-score over the development situations), mean
