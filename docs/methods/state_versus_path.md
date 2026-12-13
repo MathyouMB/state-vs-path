@@ -188,6 +188,39 @@ distances):
   last-0.2 s one; each cell's rows are the whole situation's last rows; distances are normalised
   across lengths) and `test_development_split.py` (the split rule reproduces D39's lists).
 
+## Audit (2026-12-13)
+
+`sanity_scripts/audit.py` in the record.
+
+- **The arithmetic is right.** `ball/last_frame` was recomputed from scratch with numpy: the
+  distance, the leave-one-match-out base rate, the forecast and the Brier score. It matches
+  `grid.csv` to 10 decimals, base rate and retrieval, on all three targets.
+- **No leakage found.** A situation is frames 0-124 of its possession, and the outcomes are read
+  from frame 125 on (`segmentation/situations.py`, `cut_window`). Velocities look backward only,
+  candidates come from other matches only, and each query's base rate leaves its own match out.
+- **The final-third label is partly known at the query point.** In 18.3% of situations the ball
+  is already in the final third at the 5 s mark, and every one of them is labelled "yes" (41.2%
+  elsewhere). Part of every final-third gain is therefore reading where the ball is, which favours
+  ball-only and the last frame. This is the territorial confound the supervisor anticipated.
+- **The mean gain is mostly final third.** Final third is 75-87% of the summed gain: its effect is
+  the largest, and the multi-class convention doubles a two-class Brier score. With final third
+  halved (the usual binary Brier), the means are lower but in the same order: `end_state`
+  +0.0436, `interaction/last_frame` +0.0389, `ball/last_frame` +0.0338, `ball/dtw_full` +0.0312.
+- **Interaction on the last frame is half multi-agent.** 52.6% of situations have no carrier in
+  their last frame, and a pair where either side has none drops the interaction terms. For most
+  pairs the cell is therefore the multi-agent distance. Over a window the gaps average out; on one
+  frame they do not.
+- **DTW barely warps.** The path cost is divided by the number of frames, not by the path's
+  length, so any warping adds cost, and the result equals lockstep for 73-99% of pairs. "With DTW
+  against without" tests this DTW. It does not show that alignment in general is useless.
+- **"Last frame" is not purely one frame.** The goalkeeper is identified, and players are required
+  to be observed, over the whole 5 s window, and the closing speed looks 0.2 s back.
+- **Ties.** For `ball/last_frame`, 93 of 4,507 queries (2%) have their 20th and 21st neighbours at
+  exactly the same distance. They are broken by (match, id): deterministic, but arbitrary.
+- **Selection and noise.** The best of 12 cells is optimistic by selection, no interval was
+  computed, and differences of about 0.0015 were within the noise on 26 matches. `end_state` was
+  designed on 26 of these 42 matches, and its scales use all 83 matches' tracking (no labels).
+
 ## Interpretation
 
 Differences between similar distances of about 0.0015 or less were within the noise of a
