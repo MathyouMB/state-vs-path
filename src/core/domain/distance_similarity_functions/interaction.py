@@ -18,13 +18,7 @@ from dataclasses import dataclass, field, fields, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain import (
-    FRAME_SECONDS,
-    Situation,
-    SituationKey,
-    TrackingSequence,
-    situation_key,
-)
+from soccer_situation_domain import Situation, SituationKey, TrackingSequence, situation_key
 
 from .ball_dtw import (
     DEFAULT_WINDOW_FRAMES,
@@ -39,6 +33,17 @@ from .dtw.weighted_mean_bounds import (
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
+from .features import CLOSING_SPEED as CLOSING_SPEED_GROUP
+from .features import (
+    DEFAULT_MAX_CARRIER_DISTANCE_M,
+    DEFAULT_VELOCITY_LAG_FRAMES,
+    DEFENSIVE_PRESSURE,
+    OFFENSIVE_SUPPORT,
+    FeatureGroup,
+    feature_columns,
+    group_features,
+    validated_frames,
+)
 from .mirror import mirrored_features, nearer, query_versions
 from .multi_agent import (
     FEATURES,
@@ -47,22 +52,25 @@ from .multi_agent import (
     FeatureWeights,
     group_columns,
     normalize_features,
-    observed_teams,
     possessing_team,
+    shape_features,
     team_shape_features,
 )
 
-DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
-DEFAULT_VELOCITY_LAG_FRAMES = round(0.2 / FRAME_SECONDS)
-SUPPORT_TEAMMATES = 3
-
+# weight name (``InteractionWeights``) -> the feature group it weights
+INTERACTION_FEATURE_GROUPS: dict[str, FeatureGroup] = {
+    "pressure": DEFENSIVE_PRESSURE,
+    "support": OFFENSIVE_SUPPORT,
+    "closing_speed": CLOSING_SPEED_GROUP,
+}
+CARRIER_FEATURES = group_features(list(INTERACTION_FEATURE_GROUPS.values()))
+CARRIER_SCALES = {feature.name: feature.scale for feature in CARRIER_FEATURES}
 
 # name -> group
 INTERACTION_FEATURES: dict[str, str] = {
-    "pressure": "pressure",
-    "support_nearest": "support",
-    "support_mean3": "support",
-    "closing_speed": "closing_speed",
+    feature.name: weight_name
+    for weight_name, group in INTERACTION_FEATURE_GROUPS.items()
+    for feature in group.features
 }
 INTERACTION_FEATURE_NAMES = tuple(INTERACTION_FEATURES)
 PRESSURE = INTERACTION_FEATURE_NAMES.index("pressure")
@@ -75,9 +83,9 @@ CLOSING_SPEED = INTERACTION_FEATURE_NAMES.index("closing_speed")
 class InteractionScales:
     """Normalisation divisors (reasoning in docs/methods/interaction.md)."""
 
-    pressure_m: float = 10.0
-    support_m: float = 20.0
-    closing_speed_ms: float = 10.0
+    pressure_m: float = CARRIER_SCALES["pressure"]
+    support_m: float = CARRIER_SCALES["support_nearest"]
+    closing_speed_ms: float = CARRIER_SCALES["closing_speed"]
 
     def __post_init__(self) -> None:
         for scale_field in fields(self):
@@ -127,15 +135,11 @@ def interaction_features(
     """Per-frame interaction features (docs/methods/interaction.md). Raises like team_shape_features."""
 
     _check_settings(max_carrier_distance, velocity_lag_frames)
-    team_shape_features(tracking, possessing_team)  # shared validation (ball, completeness)
+    frames = validated_frames(tracking, possessing_team, max_carrier_distance, velocity_lag_frames)
+    shape_features(frames)  # shared validation (players, completeness)
 
-    attackers, defenders = observed_teams(tracking, possessing_team)
-    ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
-    times = np.asarray(tracking.timestamps, dtype=np.float64)
-
-    carrier, carrier_distance = _assign_carrier(attackers, ball, max_carrier_distance)
-    values = _carrier_interactions(attackers, defenders, times, carrier, velocity_lag_frames)
-    return InteractionFeatures(values, carrier.astype(np.int64), carrier_distance)
+    values = feature_columns(frames, CARRIER_FEATURES)
+    return InteractionFeatures(values, frames.carrier.astype(np.int64), frames.carrier_distance)
 
 
 def _check_settings(max_carrier_distance: float, velocity_lag_frames: int) -> None:
@@ -147,60 +151,6 @@ def _check_settings(max_carrier_distance: float, velocity_lag_frames: int) -> No
         raise ValueError(f"velocity_lag_frames must be an integer, got {velocity_lag_frames!r}")
     if velocity_lag_frames < 1:
         raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
-
-
-def _assign_carrier(
-    attackers: NDArray[np.float64], ball: NDArray[np.float64], max_carrier_distance: float
-) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
-    """Each frame's carrier, the possessing player nearest the ball if within
-    ``max_carrier_distance`` (else -1), and that player's distance to the ball."""
-
-    attacker_to_ball = np.linalg.norm(attackers - ball[:, None], axis=-1)  # (T, A)
-    nearest_attacker = attacker_to_ball.argmin(axis=1)
-    carrier_distance = attacker_to_ball[np.arange(len(ball)), nearest_attacker]
-    carrier = np.where(carrier_distance <= max_carrier_distance, nearest_attacker, -1)
-    return carrier, carrier_distance
-
-
-def _carrier_interactions(
-    attackers: NDArray[np.float64],
-    defenders: NDArray[np.float64],
-    times: NDArray[np.float64],
-    carrier: NDArray[np.intp],
-    velocity_lag_frames: int,
-) -> NDArray[np.float64]:
-    """Pressure, support and closing speed in each frame with a carrier, in
-    ``INTERACTION_FEATURE_NAMES`` order; NaN where they are undefined."""
-
-    values = np.full((len(carrier), len(INTERACTION_FEATURE_NAMES)), np.nan)
-    for frame in np.flatnonzero(carrier >= 0):
-        carrier_index = carrier[frame]
-        carrier_position = attackers[frame, carrier_index]
-
-        opponent_distances = np.linalg.norm(defenders[frame] - carrier_position, axis=-1)
-        nearest_opponent = int(opponent_distances.argmin())
-        values[frame, PRESSURE] = opponent_distances[nearest_opponent]
-
-        teammates = np.delete(attackers[frame], carrier_index, axis=0)
-        teammate_distances = np.sort(np.linalg.norm(teammates - carrier_position, axis=-1))
-        values[frame, SUPPORT_NEAREST] = teammate_distances[0]
-        values[frame, SUPPORT_MEAN3] = teammate_distances[:SUPPORT_TEAMMATES].mean()
-
-        lagged_frame = frame - velocity_lag_frames
-        if lagged_frame >= 0:
-            elapsed = times[frame] - times[lagged_frame]
-            if not elapsed > 0:
-                raise ValueError(
-                    f"timestamps must increase, got {times[lagged_frame]} then {times[frame]}"
-                )
-
-            distance_before = np.linalg.norm(
-                defenders[lagged_frame, nearest_opponent] - attackers[lagged_frame, carrier_index]
-            )
-            distance_now = opponent_distances[nearest_opponent]
-            values[frame, CLOSING_SPEED] = -(distance_now - distance_before) / elapsed
-
-    return values
 
 
 INTERACTION_GROUPS = group_columns(list(INTERACTION_FEATURES.values()))

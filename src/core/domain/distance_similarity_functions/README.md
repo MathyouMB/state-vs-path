@@ -10,6 +10,13 @@ swapped and compared.
   so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
   reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
   without it. See `docs/methods/mirror_invariance.md`.
+- `features/`: the features the distances are composed of, one per file in a folder per group
+  (`features/{group}/{feature}.py`, 14 groups, 37 features). `base.Feature` is one number per
+  frame with its scale, whether a reflection negates it and whether it can be undefined;
+  `base.FeatureGroup` is the features a distance compares together. `frames.Frames` holds the
+  steps several features share (observed players, outfield, centroids, the ball carrier,
+  velocities), each computed once. `multi_agent`, `interaction` and `end_state` list the groups
+  they compare. See `docs/methods/features.md`.
 - `ball_dtw.py`: `BallDTWDistance`, DTW over ball x/y with a Sakoe–Chiba
   window (default 10 frames). Score = cumulative cost / length, i.e. mean
   metres per frame. Rejects missing ball positions.

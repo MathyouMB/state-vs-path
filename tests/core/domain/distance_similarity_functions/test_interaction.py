@@ -9,12 +9,12 @@ from distance_similarity_functions import (
     InteractionWeights,
     MultiAgentDistance,
 )
+from distance_similarity_functions.features import MissingPlayerObservationError
 from distance_similarity_functions.interaction import (
     INTERACTION_FEATURE_NAMES,
     InteractionScales,
     interaction_features,
 )
-from distance_similarity_functions.multi_agent import MissingPlayerObservationError
 from pitch_orientation import normalize_window
 from soccer_situation_domain import (
     Possession,
