@@ -2,11 +2,11 @@
   <img src="assets/logo.svg" alt="" width="128">
 </p>
 
-<h1 align="center">StratAlign 2.0</h1>
+<h1 align="center">State vs. Path</h1>
 
 <p align="center">
-  <b>Has this happened before? What happened next?</b><br>
-  Multi-agent precedent retrieval over soccer tracking data
+  <b>Evaluating Tactical Similarity for Precedent Retrieval in Soccer</b><br>
+  The code and experiments behind the paper, and StratAlign 2.0, the search engine they run on
 </p>
 
 <p align="center">
@@ -21,10 +21,12 @@ wing. StratAlign 2.0 searches 82 other matches for the twenty moments most like 
 them ended in a shot, where one in ten is normal. Six seconds later this one did too, and the keeper
 saved it.
 
-We chose that example because it makes a good picture. The rest of this page is about what happens
-when nobody chooses the example.
+Now watch the pale lines. The twenty precedents come from all over the pitch: by the way they got
+there, they have little in common. What they share is where they ended up. That is the question this
+project ended up asking.
 
 <p align="center">
+  <a href="#the-question">The question</a> ·
   <a href="#what-we-found">What we found</a> ·
   <a href="#before-you-believe-us">Before you believe us</a> ·
   <a href="#try-it">Try it</a> ·
@@ -34,65 +36,86 @@ when nobody chooses the example.
   <a href="#the-data">The data</a>
 </p>
 
-## The idea
+## The question
 
-Coaches reason by precedent: *we have been here before, so what did we do next, and did it work?* This
-project turns that question into a search. The query is a moment of a match, as tracking data: where
-all 22 players and the ball are, 25 times a second. The answer is the moments from other matches that
-are most like it, what came after each of them, and the forecast they add up to.
+Coaches reason by precedent: *we have been here before, so what did we do next, and did it work?* A
+search engine for precedents needs to know when two moments of soccer are *alike*, and there are two
+quite different answers:
 
-It is also an experiment. A search like this always finds *something*, and twenty little pitches that
-look alike are very convincing. So we do not judge a method by how similar its precedents look. We
-judge it by whether they forecast what really happened next, with the match being forecast always left
-out of the search.
+- **The path.** Two moments are alike if play got there the same way: the same run of the ball, the
+  same movement of the teams over the last few seconds. This is how trajectory retrieval usually works,
+  the lab's original [StratAlign](sources/stratalign_paper.pdf) included. It compares whole clips and
+  aligns them in time with dynamic time warping.
+- **The state.** Two moments are alike if everyone is in the same place *now*: where the ball is, where
+  both teams stand and how they are moving, who is pressing the player on the ball. How they got there
+  does not count.
+
+We do not settle it by asking which precedents *look* more alike. A search always finds something, and
+twenty little pitches that look alike are very convincing. We settle it by asking which precedents
+**forecast what happens next**: the next action, how the possession ends, and whether the ball reaches the
+final third, in matches the search has never seen.
 
 ## What we found
 
-**Precedents do forecast.** Take whether the ball will reach the final third. Always guessing the usual
-rate gets a Brier score of 0.500 (lower is better, and 0 is perfect). The twenty possessions with the
-most similar ball path, which is how the original [StratAlign](sources/stratalign_paper.pdf) compares
-them, get 0.364.
-
-Then came our own question, the title of the [proposal](sources/project_proposal.pdf): *Do Player
-Interactions Improve Predictive Soccer Play Retrieval?* Surely it helps to know where the 22 players
-are, and not only the ball.
+**The state wins.** We took the three similarity measures this project started with (the ball alone,
+the ball plus the shape of both teams, and that plus the interactions around the ball) and made each
+compare more or less of the past: the whole five seconds with time warping, the whole five seconds frame
+by frame, the last second, and only the last frame. Then we scored the forecasts of each.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/results-dark.svg">
-    <img src="assets/results-light.svg" width="100%" alt="How much each method improves the Brier score over ball-only retrieval, for three outcomes, with 95% intervals. Adding team shape, or team shape and interactions, over the whole five seconds is level for the next action and slightly worse for the other two. The learned embedding is worse for all three. End state, which compares only the last 0.2 seconds, is better for all three: by 0.020, 0.011 and 0.018. Gradient boosting, a classifier that finds no precedents, is also better for all three.">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/state-path-dark.svg">
+    <img src="assets/state-path-light.svg" width="100%" alt="A line chart of the Brier score each similarity measure gains over the base rate, as it compares less of the past: the whole 5 seconds time-warped, the whole 5 seconds frame by frame, the last second, and the last frame. All three measures do best on the last frame. The ball alone goes from +0.055 to +0.059. Ball and team shape goes from +0.052 to +0.063, and with interactions from +0.050 to +0.064. Over the whole 5 seconds both are below the ball alone; at the last frame both are above it. A dashed reference line for the end-state distance, 37 features of the last 0.2 seconds, sits above them all at +0.070.">
   </picture>
 </p>
 
-**Does tracking the players beat tracking the ball?** Not by following them for five seconds. Adding the
-shape of both teams to the ball's path made the forecasts no better, and for two of the three outcomes
-slightly worse. What worked was to stop following and look at where everyone had ended up.
-[`end_state`](docs/methods/end_state.md) compares only the last fifth of a second: where the ball and
-both teams are, how they are moving, and what the player on the ball is up against. It beats the ball
-alone on all three outcomes, over the whole corpus and again on the 41 matches that had no part in its
-design.
+For every measure, the last frame alone forecasts better than the whole five seconds, on all three
+outcomes. The ball's position on the last frame (+0.059) beats every measure that follows the whole path
+(at most +0.055). Comparing less of the past helps the measures more the more they know about the
+players: +0.004 for the ball, +0.011 with team shape, +0.014 with interactions.
 
-Put another way, the ball alone finds possessions that took the same road, and `end_state` finds
-possessions that reached the same place. For what happens next, the place matters more. (Watch the pale
-lines in the picture at the top. They come from all over.)
+**Warping the path does not help either.** Over the whole five seconds, time warping gains at most 0.001
+over comparing frame by frame. Our time warping mostly *is* frame by frame: it gives exactly the same
+distance for 73 to 99% of pairs of situations, depending on the measure.
 
-**Do interactions around the ball add anything?** Over five seconds, no. We added how close the nearest
-defender is, how fast they are closing in and how near the support is, and the forecasts got no better.
-In the last fifth of a second, yes. When we took the groups of features out of `end_state`
-[one at a time](docs/methods/end_state_development.md#leave-one-group-out), only the teams' motion was
-missed more. It was a good question. We were asking it at the wrong moment.
+**The players matter, but only in the state.** Over five seconds, adding the shape of both teams to the
+ball made the forecasts slightly *worse* (+0.052 against +0.055). On the last frame it made them better:
+by 0.012 on the next action, with a 95% interval of 0.006 to 0.018, and by 0.004 on how the
+possession ends. (On the final third it was 0.005 worse. That outcome is mostly about where the ball is,
+[see below](#before-you-believe-us).) This was the question of our
+[proposal](sources/project_proposal.pdf), *Do Player Interactions Improve Predictive Soccer Play
+Retrieval?*, and it turned out to depend on when you look.
 
-**Which interaction matters most?** None stands out. Taking any one of the three out of the five-second
-distance changes its Brier score by at most 0.0025, and the biggest change, from taking out pressure,
-was an improvement.
+**Interactions add little on top of team shape.** Pressure on the player on the ball, how close the
+support is and how fast the nearest defender is closing in: on the last frame they gain 0.0004, and over
+the whole path they lose 0.003.
+
+**A richer state does better still.** [`end_state`](docs/methods/end_state.md) is a state built on
+purpose: 37 features of the last 0.2 s, of the ball, both teams' positions *and motion*, and the player on
+the ball. It gains +0.070, the best on all three outcomes. On the whole corpus of 83 matches it beats the
+ball alone on all three outcomes, and it does so again on the 41 matches that had no part in its design.
 
 <details>
-<summary><b>The scores behind the chart</b></summary>
+<summary><b>The numbers behind the chart</b></summary>
 <br>
 
-Brier scores, lower is better. The gain is the base rate's score minus the method's, averaged over the
-three outcomes. The last column is the fairest, because `end_state` was designed on other matches. (Only its
-feature scales come from all 83, and they use no outcomes.)
+Mean Brier score gained over the base rate (higher is better), averaged over the three outcomes, with
+k&nbsp;=&nbsp;20 precedents. 42 development matches, 4,507 situations, each forecast from the other 41
+matches. The base rate's own Brier scores are 0.383, 0.513 and 0.500.
+
+|  | Whole 5 s, time-warped | Whole 5 s, frame by frame | Last 1 s, frame by frame | Last frame |
+|---|---|---|---|---|
+| Ball (`ball`) | +0.0549 | +0.0541 | +0.0546 | +0.0593 |
+| Ball + team shape (`multi_agent`) | +0.0525 | +0.0523 | +0.0583 | +0.0632 |
+| Ball + shape + interactions (`interaction`) | +0.0495 | +0.0484 | +0.0587 | **+0.0636** |
+
+`end_state`, same matches: **+0.0697**. Every outcome on its own, the intervals, and an audit of the
+whole grid are in [`state_versus_path.md`](docs/methods/state_versus_path.md)
+([D47](docs/decisions.md)).
+
+Over all 83 matches, every method at its own setting, in Brier scores (lower is better). The last
+column is the fairest, because `end_state` was designed on other matches. (Only its feature scales come
+from all 83, and they use no outcomes.)
 
 |  | The next action | How the possession ends | Reaching the final third | Mean gain | … on the 41 test matches |
 |---|---|---|---|---|---|
@@ -111,6 +134,24 @@ Log-loss, every paired comparison and the same run without SoccerTrack are in
 
 ## Before you believe us
 
+- **Part of "the final third" is already decided.** In 18% of situations the ball is in the final third
+  when the search is made, and all of them are counted as reaching it. That outcome rewards knowing where
+  the ball is now, which favours the ball alone and the last frame. It is also most of the mean gain (75
+  to 87%). Scored the usual binary way, which halves it, the order stays the same: `end_state` +0.044, the
+  last frame with interactions +0.039, the ball's last frame +0.034, the ball's whole path +0.031.
+- **We tested one kind of path, and one kind of time warping.** Our time warping divides the cost by the
+  number of frames, so any warp costs extra and it rarely warps at all. "Path" here means our three
+  measures over the whole window. A path measure built differently, or a mix of the two (the state now
+  plus a weighted amount of the path), might do better. We have not tried it yet.
+- **The grid ran on 42 development matches only**, with no interval for the difference between two
+  settings, and the best of twelve cells is flattered by being picked. On 26 matches, differences of
+  about 0.0015 were within the noise. The direction is the same for all three measures, but the small
+  steps are not significant.
+- **"The last frame" is not quite one frame.** Goalkeepers are found, and players required to be seen,
+  over the whole five seconds, and the closing speed looks back 0.2 s. And 53% of last frames have no
+  clear player on the ball, so there the interaction measure is the team-shape measure.
+- **`end_state` was designed on these same development matches.** Its lead over the plain last frame
+  (+0.006) may be partly that. Its result on the 41 untouched test matches is in the table above.
 - **You may not need retrieval.** Gradient boosting, an ordinary classifier that finds no precedents, is
   about as good: behind `end_state` on the next action and level with it on the other two. On our
   development matches, a well-regularised logistic regression
@@ -119,14 +160,11 @@ Log-loss, every paired comparison and the same run without SoccerTrack are in
   moments you can go and watch.
 - **Five seconds was our choice.** [Two thirds of possessions](docs/methods/possessions.md#situation-length)
   are over before then, and so are half of those that end in a shot. These results are about the ones that
-  last. We have not yet shown that the methods rank the same way at three seconds, or at eight.
-- **How a possession ends is still hard to call.** `end_state` is the only retrieval method whose Brier
-  score there is clearly better than the base rate's, and by log-loss even it is worse.
+  last. We have not yet shown that the state still wins at three seconds, or at eight.
 - **Much of the tracking is estimated.** Seven in ten situations come from World Cup matches tracked from
   the TV broadcast, where more than half of the player positions we sampled were estimates of people off
   camera. SoccerTrack v2 has no observed ball at all. Its ball is drawn from event to event, which can give
-  away where it goes next, so we run everything a second time without SoccerTrack. `end_state` still comes
-  first.
+  away where it goes next, so we run everything a second time without SoccerTrack.
 - **The speed tests use invented situations. The accuracy tests never do.** To time a million situations we
   fill the corpus with mirrored, stretched and jittered copies of real ones
   ([D15](docs/decisions.md#d15-augmented-and-synthetic-situations-are-for-speed-benchmarks-only)). They sit
@@ -155,11 +193,11 @@ moment from the top of the page, with the full corpus:
   </picture>
 </p>
 
-It replays a match and searches as it plays. Every time the possession grows it looks again, under four
-distances at once, and the forecasts move with the play. Pause anywhere, open a precedent, or jump to it in
-its own match. What really happened stays hidden until you press <kbd>O</kbd>, so you can guess first. Only
-the input is pretend: a recorded match, played back frame by frame in place of a live tracking feed. The
-search is the real one.
+It replays a match and searches as it plays. Every time the possession grows it looks again, with path
+and state measures side by side, and the forecasts move with the play. Pause anywhere, open a precedent,
+or jump to it in its own match. What really happened stays hidden until you press <kbd>O</kbd>, so you can
+guess first. Only the input is pretend: a recorded match, played back frame by frame in place of a live
+tracking feed. The search is the real one.
 
 Metrica alone gives you 275 situations, which is enough to see everything work and far too few to forecast
 with. The full corpus has 9,088 ([how to get it](#the-data)).
@@ -173,7 +211,7 @@ Everything else is one command, `uv run stratalign`:
 | `prepare` | Reads the raw datasets once, and saves every match in the same format |
 | `search` | Finds one moment's precedents, and prints the forecasts they give |
 | `figure` | Draws the same answer on a pitch, as a PNG |
-| `evaluate` | Scores every method's forecasts over the corpus |
+| `evaluate` | Scores every method's forecasts over the corpus, comparing as much of the path as you ask |
 | `benchmark` | Times the search on up to a million situations |
 
 `--help` lists each one's options, and the [command-line README](src/adapters/driving/cli/README.md)
@@ -207,25 +245,27 @@ what happened (next action / possession end / final third): pass / shot / yes
    spot, 25 frames a second, nine types of event.
 2. **Cut them into situations.** [A few rules](docs/methods/possessions.md) group the events into
    possessions. The first five seconds of a possession are a *situation*, turned so that the team on the
-   ball attacks to the right. What comes after is its *outcome*: the next action, how the possession ends,
-   and whether the ball reaches the final third.
+   ball attacks to the right. Its last frame is the moment of the search, and what comes after is its
+   *outcome*: the next action, how the possession ends, and whether the ball reaches the final third.
 3. **Measure how alike two situations are.** This is the part we experiment on:
 
-   | Distance | What it compares |
-   |---|---|
-   | `ball` | The ball's path, aligned in time with dynamic time warping. This is StratAlign 1.0. |
-   | [`multi_agent`](docs/methods/multi_agent.md) | The same, plus the shape of both teams: where they are, how compact, how wide and deep, how high the defence sits |
-   | [`interaction`](docs/methods/interaction.md) | The same again, plus the pressure, support and closing speed around the ball carrier |
-   | [`play2vec`](docs/methods/play2vec.md) | A vector learned from the whole situation (our re-implementation) |
-   | [`end_state`](docs/methods/end_state.md) | 37 features of the last 0.2 s |
+   | Distance | What it compares | Path or state |
+   |---|---|---|
+   | `ball` | The ball's position. Over the whole path, time-warped, this is StratAlign 1.0. | either |
+   | [`multi_agent`](docs/methods/multi_agent.md) | The same, plus the shape of both teams: where they are, how compact, how wide and deep, how high the defence sits | either |
+   | [`interaction`](docs/methods/interaction.md) | The same again, plus the pressure, support and closing speed around the ball carrier | either |
+   | [`play2vec`](docs/methods/play2vec.md) | A vector learned from the whole situation (our re-implementation) | path |
+   | [`end_state`](docs/methods/end_state.md) | 37 features of the last 0.2 s, motion included | state |
 
-   None of them cares which player is which, or whether a move went down the left or the right
-   ([how](docs/methods/mirror_invariance.md)). None of them ever sees an outcome.
+   The first three compare frames, so they can be run over any part of the situation: the whole five
+   seconds with time warping (their default), frame by frame without it (`--band-seconds`), or only the
+   end (`--last-seconds`). None of them cares which player is which, or whether a move went down the left
+   or the right ([how](docs/methods/mirror_invariance.md)). None of them ever sees an outcome.
 4. **Forecast.** The 20 nearest situations from other matches are the precedents. The share of them that
    ended each way, nudged towards the base rate, is the forecast.
 5. **Score.** Every situation takes a turn as the query, and its forecast is scored against what really
-   happened. [`gradient_boosting`](docs/methods/gradient_boosting.md) forecasts the same situations without
-   retrieving anything, to keep us honest.
+   happened, with the Brier score. [`gradient_boosting`](docs/methods/gradient_boosting.md) forecasts the
+   same situations without retrieving anything, to keep us honest.
 
 ### Exact, and fast enough to follow a match
 
@@ -240,8 +280,9 @@ the 95th percentile in brackets, on one laptop (Apple M4 Max, 12 threads):
 | 100,000 | 3 (4) | 6 (8) | 27 (31) | 74 (123) |
 | 1,000,000 | 13 (16) | 47 (55) | 210 (244) | 556 (1,145) |
 
-At the largest size, [a tree of boxes](docs/methods/clustered_index.md) brings `multi_agent` down from 210 ms
-to 40, for twice the memory.
+The state is cheaper as well as better: `end_state` compares one short window instead of a whole warped
+path. At the largest size, [a tree of boxes](docs/methods/clustered_index.md) brings `multi_agent` down from
+210 ms to 40, for twice the memory.
 
 A new frame of tracking arrives every 40 ms. [`GrowingSearch`](docs/methods/growing_search.md) updates the
 last answer instead of starting again, and over a million situations that takes a median of 3 ms under `ball`,
@@ -259,20 +300,30 @@ how long it took. The numbers on this page come from those records, or from the
 # The moment at the top of the page (30 s)
 uv run stratalign search --match Sample_Game_1 --at 6:19.1
 
-# End state beats the ball on all three outcomes (9 min)
+# State versus path: the four columns of the grid, on the 42 development matches (12 min in all)
+uv run stratalign evaluate --matches development --retriever cascade \
+    --methods ball multi_agent interaction end_state
+uv run stratalign evaluate --matches development --retriever cascade \
+    --methods ball multi_agent interaction --band-seconds ball=0 multi_agent=0 interaction=0
+uv run stratalign evaluate --matches development --retriever cascade \
+    --methods ball multi_agent interaction --band-seconds ball=0 multi_agent=0 interaction=0 \
+    --last-seconds ball=1 multi_agent=1 interaction=1
+uv run stratalign evaluate --matches development --retriever cascade \
+    --methods ball multi_agent interaction --band-seconds ball=0 multi_agent=0 interaction=0 \
+    --last-seconds ball=0.04 multi_agent=0.04 interaction=0.04
+
+# End state beats the ball on all three outcomes, over all 83 matches (9 min)
 uv run stratalign evaluate --methods ball end_state --classifiers
 
-# Everything else in the chart (1 h 47 min)
+# ... and on the 41 test matches it was not designed on (3 min)
+uv run stratalign evaluate --matches test --methods ball end_state
+
+# Every other method in the full-corpus table (1 h 47 min)
 uv run stratalign evaluate --retriever cascade
 
 # A million situations, searched exactly, in 13 ms (20 min)
 uv run stratalign benchmark --method end_state --threads 12
 ```
-
-The claim that matters most is that `end_state` also wins on matches it was not designed on. That is the
-second command again, on a folder that holds only the 41 test matches, and
-[here is how to make one](docs/methods/end_state.md#how-it-was-developed-d6-no-tuning-on-test-matches)
-(3 min).
 
 The times are for the same laptop, with 64 GB of memory and 14 workers, and they need the full corpus. With
 Metrica's two matches, `uv run stratalign evaluate --datasets metrica` takes a minute and a half and shows
@@ -286,12 +337,18 @@ uv run python -m benchmark_browser --open    # latency by corpus size, pruning, 
 ```
 
 The figures on this page are drawn from the corpus and the records too, by
-[`readme_moment.py`](scripts/readme_moment.py) and [`readme_results.py`](scripts/readme_results.py).
+[`readme_moment.py`](scripts/readme_moment.py) and [`readme_state_path.py`](scripts/readme_state_path.py),
+which also prints the grid's table. [`readme_results.py`](scripts/readme_results.py) prints the full-corpus
+table.
 
 ## Field notes
 
 A lot of the work was finding out what the data really is. Some things we know now:
 
+- **We were asking the right question at the wrong moment.** Adding the players to the ball's path did
+  nothing, and for a while it looked as if the players did not matter. They did. We were comparing them
+  over five seconds of play that had already happened
+  ([the log](docs/methods/end_state_development.md)).
 - **PFF's smoothed ball knows the future.** It is drawn from event to event, so halfway through a situation
   it is already drifting towards the next one. We use the raw ball, which is missing from about a third of
   the frames, and leave out the situations it is missing from
@@ -321,8 +378,9 @@ A lot of the work was finding out what the data really is. Some things we know n
   with its reasons, and then the questions that are still open. "D7" on this page is number 7.
 - **How does a method work?** [`docs/methods/`](docs/methods/README.md) has a note on each, including what we
   tried first.
-- **How was a result found?** [`end_state_development.md`](docs/methods/end_state_development.md) is the whole
-  experiment log, dead ends included.
+- **How was a result found?** [`state_versus_path.md`](docs/methods/state_versus_path.md) is the grid and its
+  audit, and [`end_state_development.md`](docs/methods/end_state_development.md) is the whole experiment log
+  that led to it, dead ends included.
 - **How does the code fit together?** [`src/README.md`](src/README.md) draws the packages, and what each
   command calls.
 - **Where did the idea come from?** [`sources/`](sources/README.md) has our proposal, the lab's research
@@ -377,18 +435,19 @@ the same folders. Rules for AI coding agents, and the guardrails that enforce th
 
 ## Where it comes from
 
-StratAlign 2.0 is Project 4 of
+This is Project 4 of
 [*From Pixels to Decisions*](sources/cards_soccer_analytics_research_program.pdf), the soccer analytics
 research program of the CARDS lab (Carleton Analytics & Research in Data Systems) at Carleton University, and a
-course project for COMP 5118 (Trends in Big Data Management, Fall 2026). It builds on the lab's original
-[StratAlign](sources/stratalign_paper.pdf), which finds similar possessions by the path of the ball alone. Here
-that method is the one to beat. We call it **StratAlign 1.0**, and the code calls it `ball`.
+course project for COMP 5118 (Trends in Big Data Management, Fall 2026). The program calls the system
+StratAlign 2.0. It builds on the lab's original [StratAlign](sources/stratalign_paper.pdf), which finds
+similar possessions by the path of the ball alone. Here that method is the one to beat. We call it
+**StratAlign 1.0**, and the code calls it `ball`.
 
 The program splits the project into three parts:
 
 | Part | What it asks for | Where it stands |
 |---|---|---|
-| **P4&#8209;a** | One corpus, a multi-agent distance, and a test of whether precedents forecast better than base rates and the ball alone | Built and evaluated. It is most of this page. |
+| **P4&#8209;a** | One corpus, a multi-agent distance, and a test of whether precedents forecast better than base rates and the ball alone | Built and evaluated. It became the state-versus-path question, and it is most of this page. |
 | **P4&#8209;b** | Indexing, lower bounds and scale | Exact search, timed at up to a million situations. Not built: a distance that pairs up individual players. |
 | **P4&#8209;c** | Retrieval while a match is being played | A demo on replayed matches. Not built: a live tracking feed, and video of the precedents. |
 
@@ -397,9 +456,9 @@ The program splits the project into three parts:
 To cite it:
 
 ```bibtex
-@misc{macraebovell2026stratalign2,
+@misc{macraebovell2026statevspath,
   author       = {MacRae-Bovell, Matthew},
-  title        = {{StratAlign 2.0}: Multi-Agent Precedent Retrieval over Soccer Tracking Data},
+  title        = {State vs. Path: Evaluating Tactical Similarity for Precedent Retrieval in Soccer},
   year         = {2026},
   howpublished = {\url{https://github.com/MathyouMB/stratalign2}}
 }
