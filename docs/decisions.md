@@ -1055,10 +1055,39 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Using `--matches test`:** only for the one look at the test matches, after every choice was
   made on the development matches (D6, D39).
 
+### D49. The paper's experiments are all re-run from scratch on the full 83-match corpus
+
+- **Date:** 2026-12-13
+- **Agreed by:** Matthew ("starting now we need to do all experiments from scratch for the final
+  paper and so that we are using the entire 80+ match unified corpus").
+- **Decision:** every experiment whose numbers go into the final paper is run again, from now
+  on, on the full prepared corpus: all 83 matches (D36: Metrica 2, IDSSE 7, PFF 64,
+  SoccerTrack v2 10). Results from earlier runs are not reused in the paper, even where the
+  method has not changed.
+- **From scratch** means: re-run `stratalign prepare` from the current `master` first, then run
+  each experiment with the CLI (`stratalign evaluate`, `benchmark`, `figure`, …) so that each
+  result has its own record under `outputs/`. A figure or table in the paper cites the record
+  it comes from.
+- **Why:** results were collected over several weeks, on corpora of 50 and 83 matches and on
+  subsets (the two Metrica matches, the 42 development matches), with code that has changed
+  since. The paper needs one consistent set, all on the same corpus and the same code.
+- **Consequences:**
+  - Earlier records (on 50 matches, before D36, or on subsets) stay in `outputs/` and the
+    method docs as the record of how the methods were developed; they are not the paper's
+    results.
+  - Google Research Football stays out of the corpus as precedents (D34); it is only the
+    benchmark's live queries (D35).
+  - How this fits `end_state`'s development/test split (D39, D48) is an open question below.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
+- **D49 and the development/test split.** D49 runs the paper's experiments on all 83 matches;
+  D39 and D48 keep the 41 test matches for one final look. Does the paper report leave one match
+  out over all 83 for every method (with `end_state`'s test-match figure beside it), or are
+  experiments that choose something (the state-versus-path grid, D47; situation length, D40)
+  still run on the 42 development matches, with only the final comparison over all 83?
 - **Why 5 s? The paper's evaluation has to justify the situation length.** No reason for 5 s
   was recorded and no other length has been evaluated on the full corpus, so for now it reads
   as arbitrary.
