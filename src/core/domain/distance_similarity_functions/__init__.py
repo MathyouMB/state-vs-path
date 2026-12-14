@@ -27,6 +27,7 @@ from .dtw.weighted_mean_bounds import (
     variable_weight_lower_bounds,
 )
 from .end_state import MIN_FRAMES, STATE_FRAMES, VELOCITY_LAG_FRAMES, EndStateDistance
+from .end_state_path import EndStatePathDistance, EndStatePathWeights
 from .interaction import InteractionAwareDistance, InteractionWeights
 from .mirror import mirrored_situation, nearer, query_versions
 from .multi_agent import MultiAgentDistance
@@ -44,6 +45,8 @@ __all__ = [
     "CostTerm",
     "DistanceFunction",
     "EndStateDistance",
+    "EndStatePathDistance",
+    "EndStatePathWeights",
     "FlaggedGroupedCostDistance",
     "GroupedCostDistance",
     "InteractionAwareDistance",

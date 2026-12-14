@@ -289,6 +289,19 @@ def end_state_trajectory(
     return trajectory
 
 
+def end_state_frames(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
+    """(T, len(FEATURE_NAMES)): every frame's raw end-state features on their own, not averaged.
+
+    The velocities are NaN in the first ``VELOCITY_LAG_FRAMES`` frames, the carrier features
+    NaN in frames without a carrier, and ``carrier_assigned`` is 1 or 0. `tracking` must be in
+    canonical coordinates (possessing team attacks +x). Raises like ``end_state_features``.
+    """
+
+    per_frame, carrier_values = _per_frame_values(tracking, possessing_team, state_frames=1)
+    columns = per_frame | dict(zip(CARRIER_COLUMNS, carrier_values.T, strict=True))
+    return np.column_stack([columns[name] for name in FEATURE_NAMES])
+
+
 def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
     """Raw end-state features (one state, or one per row), undefined carrier features
     filled in, divided by the scales."""

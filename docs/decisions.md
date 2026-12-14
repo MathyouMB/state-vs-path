@@ -1079,6 +1079,19 @@ decisions at the end of the log, and move an open question into the log once it 
     benchmark's live queries (D35).
   - How this fits `end_state`'s development/test split (D39, D48) is an open question below.
 
+### D50. The end-state path distance scales and weights like `multi_agent` and `interaction`
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew ("a function that is all the features on end state but like setup like
+  multi agent and interaction aware", and "I want it to be comparable to how we weighted/scaled
+  with multi agent and interaction aware").
+- **Decision:** `EndStatePathDistance` (`end_state_path.py`) compares `end_state`'s 37 features
+  frame by frame under one DTW. It does not use `end_state`'s corpus standard deviations. The
+  features `multi_agent` and `interaction` have keep their scales and their weight classes, and
+  the other 20 get pitch-geometry or local physical scales and weights of 1, all in
+  `docs/methods/end_state_path.md`. `carrier_status` stays 0 by default, as in `interaction`.
+- **Not yet:** it is not a method of `stratalign evaluate`, the live search or the benchmark.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

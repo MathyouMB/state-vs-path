@@ -34,6 +34,13 @@ swapped and compared.
   no `lower_bounds_to`. `state_trajectory` gives its state after every frame of a
   situation (`base.StateTrajectoryDistance`), which the live search's `StateIndex` stores.
   See `docs/methods/end_state.md`.
+- `end_state_path.py`: `EndStatePathDistance`, `end_state`'s 37 features computed for every
+  frame on its own (`end_state.end_state_frames`) and compared under one DTW, scaled, grouped
+  and weighted like `interaction`: the shared features keep `multi_agent`'s and `interaction`'s
+  scales and weights (`FeatureWeights`, `InteractionWeights`), and the rest get pitch-geometry or
+  local scales and `EndStatePathWeights`. Undefined velocities and carrier features are masked,
+  as in `interaction`. It has `distances_to` and `lower_bounds_to`. See
+  `docs/methods/end_state_path.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -53,7 +60,7 @@ each situation's features once, keyed by `(match_id, situation id)`. It is off b
 default; use it only when that key identifies one fixed situation (as in an
 evaluation run).
 
-`BallDTWDistance`, `MultiAgentDistance` and `InteractionAwareDistance` take `last_frames` to
+`BallDTWDistance`, `MultiAgentDistance`, `InteractionAwareDistance` and `EndStatePathDistance` take `last_frames` to
 compare only that many frames at the end of each situation (default: all of them). The
 features are computed from the whole situation first. `EndStateDistance`'s `state_frames`
 is the number of last frames it averages (`stratalign evaluate --last-seconds`, D41).
