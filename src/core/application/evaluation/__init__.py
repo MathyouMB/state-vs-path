@@ -13,6 +13,14 @@ from .benchmark.speed import (
     run_benchmark,
 )
 from .classifiers import CLASSIFIERS
+from .development_split import (
+    DEVELOPMENT_MATCHES,
+    MATCH_SELECTIONS,
+    TEST_MATCHES,
+    MatchSelection,
+    half_split,
+    selected_matches,
+)
 from .methods import BRUTE, METHODS, RETRIEVERS
 from .protocol import per_fold_rankings
 from .report import BASE, Comparison, Scored, format_comparisons, format_table
@@ -32,18 +40,22 @@ __all__ = [
     "BRUTE",
     "CLASSIFIERS",
     "DEFAULT_SIZES",
+    "DEVELOPMENT_MATCHES",
     "INDEX_KINDS",
     "K_GRID",
+    "MATCH_SELECTIONS",
     "MAX_NEIGHBOURS",
     "METHODS",
     "METHOD_NAMES",
     "RETRIEVERS",
+    "TEST_MATCHES",
     "BenchmarkConfig",
     "BenchmarkResult",
     "Comparison",
     "EvaluationConfig",
     "EvaluationResult",
     "GrowingUpdate",
+    "MatchSelection",
     "Scored",
     "SizeResult",
     "TargetResult",
@@ -52,8 +64,10 @@ __all__ = [
     "format_comparisons",
     "format_results",
     "format_table",
+    "half_split",
     "load_query_pool",
     "per_fold_rankings",
     "run_benchmark",
     "runs_required",
+    "selected_matches",
 ]
