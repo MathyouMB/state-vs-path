@@ -1,7 +1,7 @@
 # End-state distance
 
 Code: `src/core/domain/distance_similarity_functions/end_state.py` (`EndStateDistance`). Evaluation
-method: `end_state`.
+method: `end_state`. Its features are in `features/` (`docs/methods/features.md`).
 
 Two situations are compared by how they *end*: where the ball and both teams are, how they
 are moving and what the ball carrier faces, in the last 0.2 s of the window. Each situation

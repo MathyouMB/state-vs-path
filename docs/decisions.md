@@ -1079,6 +1079,23 @@ decisions at the end of the log, and move an open question into the log once it 
     benchmark's live queries (D35).
   - How this fits `end_state`'s development/test split (D39, D48) is an open question below.
 
+### D50. Distances are composed of features, one file each, in a folder per group
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew ("I want us to have a folder of "features" where each feature is one
+  file. distance functions should be composed of features", with the folder structure
+  `{feature_group}/{feature}.py`, the fourteen groups below and a base class for a feature).
+- **Decision:** `distance_similarity_functions/features/{group}/{feature}.py`, one column per file:
+  14 groups (ball position, team centroids, team compactness, team extent, defensive line,
+  defensive pressure, offensive support, closing speed, carrier status, ball motion, pitch
+  context, attacking line, team motion, around-ball context) and 37 features. A `Feature` carries
+  its physical scale, and a distance may set its own instead (`end_state` keeps its corpus
+  spreads). `multi_agent`, `interaction` and `end_state` list the groups they compare
+  (`docs/methods/features.md`).
+- **A refactor:** every feature, distance and lower bound is byte-for-byte what it was
+  (`features.md`, last section), so no recorded result changes. The weight classes and their
+  field names (`FeatureWeights`, `InteractionWeights`) stay as they are.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
