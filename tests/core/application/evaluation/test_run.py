@@ -1,11 +1,13 @@
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
+from typing import cast
 
 import numpy as np
 import pytest
 
 from distance_similarity_functions import (
+    DEFAULT_WINDOW_FRAMES,
     BallDTWDistance,
     EndStateDistance,
     InteractionAwareDistance,
@@ -15,6 +17,7 @@ from evaluation import (
     BASE,
     METHODS,
     EvaluationConfig,
+    MatchSelection,
     evaluate,
     format_comparisons,
     format_table,
@@ -106,6 +109,12 @@ def test_primary_k_joins_the_grid() -> None:
         (lambda: EvaluationConfig(last_seconds={"end_state": 4.9}), "end_state takes 0.04 to 4.8"),
         (lambda: EvaluationConfig(last_seconds={"play2vec": 1.0}), "play2vec always reads"),
         (lambda: EvaluationConfig(last_seconds={"dtw": 1.0}), "not one of this run's methods"),
+        (lambda: EvaluationConfig(band_seconds={"ball": -0.04}), "ball takes 0 or more"),
+        (lambda: EvaluationConfig(band_seconds={"ball": float("nan")}), "ball takes 0 or more"),
+        (lambda: EvaluationConfig(band_seconds={"end_state": 0.0}), "end_state has no DTW band"),
+        (lambda: EvaluationConfig(band_seconds={"play2vec": 0.0}), "play2vec has no DTW band"),
+        (lambda: EvaluationConfig(band_seconds={"dtw": 0.0}), "not one of this run's methods"),
+        (lambda: EvaluationConfig(matches=cast(MatchSelection, "training")), "unknown matches"),
         (lambda: EvaluationConfig(k_grid=(0, 5)), "k must be"),
         (lambda: EvaluationConfig(max_neighbours=40), "must exceed"),
         (lambda: EvaluationConfig(workers=0), ">= 1"),
@@ -141,7 +150,7 @@ def test_methods_are_the_seven_distances_and_play2vec() -> None:
 def test_each_distance_can_compare_only_the_last_frames() -> None:
     fixed = {name: method.distance for name, method in METHODS.items() if method.distance}
 
-    lengths = {name: build({}, 25) for name, build in fixed.items()}
+    lengths = {name: build({}, 25, None) for name, build in fixed.items()}
 
     assert lengths.pop(END_STATE) == EndStateDistance({}, state_frames=25, cache=True)
     for name, distance in lengths.items():
@@ -166,6 +175,44 @@ def test_last_seconds_change_only_the_named_method() -> None:
         before, after = whole.targets[name].by_k[3], last.targets[name].by_k[3]
         np.testing.assert_array_equal(before[BASE].brier, after[BASE].brier)
         assert not np.array_equal(before[BALL].brier, after[BALL].brier)
+
+
+def test_each_dtw_distance_takes_its_band_and_keeps_the_default_without_one() -> None:
+    fixed = {name: method.distance for name, method in METHODS.items() if method.distance}
+    fixed.pop(END_STATE)
+
+    aligned = {name: build({}, None, 0) for name, build in fixed.items()}
+    default = {name: build({}, None, None) for name, build in fixed.items()}
+
+    for name in fixed:
+        assert aligned[name].window == 0, name
+        assert default[name].window == DEFAULT_WINDOW_FRAMES, name
+
+
+def test_band_seconds_are_per_method_and_rounded_to_frames() -> None:
+    config = EvaluationConfig(band_seconds={"ball": 0.0, "interaction": 0.2})
+
+    bands = {method: config.band_frames(method) for method in ("ball", "interaction", "end_state")}
+
+    assert bands == {"ball": 0, "interaction": 5, "end_state": None}
+
+
+def test_a_band_of_zero_changes_the_methods_scores_and_not_the_base_rate() -> None:
+    whole = evaluate(corpus(), SMALL)
+
+    aligned = evaluate(corpus(), replace(SMALL, band_seconds={BALL: 0.0}))
+
+    changed = []
+    for name in TARGET_NAMES:
+        before, after = whole.targets[name].by_k[3], aligned.targets[name].by_k[3]
+        np.testing.assert_array_equal(before[BASE].brier, after[BASE].brier)
+        changed.append(not np.array_equal(before[BALL].brier, after[BALL].brier))
+    assert any(changed)
+
+
+def test_end_state_refuses_a_band() -> None:
+    with pytest.raises(ValueError, match="has no DTW band"):
+        METHODS[END_STATE].rank(corpus(), max_neighbours=6, band_frames=0)
 
 
 def test_a_learned_method_always_reads_the_whole_situation() -> None:

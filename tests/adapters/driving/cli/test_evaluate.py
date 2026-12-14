@@ -112,6 +112,30 @@ def test_a_config_file_can_set_the_last_seconds(tmp_path: Path) -> None:
     assert config.last_seconds == {"ball": 0.2, "end_state": 1.0}
 
 
+def test_the_band_and_the_matches_reach_the_config() -> None:
+    args = parse(
+        ["evaluate", "--band-seconds", "ball=0", "multi_agent=0", "--matches", "development"]
+    )
+
+    config = cli_evaluate.to_config(args)
+
+    assert config.band_seconds == {"ball": 0.0, "multi_agent": 0.0}
+    assert config.matches == "development"
+
+
+def test_by_default_every_match_and_every_band_is_kept() -> None:
+    config = cli_evaluate.to_config(parse(["evaluate"]))
+
+    assert (config.matches, config.band_seconds) == ("all", {})
+
+
+def test_band_seconds_must_name_a_method_and_a_length() -> None:
+    args = parse(["evaluate", "--band-seconds", "ball"])
+
+    with pytest.raises(ValueError, match="--band-seconds: expected METHOD=SECONDS"):
+        cli_evaluate.to_config(args)
+
+
 @pytest.mark.parametrize("setting", ["ball", "ball=", "0.2", "ball=short"])
 def test_last_seconds_must_name_a_method_and_a_length(setting: str) -> None:
     args = parse(["evaluate", "--last-seconds", setting])

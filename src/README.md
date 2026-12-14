@@ -259,6 +259,7 @@ sequenceDiagram
 
     User->>CLI: stratalign evaluate --datasets ...
     CLI->>Corpus: load_corpus(PreparedCorpus(corpus), ...) (section 2)
+    CLI->>Run: selected_matches (evaluation/development_split.py): all, development or test matches (D39)
     CLI->>Records: start_record, then write evaluation.json (running)
     loop runs_required: every dataset, then without SoccerTrack (D8)
         CLI->>Run: evaluate(corpus, config)
