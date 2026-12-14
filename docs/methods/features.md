@@ -59,6 +59,52 @@ a feature first reads the players.
 Definitions: `docs/methods/multi_agent.md` (the first five groups), `docs/methods/interaction.md`
 (the carrier groups) and `docs/methods/end_state.md` (the rest).
 
+## The features `end_state` tried and left out
+
+Section 5 of `docs/methods/end_state_development.md` scored features that `end_state` does not
+use. They are kept as features too, so that its ablations can be run again. `REJECTED_FEATURES`
+in `end_state.py` maps each row of that log to its features:
+
+| Group | Features | Scale |
+|---|---|---|
+| `byline` | `byline_distance` (52.5 m minus ball x) | 105 m |
+| `offside_line` | `offside_line_x` (the second-last defender, keeper included) | 105 m |
+| `carrier_motion` | `carrier_velocity_x/y`, `carrier_speed` (the attacker nearest the ball) | 10 m/s |
+| `ball_motion_over_1s` | `ball_velocity_1s_x/y` | 20 m/s |
+| `team_motion_over_1s` | `att/def_centroid_velocity_1s_x/y` | 10 m/s |
+| `ball_peak_speed` | `ball_peak_speed_1s`, `ball_peak_speed_so_far` | 20 m/s |
+| `passing_lanes` | `open_passing_lanes`, `open_forward_passing_lanes`, `open_short_passing_lanes` (under 25 m) | 11 |
+| `space_control` | `attacking_control_pitch`, `_final_third`, `_box`, `_near_ball` (15 m), `_ahead_of_ball` | 1 (a share) |
+| `player_speed` | `att_mean_player_speed`, `def_mean_player_speed` | 10 m/s |
+| `nearest_defender_position` | `nearest_defender_offset_x/y` (from the ball) | 10 m |
+| `nearest_defenders` | `second_nearest_defender_distance`, `third_nearest_defender_distance`, `nearest_three_defenders_distance` | 10 m |
+| `ball_start` | `start_ball_x/y`, `start_ball_speed`, `start_touchline_distance` | 105, 68 m, 20 m/s, 68 m |
+| `relative_lines` | `offside_line_to_ball`, `most_advanced_beyond_offside_line` | 105 m |
+| `ball_progress` | `ball_progress_x/y` (since the first frame), `ball_furthest_x` | 105, 68, 105 m |
+| `box_presence` | `players_in_box` (both teams), `attackers_in_attacking_third` | 22, 11 |
+
+**They are rebuilt from the log, not copied.** The experiments' code was not kept, and the log
+describes each feature in a line, so these definitions fill its gaps with choices of their own:
+
+- Passing lanes start at the ball. The attacker nearest the ball is the passer and has no lane,
+  and a lane is open if no defender is within 2 m of the segment (the log's 2 m).
+- Voronoi control divides the pitch into 1 m squares. A square belongs to the team of the
+  player nearest its centre, keepers included, and ties go to the defenders. The penalty area
+  is the Laws' 16.5 m box; "ahead of the ball" means a larger x than the ball's.
+- Every feature uses only the frame it is computed for and earlier ones, like the others, so a
+  "start" feature is the value at the situation's first frame (the first frame with a velocity,
+  for `start_ball_speed`), and "over the window" means since the first frame.
+- "Ball velocity over 1 s, and speed at the last frame" keeps only the velocity over 1 s:
+  the speed at the last frame is `ball_speed` read at one frame instead of averaged over the
+  last five, a choice of the distance, not a feature.
+
+So an ablation run with them will not reproduce the log's numbers exactly. It tests the same
+ideas.
+
+On 270 Metrica and IDSSE situations, each takes under 0.4 ms per situation, except Voronoi
+control: 12.5 ms per situation for the first of its five features, which compute it for every
+frame, and well under 1 ms for the others, which reuse it.
+
 ## Scales
 
 The scales of the first eight groups are the ones `multi_agent` and `interaction` divide by.

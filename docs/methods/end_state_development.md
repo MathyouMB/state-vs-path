@@ -238,6 +238,9 @@ One group at a time, added to the 38 (Δ, positive = worse):
 | ball's peak speed (last 1 s, whole window) and start speed | -0.0003 | -0.0014 to +0.0009 |
 | forward passing lanes + control ahead of the ball | -0.0002 | -0.0018 to +0.0015 |
 
+Every feature of these rows, and the byline distance and offside line, is now a feature class
+(`end_state.REJECTED_FEATURES`, `docs/methods/features.md`), rebuilt from these descriptions.
+
 None helped. The 38 features are a local optimum: removing any group hurts, and adding
 any group hurts or does nothing. An extra dimension that carries little information still
 adds its noise to every distance.
