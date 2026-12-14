@@ -24,9 +24,6 @@ from numpy.typing import NDArray
 
 from soccer_situation_domain import (
     FRAME_SECONDS,
-    GOAL_WIDTH_M,
-    PITCH_LENGTH_M,
-    PITCH_WIDTH_M,
     Situation,
     SituationKey,
     TrackingSequence,
@@ -34,17 +31,28 @@ from soccer_situation_domain import (
 )
 
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
-from .interaction import (
+from .features import (
+    AROUND_BALL_CONTEXT,
+    ATTACKING_LINE,
+    BALL_MOTION,
+    BALL_POSITION,
+    CARRIER_STATUS,
     CLOSING_SPEED,
     DEFAULT_VELOCITY_LAG_FRAMES,
-    PRESSURE,
-    SUPPORT_MEAN3,
-    SUPPORT_NEAREST,
-    interaction_features,
+    DEFENSIVE_LINE,
+    DEFENSIVE_PRESSURE,
+    OFFENSIVE_SUPPORT,
+    PITCH_CONTEXT,
+    TEAM_CENTROIDS,
+    TEAM_COMPACTNESS,
+    TEAM_EXTENT,
+    TEAM_MOTION,
+    feature_columns,
+    group_features,
+    validated_frames,
 )
 from .mirror import nearer, query_versions
-from .multi_agent import FEATURE_NAMES as SHAPE_FEATURE_NAMES
-from .multi_agent import observed_teams, possessing_team, team_shape_features
+from .multi_agent import possessing_team, shape_features
 
 STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
@@ -59,11 +67,24 @@ def min_frames(state_frames: int) -> int:
 
 MIN_FRAMES = min_frames(STATE_FRAMES)
 
-GOAL_X_M = PITCH_LENGTH_M / 2
-GOAL_POST_Y_M = GOAL_WIDTH_M / 2
-TOUCHLINE_Y_M = PITCH_WIDTH_M / 2
-CLOSE_DEFENDER_M = 5.0
-NEAR_PLAYER_M = 10.0
+# The groups the end state summarises, every feature of each, in the order of its columns.
+END_STATE_GROUPS = (
+    BALL_POSITION,
+    BALL_MOTION,
+    PITCH_CONTEXT,
+    TEAM_CENTROIDS,
+    TEAM_COMPACTNESS,
+    TEAM_EXTENT,
+    DEFENSIVE_LINE,
+    ATTACKING_LINE,
+    TEAM_MOTION,
+    AROUND_BALL_CONTEXT,
+    DEFENSIVE_PRESSURE,
+    OFFENSIVE_SUPPORT,
+    CLOSING_SPEED,
+    CARRIER_STATUS,
+)
+END_STATE_FEATURES = group_features(END_STATE_GROUPS)
 
 # name -> scale: the feature's standard deviation over the evaluation corpus's situations
 # (all 83 matches, D36; no outcome labels), to two significant figures (``fit_scales``).
@@ -106,37 +127,18 @@ FEATURES: dict[str, float] = {
     "closing_speed": 1.9,
     "carrier_assigned": 0.48,
 }
-FEATURE_NAMES = tuple(FEATURES)
-FEATURE_SCALES = np.array(list(FEATURES.values()))
+FEATURE_NAMES = tuple(feature.name for feature in END_STATE_FEATURES)
+FEATURE_SCALES = np.array([FEATURES[name] for name in FEATURE_NAMES])
 # The features a left-right reflection negates: the y coordinates and y velocities.
-MIRROR_COLUMNS = tuple(column for column, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
-
-# The multi-agent features used as they are, at each of the last frames.
-TEAM_SHAPE_NAMES = (
-    "att_centroid_x",
-    "att_centroid_y",
-    "def_centroid_x",
-    "def_centroid_y",
-    "att_compactness",
-    "def_compactness",
-    "att_width",
-    "def_width",
-    "att_depth",
-    "def_depth",
-    "def_deepest_outfield_x",
+MIRROR_COLUMNS = tuple(
+    column for column, feature in enumerate(END_STATE_FEATURES) if feature.mirrored
 )
-CENTROID_NAMES = ("att_centroid_x", "att_centroid_y", "def_centroid_x", "def_centroid_y")
 
-# The interaction features, by their column in ``InteractionFeatures.values``. They are
-# undefined in a frame with no ball carrier; if no carrier is assigned in any of the last
-# frames, each takes its mean over the corpus (``UNDEFINED_VALUES``), and
-# ``carrier_assigned`` (0) records that no one was on the ball.
-CARRIER_COLUMNS = {
-    "pressure": PRESSURE,
-    "support_nearest": SUPPORT_NEAREST,
-    "support_mean3": SUPPORT_MEAN3,
-    "closing_speed": CLOSING_SPEED,
-}
+# The ball carrier's features. They are undefined in a frame with no ball carrier; if no
+# carrier is assigned in any of the last frames, each takes its mean over the corpus
+# (``UNDEFINED_VALUES``), and ``carrier_assigned`` (0) records that no one was on the ball.
+CARRIER_FEATURES = group_features((DEFENSIVE_PRESSURE, OFFENSIVE_SUPPORT, CLOSING_SPEED))
+CARRIER_FEATURE_NAMES = tuple(feature.name for feature in CARRIER_FEATURES)
 UNDEFINED_VALUES: dict[str, float] = {
     "pressure": 7.5,
     "support_nearest": 10.0,
@@ -145,94 +147,31 @@ UNDEFINED_VALUES: dict[str, float] = {
 }
 
 
-def backward_velocity(
-    positions: NDArray[np.float64], times: NDArray[np.float64], lag: int
-) -> NDArray[np.float64]:
-    """(T - lag, ...) velocity at frames lag..T-1, from each frame and the one ``lag`` before."""
-
-    elapsed = times[lag:] - times[:-lag]
-    if not (elapsed > 0).all():
-        raise ValueError("timestamps must increase")
-
-    per_frame = elapsed.reshape((len(elapsed),) + (1,) * (positions.ndim - 1))
-    velocity: NDArray[np.float64] = (positions[lag:] - positions[:-lag]) / per_frame
-    return velocity
-
-
-def in_shooting_cone(players: NDArray[np.float64], ball: NDArray[np.float64]) -> NDArray[np.bool_]:
-    """(T, P) whether each player is inside the angle between the goalposts, seen from the ball."""
-
-    to_player = players - ball[:, None]
-    to_left_post = (np.array([GOAL_X_M, GOAL_POST_Y_M]) - ball)[:, None]
-    to_right_post = (np.array([GOAL_X_M, -GOAL_POST_Y_M]) - ball)[:, None]
-
-    right_of_left_post = (
-        to_left_post[..., 0] * to_player[..., 1] - to_left_post[..., 1] * to_player[..., 0]
-    )
-    left_of_right_post = (
-        to_player[..., 0] * to_right_post[..., 1] - to_player[..., 1] * to_right_post[..., 0]
-    )
-
-    inside: NDArray[np.bool_] = (right_of_left_post <= 0) & (left_of_right_post <= 0)
-    return inside
-
-
 def _per_frame_values(
     tracking: TrackingSequence, possessing_team: str, state_frames: int
 ) -> tuple[dict[str, NDArray[np.float64]], NDArray[np.float64]]:
     """Every frame's values of the features that are averaged as they are, by name (the
-    velocities NaN before ``VELOCITY_LAG_FRAMES``), and the (T, len(CARRIER_COLUMNS))
+    velocities NaN before ``VELOCITY_LAG_FRAMES``), and the (T, len(CARRIER_FEATURES))
     carrier features (NaN in frames without a carrier)."""
 
-    times = np.asarray(tracking.timestamps, dtype=np.float64)
-    if len(times) < min_frames(state_frames):
-        raise ValueError(f"need at least {min_frames(state_frames)} frames, got {len(times)}")
+    if len(tracking.timestamps) < min_frames(state_frames):
+        raise ValueError(
+            f"need at least {min_frames(state_frames)} frames, got {len(tracking.timestamps)}"
+        )
 
-    shape = team_shape_features(tracking, possessing_team)  # validates ball and players
-    carrier = interaction_features(tracking, possessing_team)
-    attackers, defenders = observed_teams(tracking, possessing_team)
-    ball = np.asarray(tracking.ball, dtype=np.float64)[:, :2]
+    frames = validated_frames(tracking, possessing_team)
+    shape_features(frames)  # validates the players
 
-    centroids = shape[:, [SHAPE_FEATURE_NAMES.index(name) for name in CENTROID_NAMES]]
-    velocities = np.full((len(times), 2 + len(CENTROID_NAMES)), np.nan)
-    velocities[VELOCITY_LAG_FRAMES:] = backward_velocity(
-        np.column_stack([ball, centroids]), times, VELOCITY_LAG_FRAMES
-    )
-    ball_velocity, att_velocity, def_velocity = np.split(velocities, 3, axis=1)
-
-    defender_distances = np.linalg.norm(defenders - ball[:, None], axis=-1)
-    attacker_distances = np.linalg.norm(attackers - ball[:, None], axis=-1)
-
+    # The carrier features first: their timestamp check comes before the velocities'. They are
+    # stored column by column, as before: the order in which a window's values are summed
+    # depends on it, and the recorded results were computed this way.
+    carrier_values = np.asfortranarray(feature_columns(frames, CARRIER_FEATURES))
     per_frame = {
-        "ball_x": ball[:, 0],
-        "ball_y": ball[:, 1],
-        "ball_velocity_x": ball_velocity[:, 0],
-        "ball_velocity_y": ball_velocity[:, 1],
-        "ball_speed": np.linalg.norm(ball_velocity, axis=1),
-        "goal_distance": np.hypot(GOAL_X_M - ball[:, 0], ball[:, 1]),
-        "goal_angle": np.abs(np.arctan2(ball[:, 1], GOAL_X_M - ball[:, 0])),
-        "touchline_distance": TOUCHLINE_Y_M - np.abs(ball[:, 1]),
-        **{name: shape[:, SHAPE_FEATURE_NAMES.index(name)] for name in TEAM_SHAPE_NAMES},
-        "att_most_advanced_x": attackers[..., 0].max(axis=1),
-        "att_centroid_velocity_x": att_velocity[:, 0],
-        "att_centroid_velocity_y": att_velocity[:, 1],
-        "def_centroid_velocity_x": def_velocity[:, 0],
-        "def_centroid_velocity_y": def_velocity[:, 1],
-        "nearest_defender_distance": defender_distances.min(axis=1),
-        "nearest_attacker_distance": attacker_distances.min(axis=1),
-        "defenders_within_5m": (defender_distances < CLOSE_DEFENDER_M).sum(axis=1),
-        "defenders_within_10m": (defender_distances < NEAR_PLAYER_M).sum(axis=1),
-        "attackers_within_10m": (attacker_distances < NEAR_PLAYER_M).sum(axis=1),
-        "defenders_goal_side": (defenders[..., 0] > ball[:, None, 0]).sum(axis=1),
-        "attackers_ahead_of_ball": (attackers[..., 0] > ball[:, None, 0]).sum(axis=1),
-        "defenders_in_shooting_cone": in_shooting_cone(defenders, ball).sum(axis=1),
-        "carrier_assigned": carrier.assigned,
+        feature.name: feature.values(frames)
+        for feature in END_STATE_FEATURES
+        if feature.name not in CARRIER_FEATURE_NAMES
     }
-
-    carrier_values = carrier.values[:, list(CARRIER_COLUMNS.values())]
-    return {name: np.asarray(values, np.float64) for name, values in per_frame.items()}, (
-        carrier_values
-    )
+    return per_frame, carrier_values
 
 
 def _mean_where_defined(values: NDArray[np.float64], axis: int) -> NDArray[np.float64]:
@@ -278,7 +217,9 @@ def end_state_trajectory(
     plain_windows = sliding_window_view(plain, state_frames, axis=0)
     carrier_windows = sliding_window_view(carrier_values, state_frames, axis=0)
     summary = dict(zip(per_frame, plain_windows.mean(axis=-1).T, strict=True))
-    summary |= dict(zip(CARRIER_COLUMNS, _mean_where_defined(carrier_windows, -1).T, strict=True))
+    summary |= dict(
+        zip(CARRIER_FEATURE_NAMES, _mean_where_defined(carrier_windows, -1).T, strict=True)
+    )
 
     trajectory = np.full((len(plain), len(FEATURE_NAMES)), np.nan)
     first = min_frames(state_frames) - 1

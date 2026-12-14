@@ -9,13 +9,15 @@ from distance_similarity_functions import (
     MissingBallObservationError,
     MultiAgentDistance,
 )
+from distance_similarity_functions.features import (
+    MIN_PLAYERS_PER_TEAM,
+    MissingPlayerObservationError,
+    observed_teams,
+)
 from distance_similarity_functions.multi_agent import (
     FEATURE_NAMES,
     FEATURE_SCALES,
-    MIN_PLAYERS_PER_TEAM,
     FeatureWeights,
-    MissingPlayerObservationError,
-    observed_teams,
     possessing_team,
     team_shape_features,
 )

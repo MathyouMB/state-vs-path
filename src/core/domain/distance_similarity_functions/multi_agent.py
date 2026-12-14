@@ -16,20 +16,10 @@ from dataclasses import dataclass, field, fields
 import numpy as np
 from numpy.typing import NDArray
 
-from soccer_situation_domain import (
-    AWAY,
-    HOME,
-    PITCH_LENGTH_M,
-    PITCH_WIDTH_M,
-    Situation,
-    SituationKey,
-    TrackingSequence,
-    situation_key,
-)
+from soccer_situation_domain import Situation, SituationKey, TrackingSequence, situation_key
 
 from .ball_dtw import (
     DEFAULT_WINDOW_FRAMES,
-    MissingBallObservationError,
     check_last_frames,
     check_window,
     dtw_from_cost_matrix,
@@ -37,32 +27,40 @@ from .ball_dtw import (
 )
 from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
 from .dtw.lower_bounds import grouped_cost_lower_bounds, query_envelope
+from .features import (
+    BALL_POSITION,
+    DEFENSIVE_LINE,
+    TEAM_CENTROIDS,
+    TEAM_COMPACTNESS,
+    TEAM_EXTENT,
+    FeatureGroup,
+    Frames,
+    feature_columns,
+    group_features,
+    validated_frames,
+)
 from .mirror import nearer, query_versions
 
-MIN_PLAYERS_PER_TEAM = 7
-
-HALF_DIAGONAL_M = float(np.hypot(PITCH_LENGTH_M, PITCH_WIDTH_M) / 2)
+# weight name (``FeatureWeights``) -> the feature group it weights
+SHAPE_FEATURE_GROUPS: dict[str, FeatureGroup] = {
+    "ball": BALL_POSITION,
+    "centroids": TEAM_CENTROIDS,
+    "compactness": TEAM_COMPACTNESS,
+    "extent": TEAM_EXTENT,
+    "defensive_line": DEFENSIVE_LINE,
+}
+SHAPE_FEATURES = group_features(list(SHAPE_FEATURE_GROUPS.values()))
 
 # name -> (normalisation scale, group)
 FEATURES: dict[str, tuple[float, str]] = {
-    "ball_x": (PITCH_LENGTH_M, "ball"),
-    "ball_y": (PITCH_WIDTH_M, "ball"),
-    "att_centroid_x": (PITCH_LENGTH_M, "centroids"),
-    "att_centroid_y": (PITCH_WIDTH_M, "centroids"),
-    "def_centroid_x": (PITCH_LENGTH_M, "centroids"),
-    "def_centroid_y": (PITCH_WIDTH_M, "centroids"),
-    "att_compactness": (HALF_DIAGONAL_M, "compactness"),
-    "def_compactness": (HALF_DIAGONAL_M, "compactness"),
-    "att_width": (PITCH_WIDTH_M, "extent"),
-    "def_width": (PITCH_WIDTH_M, "extent"),
-    "att_depth": (PITCH_LENGTH_M, "extent"),
-    "def_depth": (PITCH_LENGTH_M, "extent"),
-    "def_deepest_outfield_x": (PITCH_LENGTH_M, "defensive_line"),
+    feature.name: (feature.scale, weight_name)
+    for weight_name, group in SHAPE_FEATURE_GROUPS.items()
+    for feature in group.features
 }
 FEATURE_NAMES = tuple(FEATURES)
 FEATURE_SCALES = np.array([scale for scale, _ in FEATURES.values()])
 # The features a left-right reflection negates: the y coordinates. The rest are unchanged.
-MIRROR_COLUMNS = tuple(column for column, name in enumerate(FEATURE_NAMES) if name.endswith("_y"))
+MIRROR_COLUMNS = tuple(column for column, feature in enumerate(SHAPE_FEATURES) if feature.mirrored)
 
 
 def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
@@ -76,10 +74,6 @@ def group_columns(groups_in_order: list[str]) -> dict[str, list[int]]:
 
 
 SHAPE_GROUPS = group_columns([group for _, group in FEATURES.values()])
-
-
-class MissingPlayerObservationError(ValueError):
-    """Player tracking is below the minimum completeness in docs/methods/multi_agent.md."""
 
 
 @dataclass(frozen=True)
@@ -106,89 +100,20 @@ def possessing_team(possessing_teams: Mapping[SituationKey, str], key: Situation
     return possessing_teams[key]
 
 
-def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:
-    """(T, P_on, 2): the slots observed in every frame; rejects partly observed slots."""
-
-    positions = np.asarray(players, dtype=np.float64)[..., :2]
-    observed = ~np.isnan(positions).any(axis=-1)  # (T, P)
-    full, never = observed.all(axis=0), ~observed.any(axis=0)
-    if not (full | never).all():
-        raise MissingPlayerObservationError(
-            f"{team}: {int((~(full | never)).sum())} player slot(s) observed in only some frames"
-        )
-    if full.sum() < MIN_PLAYERS_PER_TEAM:
-        raise MissingPlayerObservationError(
-            f"{team}: {int(full.sum())} observed players, need >= {MIN_PLAYERS_PER_TEAM}"
-        )
-
-    return positions[:, full]
-
-
-def observed_teams(
-    tracking: TrackingSequence, possessing_team: str
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """The attackers' and the defenders' ``observed_players``: the possessing team's, then the
-    other team's."""
-
-    home = observed_players(tracking.home_players, HOME)
-    away = observed_players(tracking.away_players, AWAY)
-    return (home, away) if possessing_team == HOME else (away, home)
-
-
-def _outfield(players: NDArray[np.float64], keeper_at_max_x: bool) -> NDArray[np.float64]:
-    mean_x = players[..., 0].mean(axis=0)
-    keeper = int(np.argmax(mean_x) if keeper_at_max_x else np.argmin(mean_x))
-    return np.delete(players, keeper, axis=1)
-
-
-def _shape(outfield: NDArray[np.float64]) -> tuple[NDArray[np.float64], ...]:
-    centroid = outfield.mean(axis=1)  # (T, 2)
-    compactness = np.linalg.norm(outfield - centroid[:, None], axis=-1).mean(axis=1)
-    width = np.ptp(outfield[..., 1], axis=1)
-    depth = np.ptp(outfield[..., 0], axis=1)
-    return centroid, compactness, width, depth
-
-
 def team_shape_features(tracking: TrackingSequence, possessing_team: str) -> NDArray[np.float64]:
     """(T, len(FEATURE_NAMES)) raw features in metres.
 
     `tracking` must be in canonical coordinates (possessing team attacks +x).
     """
 
-    if possessing_team not in (HOME, AWAY):
-        raise ValueError(f"possessing_team must be {HOME!r} or {AWAY!r}, got {possessing_team!r}")
+    return shape_features(validated_frames(tracking, possessing_team))
 
-    ball = np.asarray(tracking.ball, dtype=np.float64)
-    if ball.ndim != 2 or ball.shape[1] < 2 or len(ball) == 0:
-        raise ValueError(f"expected non-empty (T, 2+) ball positions, got {ball.shape}")
 
-    ball = ball[:, :2]
-    if np.isnan(ball).any():
-        raise MissingBallObservationError(
-            f"{int(np.isnan(ball).any(axis=1).sum())} frame(s) have missing ball positions"
-        )
+def shape_features(frames: Frames) -> NDArray[np.float64]:
+    """``team_shape_features`` of `frames`; a ``MissingPlayerObservationError`` if too few
+    players are tracked, a ``ValueError`` for infinite positions."""
 
-    attackers, defenders = observed_teams(tracking, possessing_team)
-    att_outfield = _outfield(attackers, keeper_at_max_x=False)  # attackers defend the -x goal
-    def_outfield = _outfield(defenders, keeper_at_max_x=True)  # defenders defend the +x goal
-
-    att_centroid, att_compactness, att_width, att_depth = _shape(att_outfield)
-    def_centroid, def_compactness, def_width, def_depth = _shape(def_outfield)
-
-    features = np.column_stack(
-        [
-            ball,
-            att_centroid,
-            def_centroid,
-            att_compactness,
-            def_compactness,
-            att_width,
-            def_width,
-            att_depth,
-            def_depth,
-            def_outfield[..., 0].max(axis=1),
-        ]
-    )
+    features = feature_columns(frames, SHAPE_FEATURES)
     if not np.isfinite(features).all():
         raise ValueError("tracking contains infinite values")
 

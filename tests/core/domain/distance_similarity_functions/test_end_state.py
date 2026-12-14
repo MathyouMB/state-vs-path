@@ -21,14 +21,12 @@ from distance_similarity_functions.end_state import (
     FEATURE_SCALES,
     MIRROR_COLUMNS,
     UNDEFINED_VALUES,
-    backward_velocity,
     end_state_features,
     end_state_trajectory,
     fit_scales,
-    in_shooting_cone,
     normalize_state,
 )
-from distance_similarity_functions.multi_agent import MissingPlayerObservationError
+from distance_similarity_functions.features import MissingPlayerObservationError
 from soccer_situation_domain import Situation, TrackingSequence
 
 NAN = float("nan")
@@ -175,24 +173,6 @@ def test_team_centroid_velocities_follow_the_outfield_players() -> None:
     assert feature(features, "att_centroid_velocity_x") == pytest.approx(2.0)
     assert feature(features, "att_centroid_velocity_y") == pytest.approx(0.0)
     assert feature(features, "def_centroid_velocity_x") == pytest.approx(0.0)
-
-
-def test_backward_velocity_uses_timestamps() -> None:
-    positions = np.array([[0.0], [1.0], [3.0], [6.0]])
-    times = np.array([0.0, 0.5, 1.0, 2.0])
-
-    velocity = backward_velocity(positions, times, lag=2)
-
-    np.testing.assert_allclose(velocity, [[3.0], [5.0 / 1.5]])
-
-
-def test_shooting_cone_is_the_angle_between_the_posts() -> None:
-    ball = np.array([[42.5, 0.0]])  # 10 m out, centrally
-    players = np.array([[[47.5, 0.0], [47.5, 1.8], [47.5, 2.0], [37.5, 0.0], [47.5, -1.8]]])
-
-    inside = in_shooting_cone(players, ball)
-
-    np.testing.assert_array_equal(inside, [[True, True, False, False, True]])
 
 
 def test_each_trajectory_row_is_the_end_state_of_the_frames_so_far() -> None:
