@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 import distance_similarity_functions.features as features
-from distance_similarity_functions.end_state import END_STATE_GROUPS, REJECTED_FEATURES
+from distance_similarity_functions.end_state import END_STATE_GROUPS
 from distance_similarity_functions.features import (
     BALL_MOTION_OVER_1S,
     BALL_PEAK_SPEED,
@@ -14,7 +14,6 @@ from distance_similarity_functions.features import (
     ONE_SECOND_FRAMES,
     PASSING_LANES,
     SPACE_CONTROL,
-    Feature,
     FeatureGroup,
     Frames,
     feature_columns,
@@ -46,28 +45,21 @@ def frames_of(
 
 
 def values(group: FeatureGroup, name: str, frames: Frames) -> np.ndarray:
-    (feature,) = group.named(name)
+    (feature,) = [feature for feature in group.features if feature.name == name]
     return feature.values(frames)
 
 
-def test_every_rejected_feature_is_a_feature_end_state_does_not_use() -> None:
+def test_end_state_uses_none_of_the_candidate_features() -> None:
     used = {feature.name for feature in group_features(END_STATE_GROUPS)}
-    rejected = {feature.name for row in REJECTED_FEATURES.values() for feature in row}
 
     candidate_groups = [
         group
         for group in vars(features).values()
         if isinstance(group, FeatureGroup) and group not in END_STATE_GROUPS
     ]
-    assert not rejected & used
-    assert rejected == {feature.name for feature in group_features(candidate_groups)}
-
-
-def test_every_row_of_the_development_log_has_features() -> None:
-    rows = REJECTED_FEATURES
-
-    assert len(rows) == 18
-    assert all(row and all(isinstance(f, Feature) for f in row) for row in rows.values())
+    candidates = {feature.name for feature in group_features(candidate_groups)}
+    assert (len(candidate_groups), len(candidates)) == (15, 39)
+    assert not candidates & used
 
 
 def test_a_defender_on_the_line_closes_that_passing_lane() -> None:

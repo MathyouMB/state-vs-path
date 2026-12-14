@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 import distance_similarity_functions.features as features
 from distance_similarity_functions.end_state import END_STATE_GROUPS
@@ -52,17 +51,6 @@ def test_end_state_compares_fourteen_groups_of_thirty_seven_features() -> None:
     features = group_features(END_STATE_GROUPS)
 
     assert (len(END_STATE_GROUPS), len(features)) == (14, 37)
-
-
-def test_named_picks_a_groups_features_in_the_order_asked() -> None:
-    picked = BALL_POSITION.named("ball_y", "ball_x")
-
-    assert [feature.name for feature in picked] == ["ball_y", "ball_x"]
-
-
-def test_named_rejects_a_feature_the_group_does_not_have() -> None:
-    with pytest.raises(KeyError, match="ball_position has no features"):
-        BALL_POSITION.named("ball_z")
 
 
 def test_a_reflection_negates_exactly_the_y_features() -> None:

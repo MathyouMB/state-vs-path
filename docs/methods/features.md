@@ -62,8 +62,7 @@ Definitions: `docs/methods/multi_agent.md` (the first five groups), `docs/method
 ## The features `end_state` tried and left out
 
 Section 5 of `docs/methods/end_state_development.md` scored features that `end_state` does not
-use. They are kept as features too, so that its ablations can be run again. `REJECTED_FEATURES`
-in `end_state.py` maps each row of that log to its features:
+use. Their code is kept here as features too, in groups no distance compares:
 
 | Group | Features | Scale |
 |---|---|---|
