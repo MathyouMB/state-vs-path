@@ -1024,10 +1024,70 @@ decisions at the end of the log, and move an open question into the log once it 
   the first rule, without the exemptions, and would add a second linter.
 - **Not covered:** the tests, which have their own layout of three sections (`AGENTS.md`).
 
+### D48. `evaluate` can run on the development or test matches, and without DTW
+
+- **Date:** 2026-12-13
+- **Agreed by:** Matthew ("could we have made these additions part of `evaluate` such that they
+  are just cli params", and "this cli should not worry about formatting ... it should just be
+  able to output the number").
+- **Decision:** two options of `stratalign evaluate`, both off by default, so its results do not
+  change:
+  - `--matches development` or `--matches test` keeps only D39's development or test matches
+    (`evaluation.DEVELOPMENT_MATCHES`, `TEST_MATCHES`); `all` is the default. Leave one match
+    out then runs within those matches, base rate included.
+  - `--band-seconds METHOD=SECONDS` sets a DTW distance's Sakoe-Chiba band, to the nearest frame,
+    as `--last-seconds` (D41) sets how much of the end it compares. `0` compares frame t with
+    frame t only: the same kernel, without DTW. The default stays 0.4 s; `end_state` and
+    `play2vec` have no band.
+- **Why:** the state-versus-path grid (D47, PR #246) becomes four ordinary evaluations, each with its own
+  record, log-loss, k sensitivity and bootstrap intervals, and later experiments become options:
+
+  ```bash
+  stratalign evaluate --matches development --methods ball multi_agent interaction end_state
+  stratalign evaluate --matches development --methods ball multi_agent interaction \
+      --band-seconds ball=0 multi_agent=0 interaction=0                                 # + --last-seconds X=1 or X=0.04
+  ```
+- **Checked:** the four runs on the development matches (records
+  `outputs/evaluations/2026-12-13_*_grid-*`) give every base-rate and k = 20 Brier score of the
+  `state-versus-path` grid (`2026-12-11_23-08-19_state-versus-path`, PR #246) exactly: 87 scores,
+  largest difference 0. They took 4.3, 3.7, 1.9 and 1.8 min (14 workers, cascade, without the
+  classifiers), each with its D8 rerun without SoccerTrack.
+- **Using `--matches test`:** only for the one look at the test matches, after every choice was
+  made on the development matches (D6, D39).
+
+### D49. The paper's experiments are all re-run from scratch on the full 83-match corpus
+
+- **Date:** 2026-12-13
+- **Agreed by:** Matthew ("starting now we need to do all experiments from scratch for the final
+  paper and so that we are using the entire 80+ match unified corpus").
+- **Decision:** every experiment whose numbers go into the final paper is run again, from now
+  on, on the full prepared corpus: all 83 matches (D36: Metrica 2, IDSSE 7, PFF 64,
+  SoccerTrack v2 10). Results from earlier runs are not reused in the paper, even where the
+  method has not changed.
+- **From scratch** means: re-run `stratalign prepare` from the current `master` first, then run
+  each experiment with the CLI (`stratalign evaluate`, `benchmark`, `figure`, …) so that each
+  result has its own record under `outputs/`. A figure or table in the paper cites the record
+  it comes from.
+- **Why:** results were collected over several weeks, on corpora of 50 and 83 matches and on
+  subsets (the two Metrica matches, the 42 development matches), with code that has changed
+  since. The paper needs one consistent set, all on the same corpus and the same code.
+- **Consequences:**
+  - Earlier records (on 50 matches, before D36, or on subsets) stay in `outputs/` and the
+    method docs as the record of how the methods were developed; they are not the paper's
+    results.
+  - Google Research Football stays out of the corpus as precedents (D34); it is only the
+    benchmark's live queries (D35).
+  - How this fits `end_state`'s development/test split (D39, D48) is an open question below.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
 
+- **D49 and the development/test split.** D49 runs the paper's experiments on all 83 matches;
+  D39 and D48 keep the 41 test matches for one final look. Does the paper report leave one match
+  out over all 83 for every method (with `end_state`'s test-match figure beside it), or are
+  experiments that choose something (the state-versus-path grid, D47; situation length, D40)
+  still run on the 42 development matches, with only the final comparison over all 83?
 - **Why 5 s? The paper's evaluation has to justify the situation length.** No reason for 5 s
   was recorded and no other length has been evaluated on the full corpus, so for now it reads
   as arbitrary.

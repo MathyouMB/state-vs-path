@@ -95,6 +95,18 @@ def test_without_dataset_drops_its_matches_everywhere() -> None:
     assert without.excluded == Counter({"rejected by extraction: too_short": 2})
 
 
+def test_only_matches_keeps_those_matches_in_corpus_order() -> None:
+    match = match_of_three_possessions()
+    full = build_corpus([("metrica", replace(match, match_id=m)) for m in ("A", "B", "C")])
+
+    kept = full.only_matches(["C", "A"])
+
+    assert kept.matches == ["A", "C"]
+    assert [situation.match_id for situation in kept.situations] == ["A", "A", "C", "C"]
+    assert {m for m, _ in kept.outcomes} == {m for m, _ in kept.teams} == {"A", "C"}
+    assert set(kept.datasets) == set(kept.excluded_by_match) == {"A", "C"}
+
+
 def metrica_matches() -> list[tuple[str, Match]]:
     return [("metrica", DATASETS["metrica"].load_match(RAW, g)) for g in METRICA_GAMES]
 

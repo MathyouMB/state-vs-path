@@ -69,7 +69,14 @@ class EvaluationCorpus:
     def without_dataset(self, dataset: str) -> EvaluationCorpus:
         """The same corpus with every match of ``dataset`` removed."""
 
-        keep = {match for match, source in self.datasets.items() if source != dataset}
+        return self.only_matches(
+            match for match, source in self.datasets.items() if source != dataset
+        )
+
+    def only_matches(self, matches: Iterable[str]) -> EvaluationCorpus:
+        """The same corpus with only the situations of ``matches``, in the same order."""
+
+        keep = set(matches)
         situations = tuple(situation for situation in self.situations if situation.match_id in keep)
         keys = {situation_key(situation) for situation in situations}
 

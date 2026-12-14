@@ -5,6 +5,8 @@
     stratalign evaluate --methods ball interaction --targets final_third
     stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
     stratalign evaluate --last-seconds ball=0.2 end_state=1   # compare only the situations' ends
+    stratalign evaluate --band-seconds ball=0 multi_agent=0   # frame by frame, without DTW
+    stratalign evaluate --matches development             # the 42 development matches only (D39)
     stratalign evaluate --config runs/full.toml           # settings from a file
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
@@ -47,6 +49,7 @@ from evaluation import (
     BRUTE,
     CLASSIFIERS,
     K_GRID,
+    MATCH_SELECTIONS,
     MAX_NEIGHBOURS,
     METHODS,
     RETRIEVERS,
@@ -55,6 +58,7 @@ from evaluation import (
     format_comparisons,
     format_table,
     runs_required,
+    selected_matches,
 )
 from prepared_corpus import PreparedCorpus
 from run_records import (
@@ -122,6 +126,16 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
     )
 
     data.add_argument(
+        "--matches",
+        choices=list(MATCH_SELECTIONS),
+        default=EvaluationConfig.matches,
+        help=(
+            "which of the datasets' matches to evaluate: all, or only the development or the "
+            "test matches (D39; default: all)"
+        ),
+    )
+
+    data.add_argument(
         "--runs-dir",
         type=Path,
         default=DEFAULT_RUNS_DIR,
@@ -181,6 +195,18 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
             "how much of each situation's end a method compares, to the nearest frame, for "
             "example ball=0.2 multi_agent=1 (default: 0.2 s for end_state, the whole situation "
             "for the others; play2vec always reads all of it)"
+        ),
+    )
+
+    method.add_argument(
+        "--band-seconds",
+        nargs="+",
+        metavar="METHOD=SECONDS",
+        default=[],
+        help=(
+            "a DTW distance's band, to the nearest frame, for example ball=0 multi_agent=0, "
+            "where 0 compares frame t with frame t only, without DTW (default: 0.4 s; "
+            "end_state and play2vec have none)"
         ),
     )
 
@@ -304,8 +330,8 @@ def resolve(args: argparse.Namespace, argv: Sequence[str]) -> argparse.Namespace
     return parser.parse_args(list(argv)[list(argv).index(args.command) + 1 :])
 
 
-def last_seconds(settings: Sequence[str]) -> dict[str, float]:
-    """``--last-seconds``' values by method, from ``["ball=0.2", "end_state=1"]``."""
+def seconds_by_method(settings: Sequence[str], option: str) -> dict[str, float]:
+    """An option's values by method, from ``["ball=0.2", "end_state=1"]``."""
 
     seconds = {}
     for setting in settings:
@@ -313,7 +339,7 @@ def last_seconds(settings: Sequence[str]) -> dict[str, float]:
         try:
             seconds[method] = float(value)
         except ValueError:
-            raise ValueError(f"--last-seconds: expected METHOD=SECONDS, got {setting!r}") from None
+            raise ValueError(f"{option}: expected METHOD=SECONDS, got {setting!r}") from None
 
     return seconds
 
@@ -324,7 +350,9 @@ def to_config(args: argparse.Namespace) -> EvaluationConfig:
         classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
         situation_seconds=args.situation_seconds,
-        last_seconds=last_seconds(args.last_seconds),
+        last_seconds=seconds_by_method(args.last_seconds, "--last-seconds"),
+        band_seconds=seconds_by_method(args.band_seconds, "--band-seconds"),
+        matches=args.matches,
         k=args.k,
         k_grid=tuple(args.k_grid),
         prior_strength=args.prior_strength,
@@ -408,6 +436,9 @@ def run(args: argparse.Namespace) -> int:
     print(f"Loading the prepared corpus ({', '.join(args.datasets)}) from {args.corpus}")
     print(f"Situations: the first {config.situation_seconds:g} s of each possession")
     corpus = load_corpus(PreparedCorpus(args.corpus), args.datasets, config.situation_seconds)
+    corpus = selected_matches(corpus, config.matches)
+    if config.matches != "all":
+        print(f"Matches: the {config.matches} matches only (D39)")
 
     folder, record = _start_evaluation(args, config)
     try:

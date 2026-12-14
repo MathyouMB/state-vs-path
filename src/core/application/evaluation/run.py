@@ -30,6 +30,7 @@ from situation_corpus import (
 from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS, situation_key
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
+from .development_split import MATCH_SELECTIONS, MatchSelection
 from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
 from .protocol import Rankings
 from .report import (
@@ -55,7 +56,10 @@ class EvaluationConfig:
     ``situation_seconds`` is the length the corpus was cut at (``load_corpus``).
     ``last_seconds`` is how much of each situation's end a method compares, by method and to the
     nearest frame. A method it does not name keeps its default: 0.2 s for ``end_state``, the
-    whole situation for the others.
+    whole situation for the others. ``band_seconds`` is a DTW distance's band, by method and to
+    the nearest frame: 0 compares frame t with frame t only. Unnamed, it is 0.4 s.
+    ``matches`` says which matches the CLI evaluates (D39): all of them, or only the
+    development or the test matches.
     """
 
     methods: tuple[str, ...] = tuple(METHODS)
@@ -63,6 +67,8 @@ class EvaluationConfig:
     targets: tuple[str, ...] = TARGET_NAMES
     situation_seconds: float = PREFIX_SECONDS
     last_seconds: dict[str, float] = field(default_factory=dict)
+    band_seconds: dict[str, float] = field(default_factory=dict)
+    matches: MatchSelection = "all"
     k: int = PRIMARY_K
     k_grid: tuple[int, ...] = K_GRID
     prior_strength: float = DEFAULT_PRIOR_STRENGTH
@@ -92,8 +98,7 @@ class EvaluationConfig:
                 f"got {self.situation_seconds:g}"
             )
 
-        for method, seconds in self.last_seconds.items():
-            self._check_last_seconds(method, seconds)
+        self._check_frames_and_matches()
 
         if min(self.all_k) < 1:
             raise ValueError("every k must be >= 1")
@@ -108,6 +113,18 @@ class EvaluationConfig:
             )
         if self.workers < 1 or self.bootstrap_resamples < 1:
             raise ValueError("workers and bootstrap_resamples must be >= 1")
+
+    def _check_frames_and_matches(self) -> None:
+        """Check ``last_seconds``, ``band_seconds`` and ``matches``."""
+
+        for method, seconds in self.last_seconds.items():
+            self._check_last_seconds(method, seconds)
+
+        for method, seconds in self.band_seconds.items():
+            self._check_band_seconds(method, seconds)
+
+        if self.matches not in MATCH_SELECTIONS:
+            raise ValueError(f"unknown matches {self.matches!r}; choose from {MATCH_SELECTIONS}")
 
     def _check_last_seconds(self, method: str, seconds: float) -> None:
         if method not in self.methods:
@@ -124,6 +141,20 @@ class EvaluationConfig:
                 f"last_seconds: {method} takes {FRAME_SECONDS:g} to {longest * FRAME_SECONDS:g} "
                 f"in situations of {self.situation_seconds:g} s, got {seconds:g}"
             )
+
+    def _check_band_seconds(self, method: str, seconds: float) -> None:
+        if method not in self.methods:
+            raise ValueError(f"band_seconds: {method!r} is not one of this run's methods")
+        if METHODS[method].learned or method == END_STATE:
+            raise ValueError(f"band_seconds: {method} has no DTW band")
+        if not 0 <= seconds < math.inf:
+            raise ValueError(f"band_seconds: {method} takes 0 or more seconds, got {seconds:g}")
+
+    def band_frames(self, method: str) -> int | None:
+        """The DTW band ``method`` uses, in frames; None: its default."""
+
+        seconds = self.band_seconds.get(method)
+        return None if seconds is None else round(seconds / FRAME_SECONDS)
 
     def last_frames(self, method: str) -> int | None:
         """How many of each situation's last frames ``method`` compares; None: its default."""
@@ -190,6 +221,7 @@ def rank_all(
             progress,
             RETRIEVERS[config.retriever](),
             config.last_frames(name),
+            config.band_frames(name),
         )
 
         seconds[name] = time.perf_counter() - start
