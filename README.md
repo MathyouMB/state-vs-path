@@ -315,7 +315,7 @@ uv run stratalign evaluate --matches development --retriever cascade \
 # End state beats the ball on all three outcomes, over all 83 matches (9 min)
 uv run stratalign evaluate --methods ball end_state --classifiers
 
-# ... and on the 41 test matches it was not designed on (3 min)
+# ... and on the 41 test matches it was not designed on (22 min)
 uv run stratalign evaluate --matches test --methods ball end_state
 
 # Every other method in the full-corpus table (1 h 47 min)
