@@ -1024,6 +1024,37 @@ decisions at the end of the log, and move an open question into the log once it 
   the first rule, without the exemptions, and would add a second linter.
 - **Not covered:** the tests, which have their own layout of three sections (`AGENTS.md`).
 
+### D48. `evaluate` can run on the development or test matches, and without DTW
+
+- **Date:** 2026-12-13
+- **Agreed by:** Matthew ("could we have made these additions part of `evaluate` such that they
+  are just cli params", and "this cli should not worry about formatting ... it should just be
+  able to output the number").
+- **Decision:** two options of `stratalign evaluate`, both off by default, so its results do not
+  change:
+  - `--matches development` or `--matches test` keeps only D39's development or test matches
+    (`evaluation.DEVELOPMENT_MATCHES`, `TEST_MATCHES`); `all` is the default. Leave one match
+    out then runs within those matches, base rate included.
+  - `--band-seconds METHOD=SECONDS` sets a DTW distance's Sakoe-Chiba band, to the nearest frame,
+    as `--last-seconds` (D41) sets how much of the end it compares. `0` compares frame t with
+    frame t only: the same kernel, without DTW. The default stays 0.4 s; `end_state` and
+    `play2vec` have no band.
+- **Why:** the state-versus-path grid (D47, PR #246) becomes four ordinary evaluations, each with its own
+  record, log-loss, k sensitivity and bootstrap intervals, and later experiments become options:
+
+  ```bash
+  stratalign evaluate --matches development --methods ball multi_agent interaction end_state
+  stratalign evaluate --matches development --methods ball multi_agent interaction \
+      --band-seconds ball=0 multi_agent=0 interaction=0                                 # + --last-seconds X=1 or X=0.04
+  ```
+- **Checked:** the four runs on the development matches (records
+  `outputs/evaluations/2026-12-13_*_grid-*`) give every base-rate and k = 20 Brier score of the
+  `state-versus-path` grid (`2026-12-11_23-08-19_state-versus-path`, PR #246) exactly: 87 scores,
+  largest difference 0. They took 4.3, 3.7, 1.9 and 1.8 min (14 workers, cascade, without the
+  classifiers), each with its D8 rerun without SoccerTrack.
+- **Using `--matches test`:** only for the one look at the test matches, after every choice was
+  made on the development matches (D6, D39).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

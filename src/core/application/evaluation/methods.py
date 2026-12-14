@@ -15,6 +15,8 @@ learned from data and refitted for each held-out match on the other matches only
 
 A fixed distance can be told to compare only a situation's last frames (``last_frames``).
 By default the DTW distances compare all of it and ``end_state`` averages the last 0.2 s.
+A DTW distance can also be given its band (``band_frames``): 0 compares frame t with frame t
+only, without DTW. By default it is 0.4 s.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from distance_similarity_functions import (
+    DEFAULT_WINDOW_FRAMES,
     STATE_FRAMES,
     BallDTWDistance,
     DistanceFunction,
@@ -45,9 +48,9 @@ INTERACTION = "interaction"
 END_STATE = "end_state"
 
 Progress = Callable[[int, int], None]
-# A distance for a corpus, from its possessing teams and how many of each situation's last
-# frames to compare (None: the distance's default).
-BuildDistance = Callable[[Mapping[SituationKey, str], int | None], DistanceFunction]
+# A distance for a corpus, from its possessing teams, how many of each situation's last frames
+# to compare and its DTW band in frames (None: the distance's default for either).
+BuildDistance = Callable[[Mapping[SituationKey, str], int | None, int | None], DistanceFunction]
 
 
 @dataclass(frozen=True)
@@ -74,20 +77,21 @@ class Method:
         progress: Progress | None = None,
         retriever: Retriever | None = None,
         last_frames: int | None = None,
+        band_frames: int | None = None,
     ) -> Rankings:
         """Each situation's nearest situations from other matches under this method.
 
         ``retriever`` defaults to brute force. Every retriever in ``RETRIEVERS`` gives
         identical rankings; they differ only in speed. ``last_frames`` is how many of each
-        situation's last frames are compared (None: the method's default); a learned method
-        always reads the whole situation.
+        situation's last frames are compared and ``band_frames`` the DTW band (None: the
+        method's default for either); a learned method always reads the whole situation.
         """
 
         retriever = BruteForceRetriever() if retriever is None else retriever
 
         situations = list(corpus.situations)
         if self.fit is not None:
-            if last_frames is not None:
+            if last_frames is not None or band_frames is not None:
                 raise ValueError(f"{self.name} always reads the whole situation")
 
             return per_fold_rankings(
@@ -102,7 +106,7 @@ class Method:
         assert self.distance is not None  # checked in __post_init__
         return cross_match_rankings(
             situations,
-            self.distance(corpus.teams, last_frames),
+            self.distance(corpus.teams, last_frames, band_frames),
             retriever,
             max_neighbours,
             progress=progress,
@@ -111,23 +115,46 @@ class Method:
 
 
 # Feature caching is on: every situation key in an evaluation corpus is unique.
-def _ball(_teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
-    return BallDTWDistance(last_frames=last_frames)
+def window(band_frames: int | None) -> int:
+    """The DTW band of a DTW distance: ``band_frames``, or the distances' default."""
+
+    return DEFAULT_WINDOW_FRAMES if band_frames is None else band_frames
 
 
-def _multi_agent(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
-    return MultiAgentDistance(teams, last_frames=last_frames, cache=True)
+def _ball(
+    _teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
+) -> DistanceFunction:
+    return BallDTWDistance(window=window(band_frames), last_frames=last_frames)
 
 
-def _end_state(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+def _multi_agent(
+    teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
+) -> DistanceFunction:
+    return MultiAgentDistance(
+        teams, window=window(band_frames), last_frames=last_frames, cache=True
+    )
+
+
+def _end_state(
+    teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
+) -> DistanceFunction:
+    if band_frames is not None:
+        raise ValueError(f"{END_STATE} compares one state, so it has no DTW band")
+
     state_frames = STATE_FRAMES if last_frames is None else last_frames
     return EndStateDistance(teams, state_frames=state_frames, cache=True)
 
 
 def _interaction(weights: InteractionWeights) -> BuildDistance:
-    def build(teams: Mapping[SituationKey, str], last_frames: int | None) -> DistanceFunction:
+    def build(
+        teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
+    ) -> DistanceFunction:
         return InteractionAwareDistance(
-            teams, interaction_weights=weights, last_frames=last_frames, cache=True
+            teams,
+            window=window(band_frames),
+            interaction_weights=weights,
+            last_frames=last_frames,
+            cache=True,
         )
 
     return build

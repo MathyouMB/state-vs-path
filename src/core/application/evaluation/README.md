@@ -22,8 +22,9 @@ A whole run is built from these, one module per step:
 - `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
   for play2vec. `last_frames` makes a fixed distance compare only that many of each
-  situation's last frames (`--last-seconds`, D41). `ABLATIONS` maps each interaction ablation
-  to `interaction`.
+  situation's last frames (`--last-seconds`, D41), and `band_frames` sets a DTW distance's band
+  (`--band-seconds`, D48; 0 is frame by frame, without DTW). `ABLATIONS` maps each interaction
+  ablation to `interaction`.
   `RETRIEVERS` names how neighbours are found (`brute`, the default, or `cascade`);
   both give identical rankings.
 - `classifiers.py`: `CLASSIFIERS`, the non-retrieval baselines by name (so far
@@ -32,6 +33,9 @@ A whole run is built from these, one module per step:
   `HistGradientBoostingClassifier` once per held-out match, on the other matches only,
   and forecasts that match's situations. The forecast does not depend on k, so the
   same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
+- `development_split.py`: `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, the 42 and 41 matches of
+  D39, `half_split`, the rule that drew them (a test checks that it reproduces both lists), and
+  `selected_matches`, which cuts a corpus to either (`--matches`).
 - `report.py`: scores, the planned comparisons (against the base rate, against
   ball-only, each ablation against the full interaction distance, and each retrieval
   method against each classifier baseline) and the text tables.
