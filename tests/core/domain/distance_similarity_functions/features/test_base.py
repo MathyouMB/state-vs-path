@@ -1,6 +1,8 @@
 import numpy as np
+import pytest
 
 import distance_similarity_functions.features as features
+from distance_similarity_functions.end_state import END_STATE_GROUPS
 from distance_similarity_functions.features import (
     BALL_MOTION,
     BALL_POSITION,
@@ -40,10 +42,27 @@ def test_each_feature_is_one_file_in_its_groups_folder() -> None:
     }
 
 
-def test_there_are_fourteen_groups_of_thirty_seven_features_with_distinct_names() -> None:
+def test_every_feature_has_a_distinct_name() -> None:
     names = [feature.name for feature in group_features(GROUPS)]
 
-    assert (len(GROUPS), len(names), len(set(names))) == (14, 37, 37)
+    assert len(names) == len(set(names))
+
+
+def test_end_state_compares_fourteen_groups_of_thirty_seven_features() -> None:
+    features = group_features(END_STATE_GROUPS)
+
+    assert (len(END_STATE_GROUPS), len(features)) == (14, 37)
+
+
+def test_named_picks_a_groups_features_in_the_order_asked() -> None:
+    picked = BALL_POSITION.named("ball_y", "ball_x")
+
+    assert [feature.name for feature in picked] == ["ball_y", "ball_x"]
+
+
+def test_named_rejects_a_feature_the_group_does_not_have() -> None:
+    with pytest.raises(KeyError, match="ball_position has no features"):
+        BALL_POSITION.named("ball_z")
 
 
 def test_a_reflection_negates_exactly_the_y_features() -> None:

@@ -35,18 +35,34 @@ from .features import (
     AROUND_BALL_CONTEXT,
     ATTACKING_LINE,
     BALL_MOTION,
+    BALL_MOTION_OVER_1S,
+    BALL_PEAK_SPEED,
     BALL_POSITION,
+    BALL_PROGRESS,
+    BALL_START,
+    BOX_PRESENCE,
+    BYLINE,
+    CARRIER_MOTION,
     CARRIER_STATUS,
     CLOSING_SPEED,
     DEFAULT_VELOCITY_LAG_FRAMES,
     DEFENSIVE_LINE,
     DEFENSIVE_PRESSURE,
+    NEAREST_DEFENDER_POSITION,
+    NEAREST_DEFENDERS,
     OFFENSIVE_SUPPORT,
+    OFFSIDE_LINE,
+    PASSING_LANES,
     PITCH_CONTEXT,
+    PLAYER_SPEED,
+    RELATIVE_LINES,
+    SPACE_CONTROL,
     TEAM_CENTROIDS,
     TEAM_COMPACTNESS,
     TEAM_EXTENT,
     TEAM_MOTION,
+    TEAM_MOTION_OVER_1S,
+    Feature,
     feature_columns,
     group_features,
     validated_frames,
@@ -133,6 +149,40 @@ FEATURE_SCALES = np.array([FEATURES[name] for name in FEATURE_NAMES])
 MIRROR_COLUMNS = tuple(
     column for column, feature in enumerate(END_STATE_FEATURES) if feature.mirrored
 )
+
+# The features tried for the end state and left out, by the row of
+# ``docs/methods/end_state_development.md`` (section 5) that scored them. They are rebuilt from
+# the log's descriptions; the experiments' own code was not kept (``docs/methods/features.md``).
+REJECTED_FEATURES: dict[str, tuple[Feature, ...]] = {
+    "byline distance": BYLINE.features,
+    "offside line (the duplicate defensive line)": OFFSIDE_LINE.features,
+    "carrier's velocity": CARRIER_MOTION.features,
+    "ball velocity over 1 s": BALL_MOTION_OVER_1S.features,
+    "open passing lanes": PASSING_LANES.features,
+    "team centroid velocity over 1 s": TEAM_MOTION_OVER_1S.features,
+    "Voronoi space control": SPACE_CONTROL.features,
+    "mean player speed per team": PLAYER_SPEED.features,
+    "nearest defender's position relative to the ball": NEAREST_DEFENDER_POSITION.features,
+    "2nd and 3rd nearest defender, mean of the nearest 3": NEAREST_DEFENDERS.features,
+    "ball's start state": BALL_START.features,
+    "relative lines": RELATIVE_LINES.features,
+    "Voronoi control of the pitch, third and box only": SPACE_CONTROL.named(
+        "attacking_control_pitch", "attacking_control_final_third", "attacking_control_box"
+    ),
+    "ball progress over the window": BALL_PROGRESS.features,
+    "players in the box, attackers in the attacking third": BOX_PRESENCE.features,
+    "Voronoi control near and ahead of the ball": SPACE_CONTROL.named(
+        "attacking_control_near_ball", "attacking_control_ahead_of_ball"
+    ),
+    "ball's peak speed and start speed": (
+        *BALL_PEAK_SPEED.features,
+        *BALL_START.named("start_ball_speed"),
+    ),
+    "forward passing lanes + control ahead of the ball": (
+        *PASSING_LANES.named("open_forward_passing_lanes"),
+        *SPACE_CONTROL.named("attacking_control_ahead_of_ball"),
+    ),
+}
 
 # The ball carrier's features. They are undefined in a frame with no ball carrier; if no
 # carrier is assigned in any of the last frames, each takes its mean over the corpus

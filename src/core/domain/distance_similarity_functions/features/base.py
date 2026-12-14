@@ -44,6 +44,16 @@ class FeatureGroup:
 
         return all(feature.always_defined for feature in self.features)
 
+    def named(self, *names: str) -> tuple[Feature, ...]:
+        """The group's features with these names, in that order; a ``KeyError`` for others."""
+
+        by_name = {feature.name: feature for feature in self.features}
+        missing = [name for name in names if name not in by_name]
+        if missing:
+            raise KeyError(f"{self.name} has no features {missing}")
+
+        return tuple(by_name[name] for name in names)
+
 
 def group_features(groups: Sequence[FeatureGroup]) -> tuple[Feature, ...]:
     """The groups' features, one after another."""
