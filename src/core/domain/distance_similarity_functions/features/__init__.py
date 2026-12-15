@@ -46,6 +46,42 @@ from .team_extent import TEAM_EXTENT
 from .team_motion import TEAM_MOTION
 from .team_motion_over_1s import TEAM_MOTION_OVER_1S
 
+# Every feature group, by name.
+FEATURE_GROUPS: dict[str, FeatureGroup] = {
+    group.name: group
+    for group in (
+        AROUND_BALL_CONTEXT,
+        ATTACKING_LINE,
+        BALL_MOTION,
+        BALL_MOTION_OVER_1S,
+        BALL_PEAK_SPEED,
+        BALL_POSITION,
+        BALL_PROGRESS,
+        BALL_START,
+        BOX_PRESENCE,
+        BYLINE,
+        CARRIER_MOTION,
+        CARRIER_STATUS,
+        CLOSING_SPEED,
+        DEFENSIVE_LINE,
+        DEFENSIVE_PRESSURE,
+        NEAREST_DEFENDER_POSITION,
+        NEAREST_DEFENDERS,
+        OFFENSIVE_SUPPORT,
+        OFFSIDE_LINE,
+        PASSING_LANES,
+        PITCH_CONTEXT,
+        PLAYER_SPEED,
+        RELATIVE_LINES,
+        SPACE_CONTROL,
+        TEAM_CENTROIDS,
+        TEAM_COMPACTNESS,
+        TEAM_EXTENT,
+        TEAM_MOTION,
+        TEAM_MOTION_OVER_1S,
+    )
+}
+
 __all__ = [
     "AROUND_BALL_CONTEXT",
     "ATTACKING_LINE",
@@ -64,6 +100,7 @@ __all__ = [
     "DEFAULT_VELOCITY_LAG_FRAMES",
     "DEFENSIVE_LINE",
     "DEFENSIVE_PRESSURE",
+    "FEATURE_GROUPS",
     "MIN_PLAYERS_PER_TEAM",
     "NEAREST_DEFENDERS",
     "NEAREST_DEFENDER_POSITION",

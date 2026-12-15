@@ -294,3 +294,49 @@ def test_invalid_settings_fail_before_loading_anything(monkeypatch: pytest.Monke
 
     with pytest.raises(ValueError, match="must exceed"):
         main(["evaluate", "--k", "80"])
+
+
+def write_spec(folder: Path, mapping: dict[str, object]) -> Path:
+    path = folder / f"{mapping['name']}.json"
+    path.write_text(json.dumps(mapping))
+    return path
+
+
+def test_distance_specs_are_the_methods_unless_others_are_named(tmp_path: Path) -> None:
+    mine = write_spec(
+        tmp_path, {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"}
+    )
+
+    alone = cli_evaluate.to_config(parse(["evaluate", "--distance-specs", str(mine)]))
+    with_ball = cli_evaluate.to_config(
+        parse(["evaluate", "--distance-specs", str(mine), "--methods", "ball"])
+    )
+
+    assert alone.methods == ("mine",)
+    assert with_ball.methods == ("ball", "mine")
+    assert alone.distance_specs == (
+        {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"},
+    )
+
+
+def test_a_bad_distance_spec_file_is_named(tmp_path: Path) -> None:
+    bad = write_spec(tmp_path, {"name": "bad", "groups": {"ball_place": 1}})
+
+    with pytest.raises(ValueError, match=r"bad\.json: unknown feature groups"):
+        cli_evaluate.to_config(parse(["evaluate", "--distance-specs", str(bad)]))
+
+
+def test_a_run_records_the_distance_specs_it_compared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
+    mapping = {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"}
+    mine = write_spec(tmp_path, mapping)
+
+    main(["evaluate", *QUICK, "--distance-specs", str(mine), "--output-dir", str(tmp_path / "run")])
+
+    record = json.loads((tmp_path / "run" / "evaluation.json").read_text())
+    scores = (tmp_path / "run" / "scores.csv").read_text()
+    assert record["config"]["methods"] == ["ball", "mine"]
+    assert record["config"]["distance_specs"] == [mapping]
+    assert ",mine," in scores

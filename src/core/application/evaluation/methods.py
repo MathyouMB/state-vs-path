@@ -13,6 +13,9 @@ A method either is a fixed distance, ranked with ``cross_match_rankings``, or is
 learned from data and refitted for each held-out match on the other matches only
 (``per_fold_rankings``). ``Method.rank`` hides the difference.
 
+Every fixed distance is a ``DistanceSpec`` (``distance_similarity_functions``, D52), so any spec,
+for example one read from a config file, is a method too (``spec_method``).
+
 A fixed distance can be told to compare only a situation's last frames (``last_frames``).
 By default the DTW distances compare all of it and ``end_state`` averages the last 0.2 s.
 A DTW distance can also be given its band (``band_frames``): 0 compares frame t with frame t
@@ -22,19 +25,21 @@ only, without DTW. By default it is 0.4 s.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from distance_similarity_functions import (
-    DEFAULT_WINDOW_FRAMES,
-    STATE_FRAMES,
-    BallDTWDistance,
     DistanceFunction,
-    EndStateDistance,
-    InteractionAwareDistance,
+    DistanceSpec,
+    Dtw,
+    EndState,
     InteractionWeights,
-    MultiAgentDistance,
     Play2VecConfig,
     Play2VecFitter,
+    ball_spec,
+    distance_from_spec,
+    end_state_spec,
+    interaction_spec,
+    multi_agent_spec,
     precompute_features,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
@@ -55,11 +60,13 @@ BuildDistance = Callable[[Mapping[SituationKey, str], int | None, int | None], D
 
 @dataclass(frozen=True)
 class Method:
-    """One method: how to build its distance (or its per-fold fit) for a corpus."""
+    """One method: how to build its distance (or its per-fold fit) for a corpus, and the spec
+    of a fixed distance."""
 
     name: str
     distance: BuildDistance | None = None
     fit: Callable[[EvaluationCorpus], Fit] | None = None
+    spec: DistanceSpec | None = None
 
     def __post_init__(self) -> None:
         if (self.distance is None) == (self.fit is None):
@@ -68,6 +75,18 @@ class Method:
     @property
     def learned(self) -> bool:
         return self.fit is not None
+
+    @property
+    def has_band(self) -> bool:
+        """Whether it compares situations along a DTW path, with a band to set."""
+
+        return self.spec is not None and isinstance(self.spec.time, Dtw)
+
+    @property
+    def averages_end_state(self) -> bool:
+        """Whether it compares one state, averaged over the last frames."""
+
+        return self.spec is not None and isinstance(self.spec.time, EndState)
 
     def rank(
         self,
@@ -114,50 +133,36 @@ class Method:
         )
 
 
-# Feature caching is on: every situation key in an evaluation corpus is unique.
-def window(band_frames: int | None) -> int:
-    """The DTW band of a DTW distance: ``band_frames``, or the distances' default."""
+def spec_distance(spec: DistanceSpec) -> BuildDistance:
+    """How to build `spec`'s distance for a corpus, with its last frames and DTW band set (None:
+    the spec's own). Feature caching is on: every situation key in an evaluation corpus is
+    unique."""
 
-    return DEFAULT_WINDOW_FRAMES if band_frames is None else band_frames
-
-
-def _ball(
-    _teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
-) -> DistanceFunction:
-    return BallDTWDistance(window=window(band_frames), last_frames=last_frames)
-
-
-def _multi_agent(
-    teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
-) -> DistanceFunction:
-    return MultiAgentDistance(
-        teams, window=window(band_frames), last_frames=last_frames, cache=True
-    )
-
-
-def _end_state(
-    teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
-) -> DistanceFunction:
-    if band_frames is not None:
-        raise ValueError(f"{END_STATE} compares one state, so it has no DTW band")
-
-    state_frames = STATE_FRAMES if last_frames is None else last_frames
-    return EndStateDistance(teams, state_frames=state_frames, cache=True)
-
-
-def _interaction(weights: InteractionWeights) -> BuildDistance:
     def build(
         teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
     ) -> DistanceFunction:
-        return InteractionAwareDistance(
-            teams,
-            window=window(band_frames),
-            interaction_weights=weights,
-            last_frames=last_frames,
-            cache=True,
-        )
+        if isinstance(spec.time, EndState):
+            if band_frames is not None:
+                raise ValueError(f"{spec.name} compares one state, so it has no DTW band")
+            timed = spec if last_frames is None else replace(spec, time=EndState(last_frames))
+            return distance_from_spec(timed, teams, cache=True)
+
+        timed = spec if band_frames is None else replace(spec, time=Dtw(band_frames))
+        return distance_from_spec(timed, teams, cache=True, last_frames=last_frames)
 
     return build
+
+
+def spec_method(spec: DistanceSpec) -> Method:
+    """The method that ranks by `spec`'s distance, under the spec's name."""
+
+    return Method(spec.name, distance=spec_distance(spec), spec=spec)
+
+
+def interaction_ablation(name: str, weights: InteractionWeights) -> DistanceSpec:
+    """The interaction distance with some groups' weights changed, under its own name."""
+
+    return replace(interaction_spec(interaction_weights=weights), name=name)
 
 
 def _play2vec(corpus: EvaluationCorpus) -> Fit:
@@ -168,21 +173,19 @@ def _play2vec(corpus: EvaluationCorpus) -> Fit:
     return Play2VecFitter(corpus.teams, config, features, mirrored)
 
 
+# The named distances, in the order runs and reports list them.
+NAMED_SPECS = (
+    ball_spec(),
+    multi_agent_spec(),
+    interaction_spec(),
+    interaction_ablation("interaction_no_pressure", InteractionWeights(pressure=0.0)),
+    interaction_ablation("interaction_no_support", InteractionWeights(support=0.0)),
+    interaction_ablation("interaction_no_closing_speed", InteractionWeights(closing_speed=0.0)),
+    end_state_spec(),
+)
 METHODS: dict[str, Method] = {
-    m.name: m
-    for m in (
-        Method(BALL, distance=_ball),
-        Method("multi_agent", distance=_multi_agent),
-        Method(INTERACTION, distance=_interaction(InteractionWeights())),
-        Method("interaction_no_pressure", distance=_interaction(InteractionWeights(pressure=0.0))),
-        Method("interaction_no_support", distance=_interaction(InteractionWeights(support=0.0))),
-        Method(
-            "interaction_no_closing_speed",
-            distance=_interaction(InteractionWeights(closing_speed=0.0)),
-        ),
-        Method(END_STATE, distance=_end_state),
-        Method("play2vec", fit=_play2vec),
-    )
+    **{spec.name: spec_method(spec) for spec in NAMED_SPECS},
+    "play2vec": Method("play2vec", fit=_play2vec),
 }
 
 # How each query's neighbours are found. Both give identical rankings (the cascade is

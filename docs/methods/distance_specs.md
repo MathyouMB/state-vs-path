@@ -48,6 +48,40 @@ From these the engine derives:
 | `interaction` | `multi_agent`'s, then defensive pressure, offensive support, closing speed (`InteractionWeights`) | DTW | weighted RMS | physical, or `InteractionScales` | flag `carrier_assigned`, weight `carrier_status` (0) |
 | `end_state` | all 14 groups (`end_state.END_STATE_GROUPS`) | end state, 5 frames | Euclidean | corpus spreads (`end_state.FEATURES`) | `undefined_values` for the 4 carrier features |
 
+## Config files
+
+A spec can be written as JSON, a distance config file (`spec_mapping.py`). `stratalign spec NAME`
+prints a named method's config, and `stratalign evaluate --distance-specs FILE ...` compares each
+file's distance under its own name. Given config files, a run compares only them, unless
+`--methods` names built-in methods too. The run's `evaluation.json` records the configs it
+compared (`config.distance_specs`). An ablation is a folder of configs:
+
+```bash
+uv run stratalign spec interaction > ablation/interaction_no_flag.json   # edit it
+uv run stratalign evaluate --distance-specs ablation/*.json --methods interaction --matches development
+```
+
+| Key | Value | Default |
+|---|---|---|
+| `name` | the method's name, not a built-in one's | required |
+| `groups` | `{"group": weight, ...}`, in column order; group names as in `features/` (`docs/methods/features.md`) | required |
+| `time` | `"dtw"` or `"end_state"` | `"dtw"` |
+| `band_frames` | the DTW band, in frames (25 per second) | 10 |
+| `state_frames` | for `"end_state"`: the frames averaged | 5 |
+| `frame_cost` | `"weighted_rms"` or `"euclidean"` | `"weighted_rms"` |
+| `tracking` | `"ball_and_players"` or `"ball"` | `"ball_and_players"` |
+| `scales` | `{"feature": divisor, ...}` | each feature's own |
+| `undefined_values` | `{"feature": value, ...}`, for an end state | none |
+| `flag` | `{"feature": "carrier_assigned", "weight": 1.0}`, or `null` | `null` |
+| `mirror_invariant` | `true` or `false` | `true` |
+| `max_carrier_distance_m` | metres | 2.0 |
+| `velocity_lag_frames` | frames | 5 |
+
+An unknown key, group or feature, or a value of the wrong type, is an error that names it. For
+example, `interaction` with the end-state groups it lacks added (#249's distance) is
+`stratalign spec interaction` with `"ball_motion"`, `"pitch_context"`, `"attacking_line"`,
+`"team_motion"` and `"around_ball_context"` added to `groups` and a new `name`.
+
 ## The per-pair reference
 
 `__call__` computes every frame pair's cost with `reference_frame_costs`, then DTW one cell at a

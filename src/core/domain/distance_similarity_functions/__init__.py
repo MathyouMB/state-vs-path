@@ -52,6 +52,7 @@ from .interaction import InteractionAwareDistance, InteractionWeights, interacti
 from .mirror import mirrored_situation, nearer, query_versions
 from .multi_agent import MultiAgentDistance, multi_agent_spec
 from .play2vec.model import Play2VecConfig, Play2VecFitter, precompute_features
+from .spec_mapping import spec_from_mapping, spec_to_mapping
 
 __all__ = [
     "CHUNKS_PER_THREAD",
@@ -108,6 +109,8 @@ __all__ = [
     "precompute_features",
     "query_envelope",
     "query_versions",
+    "spec_from_mapping",
+    "spec_to_mapping",
     "variable_weight_envelope",
     "variable_weight_lower_bounds",
 ]

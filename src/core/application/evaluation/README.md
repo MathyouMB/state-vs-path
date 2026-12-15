@@ -19,7 +19,9 @@ recorded in `docs/decisions.md` (D6). The situations, the targets and the foreca
 
 A whole run is built from these, one module per step:
 
-- `methods.py`: `METHODS`, every retrieval method by name. `Method.rank` ranks a
+- `methods.py`: `METHODS`, every retrieval method by name. Every fixed one is a distance spec
+  (`NAMED_SPECS`, D52), and `spec_method` makes any spec a method, as for a config file passed to
+  `stratalign evaluate --distance-specs` (`EvaluationConfig.distance_specs`, D53). `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
   for play2vec. `last_frames` makes a fixed distance compare only that many of each
   situation's last frames (`--last-seconds`, D41), and `band_frames` sets a DTW distance's band

@@ -1122,6 +1122,20 @@ decisions at the end of the log, and move an open question into the log once it 
   build the spec. Every recorded result stays byte-for-byte what it was (checked on frozen
   situations and with full `stratalign evaluate` runs before and after).
 
+### D53. Distances can be config files, and `evaluate` compares them
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew (D52's request: "it is very easy to do an ablation cus you just run a
+  bunch of different configs and compare them").
+- **Decision:** a distance spec can be written as a JSON config (`spec_mapping.py`,
+  `docs/methods/distance_specs.md`). `stratalign evaluate --distance-specs FILE ...` compares each
+  under its own name, and records the configs in `evaluation.json`; `stratalign spec NAME` prints
+  a named method's config to start from. `evaluation.METHODS` is built from the named specs
+  (`NAMED_SPECS`), so a built-in method and the same config give identical results.
+- **Not changed:** the live search (`SEARCH_METHODS`) and the benchmark still name their
+  distances in code. Building them from the same specs is the open question "one method
+  registry" below.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

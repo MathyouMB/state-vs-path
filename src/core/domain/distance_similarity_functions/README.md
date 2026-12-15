@@ -18,6 +18,9 @@ swapped and compared.
   reference (`__call__`), the batched `distances_to` and the lower bounds. `ball_dtw`,
   `multi_agent`, `interaction` and `end_state` are specs on it (`ball_spec`, …), and their
   classes only build the spec from their arguments. See `docs/methods/distance_specs.md`.
+- `spec_mapping.py`: a spec as JSON-shaped data and back (`spec_to_mapping`,
+  `spec_from_mapping`), the form of a distance config file (D53). Groups and features are named
+  as in `features.FEATURE_GROUPS`.
 - `checks.py`: the checks of a distance's settings (`check_window`, `check_last_frames`) and
   of the ball's tracking (`validated_ball`, `MissingBallObservationError`), and `last_rows`.
 - `dtw/reference.py`: `dtw_from_cost_matrix`, DTW one table cell at a time, the reference the
