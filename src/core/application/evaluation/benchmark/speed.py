@@ -40,12 +40,10 @@ from typing import Literal
 import numpy as np
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    EndStateDistance,
     GroupedCostDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    StateDistance,
     check_threads,
+    named_distance,
 )
 from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import (
@@ -86,14 +84,8 @@ def benchmark_distance(
 ) -> GroupedCostDistance:
     """The evaluation's distance by name (default window and weights), without caching."""
 
-    if method == "ball":
-        return BallDTWDistance()
-    if method == "multi_agent":
-        return MultiAgentDistance(teams)
-    if method == "interaction":
-        return InteractionAwareDistance(teams)
-    if method == "end_state":
-        return EndStateDistance(teams)
+    if method in METHOD_NAMES:
+        return named_distance(method, teams)
 
     raise ValueError(f"unknown method {method!r}; choose from {list(METHOD_NAMES)}")
 
@@ -326,7 +318,7 @@ def _build_index(
 
     start = time.perf_counter()
     index: FeatureIndex | StateIndex
-    if config.prefix_frames and isinstance(distance, EndStateDistance):
+    if config.prefix_frames and isinstance(distance, StateDistance):
         index = StateIndex.build(distance, corpus(), config.threads, size=size)
     else:
         kind = INDEX_CLASSES[config.index]

@@ -6,8 +6,10 @@ its scale. The format: ``docs/methods/distance_specs.md``, "Config files".
 
 Mirror invariance, the carrier distance and the velocity lag are not keys: every config uses
 ``DistanceSpec``'s defaults (``CONSTANT_FIELDS``). Whether a distance needs player tracking
-follows from its groups. A spec that compares a carrier flag is written as the
-``carrier_status`` group with the flag's weight, which gives the same distance.
+follows from its groups. Along a DTW path, the ``carrier_status`` group (at its own scale) is
+compared as a flag: frames whose carrier status differs add the group's weight to the cost, the
+same arithmetic as the group, with the status kept as a flag rather than a feature column. A spec
+that compares that flag is written back as the group.
 """
 
 from __future__ import annotations
@@ -15,10 +17,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import MISSING, fields
 
-from .composed import DistanceSpec, Dtw, EndState, FrameCost, WeightedGroup
+from .composed import DistanceSpec, Dtw, EndState, FrameCost, FrameFlag, WeightedGroup
 from .features import CARRIER_STATUS, FEATURE_GROUPS, Feature, FeatureGroup
 
 DTW, END_STATE = "dtw", "end_state"
+CARRIER_FLAG = CARRIER_STATUS.features[0]
 KEYS = ("name", "time", "frame_cost", "groups")
 TIME_KEYS = {DTW: ("kind", "band_frames", "last_frames"), END_STATE: ("kind", "state_frames")}
 GROUP_KEYS = ("group", "weight", "features")
@@ -97,6 +100,13 @@ def spec_from_mapping(mapping: Mapping[str, object]) -> DistanceSpec:
             if fill is not None:
                 fills[feature.name] = fill
 
+    flag = None
+    carrier = [entry for entry in weighted if entry.group is CARRIER_STATUS]
+    if isinstance(time, Dtw) and carrier and scales[CARRIER_FLAG.name] == CARRIER_FLAG.scale:
+        weighted.remove(carrier[0])
+        scales.pop(CARRIER_FLAG.name)
+        flag = FrameFlag(CARRIER_FLAG, carrier[0].weight)
+
     return DistanceSpec(
         name=_text(mapping, "name"),
         groups=tuple(weighted),
@@ -104,6 +114,7 @@ def spec_from_mapping(mapping: Mapping[str, object]) -> DistanceSpec:
         frame_cost=_frame_cost(mapping["frame_cost"]),
         scales=scales,
         undefined_values=fills,
+        flag=flag,
     )
 
 

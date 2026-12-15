@@ -8,11 +8,10 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
-    MIN_FRAMES,
-    BallDTWDistance,
-    EndStateDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    NAMED_SPECS,
+    STATE_FRAMES,
+    DtwDistance,
+    StateDistance,
 )
 from evaluation import BenchmarkConfig, format_results, load_query_pool, run_benchmark
 from evaluation.benchmark import speed
@@ -22,6 +21,8 @@ from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 N = 20
+
+MIN_FRAMES = STATE_FRAMES + NAMED_SPECS["end_state"].velocity_lag_frames
 
 
 def players(rng: np.random.Generator, keeper_x: float) -> NDArray[np.float64]:
@@ -232,10 +233,10 @@ def test_a_folder_without_prepared_matches_is_no_query_pool(tmp_path: Path) -> N
 @pytest.mark.parametrize(
     ("name", "kind"),
     [
-        ("ball", BallDTWDistance),
-        ("multi_agent", MultiAgentDistance),
-        ("interaction", InteractionAwareDistance),
-        ("end_state", EndStateDistance),
+        ("ball", DtwDistance),
+        ("multi_agent", DtwDistance),
+        ("interaction", DtwDistance),
+        ("end_state", StateDistance),
     ],
 )
 def test_distances_by_name(name: str, kind: type) -> None:

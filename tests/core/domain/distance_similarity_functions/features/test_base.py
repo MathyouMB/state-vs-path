@@ -1,7 +1,9 @@
 import numpy as np
 
 import distance_similarity_functions.features as features
-from distance_similarity_functions.end_state import END_STATE_GROUPS
+from distance_similarity_functions import (
+    NAMED_SPECS,
+)
 from distance_similarity_functions.features import (
     BALL_MOTION,
     BALL_POSITION,
@@ -13,6 +15,7 @@ from distance_similarity_functions.features import (
 )
 from soccer_situation_domain import TrackingSequence
 
+END_STATE_GROUPS = tuple(weighted.group for weighted in NAMED_SPECS["end_state"].groups)
 GROUPS = [value for value in vars(features).values() if isinstance(value, FeatureGroup)]
 
 

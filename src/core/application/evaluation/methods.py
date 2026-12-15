@@ -28,19 +28,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     DistanceFunction,
     DistanceSpec,
     Dtw,
     EndState,
-    InteractionWeights,
     Play2VecConfig,
     Play2VecFitter,
-    ball_spec,
     distance_from_spec,
-    end_state_spec,
-    interaction_spec,
-    multi_agent_spec,
     precompute_features,
+    spec_with,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, CascadeRetriever, Retriever
 from situation_corpus import EvaluationCorpus
@@ -164,10 +161,10 @@ def spec_method(spec: DistanceSpec) -> Method:
     return Method(spec.name, distance=spec_distance(spec), spec=spec)
 
 
-def interaction_ablation(name: str, weights: InteractionWeights) -> DistanceSpec:
-    """The interaction distance with some groups' weights changed, under its own name."""
+def interaction_ablation(name: str, group: str) -> DistanceSpec:
+    """The interaction distance with one group's weight 0, under its own name."""
 
-    return replace(interaction_spec(interaction_weights=weights), name=name)
+    return spec_with(NAMED_SPECS[INTERACTION], name=name, weights={group: 0.0})
 
 
 def _play2vec(corpus: EvaluationCorpus) -> Fit:
@@ -178,18 +175,19 @@ def _play2vec(corpus: EvaluationCorpus) -> Fit:
     return Play2VecFitter(corpus.teams, config, features, mirrored)
 
 
-# The named distances, in the order runs and reports list them.
-NAMED_SPECS = (
-    ball_spec(),
-    multi_agent_spec(),
-    interaction_spec(),
-    interaction_ablation("interaction_no_pressure", InteractionWeights(pressure=0.0)),
-    interaction_ablation("interaction_no_support", InteractionWeights(support=0.0)),
-    interaction_ablation("interaction_no_closing_speed", InteractionWeights(closing_speed=0.0)),
-    end_state_spec(),
+# The evaluated distances, in the order runs and reports list them: the named ones and the
+# interaction ablations (D6).
+EVALUATED_SPECS = (
+    NAMED_SPECS[BALL],
+    NAMED_SPECS["multi_agent"],
+    NAMED_SPECS[INTERACTION],
+    interaction_ablation("interaction_no_pressure", "defensive_pressure"),
+    interaction_ablation("interaction_no_support", "offensive_support"),
+    interaction_ablation("interaction_no_closing_speed", "closing_speed"),
+    NAMED_SPECS[END_STATE],
 )
 METHODS: dict[str, Method] = {
-    **{spec.name: spec_method(spec) for spec in NAMED_SPECS},
+    **{spec.name: spec_method(spec) for spec in EVALUATED_SPECS},
     "play2vec": Method("play2vec", fit=_play2vec),
 }
 

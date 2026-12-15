@@ -3,11 +3,8 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
-    BallDTWDistance,
     DistanceFunction,
-    EndStateDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    named_distance,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
 from precedent_search import (
@@ -215,10 +212,10 @@ def test_search_equals_brute_force_over_other_matches(
     others = [cut(s, query.frames) for s in corpus.situations if s.match_id != "m2"]
     teams = {**corpus.teams, situation_key(query.situation): query.team}
     distances: dict[str, DistanceFunction] = {
-        "ball": BallDTWDistance(),
-        "multi_agent": MultiAgentDistance(teams),
-        "interaction": InteractionAwareDistance(teams),
-        "end_state": EndStateDistance(teams),
+        "ball": named_distance("ball"),
+        "multi_agent": named_distance("multi_agent", teams),
+        "interaction": named_distance("interaction", teams),
+        "end_state": named_distance("end_state", teams),
     }
 
     results = search.search(query, k=k)

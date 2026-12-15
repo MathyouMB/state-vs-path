@@ -1,30 +1,23 @@
 from dataclasses import replace
-from typing import Any
 
 import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
 from distance_similarity_functions import (
-    MIN_FRAMES,
+    NAMED_SPECS,
     STATE_FRAMES,
     BatchDistanceFunction,
     DistanceFunction,
-    EndStateDistance,
     GroupedCostDistance,
     MissingBallObservationError,
+    StateDistance,
+    distance_from_spec,
+    fit_state_scales,
     grouped_cost_dtw,
     mirrored_situation,
-)
-from distance_similarity_functions.end_state import (
-    FEATURE_NAMES,
-    FEATURE_SCALES,
-    MIRROR_COLUMNS,
-    UNDEFINED_VALUES,
-    end_state_features,
-    end_state_trajectory,
-    fit_scales,
-    normalize_state,
+    named_distance,
+    spec_with,
 )
 from distance_similarity_functions.features import MissingPlayerObservationError
 from soccer_situation_domain import Situation, TrackingSequence
@@ -74,9 +67,48 @@ def situation(sid: str, seq: TrackingSequence) -> Situation:
     return Situation(sid, "M", 1, seq)
 
 
-def distance(**kwargs: Any) -> EndStateDistance:
+SPEC = NAMED_SPECS["end_state"]
+FEATURE_NAMES = SPEC.feature_names
+FEATURE_SCALES = SPEC.feature_scales
+MIRROR_COLUMNS = SPEC.mirror_columns
+UNDEFINED_VALUES = SPEC.undefined_values
+MIN_FRAMES = STATE_FRAMES + SPEC.velocity_lag_frames
+
+
+def distance(
+    state_frames: int | None = None, cache: bool = False, mirror_invariant: bool | None = None
+) -> StateDistance:
     teams = {("M", sid): "Home" for sid in SITUATION_IDS}
-    return EndStateDistance(teams, **kwargs)
+    spec = spec_with(SPEC, state_frames=state_frames, mirror_invariant=mirror_invariant)
+    built = distance_from_spec(spec, teams, cache=cache)
+    assert isinstance(built, StateDistance)
+    return built
+
+
+def end_state_trajectory(
+    seq: TrackingSequence, possessing_team: str, state_frames: int = STATE_FRAMES
+) -> np.ndarray:
+    """Row t: the raw end state of the first t + 1 frames."""
+    spec = spec_with(SPEC, state_frames=state_frames)
+    built = distance_from_spec(spec, {("M", "x"): possessing_team})
+    assert isinstance(built, StateDistance)
+    return built.raw_trajectory(Situation("x", "M", 1, seq), "a")
+
+
+def end_state_features(
+    seq: TrackingSequence, possessing_team: str, state_frames: int = STATE_FRAMES
+) -> np.ndarray:
+    """The raw end state the distance compares."""
+    last: np.ndarray = end_state_trajectory(seq, possessing_team, state_frames)[-1]
+    return last
+
+
+def normalize_state(raw: np.ndarray) -> np.ndarray:
+    return distance().normalized(raw)
+
+
+def fit_scales(raw: np.ndarray) -> tuple[dict[str, float], dict[str, float]]:
+    return fit_state_scales(SPEC, raw)
 
 
 def feature(features: np.ndarray, name: str) -> float:
@@ -366,8 +398,8 @@ def test_more_pressure_on_the_carrier_moves_a_situation_further_away() -> None:
 def test_the_possessing_team_comes_from_the_lookup() -> None:
     a = situation("a", drifting(6))
     home, away = (
-        EndStateDistance({("M", "a"): "Home"}),
-        EndStateDistance({("M", "a"): "Away"}),
+        named_distance("end_state", {("M", "a"): "Home"}),
+        named_distance("end_state", {("M", "a"): "Away"}),
     )
 
     home_state, away_state = home.state(a), away.state(a)

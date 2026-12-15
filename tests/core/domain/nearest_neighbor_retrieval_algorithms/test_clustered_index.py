@@ -2,9 +2,11 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    NAMED_SPECS,
+    DtwDistance,
+    distance_from_spec,
+    named_distance,
+    spec_with,
 )
 from nearest_neighbor_retrieval_algorithms import ClusteredFeatureIndex, FeatureIndex
 from nearest_neighbor_retrieval_algorithms.clustered_index import expand_ranges, similarity_order
@@ -16,7 +18,7 @@ from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut
 @pytest.mark.parametrize("k", [1, 5, 40, 500])
 def test_ball_search_equals_the_flat_index_exactly(leaf_size: int, fanout: int, k: int) -> None:
     corpus = ball_corpus(300)
-    distance = BallDTWDistance(window=3)
+    distance = distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=3))
     flat = FeatureIndex.build(distance, corpus)
 
     clustered = ClusteredFeatureIndex.build(
@@ -30,7 +32,10 @@ def test_ball_search_equals_the_flat_index_exactly(leaf_size: int, fanout: int, 
 
 def test_multi_agent_search_equals_the_flat_index_exactly() -> None:
     corpus = team_corpus(120)
-    distance = MultiAgentDistance({(s.match_id, s.id): "Home" for s in corpus}, window=2)
+    distance = distance_from_spec(
+        spec_with(NAMED_SPECS["multi_agent"], band_frames=2),
+        {(s.match_id, s.id): "Home" for s in corpus},
+    )
     flat = FeatureIndex.build(distance, corpus)
 
     clustered = ClusteredFeatureIndex.build(distance, corpus, leaf_size=4, fanout=3)
@@ -43,7 +48,10 @@ def test_multi_agent_search_equals_the_flat_index_exactly() -> None:
 @pytest.mark.parametrize("threads", [1, 2])
 def test_interaction_search_equals_the_flat_index_exactly(threads: int) -> None:
     corpus = carrier_corpus(120)
-    distance = InteractionAwareDistance({(s.match_id, s.id): "Home" for s in corpus}, window=2)
+    distance = distance_from_spec(
+        spec_with(NAMED_SPECS["interaction"], band_frames=2),
+        {(s.match_id, s.id): "Home" for s in corpus},
+    )
     flat = FeatureIndex.build(distance, corpus)
 
     clustered = ClusteredFeatureIndex.build(distance, corpus, threads=threads, leaf_size=4)
@@ -59,8 +67,10 @@ def test_interaction_search_equals_the_flat_index_exactly(threads: int) -> None:
 def test_a_prefix_equals_the_flat_prefix_exactly(method: str, frames: int) -> None:
     corpus = (ball_corpus if method == "ball" else carrier_corpus)(80)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
-    distance: BallDTWDistance | InteractionAwareDistance = (
-        BallDTWDistance(window=2) if method == "ball" else InteractionAwareDistance(teams, window=2)
+    distance: DtwDistance = (
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2))
+        if method == "ball"
+        else distance_from_spec(spec_with(NAMED_SPECS["interaction"], band_frames=2), teams)
     )
     flat = FeatureIndex.build(distance, corpus).prefix(frames)
 
@@ -79,7 +89,7 @@ def test_tight_clusters_let_the_search_skip_most_situations() -> None:
         ball_situation(f"s{i:04d}", centres[i % 40] + rng.normal(0, 0.01, (20, 2)), f"m{i % 7}")
         for i in range(2000)
     ]
-    distance = BallDTWDistance(window=3)
+    distance = distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=3))
     index = ClusteredFeatureIndex.build(distance, corpus, leaf_size=16)
 
     hits, stats = index.search_with_stats(corpus[0], 5, corpus[0].match_id)
@@ -90,7 +100,7 @@ def test_tight_clusters_let_the_search_skip_most_situations() -> None:
 
 def test_excluding_everything_returns_nothing() -> None:
     corpus = [s for s in ball_corpus(20) if s.match_id == "m0"]
-    index = ClusteredFeatureIndex.build(BallDTWDistance(), corpus, leaf_size=2)
+    index = ClusteredFeatureIndex.build(named_distance("ball"), corpus, leaf_size=2)
 
     hits, stats = index.search_with_stats(corpus[0], 3, exclude_match="m0")
 
@@ -117,6 +127,6 @@ def test_bad_tree_shapes_are_rejected() -> None:
     corpus = ball_corpus(10)
 
     with pytest.raises(ValueError, match="leaf_size"):
-        ClusteredFeatureIndex.build(BallDTWDistance(), corpus, leaf_size=0)
+        ClusteredFeatureIndex.build(named_distance("ball"), corpus, leaf_size=0)
     with pytest.raises(ValueError, match="fanout"):
-        ClusteredFeatureIndex.build(BallDTWDistance(), corpus, fanout=1)
+        ClusteredFeatureIndex.build(named_distance("ball"), corpus, fanout=1)

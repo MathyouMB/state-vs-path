@@ -1,19 +1,32 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     DistanceFunction,
-    InteractionAwareDistance,
-    InteractionWeights,
-    MultiAgentDistance,
+    FlaggedDtwDistance,
+    distance_from_spec,
+    named_distance,
+    spec_with,
 )
-from distance_similarity_functions.features import MissingPlayerObservationError
-from distance_similarity_functions.interaction import (
-    INTERACTION_FEATURE_NAMES,
-    InteractionScales,
-    interaction_features,
+from distance_similarity_functions.composed import (
+    Representation,
+    reference_frame_costs,
+    shape_features,
+)
+from distance_similarity_functions.features import (
+    CLOSING_SPEED,
+    DEFAULT_MAX_CARRIER_DISTANCE_M,
+    DEFAULT_VELOCITY_LAG_FRAMES,
+    DEFENSIVE_PRESSURE,
+    OFFENSIVE_SUPPORT,
+    MissingPlayerObservationError,
+    feature_columns,
+    group_features,
+    validated_frames,
 )
 from pitch_orientation import normalize_window
 from soccer_situation_domain import (
@@ -22,11 +35,23 @@ from soccer_situation_domain import (
     Situation,
     SituationWindow,
     TrackingSequence,
+    situation_key,
 )
 
 NAN = float("nan")
 REAL_GAMES = Path(__file__).resolve().parents[4] / "data/raw/metrica/data"
 PRESSURE, SUPPORT_NEAREST, SUPPORT_MEAN3, CLOSING = range(4)
+SPEC = NAMED_SPECS["interaction"]
+SHAPE_COLUMNS = len(NAMED_SPECS["multi_agent"].features)
+CARRIER_FEATURES = group_features((DEFENSIVE_PRESSURE, OFFENSIVE_SUPPORT, CLOSING_SPEED))
+INTERACTION_FEATURE_NAMES = tuple(feature.name for feature in CARRIER_FEATURES)
+WEIGHT_GROUPS = {
+    "pressure": "defensive_pressure",
+    "support": "offensive_support",
+    "closing_speed": "closing_speed",
+    "carrier_status": "carrier_status",
+}
+NO_INTERACTION = dict.fromkeys(WEIGHT_GROUPS, 0.0)
 assert INTERACTION_FEATURE_NAMES == (
     "pressure",
     "support_nearest",
@@ -61,9 +86,77 @@ def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
     return Situation(sid, "M", period, seq)
 
 
-def distance(**kwargs) -> InteractionAwareDistance:
+@dataclass(frozen=True)
+class CarrierFeatures:
+    """The carrier features of every frame, and the carrier and its distance to the ball."""
+
+    values: np.ndarray  # (T, 4) in INTERACTION_FEATURE_NAMES order; NaN = undefined
+    carrier: np.ndarray  # (T,) index into the possessing team's observed players; -1 = none
+    carrier_distance: np.ndarray
+
+    @property
+    def assigned(self) -> np.ndarray:
+        return self.carrier >= 0
+
+
+def interaction_features(
+    seq: TrackingSequence,
+    possessing_team: str,
+    max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M,
+    velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES,
+) -> CarrierFeatures:
+    """The carrier features, checking the tracking as the distance does."""
+    frames = validated_frames(seq, possessing_team, max_carrier_distance, velocity_lag_frames)
+    shape_features(frames)
+    values = feature_columns(frames, CARRIER_FEATURES)
+    return CarrierFeatures(values, frames.carrier.astype(np.int64), frames.carrier_distance)
+
+
+def carrier_features(fn: FlaggedDtwDistance, s: Situation) -> CarrierFeatures:
+    team = fn.possessing_teams[situation_key(s)]
+    return interaction_features(
+        s.tracking, team, fn.spec.max_carrier_distance, fn.spec.velocity_lag_frames
+    )
+
+
+def scale_overrides(
+    pressure_m: float | None = None,
+    support_m: float | None = None,
+    closing_speed_ms: float | None = None,
+) -> dict[str, float]:
+    """Feature scales by the old field names: support_m scales both support features."""
+    pairs = [
+        ("pressure", pressure_m),
+        ("support_nearest", support_m),
+        ("support_mean3", support_m),
+        ("closing_speed", closing_speed_ms),
+    ]
+    return {name: scale for name, scale in pairs if scale is not None}
+
+
+def distance(
+    window: int | None = None,
+    interaction_weights: dict[str, float] | None = None,
+    scales: dict[str, float] | None = None,
+    cache: bool = False,
+    last_frames: int | None = None,
+) -> FlaggedDtwDistance:
+    """Home in possession for every test situation id; weights by the old field names."""
     teams = {("M", sid): "Home" for sid in ("a", "b", "c")}
-    return InteractionAwareDistance(teams, **kwargs)
+    weights = {WEIGHT_GROUPS[name]: w for name, w in (interaction_weights or {}).items()}
+    spec = spec_with(SPEC, band_frames=window, weights=weights, scales=scales)
+    built = distance_from_spec(spec, teams, cache=cache, last_frames=last_frames)
+    assert isinstance(built, FlaggedDtwDistance)
+    return built
+
+
+def interaction_columns(fn: FlaggedDtwDistance, s: Situation) -> np.ndarray:
+    """The scaled carrier features of the situation's representation."""
+    return fn.representation(s).features[:, SHAPE_COLUMNS:]
+
+
+def frame_costs(fn: FlaggedDtwDistance, a: Representation, b: Representation) -> np.ndarray:
+    return reference_frame_costs(a, b, fn.spec.cost_terms, fn.flag_weight)
 
 
 def approaching_defender(n: int, step: float) -> np.ndarray:
@@ -171,7 +264,7 @@ def test_unassigned_frames_compare_consistently() -> None:
     ball[3:6] = [10.0, 10.0]
     uncertain = situation("a", scene(ball=ball))
     certain = situation("b", scene())
-    with_status = distance(interaction_weights=InteractionWeights(carrier_status=1.0))
+    with_status = distance(interaction_weights={"carrier_status": 1.0})
 
     for fn in (distance(), with_status):
         assert fn(uncertain, uncertain) == 0.0  # NaN never leaks into the score
@@ -181,9 +274,9 @@ def test_unassigned_frames_compare_consistently() -> None:
 
 
 def test_carrier_status_has_no_weight_by_default() -> None:
-    weights = InteractionWeights()
+    weight = distance().flag_weight
 
-    assert weights.carrier_status == 0.0
+    assert weight == 0.0
 
 
 def test_default_uses_carrier_status_only_as_a_mask() -> None:
@@ -194,13 +287,10 @@ def test_default_uses_carrier_status_only_as_a_mask() -> None:
     closer_support = HOME.copy()
     closer_support[2] = [1.5, 0]  # nearest teammate 1 m instead of 3 m
     b = fn.representation(situation("b", scene(home=closer_support)))
-    teams = {("M", "a"): "Home", ("M", "b"): "Home"}
-    shape_only = InteractionAwareDistance(
-        teams, window=0, interaction_weights=InteractionWeights(0, 0, 0, 0)
-    )
+    shape_only = distance(window=0, interaction_weights=NO_INTERACTION)
 
-    costs = fn.frame_costs(a, b)
-    shape_costs = shape_only.frame_costs(a, b)
+    costs = frame_costs(fn, a, b)
+    shape_costs = frame_costs(shape_only, a, b)
 
     # Where one side has no carrier, interaction groups drop out: shape-only cost.
     np.testing.assert_allclose(costs[3:6], shape_costs[3:6])
@@ -215,7 +305,7 @@ def test_frame_pair_drops_undefined_groups_and_renormalises() -> None:
     fn = distance(window=0)
     rep = fn.representation(situation("a", scene(ball=ball)))
 
-    costs = fn.frame_costs(rep, rep)
+    costs = frame_costs(fn, rep, rep)
 
     assert np.isfinite(costs).all()
     np.testing.assert_allclose(np.diag(costs), 0.0)
@@ -249,8 +339,8 @@ def test_player_order_does_not_change_distance() -> None:
     fn = distance()
     other = situation("c", scene())
 
-    features = fn.features(situation("a", seq)).values
-    shuffled_features = fn.features(situation("b", shuffled)).values
+    features = carrier_features(fn, situation("a", seq)).values
+    shuffled_features = carrier_features(fn, situation("b", shuffled)).values
     result, shuffled_result = fn(situation("a", seq), other), fn(situation("b", shuffled), other)
 
     np.testing.assert_allclose(features, shuffled_features)
@@ -265,7 +355,7 @@ def test_increased_pressure_increases_distance() -> None:
 
     base = situation("a", scene())
     fn = distance()
-    shape_only = distance(interaction_weights=InteractionWeights(0, 0, 0, 0))
+    shape_only = distance(interaction_weights=NO_INTERACTION)
     tight = with_defender_at(0.5 + 1.2, 1.6)  # 2 m from the carrier instead of 5 m
     tighter = with_defender_at(0.5 + 0.6, 0.8)  # 1 m
 
@@ -290,8 +380,8 @@ def test_teammate_support_is_measured_from_the_carrier() -> None:
 def test_teammate_support_affects_distance() -> None:
     home = HOME.copy()
     home[2] = [1.5, 0]  # nearest teammate 1 m away instead of 3 m
-    support_only = InteractionWeights(pressure=0, support=1, closing_speed=0, carrier_status=0)
-    no_interaction = InteractionWeights(0, 0, 0, 0)
+    support_only = {"pressure": 0, "support": 1, "closing_speed": 0, "carrier_status": 0}
+    no_interaction = NO_INTERACTION
     a, b = situation("a", scene()), situation("b", scene(home=home))
 
     with_support = distance(interaction_weights=support_only)(a, b)
@@ -303,10 +393,10 @@ def test_teammate_support_affects_distance() -> None:
 def test_approaching_vs_retreating_defender_distance() -> None:
     a = situation("a", scene(away=approaching_defender(10, 0.1)))
     b = situation("b", scene(away=approaching_defender(10, -0.1)))
-    closing_only = InteractionWeights(pressure=0, support=0, closing_speed=1, carrier_status=0)
+    closing_only = {"pressure": 0, "support": 0, "closing_speed": 1, "carrier_status": 0}
 
     with_closing = distance(interaction_weights=closing_only)(a, b)
-    without = distance(interaction_weights=InteractionWeights(0, 0, 0, 0))(a, b)
+    without = distance(interaction_weights=NO_INTERACTION)(a, b)
 
     assert with_closing > without
 
@@ -315,20 +405,20 @@ def test_zero_interaction_weights_reduce_to_multi_agent() -> None:
     a = situation("a", scene(away=approaching_defender(10, 0.1)))
     b = situation("b", scene(ball=(0.7, -0.2)))
     teams = {("M", "a"): "Home", ("M", "b"): "Home"}
-    off = InteractionWeights(0, 0, 0, 0)
+    off = {WEIGHT_GROUPS[name]: weight for name, weight in NO_INTERACTION.items()}
 
-    interaction = InteractionAwareDistance(teams, interaction_weights=off)(a, b)
-    multi_agent = MultiAgentDistance(teams)(a, b)
+    interaction = distance_from_spec(spec_with(SPEC, weights=off), teams)(a, b)
+    multi_agent = named_distance("multi_agent", teams)(a, b)
 
     assert interaction == pytest.approx(multi_agent)
 
 
 def test_possessing_team_comes_from_lookup() -> None:
     seq = scene()
-    fn = InteractionAwareDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    fn = named_distance("interaction", {("M", "h"): "Home", ("M", "w"): "Away"})
 
-    home = fn.features(situation("h", seq))
-    away = fn.features(situation("w", seq))
+    home = carrier_features(fn, situation("h", seq))
+    away = carrier_features(fn, situation("w", seq))
 
     assert home.assigned.all()
     # Away in possession: no Away player is near the ball -> no carrier.
@@ -337,7 +427,7 @@ def test_possessing_team_comes_from_lookup() -> None:
 
 def test_a_situation_without_a_possessing_team_is_an_error() -> None:
     seq = scene()
-    fn = InteractionAwareDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    fn = named_distance("interaction", {("M", "h"): "Home", ("M", "w"): "Away"})
 
     with pytest.raises(KeyError, match="no possessing team"):
         fn(situation("x", seq), situation("h", seq))
@@ -356,10 +446,10 @@ def test_orientation_normalized_equivalents_are_equal() -> None:
         sit = Situation(f"s{period}", "M", period, seq)
         return normalize_window(SituationWindow(sit, seq, segment, 1, 10), directions).situation
 
-    fn = InteractionAwareDistance({("M", "s1"): "Home", ("M", "s2"): "Home"})
+    fn = named_distance("interaction", {("M", "s1"): "Home", ("M", "s2"): "Home"})
     a, b = oriented(first, 1), oriented(second, 2)
 
-    np.testing.assert_allclose(fn.features(a).values, fn.features(b).values)
+    np.testing.assert_allclose(carrier_features(fn, a).values, carrier_features(fn, b).values)
     assert fn(a, b) == pytest.approx(0.0)
 
 
@@ -381,8 +471,8 @@ def test_invalid_settings_rejected(kwargs) -> None:
 
 
 def test_invalid_weights_rejected() -> None:
-    with pytest.raises(ValueError, match="weights"):
-        InteractionWeights(pressure=-1)
+    with pytest.raises(ValueError, match="weight"):
+        distance(interaction_weights={"pressure": -1})
 
 
 @pytest.mark.skipif(not REAL_GAMES.is_dir(), reason="Metrica raw data not downloaded")
@@ -397,12 +487,13 @@ def test_real_situations_have_finite_distances() -> None:
         normalize_window(w, directions)
         for w in extract_situations(segment_possessions(match)).windows[:6]
     ]
-    fn = InteractionAwareDistance(
-        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows}
+    fn = named_distance(
+        "interaction",
+        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows},
     )
 
     for w in windows:
-        f = fn.features(w.situation)
+        f = carrier_features(fn, w.situation)
 
         assert f.assigned.any()
         assert np.isnan(f.values[~f.assigned]).all()
@@ -410,40 +501,44 @@ def test_real_situations_have_finite_distances() -> None:
 
 
 def test_default_scales_are_local() -> None:
-    scales = InteractionScales()
+    columns = [SPEC.feature_names.index(name) for name in INTERACTION_FEATURE_NAMES]
 
-    assert (scales.pressure_m, scales.support_m, scales.closing_speed_ms) == (10.0, 20.0, 10.0)
-    np.testing.assert_array_equal(scales.as_array(), [10.0, 20.0, 20.0, 10.0])
+    scales = SPEC.feature_scales[columns]
+
+    np.testing.assert_array_equal(scales, [10.0, 20.0, 20.0, 10.0])
 
 
 def test_representation_divides_raw_features_by_scales() -> None:
     seq = scene(away=approaching_defender(10, 0.1))
     raw = interaction_features(seq, "Home").values
 
-    for scales in (
-        InteractionScales(),
-        InteractionScales(125.0, 125.0, 20.0),
-        InteractionScales(1.0, 2.0, 4.0),
+    for pressure_m, support_m, closing_speed_ms in (
+        (10.0, 20.0, 10.0),
+        (125.0, 125.0, 20.0),
+        (1.0, 2.0, 4.0),
     ):
-        rep = distance(scales=scales).representation(situation("a", seq))
+        scales = scale_overrides(pressure_m, support_m, closing_speed_ms)
+        columns = interaction_columns(distance(scales=scales), situation("a", seq))
 
-        np.testing.assert_allclose(rep.interaction, raw / scales.as_array())
+        np.testing.assert_allclose(
+            columns, raw / [pressure_m, support_m, support_m, closing_speed_ms]
+        )
 
 
 def test_representation_with_default_scales_by_hand() -> None:
     seq = scene(away=approaching_defender(10, 0.1))
 
-    rep = distance().representation(situation("a", seq))
+    columns = interaction_columns(distance(), situation("a", seq))
 
     # Pressure 10 m / 10 m, support 3 m and 4 m / 20 m.
-    np.testing.assert_allclose(rep.interaction[0, :3], [1.0, 0.15, 0.2], atol=1e-9)
-    np.testing.assert_allclose(rep.interaction[5:, 3], 0.25)  # 2.5 m/s / 10 m/s
+    np.testing.assert_allclose(columns[0, :3], [1.0, 0.15, 0.2], atol=1e-9)
+    np.testing.assert_allclose(columns[5:, 3], 0.25)  # 2.5 m/s / 10 m/s
 
 
 @pytest.mark.parametrize("bad", [{"pressure_m": 0}, {"support_m": -1}, {"closing_speed_ms": NAN}])
 def test_invalid_scales_rejected(bad) -> None:
     with pytest.raises(ValueError, match="scale"):
-        InteractionScales(**bad)
+        distance(scales=scale_overrides(**bad))
 
 
 def test_cache_computes_each_representation_once_and_changes_no_distance() -> None:
@@ -477,8 +572,8 @@ def test_distances_to_equals_per_pair_exactly_including_undefined_frames() -> No
     for fn in (
         distance(),
         distance(window=2),
-        distance(interaction_weights=InteractionWeights(pressure=0.0)),
-        distance(interaction_weights=InteractionWeights(carrier_status=1.0)),
+        distance(interaction_weights={"pressure": 0.0}),
+        distance(interaction_weights={"carrier_status": 1.0}),
     ):
         expected = [fn(query, c) for c in candidates]
 

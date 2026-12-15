@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from distance_similarity_functions import VELOCITY_LAG_FRAMES, spec_from_mapping
+from distance_similarity_functions import EndState, spec_from_mapping
 from situation_corpus import (
     DEFAULT_PRIOR_STRENGTH,
     PRIMARY_K,
@@ -142,8 +142,9 @@ class EvaluationConfig:
             raise ValueError(f"last_seconds: {method} always reads the whole situation")
 
         longest = round(self.situation_seconds / FRAME_SECONDS)
-        if self.method(method).averages_end_state:
-            longest -= VELOCITY_LAG_FRAMES  # the first averaged frame's velocity needs them
+        spec = self.method(method).spec
+        if spec is not None and isinstance(spec.time, EndState):
+            longest -= spec.velocity_lag_frames  # the first averaged frame's velocity needs them
 
         if not FRAME_SECONDS <= seconds < math.inf or round(seconds / FRAME_SECONDS) > longest:
             raise ValueError(

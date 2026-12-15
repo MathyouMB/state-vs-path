@@ -5,9 +5,12 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
+    NAMED_SPECS,
     DistanceFunction,
     MissingBallObservationError,
+    distance_from_spec,
+    named_distance,
+    spec_with,
 )
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever, Retriever
 from nearest_neighbor_retrieval_algorithms.base import SearchResult
@@ -169,12 +172,14 @@ def test_distance_errors_propagate() -> None:
     nan_ball.tracking.ball[0] = np.nan
 
     with pytest.raises(MissingBallObservationError):
-        retriever.search(make_situation("q", 0), [nan_ball], BallDTWDistance(), k=1)
+        retriever.search(make_situation("q", 0), [nan_ball], named_distance("ball"), k=1)
 
 
 def test_satisfies_retriever_and_distance_protocols() -> None:
     typed_retriever: Retriever = BruteForceRetriever()
-    typed_distance: DistanceFunction = BallDTWDistance(window=0)
+    typed_distance: DistanceFunction = distance_from_spec(
+        spec_with(NAMED_SPECS["ball"], band_frames=0)
+    )
 
     results = typed_retriever.search(
         make_situation("q", 0), [make_situation("a", 3)], typed_distance, k=1
@@ -199,7 +204,7 @@ def test_top3_neighbours_of_real_situation_with_ball_dtw() -> None:
     # independent check of retrieval quality.
     query = situations("Sample_Game_1")[0]
     corpus = situations("Sample_Game_2")
-    distance = BallDTWDistance()
+    distance = named_distance("ball")
 
     # Agrees with an independent exhaustive ranking.
     expected = sorted(

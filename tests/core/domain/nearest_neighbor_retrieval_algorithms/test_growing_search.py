@@ -2,10 +2,11 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    NAMED_SPECS,
+    DtwDistance,
+    distance_from_spec,
     mirrored_situation,
+    spec_with,
 )
 from nearest_neighbor_retrieval_algorithms import (
     FeatureIndex,
@@ -25,12 +26,12 @@ def indexed(method: str, window: int, size: int = 60, threads: int = 1) -> Featu
         method
     ](size)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
-    distance: BallDTWDistance | MultiAgentDistance | InteractionAwareDistance = (
-        BallDTWDistance(window=window)
+    distance: DtwDistance = (
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=window))
         if method == "ball"
-        else MultiAgentDistance(teams, window=window)
+        else distance_from_spec(spec_with(NAMED_SPECS["multi_agent"], band_frames=window), teams)
         if method == "multi_agent"
-        else InteractionAwareDistance(teams, window=window)
+        else distance_from_spec(spec_with(NAMED_SPECS["interaction"], band_frames=window), teams)
     )
     return FeatureIndex.build(distance, corpus, batch=8, threads=threads)
 
@@ -87,7 +88,9 @@ def test_a_mirrored_copy_is_found_at_distance_zero_at_every_length() -> None:
     corpus = corpus_of("ball", 30)
     query = mirrored_situation(corpus[4])
     query = Situation(id="mirrored", match_id="elsewhere", period=1, tracking=query.tracking)
-    index = FeatureIndex.build(BallDTWDistance(window=2), corpus)
+    index = FeatureIndex.build(
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2)), corpus
+    )
     search = GrowingSearch(index, 1)
 
     nearest = [search.search(cut(query, frames))[0] for frames in range(1, FRAMES + 1)]
@@ -138,7 +141,9 @@ def test_an_update_grows_every_table_and_reports_it() -> None:
 
 def test_updates_score_only_part_of_a_larger_corpus() -> None:
     corpus = ball_corpus(400)
-    index = FeatureIndex.build(BallDTWDistance(window=2), corpus)
+    index = FeatureIndex.build(
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2)), corpus
+    )
     query = corpus[1]
     search = GrowingSearch(index, 5, query.match_id)
 
@@ -177,11 +182,15 @@ def test_threads_give_identical_results() -> None:
 
 def test_more_neighbours_than_candidates_returns_them_all_and_excluding_all_returns_none() -> None:
     corpus = corpus_of("ball", 10)
-    index = FeatureIndex.build(BallDTWDistance(window=2), corpus)
+    index = FeatureIndex.build(
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2)), corpus
+    )
     query = corpus[0]
 
     everything = GrowingSearch(index, 50).search(cut(query, 6))
-    alone = FeatureIndex.build(BallDTWDistance(window=2), [query])
+    alone = FeatureIndex.build(
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2)), [query]
+    )
     nothing = GrowingSearch(alone, 3, query.match_id).search(cut(query, 6))
 
     assert len(everything) == 9  # all but the query itself

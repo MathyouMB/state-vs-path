@@ -6,13 +6,15 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
-    BallDTWDistance,
+    NAMED_SPECS,
     CostTerm,
     MissingBallObservationError,
+    distance_from_spec,
     grouped_cost_dtw,
     max_threads,
+    named_distance,
+    spec_with,
 )
-from distance_similarity_functions.ball_dtw import dtw_distance
 from distance_similarity_functions.dtw.banded import (
     CANDIDATE_CHUNK,
     KIND_CODES,
@@ -21,7 +23,7 @@ from distance_similarity_functions.dtw.banded import (
     cost_arrays,
     in_chunks,
 )
-from distance_similarity_functions.dtw.reference import dtw_from_cost_matrix
+from distance_similarity_functions.dtw.reference import dtw_distance, dtw_from_cost_matrix
 from soccer_situation_domain import Situation, TrackingSequence
 
 NAN = float("nan")
@@ -81,9 +83,9 @@ def test_ball_distances_to_equals_per_pair_exactly() -> None:
     for window in (0, 4, 10):
         expected = [dtw_distance(query.tracking.ball, c.tracking.ball, window) for c in candidates]
 
-        distances = BallDTWDistance(window=window, mirror_invariant=False).distances_to(
-            query, candidates
-        )
+        distances = distance_from_spec(
+            spec_with(NAMED_SPECS["ball"], band_frames=window, mirror_invariant=False)
+        ).distances_to(query, candidates)
 
         np.testing.assert_array_equal(distances, expected)
 
@@ -94,16 +96,16 @@ def test_ball_distances_to_rejects_what_the_pair_distance_rejects() -> None:
     gap[3] = NAN
 
     with pytest.raises(MissingBallObservationError):
-        BallDTWDistance().distances_to(query, [ball_situation("c", gap)])
+        named_distance("ball").distances_to(query, [ball_situation("c", gap)])
 
     with pytest.raises(ValueError, match="equal length"):
-        BallDTWDistance().distances_to(query, [ball_situation("c", np.zeros((11, 2)))])
+        named_distance("ball").distances_to(query, [ball_situation("c", np.zeros((11, 2)))])
 
 
 def test_ball_distances_to_no_candidates() -> None:
     query = ball_situation("q", np.zeros((10, 2)))
 
-    distances = BallDTWDistance().distances_to(query, [])
+    distances = named_distance("ball").distances_to(query, [])
 
     assert distances.shape == (0,)
 
@@ -138,7 +140,9 @@ def test_ball_distances_to_across_chunk_boundaries_equals_per_pair() -> None:
     ]
     expected = [dtw_distance(query.tracking.ball, c.tracking.ball) for c in candidates]
 
-    distances = BallDTWDistance(mirror_invariant=False).distances_to(query, candidates)
+    distances = distance_from_spec(
+        spec_with(NAMED_SPECS["ball"], mirror_invariant=False)
+    ).distances_to(query, candidates)
 
     np.testing.assert_array_equal(distances, expected)
 

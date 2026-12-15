@@ -2,7 +2,9 @@ import numpy as np
 import pytest
 
 import distance_similarity_functions.features as features
-from distance_similarity_functions.end_state import END_STATE_GROUPS
+from distance_similarity_functions import (
+    NAMED_SPECS,
+)
 from distance_similarity_functions.features import (
     BALL_MOTION_OVER_1S,
     BALL_PEAK_SPEED,
@@ -29,6 +31,8 @@ HOME = np.array(
 )
 # Away: keeper, a defender on the line to the teammate ahead, the rest away from the ball.
 AWAY = np.array([[52, 0], [15, 0.5], [40, 25], [40, -25], [-5, 30], [-5, -30], [45, 0]], float)
+
+END_STATE_GROUPS = tuple(weighted.group for weighted in NAMED_SPECS["end_state"].groups)
 
 
 def frames_of(

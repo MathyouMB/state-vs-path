@@ -3,7 +3,7 @@
     gradient_boosting   gradient-boosted trees on the interaction distance's features
 
 A classifier retrieves nothing. It is the non-retrieval baseline: the same state
-features the retrieval methods compare (``InteractionAwareDistance.frame_features``),
+features the retrieval methods compare (the ``interaction`` distance's frame features),
 summarised into one fixed-length vector per situation and fed to scikit-learn's
 ``HistGradientBoostingClassifier``. Like every learned method it is refitted for each
 held-out match, on the other matches only, once per target (docs/decisions.md, D6).
@@ -21,7 +21,7 @@ import numpy as np
 from numpy.typing import NDArray
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from distance_similarity_functions import InteractionAwareDistance
+from distance_similarity_functions import FlaggedDtwDistance, named_distance
 from situation_corpus import EvaluationCorpus, Target, held_out_base_rate
 from soccer_situation_domain import PREFIX_SECONDS, SituationKey, situation_key
 
@@ -108,7 +108,8 @@ def situation_features(
 ) -> dict[SituationKey, NDArray[np.float64]]:
     """Every situation's ``summary_features``, from the interaction distance's frame features."""
 
-    distance = InteractionAwareDistance(corpus.teams)
+    distance = named_distance("interaction", corpus.teams)
+    assert isinstance(distance, FlaggedDtwDistance)  # it compares the carrier as a flag
     features = {}
     for situation in corpus.situations:
         frame_features, carrier_assigned = distance.frame_features_and_flags(situation)

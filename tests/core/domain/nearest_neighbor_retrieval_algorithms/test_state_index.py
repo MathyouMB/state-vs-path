@@ -1,7 +1,13 @@
 import numpy as np
 import pytest
 
-from distance_similarity_functions import MIN_FRAMES, EndStateDistance
+from distance_similarity_functions import (
+    NAMED_SPECS,
+    STATE_FRAMES,
+    distance_from_spec,
+    named_distance,
+    spec_with,
+)
 from nearest_neighbor_retrieval_algorithms import (
     BruteForceRetriever,
     IndexHit,
@@ -11,13 +17,17 @@ from nearest_neighbor_retrieval_algorithms import (
 
 from .test_feature_index import carrier_corpus, cut, team_corpus
 
+MIN_FRAMES = STATE_FRAMES + NAMED_SPECS["end_state"].velocity_lag_frames
+
 
 @pytest.mark.parametrize("frames", [MIN_FRAMES, 14, 20])
 @pytest.mark.parametrize("invariant", [True, False])
 def test_a_prefix_equals_brute_force_on_cut_situations(frames: int, invariant: bool) -> None:
     corpus = team_corpus(30) + carrier_corpus(30)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
-    distance = EndStateDistance(teams, mirror_invariant=invariant)
+    distance = distance_from_spec(
+        spec_with(NAMED_SPECS["end_state"], mirror_invariant=invariant), teams
+    )
     short = [cut(s, frames) for s in corpus]
 
     index = StateIndex.build(distance, corpus).prefix(frames)
@@ -32,7 +42,9 @@ def test_a_prefix_equals_brute_force_on_cut_situations(frames: int, invariant: b
 
 def test_a_prefix_shares_the_stored_states_and_is_made_once() -> None:
     corpus = team_corpus(12)
-    index = StateIndex.build(EndStateDistance({(s.match_id, s.id): "Home" for s in corpus}), corpus)
+    index = StateIndex.build(
+        named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus}), corpus
+    )
 
     fifteen = index.prefix(15)
     fifteen_again = index.prefix(15)
@@ -44,7 +56,9 @@ def test_a_prefix_shares_the_stored_states_and_is_made_once() -> None:
 
 def test_a_prefix_too_short_to_have_a_state_is_rejected() -> None:
     corpus = team_corpus(6)
-    index = StateIndex.build(EndStateDistance({(s.match_id, s.id): "Home" for s in corpus}), corpus)
+    index = StateIndex.build(
+        named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus}), corpus
+    )
 
     with pytest.raises(ValueError, match="no state after"):
         index.prefix(MIN_FRAMES - 1)
@@ -53,7 +67,9 @@ def test_a_prefix_too_short_to_have_a_state_is_rejected() -> None:
 @pytest.mark.parametrize("frames", [0, 21, 2.5, True])
 def test_a_prefix_length_outside_the_situations_is_rejected(frames: int) -> None:
     corpus = team_corpus(6)
-    index = StateIndex.build(EndStateDistance({(s.match_id, s.id): "Home" for s in corpus}), corpus)
+    index = StateIndex.build(
+        named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus}), corpus
+    )
 
     with pytest.raises(ValueError, match="frames must be"):
         index.prefix(frames)
@@ -61,7 +77,7 @@ def test_a_prefix_length_outside_the_situations_is_rejected(frames: int) -> None
 
 def test_situations_of_different_lengths_are_rejected() -> None:
     corpus = [*team_corpus(4), cut(team_corpus(5)[4], 15)]
-    distance = EndStateDistance({(s.match_id, s.id): "Home" for s in corpus})
+    distance = named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus})
 
     with pytest.raises(ValueError, match="same length"):
         StateIndex.build(distance, corpus)
@@ -69,14 +85,14 @@ def test_situations_of_different_lengths_are_rejected() -> None:
 
 def test_an_empty_corpus_is_rejected() -> None:
     with pytest.raises(ValueError, match="at least one"):
-        StateIndex.build(EndStateDistance({}), [])
+        StateIndex.build(named_distance("end_state", {}), [])
 
 
 def test_building_from_a_generator_with_a_size_stores_every_situation_in_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     corpus = team_corpus(11)
-    distance = EndStateDistance({(s.match_id, s.id): "Home" for s in corpus})
+    distance = named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus})
     monkeypatch.setattr(state_index, "BUILD_BLOCK", 4)  # two full blocks, then three left
 
     streamed = StateIndex.build(distance, iter(corpus), size=len(corpus))
@@ -92,7 +108,7 @@ def test_building_from_a_generator_with_a_size_stores_every_situation_in_order(
 
 def test_a_generator_must_give_exactly_its_size() -> None:
     corpus = team_corpus(6)
-    distance = EndStateDistance({(s.match_id, s.id): "Home" for s in corpus})
+    distance = named_distance("end_state", {(s.match_id, s.id): "Home" for s in corpus})
 
     with pytest.raises(ValueError, match="expected 7"):
         StateIndex.build(distance, iter(corpus), size=7)

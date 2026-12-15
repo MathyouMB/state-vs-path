@@ -18,16 +18,16 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    EndStateDistance,
+    NAMED_SPECS,
     GroupedCostDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    StateDistance,
     max_threads,
+    named_distance,
 )
 from match_ports import MatchStore
 from nearest_neighbor_retrieval_algorithms import FeatureIndex, IndexHit, StateIndex
@@ -50,11 +50,9 @@ DEFAULT_K = PRIMARY_K
 
 # The distances that can be searched live, with the evaluation's settings (``methods``),
 # but without feature caching: live queries are new situations every time.
+# Every named distance (``NAMED_SPECS``), by name: how to build it for a corpus.
 SEARCH_METHODS: dict[str, Callable[[Mapping[SituationKey, str]], GroupedCostDistance]] = {
-    "ball": lambda _: BallDTWDistance(),
-    "multi_agent": MultiAgentDistance,
-    "interaction": InteractionAwareDistance,
-    "end_state": EndStateDistance,
+    name: partial(named_distance, name) for name in NAMED_SPECS
 }
 
 Progress = Callable[[str], None]
@@ -103,7 +101,7 @@ def prefix_index(
     """An index whose ``prefix(frames)`` compares the situations cut to ``frames`` frames:
     the first ``frames`` frames of each, or, for the end state, its state after them."""
 
-    if isinstance(distance, EndStateDistance):
+    if isinstance(distance, StateDistance):
         return StateIndex.build(distance, situations, threads)
 
     return FeatureIndex.build(distance, situations, threads=threads)

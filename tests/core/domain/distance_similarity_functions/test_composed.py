@@ -4,18 +4,18 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     DistanceSpec,
     Dtw,
     DtwDistance,
     EndState,
     FlaggedDtwDistance,
     FrameFlag,
-    MultiAgentDistance,
     StateDistance,
     WeightedGroup,
-    ball_spec,
     distance_from_spec,
-    multi_agent_spec,
+    named_distance,
+    spec_with,
 )
 from distance_similarity_functions.features import (
     BALL_MOTION,
@@ -103,7 +103,7 @@ def test_a_distance_that_reads_players_needs_the_possessing_teams() -> None:
 def test_a_ball_only_distance_needs_no_possessing_team() -> None:
     a, b = drifting("x", 1), drifting("y", 2)
 
-    value = distance_from_spec(ball_spec())(a, b)
+    value = distance_from_spec(NAMED_SPECS["ball"])(a, b)
 
     assert value > 0
 
@@ -132,9 +132,11 @@ def test_a_euclidean_frame_cost_is_one_term_over_every_feature() -> None:
 def test_a_spec_with_the_multi_agent_groups_is_the_multi_agent_distance() -> None:
     query, candidates = drifting("a", 1), [drifting("b", 2), drifting("c", 3)]
 
-    from_spec = distance_from_spec(multi_agent_spec(), TEAMS).distances_to(query, candidates)
+    from_spec = distance_from_spec(NAMED_SPECS["multi_agent"], TEAMS).distances_to(
+        query, candidates
+    )
 
-    expected = MultiAgentDistance(TEAMS).distances_to(query, candidates)
+    expected = named_distance("multi_agent", TEAMS).distances_to(query, candidates)
     np.testing.assert_array_equal(from_spec, expected)
 
 
@@ -157,8 +159,10 @@ def test_a_new_combination_scores_pair_by_pair_as_in_batches_and_is_bounded() ->
 
 
 def test_distances_are_equal_when_they_compute_the_same_thing() -> None:
-    same = distance_from_spec(multi_agent_spec(), TEAMS, cache=True)
+    same = distance_from_spec(NAMED_SPECS["multi_agent"], TEAMS, cache=True)
 
-    other = distance_from_spec(multi_agent_spec(window=3), TEAMS, cache=True)
+    other = distance_from_spec(
+        spec_with(NAMED_SPECS["multi_agent"], band_frames=3), TEAMS, cache=True
+    )
 
-    assert MultiAgentDistance(TEAMS, cache=True) == same != other
+    assert named_distance("multi_agent", TEAMS, cache=True) == same != other

@@ -10,7 +10,7 @@ How a spec maps to the frame cost, and the specs of the named distances:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Literal
 
@@ -41,6 +41,7 @@ from .features import (
     DEFAULT_MAX_CARRIER_DISTANCE_M,
     DEFAULT_VELOCITY_LAG_FRAMES,
     DEFENSIVE_LINE,
+    FEATURE_GROUPS,
     TEAM_CENTROIDS,
     TEAM_COMPACTNESS,
     TEAM_EXTENT,
@@ -176,8 +177,18 @@ class DistanceSpec:
         unknown = set(self.scales) - set(self.feature_names)
         if unknown:
             raise ValueError(f"{self.name}: scales for features it does not compare: {unknown}")
+
+        invalid = [
+            name for name, scale in self.scales.items() if not (np.isfinite(scale) and scale > 0)
+        ]
+        if invalid:
+            raise ValueError(
+                f"{self.name}: each scale must be finite and > 0, not those of {invalid}"
+            )
         if self.flag is not None and isinstance(self.time, EndState):
             raise ValueError(f"{self.name}: an end state cannot compare a flag")
+        if self.frame_cost == "weighted_rms" and not self.cost_terms and not self.flag:
+            raise ValueError(f"{self.name}: weights must give some group a weight above 0")
 
     @cached_property
     def features(self) -> tuple[Feature, ...]:
@@ -229,6 +240,81 @@ class DistanceSpec:
                 terms.append(CostTerm(columns, weighted.weight, kind))
 
         return terms
+
+
+def flag_group_name(flag: FrameFlag) -> str | None:
+    """The feature group a flag's feature belongs to, or None."""
+
+    for group in FEATURE_GROUPS.values():
+        if flag.feature in group.features:
+            return group.name
+    return None
+
+
+def spec_with(
+    spec: DistanceSpec,
+    *,
+    name: str | None = None,
+    weights: Mapping[str, float] | None = None,
+    band_frames: int | None = None,
+    state_frames: int | None = None,
+    scales: Mapping[str, float] | None = None,
+    flag_weight: float | None = None,
+    mirror_invariant: bool | None = None,
+    max_carrier_distance: float | None = None,
+    velocity_lag_frames: int | None = None,
+) -> DistanceSpec:
+    """`spec` with the settings given changed: its name, some groups' weights (by group name; a
+    flag's weight under its feature's group, as a config writes it),
+    its DTW band or end-state frames, some features' scales, its flag's weight, mirroring or
+    the carrier settings. The rest stays as it is."""
+
+    groups, flag = spec.groups, spec.flag
+    if weights is not None:
+        flag_group = None if flag is None else flag_group_name(flag)
+        unknown = set(weights) - {weighted.group.name for weighted in groups} - {flag_group}
+        if unknown:
+            raise ValueError(f"{spec.name} compares no groups {sorted(unknown)}")
+
+        groups = tuple(
+            WeightedGroup(weighted.group, weights.get(weighted.group.name, weighted.weight))
+            for weighted in groups
+        )
+
+        if flag is not None and flag_group is not None and flag_group in weights:
+            flag = replace(flag, weight=weights[flag_group])
+
+    time = spec.time
+    if band_frames is not None:
+        if not isinstance(time, Dtw):
+            raise ValueError(f"{spec.name} compares one state, so it has no DTW band")
+        time = replace(time, band_frames=band_frames)
+
+    if state_frames is not None:
+        if not isinstance(time, EndState):
+            raise ValueError(f"{spec.name} is not an end state")
+        time = EndState(state_frames)
+
+    if flag_weight is not None:
+        if flag is None:
+            raise ValueError(f"{spec.name} compares no flag")
+        flag = replace(flag, weight=flag_weight)
+
+    return replace(
+        spec,
+        name=spec.name if name is None else name,
+        groups=groups,
+        time=time,
+        scales=spec.scales if scales is None else {**spec.scales, **scales},
+        flag=flag,
+        mirror_invariant=spec.mirror_invariant if mirror_invariant is None else mirror_invariant,
+        max_carrier_distance=(
+            spec.max_carrier_distance if max_carrier_distance is None else max_carrier_distance
+        ),
+        velocity_lag_frames=(
+            spec.velocity_lag_frames if velocity_lag_frames is None else velocity_lag_frames
+        ),
+    )
 
 
 @dataclass(frozen=True)
