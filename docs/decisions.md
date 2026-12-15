@@ -1185,6 +1185,16 @@ decisions at the end of the log, and move an open question into the log once it 
 
 Not decided yet. Do not act on these without asking the user.
 
+- **`dtw_best`, the DTW ablation's distance.** The feature ablation of 2026-12-15
+  (`docs/methods/dtw_ablation.md`) chose `ball_position`, `ball_motion`, `space_control`,
+  `team_motion` and `relative_lines` with a 1 s band: +0.0647 on the development matches against
+  `ball` +0.0549 (Δ -0.0098, -0.0135 to -0.0059), below `end_state` (+0.0697). It is a config file
+  (`docs/methods/dtw_ablation/dtw_best.json`). Does it become a named method (`NAMED_CONFIGS`,
+  the live search, the benchmark), get its one look at the test matches, and go in the paper as
+  the best path distance? And the two things within the noise: keep `relative_lines` and the
+  1 s band, or the simpler four groups with the 0.4 s band? In the state-versus-path grid
+  (`dtw_ablation.md`, section 7) the same config at the last frame scores +0.0722, level with
+  `end_state` (Δ -0.0025, -0.0064 to +0.0010): is that a candidate state distance as well?
 - **D49 and the development/test split.** D49 runs the paper's experiments on all 83 matches;
   D39 and D48 keep the 41 test matches for one final look. Does the paper report leave one match
   out over all 83 for every method (with `end_state`'s test-match figure beside it), or are

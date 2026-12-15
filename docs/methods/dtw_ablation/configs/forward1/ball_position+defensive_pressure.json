@@ -1,0 +1,32 @@
+{
+  "name": "ball_position+defensive_pressure",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "ball_position",
+      "weight": 1.0,
+      "features": {
+        "ball_x": {
+          "scale": 105.0
+        },
+        "ball_y": {
+          "scale": 68.0
+        }
+      }
+    },
+    {
+      "group": "defensive_pressure",
+      "weight": 1.0,
+      "features": {
+        "pressure": {
+          "scale": 10.0
+        }
+      }
+    }
+  ]
+}

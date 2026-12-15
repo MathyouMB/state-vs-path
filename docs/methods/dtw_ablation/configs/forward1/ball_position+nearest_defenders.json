@@ -1,0 +1,38 @@
+{
+  "name": "ball_position+nearest_defenders",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "ball_position",
+      "weight": 1.0,
+      "features": {
+        "ball_x": {
+          "scale": 105.0
+        },
+        "ball_y": {
+          "scale": 68.0
+        }
+      }
+    },
+    {
+      "group": "nearest_defenders",
+      "weight": 1.0,
+      "features": {
+        "second_nearest_defender_distance": {
+          "scale": 10.0
+        },
+        "third_nearest_defender_distance": {
+          "scale": 10.0
+        },
+        "nearest_three_defenders_distance": {
+          "scale": 10.0
+        }
+      }
+    }
+  ]
+}

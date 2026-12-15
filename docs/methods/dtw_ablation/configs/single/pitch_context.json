@@ -1,0 +1,26 @@
+{
+  "name": "pitch_context",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "pitch_context",
+      "weight": 1.0,
+      "features": {
+        "goal_distance": {
+          "scale": 105.0
+        },
+        "goal_angle": {
+          "scale": 1.5707963267948966
+        },
+        "touchline_distance": {
+          "scale": 68.0
+        }
+      }
+    }
+  ]
+}

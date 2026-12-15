@@ -1,0 +1,56 @@
+{
+  "name": "ball_position+ball_motion+team_motion",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "ball_position",
+      "weight": 1.0,
+      "features": {
+        "ball_x": {
+          "scale": 105.0
+        },
+        "ball_y": {
+          "scale": 68.0
+        }
+      }
+    },
+    {
+      "group": "ball_motion",
+      "weight": 1.0,
+      "features": {
+        "ball_velocity_x": {
+          "scale": 20.0
+        },
+        "ball_velocity_y": {
+          "scale": 20.0
+        },
+        "ball_speed": {
+          "scale": 20.0
+        }
+      }
+    },
+    {
+      "group": "team_motion",
+      "weight": 1.0,
+      "features": {
+        "att_centroid_velocity_x": {
+          "scale": 10.0
+        },
+        "att_centroid_velocity_y": {
+          "scale": 10.0
+        },
+        "def_centroid_velocity_x": {
+          "scale": 10.0
+        },
+        "def_centroid_velocity_y": {
+          "scale": 10.0
+        }
+      }
+    }
+  ]
+}

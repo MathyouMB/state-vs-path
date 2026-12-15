@@ -1,0 +1,20 @@
+{
+  "name": "attacking_line",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "attacking_line",
+      "weight": 1.0,
+      "features": {
+        "att_most_advanced_x": {
+          "scale": 105.0
+        }
+      }
+    }
+  ]
+}

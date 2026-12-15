@@ -1,0 +1,59 @@
+{
+  "name": "ball_position+ball_motion+space_control",
+  "time": {
+    "kind": "dtw",
+    "band_frames": 10,
+    "last_frames": null
+  },
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {
+      "group": "ball_position",
+      "weight": 1.0,
+      "features": {
+        "ball_x": {
+          "scale": 105.0
+        },
+        "ball_y": {
+          "scale": 68.0
+        }
+      }
+    },
+    {
+      "group": "ball_motion",
+      "weight": 1.0,
+      "features": {
+        "ball_velocity_x": {
+          "scale": 20.0
+        },
+        "ball_velocity_y": {
+          "scale": 20.0
+        },
+        "ball_speed": {
+          "scale": 20.0
+        }
+      }
+    },
+    {
+      "group": "space_control",
+      "weight": 1.0,
+      "features": {
+        "attacking_control_pitch": {
+          "scale": 1.0
+        },
+        "attacking_control_final_third": {
+          "scale": 1.0
+        },
+        "attacking_control_box": {
+          "scale": 1.0
+        },
+        "attacking_control_near_ball": {
+          "scale": 1.0
+        },
+        "attacking_control_ahead_of_ball": {
+          "scale": 1.0
+        }
+      }
+    }
+  ]
+}

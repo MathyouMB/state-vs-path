@@ -10,6 +10,8 @@ chosen, earlier versions and diagnostic numbers. The code says *what* happens; t
 - [interaction.md](interaction.md): `interaction`, plus the ball carrier's surroundings
 - [end_state.md](end_state.md): `end_state`, the ball, teams and carrier in the window's last 0.2 s
   ([end_state_development.md](end_state_development.md): every experiment behind it, and the findings along the way)
+- [dtw_ablation.md](dtw_ablation.md): which feature groups make the best DTW distance, every
+  config it ran ([dtw_ablation/](dtw_ablation)) and its result, `dtw_best`
 - [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
 - [features.md](features.md): the features the distances are composed of
 - [possessions.md](possessions.md): how events are grouped into possessions, the rules' limitations, and how often each rule applies
