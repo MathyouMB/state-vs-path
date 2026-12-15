@@ -198,9 +198,12 @@ class DistanceSpec:
 
     @cached_property
     def tracking(self) -> Tracking:
-        """What it needs tracked: the ball only if it reads nothing but the ball position."""
+        """What it needs tracked: the ball only if it reads nothing but the ball position, and
+        compares no flag."""
 
-        if all(feature in BALL_POSITION.features for feature in self.features):
+        if self.flag is None and all(
+            feature in BALL_POSITION.features for feature in self.features
+        ):
             return "ball"
         return "ball_and_players"
 

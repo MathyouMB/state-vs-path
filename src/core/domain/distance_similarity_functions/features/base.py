@@ -19,7 +19,8 @@ class Feature(ABC):
     ``scale`` is the physical range a distance divides it by, unless the distance sets its own.
     ``mirrored`` features change sign under a left-right reflection. A feature that is not
     ``always_defined`` is NaN in some frames: ``undefined_without_carrier`` ones in frames with
-    no ball carrier, the others before a velocity's lag.
+    no ball carrier, the others before a velocity's lag or, for the control ahead of the ball,
+    with the ball beyond the last cell.
     """
 
     name: ClassVar[str]

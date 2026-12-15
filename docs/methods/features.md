@@ -89,7 +89,10 @@ describes each feature in a line, so these definitions fill its gaps with choice
   and a lane is open if no defender is within 2 m of the segment (the log's 2 m).
 - Voronoi control divides the pitch into 1 m squares. A square belongs to the team of the
   player nearest its centre, keepers included, and ties go to the defenders. The penalty area
-  is the Laws' 16.5 m box; "ahead of the ball" means a larger x than the ball's.
+  is the Laws' 16.5 m box; "ahead of the ball" means a larger x than the ball's. With the
+  ball beyond the last square's centre (on the goal line) no square is ahead of it, so
+  `attacking_control_ahead_of_ball` is undefined there, and `space_control` is a group that can
+  be undefined.
 - Every feature uses only the frame it is computed for and earlier ones, like the others, so a
   "start" feature is the value at the situation's first frame (the first frame with a velocity,
   for `start_ball_speed`), and "over the window" means since the first frame.

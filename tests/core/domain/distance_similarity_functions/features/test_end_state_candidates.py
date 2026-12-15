@@ -105,6 +105,17 @@ def test_attackers_control_the_box_when_only_they_are_near_it() -> None:
     assert (share > 0.5).all()
 
 
+def test_control_ahead_of_the_ball_is_undefined_with_the_ball_on_the_goal_line() -> None:
+    ball = np.tile([10.0, 0.0], (8, 1))
+    ball[-1] = [PITCH_LENGTH_M / 2, 0.0]
+
+    share = values(SPACE_CONTROL, "attacking_control_ahead_of_ball", frames_of(ball=ball))
+
+    assert not SPACE_CONTROL.always_defined
+    assert np.isfinite(share[:-1]).all()
+    assert np.isnan(share[-1])
+
+
 def test_the_offside_line_is_the_second_last_defender_keeper_included() -> None:
     line = OFFSIDE_LINE.features[0].values(frames_of())
 

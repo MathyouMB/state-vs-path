@@ -74,6 +74,14 @@ def test_a_distance_needs_players_unless_it_reads_only_the_ball_position() -> No
     assert (ball_only.tracking, with_players.tracking) == ("ball", "ball_and_players")
 
 
+def test_a_ball_position_distance_with_the_carrier_flag_needs_players() -> None:
+    flagged = spec(
+        groups=(WeightedGroup(BALL_POSITION),), flag=FrameFlag(CARRIER_STATUS.features[0])
+    )
+
+    assert flagged.tracking == "ball_and_players"
+
+
 def test_a_group_weight_must_be_finite_and_not_negative() -> None:
     with pytest.raises(ValueError, match="weight must be finite"):
         WeightedGroup(BALL_POSITION, -1.0)
