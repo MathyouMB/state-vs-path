@@ -86,7 +86,7 @@ in a shot):
 
 Measured on 2026-12-01 over the 50 prepared matches (76,425 events):
 
-| | Metrica | IDSSE | PFF | SoccerTrack v2 | All |
+| | Metrica | IDSSE | PFF | SoccerTrack | All |
 |---|---|---|---|---|---|
 | matches | 2 | 7 | 31 | 10 | 50 |
 | possessions | 737 | 2,141 | 12,104 | 3,670 | 18,652 |
@@ -96,11 +96,11 @@ Measured on 2026-12-01 over the 50 prepared matches (76,425 events):
 
 - Inferred starts and unmarked turnovers are rare in Metrica, whose definitions the rules follow,
   and common in the other datasets, whose events are translated into Metrica's types.
-  SoccerTrack v2's events have no BALL LOST, FAULT RECEIVED, CHALLENGE or CARD. So a SoccerTrack
+  SoccerTrack's events have no BALL LOST, FAULT RECEIVED, CHALLENGE or CARD. So a SoccerTrack
   possession that does not end in a shot, with the ball out or at the end of the period ends in
   an unmarked turnover. IDSSE records few RECOVERY events (206, against 1,217 BALL LOST), so most
   of its possessions after a turnover have no opening event and start as inferred.
 - The late BALL LOST rule applies to 52 records: 30 in Metrica, 22 in PFF and none in IDSSE or
-  SoccerTrack v2.
+  SoccerTrack.
 - 399 of the 19,051 possessions found (2.1%) are empty after clipping and dropped: 206 in PFF,
-  188 in IDSSE, 4 in SoccerTrack v2 and 1 in Metrica.
+  188 in IDSSE, 4 in SoccerTrack and 1 in Metrica.

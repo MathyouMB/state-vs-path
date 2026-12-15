@@ -19,7 +19,7 @@ decisions at the end of the log, and move an open question into the log once it 
   players extrapolated). The other datasets are 25–30 Hz.
 - **Consequences:**
   - SkillCorner is the only dataset excluded so far. The corpus is Metrica + IDSSE + PFF World
-    Cup 2022 + SoccerTrack v2 (see D3).
+    Cup 2022 + SoccerTrack (see D3).
   - The paper must state that SkillCorner was excluded, and why.
 
 ### D2. Use kloppy where it supports a format; parse the rest ourselves
@@ -40,7 +40,7 @@ decisions at the end of the log, and move an open question into the log once it 
   | Metrica Game 3 (EPTS + JSON) | kloppy, smoke-tested only | kloppy, smoke-tested only |
   | IDSSE (Sportec XML) | kloppy, tested in full (equals raw XML) | kloppy, tested (orientation and alignment) |
   | PFF World Cup 2022 | players: kloppy (smoothed); ball: own parser (raw, see D7); tested | **not supported**: own parser, tested |
-  | SoccerTrack v2 (GSR + BAS) | **not supported**: own parser, tested | **not supported**: own parser, tested |
+  | SoccerTrack (GSR + BAS) | **not supported**: own parser, tested | **not supported**: own parser, tested |
 
   "Smoke-tested" means one match opened and a few hundred frames, or all events, were read. It
   does not mean the output has been checked for correctness. Each loader needs its own checks
@@ -58,23 +58,21 @@ decisions at the end of the log, and move an open question into the log once it 
   `follow_untyped_imports = true`, so mypy reads kloppy's annotations and still checks our calls
   into it. Matthew added this override himself; agents may not edit `[tool.mypy]`.
 
-### D3. SoccerTrack v2 is in the corpus
+### D3. SoccerTrack is in the corpus
 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
-- **Decision:** SoccerTrack v2 (`data/raw/soccertrack-v2/`) is part of the retrieval corpus. Its
+- **Decision:** SoccerTrack (`data/raw/soccertrack/`) is part of the retrieval corpus. Its
   10 full matches at 25 Hz provide all 22 players in pitch metres (the `gsr/` annotations),
   frame-aligned events (`bas/`, about 2,000 per match) and a ball track (`ball/`).
-- **Not used:** SoccerTrack v1 (`data/raw/soccertrack/`) is only a sample, with no full match, so
-  there is nothing to add from it. The data stays where it is. Within v2, `mot/` holds 4-minute
-  image-space bounding boxes with no ball, and `raw/` holds calibration provenance; neither is
-  retrieval input.
-- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read v2). The
+- **Not used:** `mot/` holds 4-minute image-space bounding boxes with no ball, and `raw/` holds
+  calibration provenance; neither is retrieval input.
+- **Loader:** `dataset_loaders/soccertrack.py`, our own parser (kloppy cannot read it). The
   multi-gigabyte GSR files are read with a byte-level scan, not a full JSON parse. SoccerTrack's
   y axis points toward the main camera, the mirror image of the other datasets, so the loader
   negates y for players and ball (checked against image positions in the raw files).
 - **Ball track:** used as-is, with results reported with and without SoccerTrack (D8).
-- **Known issue: coarse positions.** SoccerTrack v2 positions are snapped to a 100 x 100 grid
+- **Known issue: coarse positions.** SoccerTrack positions are snapped to a 100 x 100 grid
   over the pitch (1.05 m along x, 0.68 m along y): 100% of player coordinates and about 85% of
   ball coordinates lie on it, and a player stays in the same cell in about 88% of frames. Speeds
   computed over short lags jump (one cell in 0.2 s reads as about 5 m/s), which mostly affects the
@@ -102,7 +100,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew
 - **Decision:** every dataset in the corpus is delivered to the rest of the pipeline at 25 Hz
   (0.04 s per frame), the most common native rate.
-- **Per dataset:** Metrica, IDSSE and SoccerTrack v2 are already 25 Hz and pass through
+- **Per dataset:** Metrica, IDSSE and SoccerTrack are already 25 Hz and pass through
   unchanged. PFF World Cup 2022 (29.97 Hz) is downsampled to 25 Hz in its loader.
 - **Method (PFF):** linear interpolation onto a 25 Hz grid on PFF's video clock (output frame `k`
   is at `k / 25` s), after dropping PFF's intentionally duplicated frames. A position is missing
@@ -167,15 +165,15 @@ decisions at the end of the log, and move an open question into the log once it 
   - The raw ball is missing in about 30–40% of frames. Situations with any missing ball frame are
     rejected by the existing extraction rule, which removes some PFF situations.
 
-### D8. SoccerTrack v2's ball is used as-is; results are reported with and without SoccerTrack
+### D8. SoccerTrack's ball is used as-is; results are reported with and without SoccerTrack
 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
-- **Decision:** the SoccerTrack v2 loader uses its ball track as delivered, interpolated between
+- **Decision:** the SoccerTrack loader uses its ball track as delivered, interpolated between
   event anchors. Every result that includes SoccerTrack is also reported with SoccerTrack
   excluded.
 - **Why:**
-  - SoccerTrack v2 has no observed ball to use instead, unlike PFF (D7).
+  - SoccerTrack has no observed ball to use instead, unlike PFF (D7).
   - The ball-only baseline, StratAlign (`sources/stratalign_paper.pdf`), itself represents the
     ball by event locations: StatsBomb event data only, no tracking data and no SoccerTrack. So an
     event-anchored ball is in line with the method we compare against.
@@ -192,7 +190,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
 - **Decision:** no further datasets will be added. The corpus is Metrica, IDSSE, PFF World Cup
-  2022 and SoccerTrack v2. All four loaders return `soccer_situation_domain.match.Match`, whose
+  2022 and SoccerTrack. All four loaders return `soccer_situation_domain.match.Match`, whose
   events are `MatchEvent`s typed by the shared `EventType` enum. The Metrica-named types
   (`MetricaMatch`, `MetricaEvent`) are gone.
 - **The vocabulary:** `EventType` has the nine classes of Metrica's event feed (SET PIECE,
@@ -440,9 +438,9 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Decision:** `scripts/inspect_datasets.py` and the `src/data_inspection` package are deleted.
 - **Why:** they were for choosing the corpus, which is now settled (D1 and later). Nothing
   imported them, two of their six inspectors covered data the corpus excludes (SkillCorner, D1,
-  and SoccerTrack v1), and the corpus datasets are now read through their loaders
-  (`stratalign prepare`) and can be viewed in `live_browser` (D28). To look inside a new
-  dataset, write its loader.
+  and a SoccerTrack sample since removed, D56), and the corpus datasets are now read through
+  their loaders (`stratalign prepare`) and can be viewed in `live_browser` (D28). To look inside
+  a new dataset, write its loader.
 
 ### D23. Packages are split into subpackages, one PR each
 
@@ -724,7 +722,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew ("all those pff games should have been in the corpus to begin with
   and will be included going forward").
 - **Decision:** the corpus has all 64 matches of PFF FC's World Cup 2022 release, not the 31
-  that the Hugging Face copy allowed. With Metrica's 2, IDSSE's 7 and SoccerTrack v2's 10
+  that the Hugging Face copy allowed. With Metrica's 2, IDSSE's 7 and SoccerTrack's 10
   matches, it is 83. This settles the "PFF coverage" question.
 - **Why only 31 before:** the private Hugging Face copy (`MathyouMB/p4a-raw`) held part of
   the release: tracking for 33 matches and the current event file for 60, so 31 had all four
@@ -1062,7 +1060,7 @@ decisions at the end of the log, and move an open question into the log once it 
   paper and so that we are using the entire 80+ match unified corpus").
 - **Decision:** every experiment whose numbers go into the final paper is run again, from now
   on, on the full prepared corpus: all 83 matches (D36: Metrica 2, IDSSE 7, PFF 64,
-  SoccerTrack v2 10). Results from earlier runs are not reused in the paper, even where the
+  SoccerTrack 10). Results from earlier runs are not reused in the paper, even where the
   method has not changed.
 - **From scratch** means: re-run `stratalign prepare` from the current `master` first, then run
   each experiment with the CLI (`stratalign evaluate`, `benchmark`, `figure`, …) so that each
@@ -1206,7 +1204,7 @@ Not decided yet. Do not act on these without asking the user.
     paper has to say so.
   - *Not evidence:* the runs at 1, 3, 5 and 8 s on the two Metrica matches (2026-12-06) only
     checked that the option works. Two matches are too few to compare lengths or methods.
-- **SoccerTrack v2 grid positions.** Smooth SoccerTrack positions in its loader (for example a
+- **SoccerTrack grid positions.** Smooth SoccerTrack positions in its loader (for example a
   short moving average) so that speeds and distances stop jumping, or use them as-is and let the
   with/without-SoccerTrack comparison (D8) show the effect.
 - **The end-state distance (`end_state`).** It was designed on 26 development matches and
@@ -1223,3 +1221,14 @@ Not decided yet. Do not act on these without asking the user.
   about 95% of the largest size, with D15's caveat. Index GRF situations in the
   benchmark's corpus too (an option, P4-a untouched, D14), and if so augment them as well
   as the real ones, or leave the corpus as it is?
+
+### D56. The SoccerTrack folder is `data/raw/soccertrack/`, and there is one SoccerTrack
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew
+- **Decision:** the dataset in the corpus is called SoccerTrack, and its folder is
+  `data/raw/soccertrack/`. The old `-v2` suffix was only a folder name. The 40 MB sample that
+  used to sit in `data/raw/soccertrack/` is deleted, and the full dataset takes its place.
+- **Consequences:** the code, tests and docs call it SoccerTrack, with no version. The
+  dataset's id in the prepared corpus was already `soccertrack`, so prepared matches and run
+  records are unchanged.
