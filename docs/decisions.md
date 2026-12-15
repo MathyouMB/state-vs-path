@@ -184,6 +184,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Consequences:**
   - The evaluation must be able to run on the corpus with and without SoccerTrack.
   - The paper must explain the event-anchored ball and its possible leak, and show both results.
+  - The checkpoint paper leaves SoccerTrack out instead (D57).
 
 ### D9. The corpus is closed; every loader returns the shared domain types
 
@@ -1076,6 +1077,7 @@ decisions at the end of the log, and move an open question into the log once it 
   - Google Research Football stays out of the corpus as precedents (D34); it is only the
     benchmark's live queries (D35).
   - How this fits `end_state`'s development/test split (D39, D48) is an open question below.
+  - For the checkpoint paper, SoccerTrack is left out: 73 matches, not 83 (D57).
 
 ### D50. Distances are composed of features, one file each, in a folder per group
 
@@ -1232,3 +1234,30 @@ Not decided yet. Do not act on these without asking the user.
 - **Consequences:** the code, tests and docs call it SoccerTrack, with no version. The
   dataset's id in the prepared corpus was already `soccertrack`, so prepared matches and run
   records are unchanged.
+
+### D57. SoccerTrack is left out of the match sets for the checkpoint paper
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew ("we're not gonna include soccertrack at all in the checkpoint paper
+  due dec 18. This means I dont want it in the match sets, but we can mention it in the repo").
+- **Decision:** the checkpoint paper's experiments run on Metrica, IDSSE and PFF: 73 matches.
+  SoccerTrack's 10 matches leave `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, and
+  `stratalign evaluate` reads `EVALUATED_DATASETS` (Metrica, IDSSE, PFF) unless `--datasets`
+  names SoccerTrack. SoccerTrack stays in the repository: its loader, `stratalign prepare`, the
+  prepared corpus, the live search and the benchmark keep it, and the README mentions it.
+- **The split stays balanced, without a redraw.** D39's draw put 5 SoccerTrack matches on each
+  side, so removing them leaves 37 development matches (Metrica 1, IDSSE 4, PFF 32) and 36 test
+  matches (Metrica 1, IDSSE 3, PFF 32): every dataset half and half, as before. A test checks
+  it. No match changes side, so `end_state`'s design on the development matches stays clean
+  (D39's reason not to redraw).
+- **`end_state` came before this decision.** It was designed on the 26 development matches of
+  D6 and checked on the 24 and then 41 test matches of D39, and those sets included SoccerTrack.
+  Its method docs (`end_state.md`, `end_state_development.md`) record those sets as they were
+  and are not changed by D57. Its scales were also fitted with SoccerTrack (D36).
+- **Consequences:**
+  - `--matches all` is the 73 matches, `development` the 37 and `test` the 36.
+  - Without SoccerTrack in the run there is no D8 rerun (`without_soccertrack/`); passing
+    `--datasets metrica idsse pff soccertrack` brings both back.
+  - D49's "all 83 matches" becomes 73 for the checkpoint paper. The open question on SoccerTrack's
+    grid positions does not block it.
+  - Records from before this decision include SoccerTrack; they stay as records.

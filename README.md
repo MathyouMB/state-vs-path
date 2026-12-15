@@ -39,7 +39,8 @@ For P4-a, our proposal (`sources/project_proposal.pdf`) asks whether player
 interactions improve retrieval. It compares four methods: ball-only (StratAlign 1.0),
 multi-agent (team shape), interaction-aware (defensive pressure, teammate support and
 closing speed) and a play2vec-style learned embedding. The corpus is Metrica, IDSSE,
-PFF World Cup 2022 and SoccerTrack. Project decisions are recorded in
+PFF World Cup 2022 and SoccerTrack; SoccerTrack is prepared and searchable but left out
+of the evaluation for the checkpoint paper (D57). Project decisions are recorded in
 [`docs/decisions.md`](docs/decisions.md).
 
 ## Using it
@@ -68,7 +69,8 @@ uv run stratalign --help                             # every command and option
    the forecasts are scored against what happened (Brier score and log-loss, against
    the base rate and ball-only retrieval). Each evaluation goes into a new timestamped
    folder, `outputs/evaluations/2026-11-28_10-15-02/` (`--name` adds a label), so
-   earlier results are kept. With SoccerTrack included, the run is repeated without it,
+   earlier results are kept. SoccerTrack is left out unless `--datasets` names it (D57);
+   with it, the run is repeated without it,
    into that folder's `without_soccertrack/` (D8). An `evaluation.json` in the folder
    records the status, times, command, git commit, package versions and settings.
 3. **`benchmark`** times exact nearest-neighbour search (P4-b) on corpora of 10^4,

@@ -36,7 +36,7 @@ def test_defaults_match_the_protocol_and_cover_everything() -> None:
     config = cli_evaluate.to_config(args)
 
     assert config == EvaluationConfig(workers=args.workers)
-    assert args.datasets == ["metrica", "idsse", "pff", "soccertrack"]
+    assert args.datasets == ["metrica", "idsse", "pff"]
     assert args.corpus == Path("outputs") / "corpus"
     assert args.runs_dir == Path("outputs") / "evaluations"  # a new timestamped folder each time
     assert (args.output_dir, args.name) == (None, None)
@@ -206,6 +206,7 @@ def test_evaluate_runs_with_and_without_soccertrack(
                 "--workers",
                 "1",
             ],
+            *["--datasets", "metrica", "idsse", "pff", "soccertrack"],
             "--output-dir",
             str(tmp_path),
         ]
@@ -243,7 +244,10 @@ def test_each_evaluation_gets_a_new_timestamped_folder(
     monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
     runs = tmp_path / "evaluations"
 
-    first_exit = main(["evaluate", *QUICK, "--runs-dir", str(runs), "--name", "First try"])
+    with_soccertrack = ["--datasets", "metrica", "idsse", "pff", "soccertrack"]
+    first_exit = main(
+        ["evaluate", *QUICK, *with_soccertrack, "--runs-dir", str(runs), "--name", "First try"]
+    )
     second_exit = main(["evaluate", *QUICK, "--runs-dir", str(runs)])
     folders = sorted(p.name for p in runs.iterdir())
     named = next(runs / f for f in folders if f.endswith("_first-try"))

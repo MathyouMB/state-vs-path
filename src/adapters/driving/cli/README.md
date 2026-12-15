@@ -38,7 +38,7 @@ the run records), passes them to the core, and passes on what comes back.
 
   | Group | Options (defaults) |
   |---|---|
-  | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--matches` (`all`, or only the `development` or `test` matches of D39), `--config` (a TOML file) |
+  | data | `--corpus` (`outputs/corpus`), `--datasets` (all but SoccerTrack, D57), `--matches` (`all`, or only the `development` or `test` matches of D39), `--config` (a TOML file) |
   | output | `--runs-dir` (`outputs/evaluations`; a new `YYYY-MM-DD_HH-MM-SS` folder in it each time), `--name` (a label added to the folder name), `--output-dir` (write into exactly this folder instead) |
   | methods and targets | `--methods` (all eight, or none with `--distance-specs`), `--distance-specs` (JSON files, each a distance compared under its own name, D53), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three), `--last-seconds` (`METHOD=SECONDS ...`, how much of each situation's end a method compares; by default 0.2 s for `end_state` and the whole situation for the others, D41), `--band-seconds` (`METHOD=SECONDS ...`, a DTW distance's band; 0 compares frame t with frame t only, without DTW; by default 0.4 s, D48) |
   | protocol (D6) | `--situation-seconds` (5; how much of each possession's start is compared, at least 1, D40), `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
