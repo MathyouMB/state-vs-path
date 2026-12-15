@@ -8,6 +8,8 @@ uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<
 uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
 uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
 uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
+uv run stratalign spec interaction > mine.json              # a distance as a config, to edit
+uv run stratalign evaluate --distance-specs mine.json --methods interaction   # and compare
 uv run stratalign --help
 ```
 
@@ -25,6 +27,9 @@ the run records), passes them to the core, and passes on what comes back.
   synthetic play instead (Google Research Football, `grf`), by default into
   `outputs/synthetic`, never the corpus folder (D15, D34); a corpus dataset with
   `--synthetic`, or `grf` without it, is refused.
+- `spec.py`: `stratalign spec NAME`. Prints a named method's distance as a JSON config
+  (`distance_similarity_functions.spec_to_mapping`), the form `evaluate --distance-specs` reads
+  (D53, `docs/methods/distance_specs.md`).
 - `evaluate.py`: `stratalign evaluate`. Calls `situation_corpus.load_corpus`, then
   `evaluation.evaluate` and `run_records.write_result` for each run `runs_required` gives
   (with SoccerTrack included, a second run without it goes to the evaluation folder's
@@ -35,7 +40,7 @@ the run records), passes them to the core, and passes on what comes back.
   |---|---|
   | data | `--corpus` (`outputs/corpus`), `--datasets` (all four), `--matches` (`all`, or only the `development` or `test` matches of D39), `--config` (a TOML file) |
   | output | `--runs-dir` (`outputs/evaluations`; a new `YYYY-MM-DD_HH-MM-SS` folder in it each time), `--name` (a label added to the folder name), `--output-dir` (write into exactly this folder instead) |
-  | methods and targets | `--methods` (all eight), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three), `--last-seconds` (`METHOD=SECONDS ...`, how much of each situation's end a method compares; by default 0.2 s for `end_state` and the whole situation for the others, D41), `--band-seconds` (`METHOD=SECONDS ...`, a DTW distance's band; 0 compares frame t with frame t only, without DTW; by default 0.4 s, D48) |
+  | methods and targets | `--methods` (all eight, or none with `--distance-specs`), `--distance-specs` (JSON files, each a distance compared under its own name, D53), `--classifiers` (`gradient_boosting`; give none to skip), `--targets` (all three), `--last-seconds` (`METHOD=SECONDS ...`, how much of each situation's end a method compares; by default 0.2 s for `end_state` and the whole situation for the others, D41), `--band-seconds` (`METHOD=SECONDS ...`, a DTW distance's band; 0 compares frame t with frame t only, without DTW; by default 0.4 s, D48) |
   | protocol (D6) | `--situation-seconds` (5; how much of each possession's start is compared, at least 1, D40), `--k` (20), `--k-grid` (5 10 20 40), `--prior-strength` (1.0), `--max-neighbours` (60), `--bootstrap-resamples` (2000), `--seed` (0) |
   | speed | `--workers` (CPU count minus 2), `--retriever` (`brute`, or `cascade`: lower-bound pruning for every method but `end_state` and `play2vec`); results are identical for any value |
 

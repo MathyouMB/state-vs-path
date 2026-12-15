@@ -236,7 +236,7 @@ sequenceDiagram
     Corpus-->>Caller: EvaluationCorpus (situations, outcomes, teams, start_rows)
 ```
 
-## 3. The CLI (`stratalign evaluate`, `search`, `figure`, `benchmark`)
+## 3. The CLI (`stratalign evaluate`, `spec`, `search`, `figure`, `benchmark`)
 
 `cli/main.py` builds one parser and hands each subcommand its `run`.
 
@@ -252,19 +252,22 @@ sequenceDiagram
     participant Methods as evaluation/methods.py
     participant Protocol as evaluation/protocol.py
     participant Retriever as nearest_neighbor_retrieval_algorithms<br/>brute_force or cascade
-    participant Distance as distance_similarity_functions<br/>ball, multi_agent, interaction, end_state, play2vec
+    participant Specs as distance_similarity_functions/<br/>spec_mapping.py
+    participant Distance as distance_similarity_functions<br/>composed.py (every spec), play2vec
     participant Classifiers as evaluation/classifiers.py
     participant Report as evaluation/report.py and scoring.py
     participant Viz as visualization/calibration.py
 
-    User->>CLI: stratalign evaluate --datasets ...
+    User->>CLI: stratalign evaluate --datasets ... [--distance-specs FILE ...]
+    CLI->>Specs: spec_from_mapping(each JSON file), to check it (D53)
     CLI->>Corpus: load_corpus(PreparedCorpus(corpus), ...) (section 2)
     CLI->>Run: selected_matches (evaluation/development_split.py): all, development or test matches (D39)
     CLI->>Records: start_record, then write evaluation.json (running)
     loop runs_required: every dataset, then without SoccerTrack (D8)
         CLI->>Run: evaluate(corpus, config)
         loop every method
-            Run->>Methods: Method.rank(corpus, ...)
+            Run->>Methods: Method.rank(corpus, ...): a named method, or spec_method(a config's spec)
+            Methods->>Distance: distance_from_spec(spec, teams, last_frames, band)
             Methods->>Protocol: cross_match_rankings, or per_fold_rankings for play2vec
             loop every query, other matches only
                 Protocol->>Retriever: search(query, corpus, distance, k)
@@ -285,6 +288,21 @@ sequenceDiagram
         CLI->>Records: add the run summary to evaluation.json
     end
     CLI->>Records: finish_record (complete, failed or interrupted)
+```
+
+### `stratalign spec`: a named method's distance as a config (D53)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as cli/spec.py
+    participant Methods as evaluation/methods.py
+    participant Specs as distance_similarity_functions/<br/>spec_mapping.py
+
+    User->>CLI: stratalign spec interaction
+    CLI->>Methods: METHODS[name].spec
+    CLI->>Specs: spec_to_mapping(spec)
+    CLI-->>User: the JSON config, to edit and pass to evaluate --distance-specs
 ```
 
 ### `stratalign search` and `stratalign figure`: one moment of a match (D19)

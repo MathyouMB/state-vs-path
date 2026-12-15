@@ -118,12 +118,16 @@ class WeightedGroup:
 
 @dataclass(frozen=True)
 class Dtw:
-    """Compare every frame, aligned by a DTW within a band of ``band_frames``."""
+    """Compare the frames, aligned by a DTW within a band of ``band_frames``: every frame, or
+    only the last ``last_frames`` of each situation (its features still computed from all of
+    it)."""
 
     band_frames: int = DEFAULT_WINDOW_FRAMES
+    last_frames: int | None = None
 
     def __post_init__(self) -> None:
         check_window(self.band_frames)
+        check_last_frames(self.last_frames)
 
 
 @dataclass(frozen=True)
@@ -158,7 +162,6 @@ class DistanceSpec:
     groups: tuple[WeightedGroup, ...]
     time: Dtw | EndState = Dtw()
     frame_cost: FrameCost = "weighted_rms"
-    tracking: Tracking = "ball_and_players"
     scales: Mapping[str, float] = field(default_factory=dict)
     undefined_values: Mapping[str, float] = field(default_factory=dict)
     flag: FrameFlag | None = None
@@ -175,14 +178,18 @@ class DistanceSpec:
             raise ValueError(f"{self.name}: scales for features it does not compare: {unknown}")
         if self.flag is not None and isinstance(self.time, EndState):
             raise ValueError(f"{self.name}: an end state cannot compare a flag")
-        if self.tracking == "ball" and any(
-            feature not in BALL_POSITION.features for feature in self.features
-        ):
-            raise ValueError(f"{self.name}: a ball-only distance can read only the ball position")
 
     @cached_property
     def features(self) -> tuple[Feature, ...]:
         return group_features([weighted.group for weighted in self.groups])
+
+    @cached_property
+    def tracking(self) -> Tracking:
+        """What it needs tracked: the ball only if it reads nothing but the ball position."""
+
+        if all(feature in BALL_POSITION.features for feature in self.features):
+            return "ball"
+        return "ball_and_players"
 
     @cached_property
     def feature_names(self) -> tuple[str, ...]:
@@ -277,9 +284,9 @@ class ComposedDistance:
     ``possessing_teams`` maps ``situation_key(situation)`` to the team in possession, "Home" or
     "Away"; a ball-only distance needs none. Situations must be orientation-normalised.
     ``cache=True`` remembers each situation's representation by that key; only use it when the
-    key identifies one fixed situation (as in an evaluation run). ``last_frames`` compares only
-    that many frames at the end of each situation (a DTW distance); the features are still
-    computed from all of it.
+    key identifies one fixed situation (as in an evaluation run). ``last_frames``, if given,
+    replaces the spec's ``Dtw.last_frames``: how many frames at the end of each situation a DTW
+    distance compares (the features are still computed from all of it).
     """
 
     def __init__(
@@ -297,7 +304,8 @@ class ComposedDistance:
         self.spec = spec
         self.possessing_teams: Mapping[SituationKey, str] = possessing_teams or {}
         self.cache = cache
-        self.last_frames = last_frames
+        spec_last_frames = spec.time.last_frames if isinstance(spec.time, Dtw) else None
+        self.last_frames = spec_last_frames if last_frames is None else last_frames
         self._memo: dict[SituationKey, Representation] = {}
 
     def __eq__(self, other: object) -> bool:

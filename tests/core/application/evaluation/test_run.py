@@ -8,10 +8,12 @@ import pytest
 
 from distance_similarity_functions import (
     DEFAULT_WINDOW_FRAMES,
-    BallDTWDistance,
+    Dtw,
+    DtwDistance,
     EndStateDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    ball_spec,
+    end_state_spec,
+    spec_to_mapping,
 )
 from evaluation import (
     BASE,
@@ -38,7 +40,7 @@ from soccer_situation_domain import (
 )
 
 ACTIONS, ENDS = list(NextAction), list(PossessionEnd)
-DTW_DISTANCES = (BallDTWDistance, MultiAgentDistance, InteractionAwareDistance)
+DTW_DISTANCES = (DtwDistance,)
 
 
 def situation(match: str, i: int, rng: np.random.Generator) -> Situation:
@@ -323,3 +325,63 @@ def test_text_tables_name_every_method() -> None:
 
     assert "== next_action" in table and BASE in table and BALL in table
     assert "Brier diff" in comparison_table
+
+
+def test_every_named_distance_is_a_method_by_its_specs_name() -> None:
+    specs = {name: method.spec for name, method in METHODS.items() if method.spec is not None}
+
+    assert all(spec.name == name for name, spec in specs.items())
+    assert set(specs) == set(METHODS) - {"play2vec"}
+
+
+def test_a_distance_spec_is_a_method_under_its_own_name() -> None:
+    renamed = spec_to_mapping(replace(ball_spec(), name="my_ball"))
+    config = replace(SMALL, methods=(BALL, "my_ball"), distance_specs=(renamed,))
+
+    result = evaluate(corpus(), config)
+
+    for name in TARGET_NAMES:
+        scored = result.targets[name].by_k[3]
+        np.testing.assert_array_equal(scored["my_ball"].brier, scored[BALL].brier)
+
+
+@pytest.mark.parametrize(
+    "names", [("ball",), ("mine", "mine")], ids=["a built-in name", "the same name twice"]
+)
+def test_each_distance_spec_needs_a_name_of_its_own(names: tuple[str, ...]) -> None:
+    specs = tuple(spec_to_mapping(replace(ball_spec(), name=name)) for name in names)
+
+    with pytest.raises(ValueError, match="a name of its own"):
+        EvaluationConfig(methods=(BALL,), distance_specs=specs)
+
+
+def test_a_distance_spec_must_be_valid() -> None:
+    bad = spec_to_mapping(replace(ball_spec(), name="mine"))
+    bad["groups"] = [{"group": "ball_place", "weight": 1, "features": {}}]
+
+    with pytest.raises(ValueError, match="unknown feature group 'ball_place'"):
+        EvaluationConfig(distance_specs=(bad,))
+
+
+def test_an_end_state_spec_refuses_a_band_and_takes_last_seconds() -> None:
+    mine = spec_to_mapping(replace(end_state_spec(), name="mine"))
+
+    config = EvaluationConfig(methods=("mine",), distance_specs=(mine,), last_seconds={"mine": 1})
+
+    assert config.last_frames("mine") == 25
+    with pytest.raises(ValueError, match="has no DTW band"):
+        replace(config, band_seconds={"mine": 0.2})
+
+
+def test_last_frames_in_a_config_is_the_same_as_last_seconds() -> None:
+    two_frames = replace(ball_spec(), name="ball_end", time=Dtw(last_frames=2))
+    config = replace(SMALL, methods=("ball_end",), distance_specs=(spec_to_mapping(two_frames),))
+
+    from_config = evaluate(corpus(), config)
+    from_option = evaluate(corpus(), replace(SMALL, last_seconds={BALL: 0.08}))
+
+    for name in TARGET_NAMES:
+        np.testing.assert_array_equal(
+            from_config.targets[name].by_k[3]["ball_end"].brier,
+            from_option.targets[name].by_k[3][BALL].brier,
+        )

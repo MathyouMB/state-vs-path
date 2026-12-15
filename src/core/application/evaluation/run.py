@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from distance_similarity_functions import VELOCITY_LAG_FRAMES
+from distance_similarity_functions import VELOCITY_LAG_FRAMES, spec_from_mapping
 from situation_corpus import (
     DEFAULT_PRIOR_STRENGTH,
     PRIMARY_K,
@@ -31,7 +31,7 @@ from soccer_situation_domain import FRAME_SECONDS, PREFIX_SECONDS, situation_key
 
 from .classifiers import CLASSIFIERS, classifier_forecasts, situation_features, summary_blocks
 from .development_split import MATCH_SELECTIONS, MatchSelection
-from .methods import BRUTE, END_STATE, METHODS, RETRIEVERS
+from .methods import BRUTE, METHODS, RETRIEVERS, Method, spec_method
 from .protocol import Rankings
 from .report import (
     Comparison,
@@ -59,7 +59,8 @@ class EvaluationConfig:
     whole situation for the others. ``band_seconds`` is a DTW distance's band, by method and to
     the nearest frame: 0 compares frame t with frame t only. Unnamed, it is 0.4 s.
     ``matches`` says which matches the CLI evaluates (D39): all of them, or only the
-    development or the test matches.
+    development or the test matches. ``distance_specs`` are more distances, as config mappings
+    (``spec_from_mapping``); each is a method under its spec's name.
     """
 
     methods: tuple[str, ...] = tuple(METHODS)
@@ -77,11 +78,19 @@ class EvaluationConfig:
     seed: int = 0
     workers: int = 1
     retriever: str = BRUTE
+    distance_specs: tuple[Mapping[str, object], ...] = ()
 
     def __post_init__(self) -> None:
-        unknown = [method for method in self.methods if method not in METHODS]
+        clashes = [name for name in self.spec_methods if name in METHODS]
+        if clashes or len(self.spec_methods) != len(self.distance_specs):
+            raise ValueError(
+                f"each distance spec needs a name of its own, not a built-in method's: {clashes}"
+            )
+
+        available = [*METHODS, *self.spec_methods]
+        unknown = [method for method in self.methods if method not in available]
         if unknown:
-            raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+            raise ValueError(f"unknown methods {unknown}; choose from {available}")
 
         unknown = [name for name in self.classifiers if name not in CLASSIFIERS]
         if unknown:
@@ -129,11 +138,11 @@ class EvaluationConfig:
     def _check_last_seconds(self, method: str, seconds: float) -> None:
         if method not in self.methods:
             raise ValueError(f"last_seconds: {method!r} is not one of this run's methods")
-        if METHODS[method].learned:
+        if self.method(method).learned:
             raise ValueError(f"last_seconds: {method} always reads the whole situation")
 
         longest = round(self.situation_seconds / FRAME_SECONDS)
-        if method == END_STATE:
+        if self.method(method).averages_end_state:
             longest -= VELOCITY_LAG_FRAMES  # the first averaged frame's velocity needs them
 
         if not FRAME_SECONDS <= seconds < math.inf or round(seconds / FRAME_SECONDS) > longest:
@@ -145,10 +154,22 @@ class EvaluationConfig:
     def _check_band_seconds(self, method: str, seconds: float) -> None:
         if method not in self.methods:
             raise ValueError(f"band_seconds: {method!r} is not one of this run's methods")
-        if METHODS[method].learned or method == END_STATE:
+        if not self.method(method).has_band:
             raise ValueError(f"band_seconds: {method} has no DTW band")
         if not 0 <= seconds < math.inf:
             raise ValueError(f"band_seconds: {method} takes 0 or more seconds, got {seconds:g}")
+
+    @property
+    def spec_methods(self) -> dict[str, Method]:
+        """The methods ``distance_specs`` describe, by name."""
+
+        specs = [spec_from_mapping(mapping) for mapping in self.distance_specs]
+        return {spec.name: spec_method(spec) for spec in specs}
+
+    def method(self, name: str) -> Method:
+        """The method called `name`: a built-in one, or one of ``distance_specs``."""
+
+        return self.spec_methods[name] if name in self.spec_methods else METHODS[name]
 
     def band_frames(self, method: str) -> int | None:
         """The DTW band ``method`` uses, in frames; None: its default."""
@@ -214,7 +235,7 @@ def rank_all(
                 on_progress(name, done, total)
 
         start = time.perf_counter()
-        rankings[name] = METHODS[name].rank(
+        rankings[name] = config.method(name).rank(
             corpus,
             config.max_neighbours,
             config.workers,

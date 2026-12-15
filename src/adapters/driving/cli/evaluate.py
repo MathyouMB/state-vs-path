@@ -8,6 +8,7 @@
     stratalign evaluate --band-seconds ball=0 multi_agent=0   # frame by frame, without DTW
     stratalign evaluate --matches development             # the 42 development matches only (D39)
     stratalign evaluate --config runs/full.toml           # settings from a file
+    stratalign evaluate --distance-specs ablation/*.json --methods ball   # distances as configs
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
 retrieves the k nearest situations from *other* matches with each method, forecasts
@@ -32,12 +33,18 @@ A ``--config`` file is TOML whose keys are the option names, for example::
 Options given on the command line override the file. The settings actually used are
 written to ``run.json`` next to the results.
 
+``--distance-specs`` adds distances described by JSON config files (D53,
+``docs/methods/distance_specs.md``), each a method under its config's name. ``stratalign spec
+NAME`` prints a named method's config to start from. Given config files, a run compares only
+them unless ``--methods`` names built-in methods too.
+
 The work is done by ``evaluation.run``; this module only handles the command line.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import time
 import tomllib
@@ -45,6 +52,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from distance_similarity_functions import spec_from_mapping
 from evaluation import (
     BRUTE,
     CLASSIFIERS,
@@ -166,8 +174,20 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         "--methods",
         nargs="+",
         choices=list(METHODS),
-        default=list(METHODS),
-        help="retrieval methods to compare (default: all)",
+        default=None,
+        help="retrieval methods to compare (default: all, or none with --distance-specs)",
+    )
+
+    method.add_argument(
+        "--distance-specs",
+        nargs="+",
+        type=Path,
+        default=[],
+        metavar="FILE",
+        help=(
+            "JSON files, each describing a distance to compare under its own name "
+            "(`stratalign spec NAME` prints a named method's)"
+        ),
     )
 
     method.add_argument(
@@ -344,9 +364,35 @@ def seconds_by_method(settings: Sequence[str], option: str) -> dict[str, float]:
     return seconds
 
 
+def read_distance_specs(paths: Sequence[Path]) -> tuple[dict[str, object], ...]:
+    """The config mappings in JSON files; a ``ValueError`` naming a file that is not one."""
+
+    specs = []
+    for path in paths:
+        mapping = json.loads(Path(path).read_text())
+        if not isinstance(mapping, dict):
+            raise ValueError(
+                f"{path}: a distance spec is a JSON object, got {type(mapping).__name__}"
+            )
+
+        try:
+            spec_from_mapping(mapping)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+
+        specs.append(mapping)
+
+    return tuple(specs)
+
+
 def to_config(args: argparse.Namespace) -> EvaluationConfig:
+    distance_specs = read_distance_specs(args.distance_specs)
+    named = args.methods if args.methods is not None else [] if distance_specs else list(METHODS)
+    spec_names = [str(spec["name"]) for spec in distance_specs]
+
     return EvaluationConfig(
-        methods=tuple(args.methods),
+        distance_specs=distance_specs,
+        methods=(*named, *spec_names),
         classifiers=tuple(args.classifiers),
         targets=tuple(args.targets),
         situation_seconds=args.situation_seconds,

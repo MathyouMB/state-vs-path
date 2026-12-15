@@ -22,9 +22,8 @@ only build that spec from their arguments. An ablation is another spec.
 |---|---|---|
 | `name` | what the distance is called | |
 | `groups` | the feature groups compared, each with a weight (`WeightedGroup`), in column order | |
-| `time` | `Dtw(band_frames)`: every frame, aligned by DTW within the band; or `EndState(frames)`: one state per situation, each feature averaged over the last `frames` frames | `Dtw(10)` (0.4 s) |
+| `time` | `Dtw(band_frames, last_frames)`: every frame (or the last `last_frames`), aligned by DTW within the band; or `EndState(frames)`: one state per situation, each feature averaged over the last `frames` frames | `Dtw(10)` (0.4 s, every frame) |
 | `frame_cost` | `"weighted_rms"`: the weighted mean of the groups' RMS differences; `"euclidean"`: the Euclidean distance over every feature (the weights play no part) | `"weighted_rms"` |
-| `tracking` | `"ball_and_players"`, or `"ball"` for a distance that needs no player tracking and no possessing team | `"ball_and_players"` |
 | `scales` | divisors by feature name, instead of each feature's own physical `scale` | none |
 | `undefined_values` | for an end state: the value a feature takes when it is undefined in all of the last frames | none |
 | `flag` | `FrameFlag(feature, weight)`: a 0/1 feature compared as a flag; frames whose flags differ add `weight` to the cost | none |
@@ -33,6 +32,8 @@ only build that spec from their arguments. An ablation is another spec.
 
 From these the engine derives:
 
+- what it needs tracked (`tracking`): the ball only if it reads nothing but the ball position,
+  and otherwise both teams too;
 - the mirror columns: the features marked `mirrored`;
 - the cost terms: one per group with a weight above 0. A group is an RMS term if it is always
   defined, and otherwise an RMS term that counts only where both frames define it;
@@ -43,10 +44,89 @@ From these the engine derives:
 
 | | groups | time | frame cost | scales | other |
 |---|---|---|---|---|---|
-| `ball` | ball position | DTW | Euclidean | 1 (metres) | `tracking="ball"` |
+| `ball` | ball position | DTW | Euclidean | 1 (metres) | needs no player tracking |
 | `multi_agent` | ball position, team centroids, compactness, extent, defensive line (`FeatureWeights`) | DTW | weighted RMS | physical | |
 | `interaction` | `multi_agent`'s, then defensive pressure, offensive support, closing speed (`InteractionWeights`) | DTW | weighted RMS | physical, or `InteractionScales` | flag `carrier_assigned`, weight `carrier_status` (0) |
 | `end_state` | all 14 groups (`end_state.END_STATE_GROUPS`) | end state, 5 frames | Euclidean | corpus spreads (`end_state.FEATURES`) | `undefined_values` for the 4 carrier features |
+
+## Config files
+
+A spec can be written as JSON, a distance config file (`spec_mapping.py`). `stratalign spec NAME`
+prints a named method's config, and `stratalign evaluate --distance-specs FILE ...` compares each
+file's distance under its own name. Given config files, a run compares only them, unless
+`--methods` names built-in methods too. The run's `evaluation.json` records the configs it
+compared (`config.distance_specs`). An ablation is a folder of configs:
+
+```bash
+uv run stratalign spec interaction > ablation/interaction_last_1s.json   # edit it
+uv run stratalign evaluate --distance-specs ablation/*.json --matches development
+```
+
+Every config has the same four keys, all required, and writes every value out; nothing is
+implied by a default:
+
+```json
+{
+  "name": "multi_agent_last_1s",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 25},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "team_centroids", "weight": 1.0, "features": {"att_centroid_x": {"scale": 105.0}, ...}},
+    ...
+  ]
+}
+```
+
+| Key | Value |
+|---|---|
+| `name` | the method's name, not a built-in one's |
+| `time` | `{"kind": "dtw", "band_frames": B, "last_frames": L}`: every frame (`L` null) or the last `L` frames, aligned by DTW within a band of `B` frames (0: frame t against frame t only, without DTW); or `{"kind": "end_state", "state_frames": N}`: one state, each feature averaged over the last `N` frames. 25 frames are 1 s |
+| `frame_cost` | `"weighted_rms"`: the weighted mean of the groups' RMS differences; or `"euclidean"`: the Euclidean distance over every feature (the weights play no part) |
+| `groups` | in column order, each `{"group": name, "weight": w, "features": {...}}`. Group names are those of `features/` (`docs/methods/features.md`), and a group lists every one of its features as `{"scale": s}`, the divisor of its raw value. A weight of 0 keeps a group's columns but leaves it out of the frame cost |
+
+Three things follow from these and are not keys:
+
+- **Undefined features.** Along a DTW path, a group that is undefined in either frame (the carrier
+  groups without a carrier, a velocity before its lag) is left out of that pair's frame cost. An end
+  state needs a value for every feature, so under `"end_state"` each carrier feature also gives a
+  `"fill"`: its value when no one had the ball in the last frames (`{"scale": 5.1, "fill": 7.5}`).
+  `"fill"` is required there and rejected under `"dtw"`.
+- **Player tracking.** A config whose only group is `ball_position` needs only the ball, and no
+  possessing team; any other needs both teams tracked (`DistanceSpec.tracking`).
+- **Mirroring, the carrier and the velocity lag.** They are the same for every distance, so a
+  config cannot change them: every config is mirror-invariant (D29), takes the carrier as the
+  attacker within 2 m of the ball, and computes velocities over 5 frames (0.2 s). They are still
+  arguments of the distance classes in code (for example `mirror_invariant=False`, D29's
+  comparison without mirroring), and a spec built that way cannot be written as a config.
+
+`interaction`'s carrier flag is written as the `carrier_status` group, whose one feature,
+`carrier_assigned`, is 1 with a carrier and 0 without: as a group of weight `w` it adds `w` to a
+frame pair's cost when one frame has a carrier and the other does not, which is the flag's
+arithmetic, term for term. Written so, every named distance gave the same distances, per-pair
+distances and lower bounds as its class (1,067 frozen situations, 2026-12-14), with the flag's
+weight at 0 and at 1.
+
+An unknown key, group or feature, a group that does not list exactly its features, or a value of
+the wrong type, is an error that names it.
+
+**Configs in this format reproduce master's results.** On the same 23 frozen matches, one
+`evaluate` run with 13 configs and no built-in method reproduced, row for row, the scores of the
+code before (`26a4bc3`). The 13 were:
+
+- the 5 named methods exported with `stratalign spec` (its defaults run);
+- `ball`, `multi_agent` and `interaction` with `"last_frames": 25`, `interaction_no_pressure` with
+  5 and `end_state` with `"state_frames": 25` (its `--last-seconds` run);
+- `ball`, `multi_agent` and `interaction` with `"band_frames": 0` (its `--band-seconds 0` run).
+
+All 26 comparisons, with and without SoccerTrack, were byte-identical (2026-12-14).
+
+**A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
+`interaction`, `interaction_no_pressure` and `end_state` was exported with `stratalign spec`,
+renamed `*_config`, and run next to the built-in one in the same `evaluate` (the 23 frozen
+matches of the next section). Every score was byte-identical, with and without SoccerTrack.
+`evaluate` built from the specs also gave byte-identical results to the code before, in the
+three runs below.
 
 ## The per-pair reference
 
