@@ -69,5 +69,18 @@ The refactor (D52) kept every output identical:
   that group as a cost term of weight 0, which `multi_agent` dropped. The platform drops it for
   both. A term of weight 0 adds nothing, so the distances and bounds are unchanged, and no
   recorded run sets a shape weight to 0.
-- **Full evaluations:** `stratalign evaluate` gave the same results before and after (see
-  "Evaluations before and after" in the PR).
+- **Full evaluations:** a frozen copy of 23 prepared matches (Metrica 2, IDSSE 7, PFF 4,
+  SoccerTrack 10) was used. `stratalign evaluate` gave byte-identical `scores.csv` and
+  `comparisons.csv`, pixel-identical `calibration.png` and the same records (timings aside), with
+  and without SoccerTrack, in three runs:
+  - every method and the classifier;
+  - `--last-seconds` set for five methods;
+  - `--band-seconds 0` for four.
+- **The live search and the benchmark:** `stratalign search` at 15 moments of five matches gave the
+  same precedents and forecasts. `stratalign benchmark` (10^4 situations, 40 queries) gave the same
+  pruning and exhaustive checks for each of the four distances.
+- **Speed:** `multi_agent`, `interaction` and `end_state` compute their features and score
+  candidates as fast as before or faster. `BallDTWDistance` caches nothing, so it builds every
+  candidate's features again on each query, through the platform: 4.6 ms per query against 280
+  candidates, against 3.8 ms before. `evaluate` caches the ball distance's features from D53 on,
+  and ranks with it in 20.0 s against 19.6 s before.
