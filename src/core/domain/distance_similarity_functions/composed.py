@@ -61,6 +61,8 @@ Tracking = Literal["ball", "ball_and_players"]
 # How two frames' features become one cost: the weighted mean of the groups' RMS differences,
 # or the Euclidean distance over every feature.
 FrameCost = Literal["weighted_rms", "euclidean"]
+# Which situation of a pair a ball-tracking error names: the query "a" or the candidate "b".
+Role = Literal["a", "b"]
 
 # The ball and team-shape features. Computing them checks the players' tracking.
 TEAM_SHAPE_FEATURES = group_features(
@@ -423,7 +425,7 @@ class ComposedDistance:
     def flag_weight_or_zero(self) -> float:
         return 0.0 if self.spec.flag is None else float(self.spec.flag.weight)
 
-    def representation(self, situation: Situation, role: str = "a") -> Representation:
+    def representation(self, situation: Situation, role: Role = "a") -> Representation:
         """The situation as this distance compares it. `role` ("a" for a query, "b" for a
         candidate) only names it in a ball-tracking error."""
 
@@ -436,7 +438,7 @@ class ComposedDistance:
 
         return self._memo[key]
 
-    def build_representation(self, situation: Situation, role: str) -> Representation:
+    def build_representation(self, situation: Situation, role: Role) -> Representation:
         frames, checked = self.checked(situation, role)
         raw = carrier_first_columns(frames, self.spec.features, checked)
         flags = None
@@ -446,7 +448,7 @@ class ComposedDistance:
         return Representation(last_rows(raw / self.spec.feature_scales, self.last_frames), flags)
 
     def checked(
-        self, situation: Situation, role: str
+        self, situation: Situation, role: Role
     ) -> tuple[Frames, dict[str, NDArray[np.float64]]]:
         """The situation's ``Frames``, once its tracking passed the spec's checks, and the
         feature values checking it computed, by name: the ball position for a ball-only
@@ -648,7 +650,7 @@ class StateDistance(ComposedDistance):
         super().__init__(spec, possessing_teams, cache=cache)
         self.state_frames = spec.time.frames
 
-    def build_representation(self, situation: Situation, role: str) -> StateRepresentation:
+    def build_representation(self, situation: Situation, role: Role) -> StateRepresentation:
         state = self.normalized(self.raw_trajectory(situation, role)[-1])
         return StateRepresentation(state[None], state=state)
 
@@ -673,7 +675,7 @@ class StateDistance(ComposedDistance):
 
         return self.state_frames + self.spec.velocity_lag_frames
 
-    def raw_trajectory(self, situation: Situation, role: str) -> NDArray[np.float64]:
+    def raw_trajectory(self, situation: Situation, role: Role) -> NDArray[np.float64]:
         """(T, F): row t is the raw state of the first t + 1 frames, NaN before
         ``min_frames - 1``."""
 
