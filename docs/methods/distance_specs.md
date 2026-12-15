@@ -110,6 +110,17 @@ weight at 0 and at 1.
 An unknown key, group or feature, a group that does not list exactly its features, or a value of
 the wrong type, is an error that names it.
 
+**Configs in this format reproduce master's results.** On the same 23 frozen matches, one
+`evaluate` run with 13 configs and no built-in method reproduced, row for row, the scores of the
+code before (`26a4bc3`). The 13 were:
+
+- the 5 named methods exported with `stratalign spec` (its defaults run);
+- `ball`, `multi_agent` and `interaction` with `"last_frames": 25`, `interaction_no_pressure` with
+  5 and `end_state` with `"state_frames": 25` (its `--last-seconds` run);
+- `ball`, `multi_agent` and `interaction` with `"band_frames": 0` (its `--band-seconds 0` run).
+
+All 26 comparisons, with and without SoccerTrack, were byte-identical (2026-12-14).
+
 **A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
 `interaction`, `interaction_no_pressure` and `end_state` was exported with `stratalign spec`,
 renamed `*_config`, and run next to the built-in one in the same `evaluate` (the 23 frozen
