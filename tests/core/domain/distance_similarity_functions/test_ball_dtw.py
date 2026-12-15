@@ -8,7 +8,8 @@ from distance_similarity_functions import (
     DistanceFunction,
     MissingBallObservationError,
 )
-from distance_similarity_functions.ball_dtw import check_window, dtw_distance
+from distance_similarity_functions.ball_dtw import dtw_distance
+from distance_similarity_functions.checks import check_window
 from soccer_situation_domain import Situation, TrackingSequence
 
 N = 125  # 5 s at 25 Hz

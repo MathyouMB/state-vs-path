@@ -9,7 +9,7 @@ from functools import cached_property
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions.ball_dtw import MissingBallObservationError
+from distance_similarity_functions.checks import MissingBallObservationError
 from soccer_situation_domain import (
     AWAY,
     FRAME_SECONDS,
@@ -93,16 +93,28 @@ def control_cells() -> NDArray[np.float64]:
     return np.column_stack([cell_x.ravel(), cell_y.ravel()])
 
 
+def check_carrier_settings(max_carrier_distance: float, velocity_lag_frames: int) -> None:
+    """A ValueError unless the carrier distance is positive and the lag a positive integer."""
+
+    if not (np.isfinite(max_carrier_distance) and max_carrier_distance > 0):
+        raise ValueError(f"max_carrier_distance must be > 0, got {max_carrier_distance!r}")
+    if isinstance(velocity_lag_frames, bool) or not isinstance(velocity_lag_frames, int):
+        raise ValueError(f"velocity_lag_frames must be an integer, got {velocity_lag_frames!r}")
+    if velocity_lag_frames < 1:
+        raise ValueError(f"velocity_lag_frames must be >= 1, got {velocity_lag_frames!r}")
+
+
 def validated_frames(
     tracking: TrackingSequence,
     possessing_team: str,
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M,
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES,
 ) -> Frames:
-    """``Frames`` of `tracking`, once the possessing team and the ball are checked: a
-    ``ValueError`` for an unknown team or no ball positions, a
+    """``Frames`` of `tracking`, once the settings, the possessing team and the ball are
+    checked: a ``ValueError`` for an invalid setting, an unknown team or no ball positions, a
     ``MissingBallObservationError`` for a missing one."""
 
+    check_carrier_settings(max_carrier_distance, velocity_lag_frames)
     if possessing_team not in (HOME, AWAY):
         raise ValueError(f"possessing_team must be {HOME!r} or {AWAY!r}, got {possessing_team!r}")
 
@@ -122,12 +134,15 @@ def validated_frames(
 class Frames:
     """A situation's tracking, in canonical coordinates (the possessing team attacks +x).
 
+    ``possessing_team`` is None for a distance that reads only the ball; the players cannot
+    be read then.
+
     ``max_carrier_distance`` is how near the ball the nearest attacker must be to carry it;
     ``velocity_lag_frames`` is the lag of every backward-difference velocity.
     """
 
     tracking: TrackingSequence
-    possessing_team: str
+    possessing_team: str | None
     max_carrier_distance: float = DEFAULT_MAX_CARRIER_DISTANCE_M
     velocity_lag_frames: int = DEFAULT_VELOCITY_LAG_FRAMES
 
@@ -143,6 +158,8 @@ class Frames:
 
     @cached_property
     def teams(self) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        if self.possessing_team is None:
+            raise ValueError("these frames have no possessing team, so no players")
         return observed_teams(self.tracking, self.possessing_team)
 
     @property

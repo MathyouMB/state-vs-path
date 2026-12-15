@@ -15,22 +15,22 @@ Features, scales and why the end of the window: ``docs/methods/end_state.md``.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping
 
 import numpy as np
-from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
-from soccer_situation_domain import (
-    FRAME_SECONDS,
-    Situation,
-    SituationKey,
-    TrackingSequence,
-    situation_key,
-)
+from soccer_situation_domain import SituationKey, TrackingSequence
 
-from .dtw.banded import CostTerm, grouped_cost_dtw, in_chunks
+from .composed import (
+    STATE_FRAMES,
+    DistanceSpec,
+    EndState,
+    StateDistance,
+    WeightedGroup,
+    raw_state_trajectory,
+    shape_features,
+)
 from .features import (
     AROUND_BALL_CONTEXT,
     ATTACKING_LINE,
@@ -47,14 +47,10 @@ from .features import (
     TEAM_COMPACTNESS,
     TEAM_EXTENT,
     TEAM_MOTION,
-    feature_columns,
     group_features,
     validated_frames,
 )
-from .mirror import nearer, query_versions
-from .multi_agent import possessing_team, shape_features
 
-STATE_FRAMES = round(0.2 / FRAME_SECONDS)
 VELOCITY_LAG_FRAMES = DEFAULT_VELOCITY_LAG_FRAMES
 
 
@@ -134,56 +130,15 @@ MIRROR_COLUMNS = tuple(
     column for column, feature in enumerate(END_STATE_FEATURES) if feature.mirrored
 )
 
-# The ball carrier's features. They are undefined in a frame with no ball carrier; if no
-# carrier is assigned in any of the last frames, each takes its mean over the corpus
-# (``UNDEFINED_VALUES``), and ``carrier_assigned`` (0) records that no one was on the ball.
-CARRIER_FEATURES = group_features((DEFENSIVE_PRESSURE, OFFENSIVE_SUPPORT, CLOSING_SPEED))
-CARRIER_FEATURE_NAMES = tuple(feature.name for feature in CARRIER_FEATURES)
+# The ball carrier's features are undefined in a frame with no ball carrier; if no carrier is
+# assigned in any of the last frames, each takes its mean over the corpus, and
+# ``carrier_assigned`` (0) records that no one was on the ball.
 UNDEFINED_VALUES: dict[str, float] = {
     "pressure": 7.5,
     "support_nearest": 10.0,
     "support_mean3": 14.0,
     "closing_speed": 1.1,
 }
-
-
-def _per_frame_values(
-    tracking: TrackingSequence, possessing_team: str, state_frames: int
-) -> tuple[dict[str, NDArray[np.float64]], NDArray[np.float64]]:
-    """Every frame's values of the features that are averaged as they are, by name (the
-    velocities NaN before ``VELOCITY_LAG_FRAMES``), and the (T, len(CARRIER_FEATURES))
-    carrier features (NaN in frames without a carrier)."""
-
-    if len(tracking.timestamps) < min_frames(state_frames):
-        raise ValueError(
-            f"need at least {min_frames(state_frames)} frames, got {len(tracking.timestamps)}"
-        )
-
-    frames = validated_frames(tracking, possessing_team)
-    shape_features(frames)  # validates the players
-
-    # The carrier features first: their timestamp check comes before the velocities'. They are
-    # stored column by column, as before: the order in which a window's values are summed
-    # depends on it, and the recorded results were computed this way.
-    carrier_values = np.asfortranarray(feature_columns(frames, CARRIER_FEATURES))
-    per_frame = {
-        feature.name: feature.values(frames)
-        for feature in END_STATE_FEATURES
-        if feature.name not in CARRIER_FEATURE_NAMES
-    }
-    return per_frame, carrier_values
-
-
-def _mean_where_defined(values: NDArray[np.float64], axis: int) -> NDArray[np.float64]:
-    """The mean of the defined (not NaN) values along ``axis``; NaN where none is defined."""
-
-    defined = ~np.isnan(values)
-    counts = defined.sum(axis=axis)
-    totals = np.where(defined, values, 0.0).sum(axis=axis)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        means: NDArray[np.float64] = totals / counts
-
-    return means
 
 
 def end_state_features(
@@ -210,24 +165,14 @@ def end_state_trajectory(
     ``end_state_features``.
     """
 
-    per_frame, carrier_values = _per_frame_values(tracking, possessing_team, state_frames)
-    plain = np.column_stack(list(per_frame.values()))
+    if len(tracking.timestamps) < min_frames(state_frames):
+        raise ValueError(
+            f"need at least {min_frames(state_frames)} frames, got {len(tracking.timestamps)}"
+        )
 
-    # (windows, features, state_frames): the frames each end state averages
-    plain_windows = sliding_window_view(plain, state_frames, axis=0)
-    carrier_windows = sliding_window_view(carrier_values, state_frames, axis=0)
-    summary = dict(zip(per_frame, plain_windows.mean(axis=-1).T, strict=True))
-    summary |= dict(
-        zip(CARRIER_FEATURE_NAMES, _mean_where_defined(carrier_windows, -1).T, strict=True)
-    )
-
-    trajectory = np.full((len(plain), len(FEATURE_NAMES)), np.nan)
-    first = min_frames(state_frames) - 1
-    windows_before_first = first - (state_frames - 1)
-    trajectory[first:] = np.column_stack(
-        [summary[name][windows_before_first:] for name in FEATURE_NAMES]
-    )
-    return trajectory
+    frames = validated_frames(tracking, possessing_team)
+    shape_features(frames)  # validates the players
+    return raw_state_trajectory(frames, END_STATE_FEATURES, state_frames, min_frames(state_frames))
 
 
 def normalize_state(features: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -269,96 +214,40 @@ def _two_significant_figures(value: float) -> float:
     return float(f"{value:.2g}")
 
 
-@dataclass(frozen=True)
-class EndStateDistance:
-    """DistanceFunction: Euclidean distance between two situations' end states.
+def end_state_spec(state_frames: int = STATE_FRAMES, mirror_invariant: bool = True) -> DistanceSpec:
+    """The end-state distance: the Euclidean distance between the 14 groups' features averaged
+    over the last ``state_frames`` frames, each divided by its spread over the corpus."""
+
+    return DistanceSpec(
+        name="end_state",
+        groups=tuple(WeightedGroup(group) for group in END_STATE_GROUPS),
+        time=EndState(state_frames),
+        frame_cost="euclidean",
+        scales=FEATURES,
+        undefined_values=UNDEFINED_VALUES,
+        mirror_invariant=mirror_invariant,
+    )
+
+
+class EndStateDistance(StateDistance):
+    """DistanceFunction: Euclidean distance between two situations' end states, the
+    ``end_state_spec`` distance.
 
     Situations must be in canonical attacking-direction coordinates.
     ``possessing_teams`` maps ``situation_key(situation)`` to the team in
     possession, "Home" or "Away". ``state_frames`` is how many of the last frames are averaged.
+    With ``cache=True`` each state is computed once per ``(match_id, situation id)`` key; only
+    use that when the key identifies one fixed situation (as in an evaluation run).
     """
 
-    possessing_teams: Mapping[SituationKey, str] = field(repr=False)
-    state_frames: int = STATE_FRAMES
-    cache: bool = False
-    mirror_invariant: bool = True
-    _memo: dict[SituationKey, NDArray[np.float64]] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
-
-    def __post_init__(self) -> None:
-        if self.state_frames < 1:
-            raise ValueError(f"state_frames must be >= 1, got {self.state_frames}")
-
-    def state(self, situation: Situation) -> NDArray[np.float64]:
-        """The normalised (len(FEATURE_NAMES),) end state the distance compares.
-
-        With ``cache=True`` it is computed once per ``(match_id, situation id)`` key; only
-        use that when the key identifies one fixed situation (as in an evaluation run).
-        """
-
-        key = situation_key(situation)
-        team = possessing_team(self.possessing_teams, key)
-        if self.cache and key in self._memo:
-            return self._memo[key]
-
-        state = normalize_state(end_state_features(situation.tracking, team, self.state_frames))
-        if self.cache:
-            self._memo[key] = state
-
-        return state
-
-    def state_trajectory(self, situation: Situation) -> NDArray[np.float64]:
-        """(T, len(FEATURE_NAMES)): row t is the normalised end state of the situation's
-        first t + 1 frames, the ``state`` a situation cut there would have. The first
-        ``min_frames(state_frames) - 1`` rows are not finite."""
-
-        team = possessing_team(self.possessing_teams, situation_key(situation))
-        raw = end_state_trajectory(situation.tracking, team, self.state_frames)
-        return normalize_state(raw)
-
-    @property
-    def window(self) -> int:
-        """No warping band: the one end-state frame is compared with the other's."""
-
-        return 0
-
-    @property
-    def mirror_columns(self) -> tuple[int, ...]:
-        """The y features, or none if the distance is not mirror-invariant."""
-
-        return MIRROR_COLUMNS if self.mirror_invariant else ()
-
-    def frame_features(self, situation: Situation) -> NDArray[np.float64]:
-        """(1, len(FEATURE_NAMES)): the end state as the one frame ``cost_terms`` reads."""
-
-        return self.state(situation)[None]
-
-    def cost_terms(self, features: int) -> list[CostTerm]:
-        """The Euclidean distance over every end-state feature, as one ``norm`` term."""
-
-        if features != len(FEATURES):
-            raise ValueError(f"expected {len(FEATURES)} feature columns, got {features}")
-        return [CostTerm(tuple(range(features)), 1.0, "norm")]
-
-    def __call__(self, a: Situation, b: Situation) -> float:
-        return float(self.distances_to(a, [b])[0])
-
-    def distances_to(
-        self, query: Situation, candidates: Sequence[Situation]
-    ) -> NDArray[np.float64]:
-        """``[self(query, c) for c in candidates]``, scored in batches by the DTW kernel."""
-
-        versions = query_versions(self.frame_features(query), self.mirror_columns)
-        if not candidates:
-            return np.empty(0)
-
-        terms = self.cost_terms(len(FEATURES))
-
-        def chunk(batch: Sequence[Situation]) -> NDArray[np.float64]:
-            stacked = np.stack([self.frame_features(candidate) for candidate in batch], axis=-1)
-            return nearer(
-                [grouped_cost_dtw(version, stacked, terms, self.window) for version in versions]
-            )
-
-        return in_chunks(chunk, candidates)
+    def __init__(
+        self,
+        possessing_teams: Mapping[SituationKey, str],
+        state_frames: int = STATE_FRAMES,
+        cache: bool = False,
+        mirror_invariant: bool = True,
+    ) -> None:
+        self.mirror_invariant = mirror_invariant
+        super().__init__(
+            end_state_spec(state_frames, mirror_invariant), possessing_teams, cache=cache
+        )

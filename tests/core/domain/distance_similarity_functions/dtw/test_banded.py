@@ -21,7 +21,7 @@ from distance_similarity_functions.dtw.banded import (
     cost_arrays,
     in_chunks,
 )
-from distance_similarity_functions.multi_agent import dtw_from_cost_matrix
+from distance_similarity_functions.dtw.reference import dtw_from_cost_matrix
 from soccer_situation_domain import Situation, TrackingSequence
 
 NAN = float("nan")
