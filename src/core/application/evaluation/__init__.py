@@ -15,6 +15,7 @@ from .benchmark.speed import (
 from .classifiers import CLASSIFIERS
 from .development_split import (
     DEVELOPMENT_MATCHES,
+    EVALUATED_DATASETS,
     MATCH_SELECTIONS,
     TEST_MATCHES,
     MatchSelection,
@@ -41,6 +42,7 @@ __all__ = [
     "CLASSIFIERS",
     "DEFAULT_SIZES",
     "DEVELOPMENT_MATCHES",
+    "EVALUATED_DATASETS",
     "INDEX_KINDS",
     "K_GRID",
     "MATCH_SELECTIONS",

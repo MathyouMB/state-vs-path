@@ -4,6 +4,7 @@ import pytest
 
 from evaluation import (
     DEVELOPMENT_MATCHES,
+    EVALUATED_DATASETS,
     TEST_MATCHES,
     MatchSelection,
     half_split,
@@ -33,22 +34,40 @@ ADDED_PFF = [
 ]
 
 
-def test_the_rule_reproduces_the_recorded_development_matches() -> None:
-    every_match = {match for matches in FIRST_DRAW.values() for match in matches} | set(ADDED_PFF)
+DATASET_OF = {
+    match: dataset
+    for dataset, matches in {**FIRST_DRAW, "pff": FIRST_DRAW["pff"] + ADDED_PFF}.items()
+    for match in matches
+}
+SOCCERTRACK_MATCHES = set(FIRST_DRAW["soccertrack"])
+
+
+def test_the_rule_reproduces_the_recorded_development_matches_without_soccertrack() -> None:
+    every_match = set(DATASET_OF) - SOCCERTRACK_MATCHES
 
     development = half_split(FIRST_DRAW) | half_split({"pff": ADDED_PFF}, rounding="down")
 
-    assert development == DEVELOPMENT_MATCHES
+    assert development - SOCCERTRACK_MATCHES == DEVELOPMENT_MATCHES
     assert every_match - development == TEST_MATCHES
 
 
-def test_the_two_partitions_are_disjoint_and_cover_the_83_matches() -> None:
+def test_the_two_partitions_are_disjoint_and_cover_the_73_matches() -> None:
     every_match = DEVELOPMENT_MATCHES | TEST_MATCHES
 
     overlap = DEVELOPMENT_MATCHES & TEST_MATCHES
 
     assert not overlap
-    assert (len(DEVELOPMENT_MATCHES), len(TEST_MATCHES), len(every_match)) == (42, 41, 83)
+    assert (len(DEVELOPMENT_MATCHES), len(TEST_MATCHES), len(every_match)) == (37, 36, 73)
+    assert not every_match & SOCCERTRACK_MATCHES
+
+
+def test_every_evaluated_dataset_is_split_in_half() -> None:
+    development = Counter(DATASET_OF[match] for match in DEVELOPMENT_MATCHES)
+
+    test = Counter(DATASET_OF[match] for match in TEST_MATCHES)
+
+    assert set(development) == set(test) == set(EVALUATED_DATASETS)
+    assert all(abs(development[dataset] - test[dataset]) <= 1 for dataset in EVALUATED_DATASETS)
 
 
 def corpus_of(matches: list[str]) -> EvaluationCorpus:

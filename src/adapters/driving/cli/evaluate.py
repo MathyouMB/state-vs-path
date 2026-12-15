@@ -1,20 +1,21 @@
 """``stratalign evaluate``: the predictive-validity evaluation (docs/decisions.md, D6).
 
-    stratalign evaluate                                   # every dataset, every method
+    stratalign evaluate                                   # Metrica, IDSSE and PFF, every method
     stratalign evaluate --datasets metrica                # a quick run (~1 min)
     stratalign evaluate --methods ball interaction --targets final_third
     stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
     stratalign evaluate --last-seconds ball=0.2 end_state=1   # compare only the situations' ends
     stratalign evaluate --band-seconds ball=0 multi_agent=0   # frame by frame, without DTW
-    stratalign evaluate --matches development             # the 42 development matches only (D39)
+    stratalign evaluate --matches development             # the 37 development matches only (D39, D57)
     stratalign evaluate --config runs/full.toml           # settings from a file
     stratalign evaluate --distance-specs ablation/*.json --methods ball   # distances as configs
 
 Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
 retrieves the k nearest situations from *other* matches with each method, forecasts
 from their outcomes, and scores the forecasts against what happened. The classifier
-baselines (``--classifiers``) forecast from the situation's features directly. When SoccerTrack
-is included, the run is repeated without it (D8), into a ``without_soccertrack`` subfolder.
+baselines (``--classifiers``) forecast from the situation's features directly. SoccerTrack is
+left out unless ``--datasets`` names it (D57); then the run is repeated without it (D8), into a
+``without_soccertrack`` subfolder.
 
 Each evaluation goes into a new timestamped folder, so nothing is overwritten::
 
@@ -56,6 +57,7 @@ from distance_similarity_functions import spec_from_mapping
 from evaluation import (
     BRUTE,
     CLASSIFIERS,
+    EVALUATED_DATASETS,
     K_GRID,
     MATCH_SELECTIONS,
     MAX_NEIGHBOURS,
@@ -129,8 +131,8 @@ def _add_data_options(parser: argparse.ArgumentParser) -> None:
         "--datasets",
         nargs="+",
         choices=list(CORPUS_DATASETS),
-        default=list(CORPUS_DATASETS),
-        help="datasets to evaluate on (default: all)",
+        default=list(EVALUATED_DATASETS),
+        help="datasets to evaluate on (default: all but SoccerTrack, D57)",
     )
 
     data.add_argument(

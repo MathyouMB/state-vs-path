@@ -1,8 +1,9 @@
-"""The development and test matches (docs/decisions.md, D6 and D39).
+"""The development and test matches (docs/decisions.md, D6, D39 and D57).
 
 Design work and model selection use the development matches only; the test matches are
 reserved. ``half_split`` is the rule that drew both lists, and the tests check that it
-reproduces them. ``selected_matches`` cuts an evaluation corpus to either (``--matches``).
+reproduces them. SoccerTrack's matches were drawn too, and are left out of both (D57).
+``selected_matches`` cuts an evaluation corpus to either (``--matches``).
 """
 
 from __future__ import annotations
@@ -16,12 +17,14 @@ from situation_corpus import EvaluationCorpus
 
 SPLIT_SEED = 2026
 
+EVALUATED_DATASETS = ("metrica", "idsse", "pff")  # the corpus's datasets without SoccerTrack (D57)
+
 MatchSelection = Literal["all", "development", "test"]
 MATCH_SELECTIONS: tuple[MatchSelection, ...] = ("all", "development", "test")
 
 DEVELOPMENT_MATCHES = frozenset(
     {
-        # The first draw, over the 50 matches of 2026-11-29.
+        # The first draw, over the 50 matches of 2026-11-29, without SoccerTrack's (D57).
         "Sample_Game_2",
         "DFL-MAT-J03WMX",
         "DFL-MAT-J03WN1",
@@ -43,11 +46,6 @@ DEVELOPMENT_MATCHES = frozenset(
         "3845",
         "3849",
         "3858",
-        "118576",
-        "118577",
-        "128057",
-        "128058",
-        "132877",
         # The second draw, over the 33 PFF matches D36 added.
         "10503",
         "10506",
@@ -89,11 +87,6 @@ TEST_MATCHES = frozenset(
         "3839",
         "3854",
         "3859",
-        "117092",
-        "117093",
-        "118575",
-        "118578",
-        "132831",
         "10502",
         "10504",
         "10507",

@@ -35,9 +35,10 @@ A whole run is built from these, one module per step:
   `HistGradientBoostingClassifier` once per held-out match, on the other matches only,
   and forecasts that match's situations. The forecast does not depend on k, so the
   same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
-- `development_split.py`: `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, the 42 and 41 matches of
-  D39, `half_split`, the rule that drew them (a test checks that it reproduces both lists), and
-  `selected_matches`, which cuts a corpus to either (`--matches`).
+- `development_split.py`: `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, the 37 and 36 matches of
+  D39 without SoccerTrack's (D57), `EVALUATED_DATASETS`, the datasets `evaluate` reads by
+  default (all but SoccerTrack), `half_split`, the rule that drew them (a test checks that it
+  reproduces both lists), and `selected_matches`, which cuts a corpus to either (`--matches`).
 - `report.py`: scores, the planned comparisons (against the base rate, against
   ball-only, each ablation against the full interaction distance, and each retrieval
   method against each classifier baseline) and the text tables.

@@ -39,7 +39,8 @@ For P4-a, our proposal (`sources/project_proposal.pdf`) asks whether player
 interactions improve retrieval. It compares four methods: ball-only (StratAlign 1.0),
 multi-agent (team shape), interaction-aware (defensive pressure, teammate support and
 closing speed) and a play2vec-style learned embedding. The corpus is Metrica, IDSSE,
-PFF World Cup 2022 and SoccerTrack. Project decisions are recorded in
+PFF World Cup 2022 and SoccerTrack; SoccerTrack is prepared and searchable but left out
+of the evaluation for the checkpoint paper (D57). Project decisions are recorded in
 [`docs/decisions.md`](docs/decisions.md).
 
 ## Using it
@@ -49,7 +50,7 @@ Everything runs through one command, `stratalign`, from the repository root:
 ```bash
 uv run stratalign prepare                            # raw data -> outputs/corpus/
 uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
-uv run stratalign evaluate                           # the full evaluation
+uv run stratalign evaluate                           # the full evaluation (no SoccerTrack, D57)
 uv run stratalign evaluate --situation-seconds 3     # the same, on 3 s situations, not 5 s
 uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
 uv run stratalign benchmark --index clustered        # the same, with the opt-in clustered index
@@ -68,7 +69,8 @@ uv run stratalign --help                             # every command and option
    the forecasts are scored against what happened (Brier score and log-loss, against
    the base rate and ball-only retrieval). Each evaluation goes into a new timestamped
    folder, `outputs/evaluations/2026-11-28_10-15-02/` (`--name` adds a label), so
-   earlier results are kept. With SoccerTrack included, the run is repeated without it,
+   earlier results are kept. SoccerTrack is left out unless `--datasets` names it (D57);
+   with it, the run is repeated without it,
    into that folder's `without_soccertrack/` (D8). An `evaluation.json` in the folder
    records the status, times, command, git commit, package versions and settings.
 3. **`benchmark`** times exact nearest-neighbour search (P4-b) on corpora of 10^4,
