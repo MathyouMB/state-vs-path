@@ -44,7 +44,8 @@ from .dtw.weighted_mean_bounds import (
 )
 from .fitting import fit_state_scales
 from .mirror import mirrored_situation, nearer, query_versions
-from .named_specs import NAMED_CONFIGS, NAMED_SPECS, named_distance
+from .named_configs import NAMED_CONFIGS
+from .named_specs import NAMED_SPECS, named_distance
 from .play2vec.model import Play2VecConfig, Play2VecFitter, precompute_features
 from .spec_mapping import spec_from_mapping, spec_to_mapping
 
