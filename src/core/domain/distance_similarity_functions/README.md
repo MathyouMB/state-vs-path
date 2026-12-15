@@ -10,6 +10,18 @@ swapped and compared.
   so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
   reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
   without it. See `docs/methods/mirror_invariance.md`.
+- `composed.py`: the platform every hand-built distance runs on. A `DistanceSpec` says which
+  feature groups a distance compares, with what weights, along a DTW path (`Dtw`) or as an end
+  state (`EndState`), with what frame cost, scales and flag. `distance_from_spec` makes it a
+  distance (`DtwDistance`, `FlaggedDtwDistance` or `StateDistance`, all `ComposedDistance`),
+  which checks the tracking, computes and scales the features, and gives the per-pair
+  reference (`__call__`), the batched `distances_to` and the lower bounds. `ball_dtw`,
+  `multi_agent`, `interaction` and `end_state` are specs on it (`ball_spec`, …), and their
+  classes only build the spec from their arguments. See `docs/methods/distance_specs.md`.
+- `checks.py`: the checks of a distance's settings (`check_window`, `check_last_frames`) and
+  of the ball's tracking (`validated_ball`, `MissingBallObservationError`), and `last_rows`.
+- `dtw/reference.py`: `dtw_from_cost_matrix`, DTW one table cell at a time, the reference the
+  batched kernels are checked against.
 - `features/`: the features the distances are composed of, one per file in a folder per group
   (`features/{group}/{feature}.py`, 14 groups, 37 features). `base.Feature` is one number per
   frame with its scale, whether a reflection negates it and whether it can be undefined;

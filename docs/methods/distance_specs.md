@@ -1,0 +1,86 @@
+# Distance specs: the distances as data
+
+Code: `src/core/domain/distance_similarity_functions/composed.py`.
+
+Every hand-built distance is a `DistanceSpec`, data that says which features it compares and how.
+`distance_from_spec(spec, possessing_teams)` turns a spec into a distance. One engine
+(`ComposedDistance`) does everything the distances used to do each in their own way:
+
+- checking the tracking;
+- computing and scaling the features (`features/`, `docs/methods/features.md`);
+- mirror invariance (D29) and caching;
+- the per-pair reference distance (`__call__`) and the batched one (`distances_to`);
+- the lower bounds.
+
+`ball`, `multi_agent`, `interaction` and `end_state` are each one spec (`ball_spec`,
+`multi_agent_spec`, `interaction_spec`, `end_state_spec`). Their classes (`BallDTWDistance`, …)
+only build that spec from their arguments. An ablation is another spec.
+
+## What a spec says
+
+| Field | Meaning | Default |
+|---|---|---|
+| `name` | what the distance is called | |
+| `groups` | the feature groups compared, each with a weight (`WeightedGroup`), in column order | |
+| `time` | `Dtw(band_frames)`: every frame, aligned by DTW within the band; or `EndState(frames)`: one state per situation, each feature averaged over the last `frames` frames | `Dtw(10)` (0.4 s) |
+| `frame_cost` | `"weighted_rms"`: the weighted mean of the groups' RMS differences; `"euclidean"`: the Euclidean distance over every feature (the weights play no part) | `"weighted_rms"` |
+| `tracking` | `"ball_and_players"`, or `"ball"` for a distance that needs no player tracking and no possessing team | `"ball_and_players"` |
+| `scales` | divisors by feature name, instead of each feature's own physical `scale` | none |
+| `undefined_values` | for an end state: the value a feature takes when it is undefined in all of the last frames | none |
+| `flag` | `FrameFlag(feature, weight)`: a 0/1 feature compared as a flag; frames whose flags differ add `weight` to the cost | none |
+| `mirror_invariant` | compare the query and its left-right reflection, keep the nearer (D29) | true |
+| `max_carrier_distance`, `velocity_lag_frames` | how near the ball a carrier must be, and the lag of the velocities | 2 m, 5 frames (0.2 s) |
+
+From these the engine derives:
+
+- the mirror columns: the features marked `mirrored`;
+- the cost terms: one per group with a weight above 0. A group is an RMS term if it is always
+  defined, and otherwise an RMS term that counts only where both frames define it;
+- the lower bound: `lower_bounds` when every term is always active, and `weighted_mean_bounds`
+  when terms can drop out or a flag is compared.
+
+## The four named distances
+
+| | groups | time | frame cost | scales | other |
+|---|---|---|---|---|---|
+| `ball` | ball position | DTW | Euclidean | 1 (metres) | `tracking="ball"` |
+| `multi_agent` | ball position, team centroids, compactness, extent, defensive line (`FeatureWeights`) | DTW | weighted RMS | physical | |
+| `interaction` | `multi_agent`'s, then defensive pressure, offensive support, closing speed (`InteractionWeights`) | DTW | weighted RMS | physical, or `InteractionScales` | flag `carrier_assigned`, weight `carrier_status` (0) |
+| `end_state` | all 14 groups (`end_state.END_STATE_GROUPS`) | end state, 5 frames | Euclidean | corpus spreads (`end_state.FEATURES`) | `undefined_values` for the 4 carrier features |
+
+## The per-pair reference
+
+`__call__` computes every frame pair's cost with `reference_frame_costs`, then DTW one cell at a
+time (`dtw/reference.py`). It adds each term's squared differences column by column, as the
+batched kernel does, so the two agree exactly. The tests check that they do: the reference is an
+independent implementation of the same distance, not the kernel called once.
+
+## Moving the distances onto the platform changed no result
+
+The refactor (D52) kept every output identical:
+
+- **On frozen situations:** 1,067 Metrica and IDSSE situations, saved to a file because the
+  prepared corpus was being rebuilt. The check covered 17 settings across the four distances
+  (weights, bands, last frames, caching, mirror invariance, carrier settings, 1, 5 and 25
+  end-state frames). `__call__`, `distances_to`, `lower_bounds_to`, frame features, flags,
+  mirror columns and `state_trajectory` were byte-for-byte equal to the code before, as was
+  every feature function.
+- **One internal difference:** `interaction` with a shape group's weight set to 0 used to keep
+  that group as a cost term of weight 0, which `multi_agent` dropped. The platform drops it for
+  both. A term of weight 0 adds nothing, so the distances and bounds are unchanged, and no
+  recorded run sets a shape weight to 0.
+- **Full evaluations:** a frozen copy of 23 prepared matches (Metrica 2, IDSSE 7, PFF 4,
+  SoccerTrack 10) was used. `stratalign evaluate` gave byte-identical `scores.csv` and
+  `comparisons.csv`, pixel-identical `calibration.png` and the same records (timings aside), with
+  and without SoccerTrack, in three runs:
+  - every method and the classifier;
+  - `--last-seconds` set for five methods;
+  - `--band-seconds 0` for four.
+- **The live search and the benchmark:** `stratalign search` at 15 moments of five matches gave the
+  same precedents and forecasts. `stratalign benchmark` (10^4 situations, 40 queries) gave the same
+  pruning and exhaustive checks for each of the four distances.
+- **Speed:** `multi_agent`, `interaction` and `end_state` compute their features and score
+  candidates as fast as before or faster. `BallDTWDistance` caches nothing, so it builds every
+  candidate's features again on each query, through the platform: 4.6 ms per query against 280
+  candidates, against 3.8 ms before. `evaluate` caches the ball distance's features from D53 on,
+  and ranks with it in 20.0 s against 19.6 s before.

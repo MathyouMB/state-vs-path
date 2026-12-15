@@ -9,6 +9,7 @@ from distance_similarity_functions import (
     MissingBallObservationError,
     MultiAgentDistance,
 )
+from distance_similarity_functions.composed import possessing_team
 from distance_similarity_functions.features import (
     MIN_PLAYERS_PER_TEAM,
     MissingPlayerObservationError,
@@ -18,7 +19,6 @@ from distance_similarity_functions.multi_agent import (
     FEATURE_NAMES,
     FEATURE_SCALES,
     FeatureWeights,
-    possessing_team,
     team_shape_features,
 )
 from pitch_orientation import normalize_window

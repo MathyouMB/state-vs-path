@@ -18,6 +18,7 @@ class SupportMeanThree(Feature):
     name = "support_mean3"
     scale = SHORT_PASS_M
     always_defined = False
+    undefined_without_carrier = True
 
     def values(self, frames: Frames) -> NDArray[np.float64]:
         nearest_three = frames.teammate_distances[:, :SUPPORT_TEAMMATES]

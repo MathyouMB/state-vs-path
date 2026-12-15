@@ -18,13 +18,15 @@ class Feature(ABC):
 
     ``scale`` is the physical range a distance divides it by, unless the distance sets its own.
     ``mirrored`` features change sign under a left-right reflection. A feature that is not
-    ``always_defined`` is NaN in some frames (no ball carrier, or before a velocity's lag).
+    ``always_defined`` is NaN in some frames: ``undefined_without_carrier`` ones in frames with
+    no ball carrier, the others before a velocity's lag.
     """
 
     name: ClassVar[str]
     scale: ClassVar[float]
     mirrored: ClassVar[bool] = False
     always_defined: ClassVar[bool] = True
+    undefined_without_carrier: ClassVar[bool] = False
 
     @abstractmethod
     def values(self, frames: Frames) -> NDArray[np.float64]:

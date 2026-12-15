@@ -14,6 +14,7 @@ class SupportNearest(Feature):
     name = "support_nearest"
     scale = SHORT_PASS_M
     always_defined = False
+    undefined_without_carrier = True
 
     def values(self, frames: Frames) -> NDArray[np.float64]:
         return frames.at_carrier_frames(frames.teammate_distances[:, 0])

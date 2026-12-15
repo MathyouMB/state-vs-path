@@ -1109,6 +1109,19 @@ decisions at the end of the log, and move an open question into the log once it 
   recorded in `docs/methods/features.md`, so a rerun tests the same ideas but will not reproduce
   the log's numbers exactly.
 
+### D52. A distance is a spec on one platform
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew ("I basically want to get to the point the code is that each function ie
+  ball_dtw, multi_agent, interaction, etc is basically a config that lives above some underlying
+  platform like code that is common / abstracted away", so that an ablation is "a bunch of
+  different configs" run and compared, with "our numbers the same before and after").
+- **Decision:** `composed.py` holds the platform (`DistanceSpec`, `distance_from_spec`,
+  `ComposedDistance`). `ball`, `multi_agent`, `interaction` and `end_state` are specs on it
+  (`docs/methods/distance_specs.md`); their classes keep their arguments and methods and only
+  build the spec. Every recorded result stays byte-for-byte what it was (checked on frozen
+  situations and with full `stratalign evaluate` runs before and after).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

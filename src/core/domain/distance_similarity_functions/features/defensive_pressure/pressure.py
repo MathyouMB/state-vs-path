@@ -14,6 +14,7 @@ class Pressure(Feature):
     name = "pressure"
     scale = PRESSING_RANGE_M
     always_defined = False
+    undefined_without_carrier = True
 
     def values(self, frames: Frames) -> NDArray[np.float64]:
         nearest = frames.opponent_distances[

@@ -16,6 +16,7 @@ class ClosingSpeed(Feature):
     name = "closing_speed"
     scale = PLAYER_SPRINT_MS
     always_defined = False
+    undefined_without_carrier = True
 
     def values(self, frames: Frames) -> NDArray[np.float64]:
         lag = frames.velocity_lag_frames
