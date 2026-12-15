@@ -3,7 +3,7 @@
 Each entry is in the form of a config file, written out in full, and ``NAMED_SPECS`` reads them with
 ``spec_from_mapping``, the same reader ``stratalign evaluate --distance-specs`` uses. Adding a
 distance means adding an entry here, or a config file. Why each one is set as it is:
-``docs/methods/ball_dtw.md``, ``multi_agent.md``, ``interaction.md`` and ``end_state.md``.
+``docs/methods/ball.md``, ``multi_agent.md``, ``interaction.md`` and ``end_state.md``.
 """
 
 from collections.abc import Mapping

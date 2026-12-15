@@ -11,7 +11,7 @@ themselves.
 ## Features
 
 The classifier sees the same per-frame state that the interaction-aware distance compares:
-`InteractionAwareDistance.frame_features_and_flags`, which gives
+the `interaction` distance's `frame_features_and_flags` (`named_distance("interaction", teams)`), which gives
 
 - the 13 normalised multi-agent features (ball, centroids, compactness, extent, defensive
   line; `docs/methods/multi_agent.md`);

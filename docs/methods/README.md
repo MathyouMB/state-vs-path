@@ -4,11 +4,14 @@ The reasoning behind each method: what it measures, why its scales and threshold
 chosen, earlier versions and diagnostic numbers. The code says *what* happens; these notes say
 *why* (D18).
 
-- [multi_agent.md](multi_agent.md): `MultiAgentDistance`
-- [interaction.md](interaction.md): `InteractionAwareDistance`
-- [end_state.md](end_state.md): `EndStateDistance`, the ball, teams and carrier in the window's last 0.2 s
+- [distance_specs.md](distance_specs.md): how a distance is a spec, and its config files
+- [ball.md](ball.md): `ball`, the ball's trajectory alone (StratAlign 1.0's distance)
+- [multi_agent.md](multi_agent.md): `multi_agent`, the ball and team shape
+- [interaction.md](interaction.md): `interaction`, plus the ball carrier's surroundings
+- [end_state.md](end_state.md): `end_state`, the ball, teams and carrier in the window's last 0.2 s
   ([end_state_development.md](end_state_development.md): every experiment behind it, and the findings along the way)
 - [play2vec.md](play2vec.md): `Play2VecDistance`, the learned baseline
+- [features.md](features.md): the features the distances are composed of
 - [possessions.md](possessions.md): how events are grouped into possessions, the rules' limitations, and how often each rule applies
 - [attacking_direction.md](attacking_direction.md): how each team's attacking direction is found, and why situations are turned by a half-turn
 - [mirror_invariance.md](mirror_invariance.md): why every distance treats a situation and its left-right mirror image as the same (D29)

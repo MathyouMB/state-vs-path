@@ -25,7 +25,7 @@ from soccer_situation_domain import (
     slice_tracking,
 )
 
-# Prototype default: any missing ball frame rejects the prefix, because BallDTWDistance
+# Prototype default: any missing ball frame rejects the prefix, because the ball distance
 # rejects NaN rather than interpolating. Loosen these once gaps are handled downstream.
 MAX_MISSING_BALL_FRACTION = 0.0
 MAX_BALL_GAP_SECONDS = 0.0

@@ -1,6 +1,6 @@
 # End-state distance
 
-Code: `src/core/domain/distance_similarity_functions/end_state.py` (`EndStateDistance`). Evaluation
+Config: `end_state` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec end_state`). Evaluation
 method: `end_state`. Its features are in `features/` (`docs/methods/features.md`).
 
 Two situations are compared by how they *end*: where the ball and both teams are, how they
@@ -66,15 +66,16 @@ evaluation corpus (all 83 matches, 9,088 situations; for the carrier features, t
 where they are defined), rounded to two significant figures. This uses no outcome labels.
 Dividing by the standard deviation gives every feature the same spread, so the Euclidean
 distance counts each feature equally. Equal weights were not a starting guess left untested:
-learned weights gained nothing (below). `fit_scales` computes the scales and the
-undefined-carrier values below from raw end states:
+learned weights gained nothing (below). `fit_state_scales` computes the scales and the
+undefined-carrier values (the config's `fill`s) below from raw end states:
 
 ```python
-corpus = load_corpus(Path("outputs/corpus"), ["metrica", "idsse", "pff", "soccertrack"])
-raw = np.array(
-    [end_state_features(s.tracking, corpus.teams[situation_key(s)]) for s in corpus.situations]
+corpus = load_corpus(
+    PreparedCorpus(Path("outputs/corpus")), ["metrica", "idsse", "pff", "soccertrack"]
 )
-scales, undefined_values = fit_scales(raw)
+end_state = named_distance("end_state", corpus.teams)
+raw = np.array([end_state.raw_trajectory(s, "a")[-1] for s in corpus.situations])
+scales, fills = fit_state_scales(end_state.spec, raw)
 ```
 
 **Refitted on 83 matches (D36).** Until 2026-12-01 the scales were fitted on the first 50
@@ -304,9 +305,9 @@ It has no `lower_bounds_to`, so `--retriever cascade` scores it by brute force.
 **In the live search (D32).** A live query is a possession only `frames` frames old, and
 the other distances compare it with each corpus situation's first `frames` frames
 (`FeatureIndex.prefix`). The end-state analogue is each situation's end state *after* its
-first `frames` frames: its state at the same point. `end_state_trajectory` computes that
-state after every frame of a situation at once (row t is `end_state_features` of the first
-t + 1 frames, checked exactly by a test), and `StateIndex`
+first `frames` frames: its state at the same point. `StateDistance.state_trajectory` computes
+that state after every frame of a situation at once (row t is the state of the first t + 1
+frames, checked exactly by a test), and `StateIndex`
 (`nearest_neighbor_retrieval_algorithms/state_index.py`) stores it, so `prefix(frames)` is
 an ordinary one-frame `FeatureIndex` over row `frames - 1`. At 5 s it is the evaluation's
 `end_state`. On the 50-match corpus (5,831 situations) the states take 216 MB (125 x 37

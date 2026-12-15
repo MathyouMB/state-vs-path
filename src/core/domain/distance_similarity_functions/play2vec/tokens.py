@@ -13,7 +13,7 @@ on player order or slot identity:
 The occupancy grid is ``GRID_X`` x ``GRID_Y`` equal cells over the 105 x 68 m pitch,
 averaged over the segment's frames; every observed player counts, goalkeepers included.
 Situations must already be in the canonical orientation (possessing team attacks +x),
-as for ``MultiAgentDistance``; the possessing team comes from an external lookup.
+as for the ``multi_agent`` distance; the possessing team comes from an external lookup.
 
 Tokens: ``SegmentTokenizer`` standardises the features (mean and standard deviation of
 the fitting set) and clusters them with k-means (k-means++ start, Lloyd iterations).

@@ -1145,6 +1145,28 @@ decisions at the end of the log, and move an open question into the log once it 
   distances in code. Building them from the same specs is the open question "one method
   registry" below.
 
+### D54. The named distances are configs, with no module or class each
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew ("now that functions are configs... I guess im confused why we still need
+  a python file for each function", then "thats what we want").
+- **Decision:** `ball`, `multi_agent`, `interaction` and `end_state` are configs in `named_specs.py`
+  (`NAMED_CONFIGS`, read by `spec_from_mapping` into `NAMED_SPECS`), in the form of D53's config
+  files. `ball_dtw.py`, `multi_agent.py`, `interaction.py` and `end_state.py` are gone, with their
+  classes (`BallDTWDistance`, …) and their weight and scale types (`FeatureWeights`,
+  `InteractionWeights`, `InteractionScales`). Code builds a distance with `named_distance(name,
+  teams)` or `distance_from_spec`, and changes a setting with `spec_with`. `end_state`'s fitted
+  scales and fill values are its config's; `fit_state_scales` refits them.
+- **One method registry:** `evaluate` (`evaluation.METHODS`), the live search (`SEARCH_METHODS`) and
+  the benchmark (`benchmark_distance`) all build their distances from `NAMED_SPECS`. This settles
+  the open question "Module rebalance, one method registry" (proposal F3).
+- **The carrier flag:** along a DTW path, a config's `carrier_status` group is compared as the
+  carrier flag, so the named `interaction` is the flagged distance it was, and its feature index
+  keeps the status as a flag rather than a feature column.
+- **Nothing changes:** every evaluation, live search and benchmark gives the same result as before
+  (`docs/methods/distance_specs.md`); a spec still rejects what the removed types rejected (a
+  negative or all-zero weight, a scale that is not positive).
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
@@ -1178,10 +1200,6 @@ Not decided yet. Do not act on these without asking the user.
   leave-one-match-out over all 83, or as an exploratory result? Its scales are standard
   deviations over all 83 matches (no labels, D36). Should they come from the development
   matches only? (Whether the live search gets it: D32.)
-- **Module rebalance, one method registry.** `evaluation.methods.METHODS`,
-  `precedent_search.search.SEARCH_METHODS` and `benchmark.speed.benchmark_distance` map the
-  same names to the same distances, differing only in feature caching. Replace them with one
-  registry in `evaluation/methods.py`. This is a code change, not a move (proposal, F3).
 - **Google Research Football in the benchmark's corpus.** D35 makes GRF possessions the
   benchmark's queries; its corpus is still grown with augmented variants of the real
   situations only. GRF's about 48,000 situations (D34) and the 5,831 real ones would fill a

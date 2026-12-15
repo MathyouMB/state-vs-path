@@ -1,17 +1,17 @@
 # Interaction-aware DTW distance
 
-Code: `src/core/domain/distance_similarity_functions/interaction.py` (`InteractionAwareDistance`). Its features are
+Config: `interaction` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec interaction`). Its features are
 in `features/` (`docs/methods/features.md`).
 
-It uses the `MultiAgentDistance` features plus local interactions around the ball carrier, all
+It uses the `multi_agent` features plus local interactions around the ball carrier, all
 in one DTW.
 
 ## Inputs
 
-The same as `MultiAgentDistance`: situations already normalised to the canonical attacking
+The same as `multi_agent`: situations already normalised to the canonical attacking
 direction (possessing team attacks +x), and an external `possessing_teams` lookup
 `(match_id, situation_id) -> "Home" | "Away"`. The same tracking-completeness rules apply (they
-are enforced by `team_shape_features`). Only frames inside the situation's own window are used.
+are enforced when the team-shape features are computed, `composed.shape_features`). Only frames inside the situation's own window are used.
 
 ## Ball carrier (provisional heuristic)
 
@@ -43,7 +43,7 @@ frames.
 All four are distances between players, so they don't depend on player order or on pitch
 orientation.
 
-## Normalisation: local, physically motivated scales (`InteractionScales`)
+## Normalisation: local, physically motivated scales
 
 Each feature is divided by the range over which it is meaningful for the ball carrier's local
 situation, not by the size of the pitch:
@@ -84,7 +84,7 @@ weight 1 it outweighed every graded interaction feature: it rewarded matching *w
 exists rather than *what* the carrier faces. It is kept for ablation.
 
 One DTW alignment runs over this combined cost (Sakoe-Chiba band, default 10 frames, same as
-`BallDTWDistance`). Score = C / n, unitless.
+`ball`). Score = C / n, unitless.
 
 A situation with no assigned frames is still comparable: its interaction groups simply never
 contribute. (In the Metrica sample games every valid situation has assigned frames at 2 m.)

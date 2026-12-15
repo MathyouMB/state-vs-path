@@ -111,15 +111,17 @@ They come from pitch geometry for whole-pitch quantities and from local physical
 the ball carrier's surroundings (`interaction.md`, "Normalisation"). The others follow the
 same two rules, but no distance divides by them yet: `end_state` uses its own scales, the
 spread of each feature over the corpus (`end_state.md`, "Scales"), which is the "unless the
-distance sets its own" case. `InteractionScales` defaults to its features' scales.
+distance sets its own" case: a config's scales (`docs/methods/distance_specs.md`).
 
 ## How a distance uses them
 
-A distance lists the groups it compares, in the order of its feature columns:
+A distance's config lists the groups it compares, in the order of its feature columns, with a
+weight each (`named_specs.py`, `docs/methods/distance_specs.md`):
 
-- `multi_agent`: `SHAPE_FEATURE_GROUPS`, each under the name of its `FeatureWeights` field;
-- `interaction`: those groups, then `INTERACTION_FEATURE_GROUPS` (`InteractionWeights`);
-- `end_state`: `END_STATE_GROUPS`, all fourteen, averaged over the last frames.
+- `multi_agent`: ball position, team centroids, compactness, extent, defensive line;
+- `interaction`: those groups, then defensive pressure, offensive support, closing speed and the
+  carrier status;
+- `end_state`: all fourteen, averaged over the last frames.
 
 `feature_columns(frames, features)` stacks the features' values as columns. A group's columns
 become one term of a DTW distance's frame cost: an RMS term if the group is `always_defined`,
