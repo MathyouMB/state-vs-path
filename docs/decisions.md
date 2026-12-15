@@ -1167,6 +1167,22 @@ decisions at the end of the log, and move an open question into the log once it 
   (`docs/methods/distance_specs.md`); a spec still rejects what the removed types rejected (a
   negative or all-zero weight, a scale that is not positive).
 
+### D55. The named configs are typed objects whose numbers are named constants
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew ("a folder where these functions are represented with like object types
+  that map to the json where all the numbers are not hard coded and reference constants", in a
+  subfolder of `distance_similarity_functions`, without changing what the code does).
+- **Decision:** `distance_similarity_functions/named_configs/` holds one config per named distance
+  (`ball.py`, `multi_agent.py`, `interaction.py`, `end_state.py`), typed by `config_types.py`
+  (`DistanceConfig`, `DtwTime`, `EndStateTime`, `GroupConfig`, `FeatureSettings`, TypedDicts, so
+  each config is the JSON itself). Every number is a named constant: the features' physical
+  scales, `DEFAULT_WINDOW_FRAMES`, `STATE_FRAMES`, `settings.py` (`EQUAL_WEIGHT`, `NO_WEIGHT`,
+  `METRE`) and `end_state_fit.py` (`end_state`'s fitted spreads and fills). These are config
+  modules, not the classes D54 removed: `named_specs.py` still reads them with
+  `spec_from_mapping`.
+- **Nothing changes:** `NAMED_CONFIGS` serialises to the same JSON as before, byte for byte.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.

@@ -1,7 +1,8 @@
 # Distance specs: the distances as data
 
 Code: `src/core/domain/distance_similarity_functions/composed.py` (the platform),
-`spec_mapping.py` (configs) and `named_specs.py` (the named distances).
+`spec_mapping.py` (configs), `named_configs/` (the named distances' configs) and `named_specs.py`
+(their specs).
 
 Every hand-built distance is a `DistanceSpec`, data that says which features it compares and how.
 `distance_from_spec(spec, possessing_teams)` turns a spec into a distance. One engine
@@ -13,8 +14,13 @@ Every hand-built distance is a `DistanceSpec`, data that says which features it 
 - the per-pair reference distance (`__call__`) and the batched one (`distances_to`);
 - the lower bounds.
 
-`ball`, `multi_agent`, `interaction` and `end_state` are each a config in `named_specs.py`
-(`NAMED_CONFIGS`), read into specs (`NAMED_SPECS`) by the same reader as a config file; no
+`ball`, `multi_agent`, `interaction` and `end_state` are each a config in `named_configs/`, one
+file each, typed by `named_configs/config_types.py` (`DistanceConfig` and the types of its parts,
+each the JSON object it describes) and with every number a named constant: a feature's physical
+scale (`PITCH_LENGTH_M`, `PRESSING_RANGE_M`, …), the DTW band (`DEFAULT_WINDOW_FRAMES`), the
+end-state frames (`STATE_FRAMES`), the shared weights and units (`named_configs/settings.py`) or
+`end_state`'s fitted spreads and fills (`named_configs/end_state_fit.py`). `NAMED_CONFIGS` holds
+them by name, and `named_specs.py` reads them into specs (`NAMED_SPECS`) by the same reader as a config file; no
 distance has a module or a class of its own (D54). `named_distance(name, teams)` builds one, and
 `spec_with` changes a spec's settings in code. An ablation is another config.
 

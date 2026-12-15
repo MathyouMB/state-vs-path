@@ -10,10 +10,15 @@ swapped and compared.
   so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
   reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
   without it. See `docs/methods/mirror_invariance.md`.
-- `named_specs.py`: the named distances, `ball`, `multi_agent`, `interaction` and `end_state`, as
-  configs (`NAMED_CONFIGS`), read into specs (`NAMED_SPECS`) by the same reader as a config file.
-  `named_distance(name, teams)` builds one. A distance is data here, not a module: adding one
-  means adding a config (D54). Why each is set as it is: `docs/methods/ball.md`,
+- `named_configs/`: the named distances, `ball`, `multi_agent`, `interaction` and `end_state`, as
+  configs, one file each (`NAMED_CONFIGS` holds them by name). `config_types.py` types a config
+  (`DistanceConfig`, `DtwTime`, `EndStateTime`, `GroupConfig`, `FeatureSettings`), each type being
+  the JSON object it describes. Every number is a named constant: the features' physical scales,
+  `DEFAULT_WINDOW_FRAMES`, `STATE_FRAMES`, the weights and units in `settings.py`, and
+  `end_state`'s fitted spreads and fills in `end_state_fit.py` (D55).
+- `named_specs.py`: the named configs read into specs (`NAMED_SPECS`) by the same reader as a
+  config file. `named_distance(name, teams)` builds one. A distance is data here, not a class:
+  adding one means adding a config (D54). Why each is set as it is: `docs/methods/ball.md`,
   `multi_agent.md`, `interaction.md`, `end_state.md`.
 - `composed.py`: the platform every hand-built distance runs on. A `DistanceSpec` says which
   feature groups a distance compares, with what weights, along a DTW path (`Dtw`) or as an end
