@@ -147,7 +147,12 @@ def spec_distance(spec: DistanceSpec) -> BuildDistance:
             timed = spec if last_frames is None else replace(spec, time=EndState(last_frames))
             return distance_from_spec(timed, teams, cache=True)
 
-        timed = spec if band_frames is None else replace(spec, time=Dtw(band_frames))
+        assert isinstance(spec.time, Dtw)  # a spec's time is a DTW or an end state
+        timed = (
+            spec
+            if band_frames is None
+            else replace(spec, time=replace(spec.time, band_frames=band_frames))
+        )
         return distance_from_spec(timed, teams, cache=True, last_frames=last_frames)
 
     return build

@@ -16,7 +16,7 @@ from typing import Any
 from distance_similarity_functions import spec_to_mapping
 from evaluation import METHODS
 
-JSON_INDENT = 2
+INDENT = "  "
 
 
 def add_parser(commands: Any) -> None:
@@ -39,5 +39,16 @@ def add_parser(commands: Any) -> None:
 def run(args: argparse.Namespace) -> int:
     spec = METHODS[args.name].spec
     assert spec is not None  # the choices are the methods with a spec
-    print(json.dumps(spec_to_mapping(spec), indent=JSON_INDENT))
+    print(config_text(spec_to_mapping(spec)))
     return 0
+
+
+def config_text(config: dict[str, object]) -> str:
+    """`config` as JSON, one key per line and one group per line."""
+
+    lines = [f"{INDENT}{json.dumps(key)}: {json.dumps(value)}" for key, value in config.items()]
+    groups = config["groups"]
+    assert isinstance(groups, list)  # a config's groups are a list
+    group_lines = ",\n".join(f"{INDENT * 2}{json.dumps(group)}" for group in groups)
+    lines[-1] = f'{INDENT}"groups": [\n{group_lines}\n{INDENT}]'
+    return "{\n" + ",\n".join(lines) + "\n}"

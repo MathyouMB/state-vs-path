@@ -66,9 +66,12 @@ def test_an_end_state_cannot_compare_a_flag() -> None:
         spec(time=EndState(), flag=FrameFlag(CARRIER_STATUS.features[0], 1.0))
 
 
-def test_a_ball_only_distance_reads_only_the_ball_position() -> None:
-    with pytest.raises(ValueError, match="only the ball position"):
-        spec(tracking="ball")
+def test_a_distance_needs_players_unless_it_reads_only_the_ball_position() -> None:
+    ball_only = spec(groups=(WeightedGroup(BALL_POSITION),))
+
+    with_players = spec()
+
+    assert (ball_only.tracking, with_players.tracking) == ("ball", "ball_and_players")
 
 
 def test_a_group_weight_must_be_finite_and_not_negative() -> None:

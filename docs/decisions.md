@@ -1132,6 +1132,12 @@ decisions at the end of the log, and move an open question into the log once it 
   under its own name, and records the configs in `evaluation.json`; `stratalign spec NAME` prints
   a named method's config to start from. `evaluation.METHODS` is built from the named specs
   (`NAMED_SPECS`), so a built-in method and the same config give identical results.
+- **One shape for every config:** `name`, `time`, `frame_cost` and `groups`, all required, every
+  value written out, each group listing every one of its features with its scale (Matthew: "when I
+  see one function has something the others don't its confusing"). `time` holds the DTW band and
+  `last_frames`, so each cell of the state-versus-path grid is one file. The carrier flag is the
+  `carrier_status` group; whether players are needed follows from the groups; an end state gives a
+  `fill` for each carrier feature.
 - **Constant in configs:** mirror invariance (on), the carrier distance (2 m) and the velocity lag
   (5 frames) are the same for every distance, so a config cannot set them (Matthew: "lets just
   make those constants then", in configs only). The distance classes keep them as arguments.

@@ -2,6 +2,7 @@ import argparse
 import json
 import re
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ import pytest
 
 from cli import evaluate as cli_evaluate
 from cli.main import build_parser, main
+from distance_similarity_functions import ball_spec, spec_to_mapping
 from evaluation import EvaluationConfig
 from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import (
@@ -302,10 +304,12 @@ def write_spec(folder: Path, mapping: dict[str, object]) -> Path:
     return path
 
 
+def ball_config(name: str) -> dict[str, object]:
+    return spec_to_mapping(replace(ball_spec(), name=name))
+
+
 def test_distance_specs_are_the_methods_unless_others_are_named(tmp_path: Path) -> None:
-    mine = write_spec(
-        tmp_path, {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"}
-    )
+    mine = write_spec(tmp_path, ball_config("mine"))
 
     alone = cli_evaluate.to_config(parse(["evaluate", "--distance-specs", str(mine)]))
     with_ball = cli_evaluate.to_config(
@@ -314,15 +318,14 @@ def test_distance_specs_are_the_methods_unless_others_are_named(tmp_path: Path) 
 
     assert alone.methods == ("mine",)
     assert with_ball.methods == ("ball", "mine")
-    assert alone.distance_specs == (
-        {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"},
-    )
+    assert alone.distance_specs == (ball_config("mine"),)
 
 
 def test_a_bad_distance_spec_file_is_named(tmp_path: Path) -> None:
-    bad = write_spec(tmp_path, {"name": "bad", "groups": {"ball_place": 1}})
+    config = ball_config("bad") | {"frame_cost": "cosine"}
+    bad = write_spec(tmp_path, config)
 
-    with pytest.raises(ValueError, match=r"bad\.json: unknown feature groups"):
+    with pytest.raises(ValueError, match=r"bad\.json: frame_cost must be one of"):
         cli_evaluate.to_config(parse(["evaluate", "--distance-specs", str(bad)]))
 
 
@@ -330,7 +333,7 @@ def test_a_run_records_the_distance_specs_it_compared(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(cli_evaluate, "load_corpus", lambda *_: synthetic_corpus())
-    mapping = {"name": "mine", "groups": {"ball_position": 1}, "tracking": "ball"}
+    mapping = ball_config("mine")
     mine = write_spec(tmp_path, mapping)
 
     main(["evaluate", *QUICK, "--distance-specs", str(mine), "--output-dir", str(tmp_path / "run")])

@@ -8,6 +8,7 @@ import pytest
 
 from distance_similarity_functions import (
     DEFAULT_WINDOW_FRAMES,
+    Dtw,
     DtwDistance,
     EndStateDistance,
     ball_spec,
@@ -355,8 +356,11 @@ def test_each_distance_spec_needs_a_name_of_its_own(names: tuple[str, ...]) -> N
 
 
 def test_a_distance_spec_must_be_valid() -> None:
-    with pytest.raises(ValueError, match="unknown feature groups"):
-        EvaluationConfig(distance_specs=({"name": "mine", "groups": {"ball_place": 1}},))
+    bad = spec_to_mapping(replace(ball_spec(), name="mine"))
+    bad["groups"] = [{"group": "ball_place", "weight": 1, "features": {}}]
+
+    with pytest.raises(ValueError, match="unknown feature group 'ball_place'"):
+        EvaluationConfig(distance_specs=(bad,))
 
 
 def test_an_end_state_spec_refuses_a_band_and_takes_last_seconds() -> None:
@@ -367,3 +371,17 @@ def test_an_end_state_spec_refuses_a_band_and_takes_last_seconds() -> None:
     assert config.last_frames("mine") == 25
     with pytest.raises(ValueError, match="has no DTW band"):
         replace(config, band_seconds={"mine": 0.2})
+
+
+def test_last_frames_in_a_config_is_the_same_as_last_seconds() -> None:
+    two_frames = replace(ball_spec(), name="ball_end", time=Dtw(last_frames=2))
+    config = replace(SMALL, methods=("ball_end",), distance_specs=(spec_to_mapping(two_frames),))
+
+    from_config = evaluate(corpus(), config)
+    from_option = evaluate(corpus(), replace(SMALL, last_seconds={BALL: 0.08}))
+
+    for name in TARGET_NAMES:
+        np.testing.assert_array_equal(
+            from_config.targets[name].by_k[3]["ball_end"].brier,
+            from_option.targets[name].by_k[3][BALL].brier,
+        )

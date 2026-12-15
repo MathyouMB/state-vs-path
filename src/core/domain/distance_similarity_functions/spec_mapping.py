@@ -1,173 +1,199 @@
 """A ``DistanceSpec`` as JSON-shaped data (the form of a distance config file) and back.
 
-A config names feature groups and features by name (``features.FEATURE_GROUPS``). Every key
-but ``name`` and ``groups`` is optional and takes ``DistanceSpec``'s default. Mirror invariance,
-the carrier distance and the velocity lag are not keys: every config uses ``DistanceSpec``'s
-defaults for them (``CONSTANT_FIELDS``). The keys: ``docs/methods/distance_specs.md``,
-"Config files".
+Every config has the same four keys, all required, and writes every value out: ``name``,
+``time``, ``frame_cost`` and ``groups``, where each group lists every one of its features with
+its scale. The format: ``docs/methods/distance_specs.md``, "Config files".
+
+Mirror invariance, the carrier distance and the velocity lag are not keys: every config uses
+``DistanceSpec``'s defaults (``CONSTANT_FIELDS``). Whether a distance needs player tracking
+follows from its groups. A spec that compares a carrier flag is written as the
+``carrier_status`` group with the flag's weight, which gives the same distance.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import MISSING, fields
-from typing import get_args
 
-from .composed import DistanceSpec, Dtw, EndState, FrameCost, FrameFlag, Tracking, WeightedGroup
-from .features import FEATURE_GROUPS, Feature
+from .composed import DistanceSpec, Dtw, EndState, FrameCost, WeightedGroup
+from .features import CARRIER_STATUS, FEATURE_GROUPS, Feature, FeatureGroup
 
 DTW, END_STATE = "dtw", "end_state"
-KEYS = (
-    "name",
-    "groups",
-    "time",
-    "band_frames",
-    "state_frames",
-    "frame_cost",
-    "tracking",
-    "scales",
-    "undefined_values",
-    "flag",
-)
+KEYS = ("name", "time", "frame_cost", "groups")
+TIME_KEYS = {DTW: ("kind", "band_frames", "last_frames"), END_STATE: ("kind", "state_frames")}
+GROUP_KEYS = ("group", "weight", "features")
+FRAME_COSTS: tuple[FrameCost, ...] = ("weighted_rms", "euclidean")
 # The spec fields a config cannot set: every config has DistanceSpec's defaults for them.
 CONSTANT_FIELDS = ("mirror_invariant", "max_carrier_distance", "velocity_lag_frames")
-# DistanceSpec's defaults, by field.
 DEFAULTS: dict[str, object] = {
     spec_field.name: spec_field.default
     for spec_field in fields(DistanceSpec)
     if spec_field.default is not MISSING
 }
-FEATURES_BY_NAME: dict[str, Feature] = {
-    feature.name: feature for group in FEATURE_GROUPS.values() for feature in group.features
-}
 
 
 def spec_to_mapping(spec: DistanceSpec) -> dict[str, object]:
-    """Every field of `spec` but ``CONSTANT_FIELDS``, as JSON-shaped data; a ``ValueError`` if
-    one of those is not its default, which no config can say."""
+    """`spec` as a config; a ``ValueError`` if it sets one of ``CONSTANT_FIELDS`` or compares a
+    flag other than the carrier's, which no config can say."""
 
     changed = [name for name in CONSTANT_FIELDS if getattr(spec, name) != DEFAULTS[name]]
     if changed:
         raise ValueError(f"{spec.name}: {changed} can only be set in code, not in a config")
 
-    time: dict[str, object] = (
-        {"time": DTW, "band_frames": spec.time.band_frames}
-        if isinstance(spec.time, Dtw)
-        else {"time": END_STATE, "state_frames": spec.time.frames}
-    )
+    groups = list(spec.groups)
+    if spec.flag is not None:
+        compared = [weighted.group for weighted in spec.groups]
+        if spec.flag.feature not in CARRIER_STATUS.features or CARRIER_STATUS in compared:
+            raise ValueError(f"{spec.name}: only the carrier flag can be written as a group")
+        groups.append(WeightedGroup(CARRIER_STATUS, spec.flag.weight))
 
-    flag = (
-        None
-        if spec.flag is None
-        else {"feature": spec.flag.feature.name, "weight": spec.flag.weight}
-    )
+    scales = dict(zip(spec.feature_names, spec.feature_scales, strict=True))
+    if spec.flag is not None:
+        scales[spec.flag.feature.name] = spec.flag.feature.scale
 
     return {
         "name": spec.name,
-        "groups": {weighted.group.name: weighted.weight for weighted in spec.groups},
-        **time,
+        "time": _time_mapping(spec.time),
         "frame_cost": spec.frame_cost,
-        "tracking": spec.tracking,
-        "scales": dict(spec.scales),
-        "undefined_values": dict(spec.undefined_values),
-        "flag": flag,
+        "groups": [_group_mapping(weighted, scales, spec.undefined_values) for weighted in groups],
     }
+
+
+def _time_mapping(time: Dtw | EndState) -> dict[str, object]:
+    if isinstance(time, Dtw):
+        return {"kind": DTW, "band_frames": time.band_frames, "last_frames": time.last_frames}
+    return {"kind": END_STATE, "state_frames": time.frames}
+
+
+def _group_mapping(
+    weighted: WeightedGroup, scales: Mapping[str, float], fills: Mapping[str, float]
+) -> dict[str, object]:
+    features: dict[str, dict[str, float]] = {}
+    for feature in weighted.group.features:
+        features[feature.name] = {"scale": float(scales[feature.name])}
+        if feature.name in fills:
+            features[feature.name]["fill"] = float(fills[feature.name])
+
+    return {"group": weighted.group.name, "weight": weighted.weight, "features": features}
 
 
 def spec_from_mapping(mapping: Mapping[str, object]) -> DistanceSpec:
     """The spec a config describes; a ``ValueError`` naming what is wrong with it."""
 
-    unknown = [key for key in mapping if key not in KEYS]
-    if unknown:
-        raise ValueError(f"unknown config keys {unknown}; the keys are {list(KEYS)}")
-    if "name" not in mapping or "groups" not in mapping:
-        raise ValueError("a config needs a name and its groups")
+    _check_keys(mapping, KEYS, "a config")
+    time = _time(_mapping(mapping, "time"))
+    groups = mapping["groups"]
+    if not isinstance(groups, list) or not groups:
+        raise ValueError(f"groups must be a list of groups, got {groups!r}")
 
-    name = _text(mapping, "name")
+    weighted, scales, fills = [], {}, {}
+    for entry in groups:
+        group, weight, features = _group(entry)
+        weighted.append(WeightedGroup(group, weight))
+        for feature in group.features:
+            settings = features[feature.name]
+            fill = _fill(feature, settings, time)
+            scales[feature.name] = _number(settings, "scale")
+            if fill is not None:
+                fills[feature.name] = fill
+
     return DistanceSpec(
-        name=name,
-        groups=_groups(_numbers(mapping, "groups")),
-        time=_time(mapping),
-        frame_cost=_choice(mapping, "frame_cost", get_args(FrameCost), DEFAULTS["frame_cost"]),
-        tracking=_choice(mapping, "tracking", get_args(Tracking), DEFAULTS["tracking"]),
-        scales=_numbers(mapping, "scales") if "scales" in mapping else {},
-        undefined_values=(
-            _numbers(mapping, "undefined_values") if "undefined_values" in mapping else {}
-        ),
-        flag=_flag(mapping.get("flag")),
+        name=_text(mapping, "name"),
+        groups=tuple(weighted),
+        time=time,
+        frame_cost=_frame_cost(mapping["frame_cost"]),
+        scales=scales,
+        undefined_values=fills,
     )
 
 
-def _groups(weights: Mapping[str, float]) -> tuple[WeightedGroup, ...]:
-    unknown = [name for name in weights if name not in FEATURE_GROUPS]
-    if unknown:
-        raise ValueError(f"unknown feature groups {unknown}; choose from {list(FEATURE_GROUPS)}")
-
-    return tuple(WeightedGroup(FEATURE_GROUPS[name], weight) for name, weight in weights.items())
+def _check_keys(mapping: Mapping[str, object], keys: tuple[str, ...], what: str) -> None:
+    unknown = [key for key in mapping if key not in keys]
+    missing = [key for key in keys if key not in mapping]
+    if unknown or missing:
+        raise ValueError(f"{what} has keys {list(keys)}; unknown {unknown}, missing {missing}")
 
 
 def _time(mapping: Mapping[str, object]) -> Dtw | EndState:
-    kind = _choice(mapping, "time", (DTW, END_STATE), DTW)
-    wrong = "state_frames" if kind == DTW else "band_frames"
-    if wrong in mapping:
-        raise ValueError(f"{wrong} does not apply to time {kind!r}")
+    kind = mapping.get("kind")
+    if kind not in TIME_KEYS:
+        raise ValueError(f"time kind must be one of {list(TIME_KEYS)}, got {kind!r}")
 
+    _check_keys(mapping, TIME_KEYS[str(kind)], f"time {kind!r}")
     if kind == DTW:
-        return Dtw(_integer(mapping, "band_frames", Dtw().band_frames))
+        last_frames = mapping["last_frames"]
+        return Dtw(
+            _integer(mapping, "band_frames"),
+            None if last_frames is None else _integer(mapping, "last_frames"),
+        )
 
-    return EndState(_integer(mapping, "state_frames", EndState().frames))
+    return EndState(_integer(mapping, "state_frames"))
 
 
-def _flag(value: object) -> FrameFlag | None:
-    if value is None:
-        return None
-    if not isinstance(value, Mapping) or set(value) - {"feature", "weight"}:
-        raise ValueError(f"flag must be {{'feature': name, 'weight': number}}, got {value!r}")
+def _group(entry: object) -> tuple[FeatureGroup, float, dict[str, Mapping[str, object]]]:
+    if not isinstance(entry, Mapping):
+        raise ValueError(f"a group must be an object, got {entry!r}")
 
-    feature = _text(value, "feature")
-    if feature not in FEATURES_BY_NAME:
-        raise ValueError(f"unknown flag feature {feature!r}")
+    _check_keys(entry, GROUP_KEYS, "a group")
+    name = _text(entry, "group")
+    if name not in FEATURE_GROUPS:
+        raise ValueError(f"unknown feature group {name!r}; choose from {list(FEATURE_GROUPS)}")
 
-    return FrameFlag(FEATURES_BY_NAME[feature], _number(value, "weight", 0.0))
+    group = FEATURE_GROUPS[name]
+    features = _mapping(entry, "features")
+    expected = [feature.name for feature in group.features]
+    if sorted(features) != sorted(expected):
+        raise ValueError(f"{name} must list exactly its features {expected}, got {list(features)}")
+
+    settings_by_feature: dict[str, Mapping[str, object]] = {}
+    for feature_name, settings in features.items():
+        if not isinstance(settings, Mapping):
+            raise ValueError(f"{feature_name} must be an object, got {settings!r}")
+        settings_by_feature[feature_name] = settings
+
+    return group, _number(entry, "weight"), settings_by_feature
+
+
+def _fill(feature: Feature, settings: Mapping[str, object], time: Dtw | EndState) -> float | None:
+    """The value an end state gives `feature` when it is undefined; None under DTW, where an
+    undefined group is left out of the frame cost instead."""
+
+    needs_fill = isinstance(time, EndState) and feature.undefined_without_carrier
+    keys = ("scale", "fill") if needs_fill else ("scale",)
+    _check_keys(settings, keys, feature.name)
+    return _number(settings, "fill") if needs_fill else None
+
+
+def _frame_cost(value: object) -> FrameCost:
+    for frame_cost in FRAME_COSTS:
+        if value == frame_cost:
+            return frame_cost
+    raise ValueError(f"frame_cost must be one of {list(FRAME_COSTS)}, got {value!r}")
+
+
+def _mapping(mapping: Mapping[str, object], key: str) -> Mapping[str, object]:
+    value = mapping[key]
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{key} must be an object, got {value!r}")
+    return value
 
 
 def _text(mapping: Mapping[str, object], key: str) -> str:
     value = mapping[key]
     if not isinstance(value, str) or not value:
         raise ValueError(f"{key} must be a non-empty string, got {value!r}")
-
     return value
 
 
-def _choice[T: str](
-    mapping: Mapping[str, object], key: str, choices: tuple[T, ...], default: object
-) -> T:
-    value = mapping.get(key, default)
-    for choice in choices:
-        if value == choice:
-            return choice
-    raise ValueError(f"{key} must be one of {list(choices)}, got {value!r}")
-
-
-def _number(mapping: Mapping[str, object], key: str, default: float) -> float:
-    value = mapping.get(key, default)
+def _number(mapping: Mapping[str, object], key: str) -> float:
+    value = mapping[key]
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError(f"{key} must be a number, got {value!r}")
-
     return float(value)
 
 
-def _integer(mapping: Mapping[str, object], key: str, default: int) -> int:
-    value = mapping.get(key, default)
+def _integer(mapping: Mapping[str, object], key: str) -> int:
+    value = mapping[key]
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{key} must be an integer, got {value!r}")
-
     return value
-
-
-def _numbers(mapping: Mapping[str, object], key: str) -> dict[str, float]:
-    value = mapping[key]
-    if not isinstance(value, Mapping):
-        raise ValueError(f"{key} must map names to numbers, got {value!r}")
-
-    return {str(name): _number(value, name, 0.0) for name in value}

@@ -41,7 +41,6 @@ def ball_spec(window: int = DEFAULT_WINDOW_FRAMES, mirror_invariant: bool = True
         groups=(WeightedGroup(BALL_POSITION),),
         time=Dtw(window),
         frame_cost="euclidean",
-        tracking="ball",
         scales={feature.name: UNSCALED for feature in BALL_POSITION.features},
         mirror_invariant=mirror_invariant,
     )
