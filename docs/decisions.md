@@ -1132,6 +1132,9 @@ decisions at the end of the log, and move an open question into the log once it 
   under its own name, and records the configs in `evaluation.json`; `stratalign spec NAME` prints
   a named method's config to start from. `evaluation.METHODS` is built from the named specs
   (`NAMED_SPECS`), so a built-in method and the same config give identical results.
+- **Constant in configs:** mirror invariance (on), the carrier distance (2 m) and the velocity lag
+  (5 frames) are the same for every distance, so a config cannot set them (Matthew: "lets just
+  make those constants then", in configs only). The distance classes keep them as arguments.
 - **Not changed:** the live search (`SEARCH_METHODS`) and the benchmark still name their
   distances in code. Building them from the same specs is the open question "one method
   registry" below.

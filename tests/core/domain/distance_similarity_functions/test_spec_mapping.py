@@ -61,7 +61,8 @@ def test_time_takes_its_own_frames() -> None:
         (config(time="lockstep"), "time must be one of"),
         (config(frame_cost="cosine"), "frame_cost must be one of"),
         (config(band_frames=2.5), "band_frames must be an integer"),
-        (config(mirror_invariant="yes"), "must be true or false"),
+        (config(mirror_invariant=False), "unknown config keys"),
+        (config(velocity_lag_frames=3), "unknown config keys"),
         (config(flag={"feature": "carrier_flag", "weight": 1}), "unknown flag feature"),
         (config(flag={"feature": "carrier_assigned", "colour": 1}), "flag must be"),
         (config(name=""), "name must be a non-empty string"),
@@ -75,3 +76,10 @@ def test_a_bad_config_is_rejected_with_what_is_wrong(mapping: dict[str, Any], me
 def test_a_bool_is_not_a_weight() -> None:
     with pytest.raises(ValueError, match="must be a number"):
         spec_from_mapping(config(groups={"ball_position": True}))
+
+
+def test_a_spec_with_a_setting_no_config_can_say_cannot_be_written_as_one() -> None:
+    plain = multi_agent_spec(mirror_invariant=False)
+
+    with pytest.raises(ValueError, match="can only be set in code"):
+        spec_to_mapping(plain)

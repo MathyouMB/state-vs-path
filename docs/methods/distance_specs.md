@@ -73,9 +73,13 @@ uv run stratalign evaluate --distance-specs ablation/*.json --methods interactio
 | `scales` | `{"feature": divisor, ...}` | each feature's own |
 | `undefined_values` | `{"feature": value, ...}`, for an end state | none |
 | `flag` | `{"feature": "carrier_assigned", "weight": 1.0}`, or `null` | `null` |
-| `mirror_invariant` | `true` or `false` | `true` |
-| `max_carrier_distance_m` | metres | 2.0 |
-| `velocity_lag_frames` | frames | 5 |
+
+Three settings are the same for every distance, so a config cannot change them: every config is
+mirror-invariant (D29), takes the carrier as the attacker within 2 m of the ball, and computes
+velocities over 5 frames (0.2 s). A config that names them (`mirror_invariant`,
+`max_carrier_distance_m`, `velocity_lag_frames`) is rejected. They are still arguments of the
+distance classes in code (for example `mirror_invariant=False`, D29's comparison without
+mirroring), and a spec built that way cannot be written as a config.
 
 An unknown key, group or feature, or a value of the wrong type, is an error that names it. For
 example, `interaction` with the end-state groups it lacks added (#249's distance) is

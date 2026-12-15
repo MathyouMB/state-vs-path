@@ -1,8 +1,10 @@
 """A ``DistanceSpec`` as JSON-shaped data (the form of a distance config file) and back.
 
 A config names feature groups and features by name (``features.FEATURE_GROUPS``). Every key
-but ``name`` and ``groups`` is optional and takes ``DistanceSpec``'s default. The keys:
-``docs/methods/distance_specs.md``, "Config files".
+but ``name`` and ``groups`` is optional and takes ``DistanceSpec``'s default. Mirror invariance,
+the carrier distance and the velocity lag are not keys: every config uses ``DistanceSpec``'s
+defaults for them (``CONSTANT_FIELDS``). The keys: ``docs/methods/distance_specs.md``,
+"Config files".
 """
 
 from __future__ import annotations
@@ -26,10 +28,9 @@ KEYS = (
     "scales",
     "undefined_values",
     "flag",
-    "mirror_invariant",
-    "max_carrier_distance_m",
-    "velocity_lag_frames",
 )
+# The spec fields a config cannot set: every config has DistanceSpec's defaults for them.
+CONSTANT_FIELDS = ("mirror_invariant", "max_carrier_distance", "velocity_lag_frames")
 # DistanceSpec's defaults, by field.
 DEFAULTS: dict[str, object] = {
     spec_field.name: spec_field.default
@@ -42,7 +43,12 @@ FEATURES_BY_NAME: dict[str, Feature] = {
 
 
 def spec_to_mapping(spec: DistanceSpec) -> dict[str, object]:
-    """Every field of `spec`, as JSON-shaped data."""
+    """Every field of `spec` but ``CONSTANT_FIELDS``, as JSON-shaped data; a ``ValueError`` if
+    one of those is not its default, which no config can say."""
+
+    changed = [name for name in CONSTANT_FIELDS if getattr(spec, name) != DEFAULTS[name]]
+    if changed:
+        raise ValueError(f"{spec.name}: {changed} can only be set in code, not in a config")
 
     time: dict[str, object] = (
         {"time": DTW, "band_frames": spec.time.band_frames}
@@ -65,9 +71,6 @@ def spec_to_mapping(spec: DistanceSpec) -> dict[str, object]:
         "scales": dict(spec.scales),
         "undefined_values": dict(spec.undefined_values),
         "flag": flag,
-        "mirror_invariant": spec.mirror_invariant,
-        "max_carrier_distance_m": spec.max_carrier_distance,
-        "velocity_lag_frames": spec.velocity_lag_frames,
     }
 
 
@@ -92,22 +95,7 @@ def spec_from_mapping(mapping: Mapping[str, object]) -> DistanceSpec:
             _numbers(mapping, "undefined_values") if "undefined_values" in mapping else {}
         ),
         flag=_flag(mapping.get("flag")),
-        mirror_invariant=_flag_value(
-            mapping, "mirror_invariant", DEFAULTS["mirror_invariant"] is True
-        ),
-        max_carrier_distance=_number(
-            mapping, "max_carrier_distance_m", _default_number("max_carrier_distance")
-        ),
-        velocity_lag_frames=_integer(
-            mapping, "velocity_lag_frames", int(_default_number("velocity_lag_frames"))
-        ),
     )
-
-
-def _default_number(field_name: str) -> float:
-    value = DEFAULTS[field_name]
-    assert isinstance(value, int | float)
-    return float(value)
 
 
 def _groups(weights: Mapping[str, float]) -> tuple[WeightedGroup, ...]:
@@ -173,14 +161,6 @@ def _integer(mapping: Mapping[str, object], key: str, default: int) -> int:
     value = mapping.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{key} must be an integer, got {value!r}")
-
-    return value
-
-
-def _flag_value(mapping: Mapping[str, object], key: str, default: bool) -> bool:
-    value = mapping.get(key, default)
-    if not isinstance(value, bool):
-        raise ValueError(f"{key} must be true or false, got {value!r}")
 
     return value
 
