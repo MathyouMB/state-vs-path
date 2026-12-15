@@ -25,7 +25,7 @@ only, without DTW. By default it is 0.4 s.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from distance_similarity_functions import (
     NAMED_SPECS,
@@ -139,17 +139,10 @@ def spec_distance(spec: DistanceSpec) -> BuildDistance:
         teams: Mapping[SituationKey, str], last_frames: int | None, band_frames: int | None
     ) -> DistanceFunction:
         if isinstance(spec.time, EndState):
-            if band_frames is not None:
-                raise ValueError(f"{spec.name} compares one state, so it has no DTW band")
-            timed = spec if last_frames is None else replace(spec, time=EndState(last_frames))
+            timed = spec_with(spec, band_frames=band_frames, state_frames=last_frames)
             return distance_from_spec(timed, teams, cache=True)
 
-        assert isinstance(spec.time, Dtw)  # a spec's time is a DTW or an end state
-        timed = (
-            spec
-            if band_frames is None
-            else replace(spec, time=replace(spec.time, band_frames=band_frames))
-        )
+        timed = spec_with(spec, band_frames=band_frames)
         return distance_from_spec(timed, teams, cache=True, last_frames=last_frames)
 
     return build
