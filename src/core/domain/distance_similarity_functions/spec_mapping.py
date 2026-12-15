@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import MISSING, fields
+from typing import get_args
 
 from .composed import DistanceSpec, Dtw, EndState, FrameCost, FrameFlag, WeightedGroup
 from .features import CARRIER_STATUS, FEATURE_GROUPS, Feature, FeatureGroup
@@ -25,7 +26,7 @@ CARRIER_FLAG = CARRIER_STATUS.features[0]
 KEYS = ("name", "time", "frame_cost", "groups")
 TIME_KEYS = {DTW: ("kind", "band_frames", "last_frames"), END_STATE: ("kind", "state_frames")}
 GROUP_KEYS = ("group", "weight", "features")
-FRAME_COSTS: tuple[FrameCost, ...] = ("weighted_rms", "euclidean")
+FRAME_COSTS: tuple[FrameCost, ...] = get_args(FrameCost)
 # The spec fields a config cannot set: every config has DistanceSpec's defaults for them.
 CONSTANT_FIELDS = ("mirror_invariant", "max_carrier_distance", "velocity_lag_frames")
 DEFAULTS: dict[str, object] = {
