@@ -217,11 +217,7 @@ class Frames:
     def lagged_velocity(self, positions: NDArray[np.float64]) -> NDArray[np.float64]:
         """``backward_velocity`` of `positions` at every frame, NaN before the lag."""
 
-        velocity = np.full(positions.shape, np.nan)
-        velocity[self.velocity_lag_frames :] = backward_velocity(
-            positions, self.times, self.velocity_lag_frames
-        )
-        return velocity
+        return self.velocity_over(positions, self.velocity_lag_frames)
 
     @cached_property
     def defender_distances(self) -> NDArray[np.float64]:
@@ -245,9 +241,8 @@ class Frames:
     def carrier_distance(self) -> NDArray[np.float64]:
         """(T,): the ball's distance to the nearest attacker."""
 
-        nearest_attacker = self.attacker_distances.argmin(axis=1)
         distance: NDArray[np.float64] = self.attacker_distances[
-            np.arange(len(self.ball)), nearest_attacker
+            np.arange(len(self.ball)), self.nearest_attacker
         ]
         return distance
 
@@ -256,9 +251,8 @@ class Frames:
         """(T,): the ball carrier, the attacker nearest the ball if within
         ``max_carrier_distance``, as an index into ``attackers``; -1 for none."""
 
-        nearest_attacker = self.attacker_distances.argmin(axis=1)
         carrier: NDArray[np.intp] = np.where(
-            self.carrier_distance <= self.max_carrier_distance, nearest_attacker, -1
+            self.carrier_distance <= self.max_carrier_distance, self.nearest_attacker, -1
         )
         return carrier
 
