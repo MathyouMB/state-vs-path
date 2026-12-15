@@ -82,6 +82,13 @@ example, `interaction` with the end-state groups it lacks added (#249's distance
 `stratalign spec interaction` with `"ball_motion"`, `"pitch_context"`, `"attacking_line"`,
 `"team_motion"` and `"around_ball_context"` added to `groups` and a new `name`.
 
+**A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
+`interaction`, `interaction_no_pressure` and `end_state` was exported with `stratalign spec`,
+renamed `*_config`, and run next to the built-in one in the same `evaluate` (the 23 frozen
+matches of the next section). Every score was byte-identical, with and without SoccerTrack.
+`evaluate` built from the specs also gave byte-identical results to the code before, in the
+three runs below.
+
 ## The per-pair reference
 
 `__call__` computes every frame pair's cost with `reference_frame_costs`, then DTW one cell at a
