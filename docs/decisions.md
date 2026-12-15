@@ -1250,6 +1250,10 @@ Not decided yet. Do not act on these without asking the user.
   matches (Metrica 1, IDSSE 3, PFF 32): every dataset half and half, as before. A test checks
   it. No match changes side, so `end_state`'s design on the development matches stays clean
   (D39's reason not to redraw).
+- **`end_state` came before this decision.** It was designed on the 26 development matches of
+  D6 and checked on the 24 and then 41 test matches of D39, and those sets included SoccerTrack.
+  Its method docs (`end_state.md`, `end_state_development.md`) record those sets as they were
+  and are not changed by D57. Its scales were also fitted with SoccerTrack (D36).
 - **Consequences:**
   - `--matches all` is the 73 matches, `development` the 37 and `test` the 36.
   - Without SoccerTrack in the run there is no D8 rerun (`without_soccertrack/`); passing

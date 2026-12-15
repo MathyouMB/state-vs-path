@@ -43,11 +43,6 @@ development matches, so PFF has 32 of each. None of the design used them.
 With them there are 42 development matches (4,507 situations) and 41 test matches (4,581).
 The test matches were scored again on the 41 (`end_state.md`, "How it was developed").
 
-**Without SoccerTrack (D57).** SoccerTrack is left out of the checkpoint paper's evaluation,
-and its 10 matches (5 development, 5 test) out of both lists. That leaves 37 development
-matches (Metrica 1, IDSSE 4, PFF 32) and 36 test matches (Metrica 1, IDSSE 3, PFF 32), still
-half of each dataset's. Nothing was redrawn.
-
 ### A copy of the protocol, checked against `stratalign evaluate`
 
 The experiments ran on precomputed distance matrices (5,831 x 5,831), with a copy of the D6

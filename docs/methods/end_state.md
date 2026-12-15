@@ -115,8 +115,7 @@ The features and every setting were chosen on 26 **development** matches, half o
 dataset's, drawn at random. The other 24 **test** matches were scored once, with the
 final design. These were the 50 matches before D36. Of the 33 PFF matches it added, 16
 joined the development matches and 17 the test matches, drawn by the same rule (D39), so
-there were 42 and 41, about half of each dataset's again; the design did not change. Without
-SoccerTrack's 10 (D57) there are 37 and 36, still half of each dataset's. The
+there are now 42 and 41, about half of each dataset's again; the design did not change. The
 full log, with every experiment, the negative results, the match lists and the checks, is
 [end_state_development.md](end_state_development.md).
 
