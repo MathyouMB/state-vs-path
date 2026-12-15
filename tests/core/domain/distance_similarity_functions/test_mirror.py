@@ -6,15 +6,14 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    InteractionAwareDistance,
-    InteractionWeights,
-    MultiAgentDistance,
+    NAMED_SPECS,
+    DtwDistance,
+    distance_from_spec,
     mirrored_situation,
     query_versions,
+    spec_with,
 )
 from distance_similarity_functions.mirror import mirrored_features
-from distance_similarity_functions.multi_agent import FEATURE_NAMES, MIRROR_COLUMNS
 from soccer_situation_domain import Situation, TrackingSequence, situation_key
 
 FRAMES = 25
@@ -22,17 +21,24 @@ SITUATION_IDS = [f"s{i}" for i in range(6)]
 MIRROR_IDS = [f"{sid}+mirror" for sid in SITUATION_IDS]
 TEAMS = {("M", sid): "Home" for sid in SITUATION_IDS + MIRROR_IDS}
 
-Distance = BallDTWDistance | MultiAgentDistance | InteractionAwareDistance
+FEATURE_NAMES = NAMED_SPECS["multi_agent"].feature_names
+MIRROR_COLUMNS = NAMED_SPECS["multi_agent"].mirror_columns
+Distance = DtwDistance
 DISTANCES: dict[str, Callable[[bool], Distance]] = {
-    "ball": lambda invariant: BallDTWDistance(window=3, mirror_invariant=invariant),
-    "multi_agent": lambda invariant: MultiAgentDistance(
-        TEAMS, window=3, mirror_invariant=invariant
+    "ball": lambda invariant: distance_from_spec(
+        spec_with(NAMED_SPECS["ball"], band_frames=3, mirror_invariant=invariant)
     ),
-    "interaction": lambda invariant: InteractionAwareDistance(
+    "multi_agent": lambda invariant: distance_from_spec(
+        spec_with(NAMED_SPECS["multi_agent"], band_frames=3, mirror_invariant=invariant), TEAMS
+    ),
+    "interaction": lambda invariant: distance_from_spec(
+        spec_with(
+            NAMED_SPECS["interaction"],
+            band_frames=3,
+            mirror_invariant=invariant,
+            weights={"carrier_status": 0.5},
+        ),
         TEAMS,
-        window=3,
-        interaction_weights=InteractionWeights(carrier_status=0.5),
-        mirror_invariant=invariant,
     ),
 }
 

@@ -10,7 +10,10 @@ import pytest
 
 from cli import evaluate as cli_evaluate
 from cli.main import build_parser, main
-from distance_similarity_functions import ball_spec, spec_to_mapping
+from distance_similarity_functions import (
+    NAMED_SPECS,
+    spec_to_mapping,
+)
 from evaluation import EvaluationConfig
 from situation_corpus import EvaluationCorpus
 from soccer_situation_domain import (
@@ -305,7 +308,7 @@ def write_spec(folder: Path, mapping: dict[str, object]) -> Path:
 
 
 def ball_config(name: str) -> dict[str, object]:
-    return spec_to_mapping(replace(ball_spec(), name=name))
+    return spec_to_mapping(replace(NAMED_SPECS["ball"], name=name))
 
 
 def test_distance_specs_are_the_methods_unless_others_are_named(tmp_path: Path) -> None:

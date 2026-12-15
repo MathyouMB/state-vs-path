@@ -3,16 +3,19 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     SAFETY_FACTOR,
     CostTerm,
-    FlaggedGroupedCostDistance,
-    InteractionAwareDistance,
-    InteractionWeights,
+    DtwDistance,
+    FlaggedDtwDistance,
     LowerBoundedDistance,
     always_active_lower_bounds,
+    distance_from_spec,
     grouped_cost_dtw,
     grouped_cost_lower_bounds,
     max_threads,
+    named_distance,
+    spec_with,
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
@@ -187,15 +190,18 @@ def team_situation(sid: str, seed: int, n: int = 25) -> Situation:
 
 @pytest.mark.parametrize(
     "weights",
-    [InteractionWeights(), InteractionWeights(carrier_status=1.0), InteractionWeights(support=0.0)],
+    [{}, {"carrier_status": 1.0}, {"offensive_support": 0.0}],
 )
-def test_interaction_lower_bounds_to_never_exceed_distances_to(weights: InteractionWeights) -> None:
+def test_interaction_lower_bounds_to_never_exceed_distances_to(weights: dict[str, float]) -> None:
     sids = [f"s{i}" for i in range(40)]
     situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
     teams = {("M", sid): "Home" for sid in sids}
-    fn = InteractionAwareDistance(teams, window=3, interaction_weights=weights)
+    fn = distance_from_spec(
+        spec_with(NAMED_SPECS["interaction"], band_frames=3, weights=weights), teams
+    )
+    assert isinstance(fn, DtwDistance)
     query, candidates = situations[0], situations[1:]
-    assert np.isnan(fn.representation(query).interaction).any()  # the test covers undefined
+    assert np.isnan(fn.frame_features(query)).any()  # the test covers undefined
 
     bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
     empty = fn.lower_bounds_to(query, [])
@@ -237,9 +243,11 @@ def test_interaction_frame_features_flags_and_terms_reproduce_the_distance() -> 
     situations = [team_situation(sid, seed) for seed, sid in enumerate(sids)]
     teams = {("M", sid): "Home" for sid in sids}
 
-    for weights in (InteractionWeights(), InteractionWeights(carrier_status=1.0, pressure=0.0)):
-        fn = InteractionAwareDistance(teams, window=3, interaction_weights=weights)
-        assert isinstance(fn, FlaggedGroupedCostDistance)
+    for weights in ({}, {"carrier_status": 1.0, "defensive_pressure": 0.0}):
+        fn = distance_from_spec(
+            spec_with(NAMED_SPECS["interaction"], band_frames=3, weights=weights), teams
+        )
+        assert isinstance(fn, FlaggedDtwDistance)
 
         (fa, ga), (fb, gb) = (fn.frame_features_and_flags(s) for s in situations[:2])
         features_alone = fn.frame_features(situations[0])
@@ -261,7 +269,7 @@ def test_interaction_cost_terms_need_its_feature_columns() -> None:
     teams = {("M", "s0"): "Home"}
 
     with pytest.raises(ValueError, match="feature columns"):
-        InteractionAwareDistance(teams).cost_terms(13)
+        named_distance("interaction", teams).cost_terms(13)
 
 
 @pytest.mark.parametrize("flag_weight", [0.0, 1.5])

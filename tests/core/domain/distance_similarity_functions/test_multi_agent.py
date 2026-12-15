@@ -4,22 +4,20 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
+    NAMED_SPECS,
     DistanceFunction,
+    DtwDistance,
     MissingBallObservationError,
-    MultiAgentDistance,
+    distance_from_spec,
+    named_distance,
+    spec_with,
 )
-from distance_similarity_functions.composed import possessing_team
+from distance_similarity_functions.composed import possessing_team, shape_features
 from distance_similarity_functions.features import (
     MIN_PLAYERS_PER_TEAM,
     MissingPlayerObservationError,
     observed_teams,
-)
-from distance_similarity_functions.multi_agent import (
-    FEATURE_NAMES,
-    FEATURE_SCALES,
-    FeatureWeights,
-    team_shape_features,
+    validated_frames,
 )
 from pitch_orientation import normalize_window
 from soccer_situation_domain import (
@@ -60,10 +58,36 @@ def situation(sid: str, seq: TrackingSequence, period: int = 1) -> Situation:
     return Situation(sid, "M", period, seq)
 
 
-def distance(**kwargs) -> MultiAgentDistance:
-    """Home in possession for every test situation id."""
+SPEC = NAMED_SPECS["multi_agent"]
+FEATURE_NAMES = SPEC.feature_names
+FEATURE_SCALES = SPEC.feature_scales
+GROUP_OF_WEIGHT = {
+    "ball": "ball_position",
+    "centroids": "team_centroids",
+    "compactness": "team_compactness",
+    "extent": "team_extent",
+    "defensive_line": "defensive_line",
+}
+
+
+def team_shape_features(seq: TrackingSequence, possessing_team: str) -> np.ndarray:
+    """The raw ball and team-shape features, checking the tracking as the distance does."""
+    return shape_features(validated_frames(seq, possessing_team))
+
+
+def distance(
+    window: int | None = None,
+    weights: dict[str, float] | None = None,
+    cache: bool = False,
+    last_frames: int | None = None,
+) -> DtwDistance:
+    """Home in possession for every test situation id; weights by the old field names."""
     teams = {("M", sid): "Home" for sid in ("a", "b", "c", "o", "s1", "s2")}
-    return MultiAgentDistance(teams, **kwargs)
+    groups = {GROUP_OF_WEIGHT[name]: weight for name, weight in (weights or {}).items()}
+    spec = spec_with(SPEC, band_frames=window, weights=groups)
+    built = distance_from_spec(spec, teams, cache=cache, last_frames=last_frames)
+    assert isinstance(built, DtwDistance)
+    return built
 
 
 def test_satisfies_distance_function_protocol() -> None:
@@ -105,14 +129,14 @@ def test_observed_teams_gives_the_possessing_team_first(possessing: str) -> None
 
 
 def test_default_window_matches_ball_dtw() -> None:
-    window = MultiAgentDistance({}).window
+    window = named_distance("multi_agent", {}).window
 
-    assert window == BallDTWDistance().window
+    assert window == named_distance("ball").window
 
 
 def test_only_ball_weight_reduces_to_ball_only_ranking() -> None:
     # With every team group switched off, only ball features remain: same ball = 0.
-    ball_only = FeatureWeights(centroids=0, compactness=0, extent=0, defensive_line=0)
+    ball_only = {"centroids": 0, "compactness": 0, "extent": 0, "defensive_line": 0}
     fn = distance(weights=ball_only)
 
     result = fn(situation("a", tracking(0)), situation("b", tracking(1)))
@@ -129,13 +153,13 @@ def test_only_ball_weight_reduces_to_ball_only_ranking() -> None:
     ],
 )
 def test_invalid_weights_rejected(bad) -> None:
-    with pytest.raises(ValueError, match="weights"):
-        FeatureWeights(**bad)
+    with pytest.raises(ValueError, match="weight"):
+        distance(weights=bad)
 
 
 def test_unknown_situation_is_an_error() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
-        MultiAgentDistance({})(situation("a", tracking(0)), situation("b", tracking(0)))
+        named_distance("multi_agent", {})(situation("a", tracking(0)), situation("b", tracking(0)))
 
 
 def test_feature_definitions_on_a_known_shape() -> None:
@@ -192,7 +216,7 @@ def test_different_team_shapes_give_larger_distances() -> None:
     a, b, c = situation("a", base), situation("b", narrow), situation("c", very_narrow)
 
     to_narrow, to_very_narrow = fn(a, b), fn(a, c)
-    ball_only = BallDTWDistance()(a, c)
+    ball_only = named_distance("ball")(a, c)
 
     assert 0 < to_narrow < to_very_narrow
     # Ball-only DTW cannot tell these apart: the ball path is identical.
@@ -203,11 +227,11 @@ def test_possessing_team_decides_attackers_and_defenders() -> None:
     seq = tracking(0)
     names = list(FEATURE_NAMES)
     home_outfield, away_outfield = seq.home_players[:, 1:], seq.away_players[:, 1:]
-    fn = MultiAgentDistance({("M", "h"): "Home", ("M", "w"): "Away"})
+    fn = named_distance("multi_agent", {("M", "h"): "Home", ("M", "w"): "Away"})
 
     home_ball, away_ball = team_shape_features(seq, "Home"), team_shape_features(seq, "Away")
     # The distance takes the role assignment from its possessing-team lookup.
-    away_features = fn.features(situation("w", seq))
+    away_features = fn.frame_features(situation("w", seq))
     result = fn(situation("h", seq), situation("w", seq))
 
     np.testing.assert_allclose(
@@ -253,7 +277,7 @@ def test_orientation_normalized_equivalents_have_equal_representations() -> None
     a, b = window(first_half, 1).situation, window(second_half, 2).situation
     fn = distance()
 
-    np.testing.assert_allclose(fn.features(a), fn.features(b))
+    np.testing.assert_allclose(fn.frame_features(a), fn.frame_features(b))
     assert fn(a, b) == pytest.approx(0.0)
 
 
@@ -330,20 +354,21 @@ def test_every_valid_real_situation_meets_completeness() -> None:
         for w in extract_situations(segment_possessions(match)).windows
     ]
 
-    fn = MultiAgentDistance(
-        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows}
+    fn = named_distance(
+        "multi_agent",
+        {(w.situation.match_id, w.situation.id): w.segment.possession.team_id for w in windows},
     )
 
     for w in windows:
-        assert np.isfinite(fn.features(w.situation)).all()
+        assert np.isfinite(fn.frame_features(w.situation)).all()
 
 
 def test_cache_computes_each_situations_features_once_and_changes_no_distance() -> None:
     a, b = situation("a", tracking(seed=1)), situation("b", tracking(seed=2))
     cached, uncached = distance(cache=True), distance()
 
-    first, second = cached.features(a), cached.features(a)
-    first_uncached, second_uncached = uncached.features(a), uncached.features(a)
+    first, second = cached.frame_features(a), cached.frame_features(a)
+    first_uncached, second_uncached = uncached.frame_features(a), uncached.frame_features(a)
 
     assert first is second
     assert first_uncached is not second_uncached
@@ -353,14 +378,14 @@ def test_cache_computes_each_situations_features_once_and_changes_no_distance() 
 
 def test_cache_still_requires_a_possessing_team() -> None:
     with pytest.raises(KeyError, match="no possessing team"):
-        distance(cache=True).features(situation("unknown", tracking()))
+        distance(cache=True).frame_features(situation("unknown", tracking()))
 
 
 def test_distances_to_equals_per_pair_exactly() -> None:
     query = situation("a", tracking(seed=1))
     candidates = [situation(sid, tracking(seed=s)) for sid, s in (("b", 2), ("c", 3), ("o", 4))]
 
-    for fn in (distance(), distance(window=0), distance(weights=FeatureWeights(extent=0.0))):
+    for fn in (distance(), distance(window=0), distance(weights={"extent": 0.0})):
         expected = [fn(query, c) for c in candidates]
 
         distances = fn.distances_to(query, candidates)

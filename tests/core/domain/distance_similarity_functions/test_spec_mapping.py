@@ -5,19 +5,16 @@ from typing import Any
 import pytest
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     DistanceSpec,
     Dtw,
     EndState,
-    InteractionWeights,
-    ball_spec,
-    end_state_spec,
-    interaction_spec,
-    multi_agent_spec,
     spec_from_mapping,
     spec_to_mapping,
+    spec_with,
 )
 
-NAMED_SPECS = [ball_spec(), multi_agent_spec(), interaction_spec(), end_state_spec()]
+SPECS = list(NAMED_SPECS.values())
 BALL_GROUP = {
     "group": "ball_position",
     "weight": 1,
@@ -35,7 +32,7 @@ def config(**kwargs: Any) -> dict[str, Any]:
     return base | kwargs
 
 
-@pytest.mark.parametrize("spec", NAMED_SPECS, ids=lambda spec: spec.name)
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.name)
 def test_every_named_spec_writes_the_same_config_after_a_json_round_trip(
     spec: DistanceSpec,
 ) -> None:
@@ -47,13 +44,13 @@ def test_every_named_spec_writes_the_same_config_after_a_json_round_trip(
 
 
 def test_every_config_has_the_same_four_keys() -> None:
-    keys = {tuple(spec_to_mapping(spec)) for spec in NAMED_SPECS}
+    keys = {tuple(spec_to_mapping(spec)) for spec in SPECS}
 
     assert keys == {("name", "time", "frame_cost", "groups")}
 
 
 def test_every_feature_is_written_with_its_scale() -> None:
-    written = spec_to_mapping(multi_agent_spec())
+    written = spec_to_mapping(NAMED_SPECS["multi_agent"])
 
     ball = written["groups"][0]
 
@@ -65,9 +62,9 @@ def test_every_feature_is_written_with_its_scale() -> None:
 
 
 def test_the_carrier_flag_is_written_as_the_carrier_status_group() -> None:
-    weights = InteractionWeights(carrier_status=0.5)
+    flagged = spec_with(NAMED_SPECS["interaction"], weights={"carrier_status": 0.5})
 
-    written = spec_to_mapping(interaction_spec(interaction_weights=weights))
+    written = spec_to_mapping(flagged)
 
     assert written["groups"][-1] == {
         "group": "carrier_status",
@@ -77,7 +74,7 @@ def test_the_carrier_flag_is_written_as_the_carrier_status_group() -> None:
 
 
 def test_an_end_state_fills_its_carrier_features() -> None:
-    written = spec_to_mapping(end_state_spec())
+    written = spec_to_mapping(NAMED_SPECS["end_state"])
 
     pressure = next(group for group in written["groups"] if group["group"] == "defensive_pressure")
 
@@ -132,7 +129,7 @@ def test_a_bad_config_is_rejected_with_what_is_wrong(mapping: dict[str, Any], me
 
 
 def test_an_end_state_needs_a_fill_for_each_carrier_feature() -> None:
-    written = spec_to_mapping(end_state_spec())
+    written = spec_to_mapping(NAMED_SPECS["end_state"])
     pressure = next(group for group in written["groups"] if group["group"] == "defensive_pressure")
     pressure["features"]["pressure"].pop("fill")
 
@@ -141,7 +138,7 @@ def test_an_end_state_needs_a_fill_for_each_carrier_feature() -> None:
 
 
 def test_a_spec_with_a_setting_no_config_can_say_cannot_be_written_as_one() -> None:
-    plain = multi_agent_spec(mirror_invariant=False)
+    plain = spec_with(NAMED_SPECS["multi_agent"], mirror_invariant=False)
 
     with pytest.raises(ValueError, match="can only be set in code"):
         spec_to_mapping(plain)

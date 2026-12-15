@@ -19,7 +19,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
-from distance_similarity_functions import InteractionAwareDistance
+from distance_similarity_functions import named_distance
 from match_ports import MatchStore
 from pitch_orientation import infer_attacking_directions, normalize_window
 from segmentation import extract_situations, label_window, segment_possessions
@@ -161,7 +161,7 @@ def _evaluable_situations(
     """The windows' situations that can be evaluated, in order, and their outcomes. Every
     other window is counted in ``excluded_by_match`` with why it was left out."""
 
-    interaction = InteractionAwareDistance(teams)  # also computes the multi-agent features
+    interaction = named_distance("interaction", teams)  # also computes the multi-agent features
     kept: list[Situation] = []
     outcomes: dict[SituationKey, SituationOutcome] = {}
     for window in windows:
@@ -172,7 +172,7 @@ def _evaluable_situations(
             continue
 
         try:
-            interaction.features(window.situation)
+            interaction.frame_features(window.situation)
         except ValueError as error:  # incomplete tracking: every method must see the same set
             excluded[f"incomplete tracking: {type(error).__name__}"] += 1
             continue

@@ -3,10 +3,11 @@ import pytest
 from numpy.typing import NDArray
 
 from distance_similarity_functions import (
-    BallDTWDistance,
+    NAMED_SPECS,
     CostTerm,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    DtwDistance,
+    distance_from_spec,
+    spec_with,
 )
 from nearest_neighbor_retrieval_algorithms import (
     ClusteredFeatureIndex,
@@ -21,7 +22,7 @@ from soccer_situation_domain import Situation
 
 from .test_feature_index import ball_corpus, ball_situation, carrier_corpus, cut, team_corpus
 
-Distance = BallDTWDistance | MultiAgentDistance | InteractionAwareDistance
+Distance = DtwDistance
 
 
 def corpus_and_distance(method: str, size: int = 80) -> tuple[list[Situation], Distance]:
@@ -30,11 +31,11 @@ def corpus_and_distance(method: str, size: int = 80) -> tuple[list[Situation], D
     ](size)
     teams = {(s.match_id, s.id): "Home" for s in corpus}
     distance: Distance = (
-        BallDTWDistance(window=2)
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2))
         if method == "ball"
-        else MultiAgentDistance(teams, window=2)
+        else distance_from_spec(spec_with(NAMED_SPECS["multi_agent"], band_frames=2), teams)
         if method == "multi_agent"
-        else InteractionAwareDistance(teams, window=2)
+        else distance_from_spec(spec_with(NAMED_SPECS["interaction"], band_frames=2), teams)
     )
     return corpus, distance
 
@@ -87,7 +88,7 @@ def starts_then_a_late_jump(count: int) -> list[Situation]:
 
 def test_situations_that_start_alike_share_the_smallest_boxes() -> None:
     corpus = starts_then_a_late_jump(64)
-    distance = BallDTWDistance(window=2)
+    distance = distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=2))
     starts = {s.id: s.tracking.ball[0, 0] for s in corpus}
 
     by_signature = PrefixSignatureIndex.build(distance, corpus, leaf_size=8, fanout=2)

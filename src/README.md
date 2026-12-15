@@ -215,7 +215,7 @@ sequenceDiagram
     participant Poss as segmentation/possessions.py
     participant Sit as segmentation/situations.py
     participant Outcomes as segmentation/outcomes.py
-    participant Inter as distance_similarity_functions/<br/>interaction.py
+    participant Inter as distance_similarity_functions/<br/>named_specs.py: interaction
 
     Caller->>Corpus: load_corpus(store, datasets, situation_seconds)
     Corpus->>Store: matches([dataset])
@@ -231,7 +231,7 @@ sequenceDiagram
     end
     loop every window
         Corpus->>Outcomes: label_window(window)
-        Corpus->>Inter: features(situation), to drop incomplete tracking
+        Corpus->>Inter: named_distance("interaction").frame_features(situation), to drop incomplete tracking
     end
     Corpus-->>Caller: EvaluationCorpus (situations, outcomes, teams, start_rows)
 ```

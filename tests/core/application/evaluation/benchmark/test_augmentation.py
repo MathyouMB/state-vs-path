@@ -2,7 +2,9 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from distance_similarity_functions import BallDTWDistance, MultiAgentDistance
+from distance_similarity_functions import (
+    named_distance,
+)
 from evaluation.benchmark.augmentation import (
     AugmentationSettings,
     augment,
@@ -86,7 +88,7 @@ def test_permuting_players_changes_no_distance_beyond_rounding() -> None:
         "p", original.match_id, 1, permute_players(original.tracking, np.random.default_rng(3))
     )
     teams = {**teams_of(corpus), (permuted.match_id, "p"): "Home"}
-    distance = MultiAgentDistance(teams)(original, permuted)
+    distance = named_distance("multi_agent", teams)(original, permuted)
 
     assert not np.array_equal(permuted.tracking.home_players, original.tracking.home_players)
     # Zero up to rounding: the same positions are averaged in a different order.
@@ -126,7 +128,7 @@ def test_augmented_corpus_is_real_situations_then_valid_deterministic_variants()
     corpus = list(augmented_corpus(real, teams, 20, seed=5))
     again = list(augmented_corpus(real, teams, 20, seed=5))
     variants = [s for s, _ in corpus[6:]]
-    multi = MultiAgentDistance({(s.match_id, s.id): team for s, team in corpus})
+    multi = named_distance("multi_agent", {(s.match_id, s.id): team for s, team in corpus})
 
     assert len(corpus) == 20
     assert [s for s, _ in corpus[:6]] == real
@@ -137,7 +139,7 @@ def test_augmented_corpus_is_real_situations_then_valid_deterministic_variants()
         assert (variant.match_id, variant.period) == (source.match_id, source.period)
     for variant in variants:  # complete enough for both distances
         assert multi.frame_features(variant).shape == multi.frame_features(real[0]).shape
-        assert np.isfinite(BallDTWDistance()(real[0], variant))
+        assert np.isfinite(named_distance("ball")(real[0], variant))
     for (a, _), (b, _) in zip(corpus, again, strict=True):
         assert a.id == b.id
         np.testing.assert_array_equal(a.tracking.ball, b.tracking.ball)

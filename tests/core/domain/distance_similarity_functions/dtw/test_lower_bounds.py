@@ -2,21 +2,21 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
+    NAMED_SPECS,
     SAFETY_FACTOR,
-    BallDTWDistance,
     CostTerm,
     GroupedCostDistance,
-    InteractionAwareDistance,
     LowerBoundedDistance,
-    MultiAgentDistance,
     blocked,
     box_lower_bounds,
+    distance_from_spec,
     grouped_cost_dtw,
     grouped_cost_lower_bounds,
     max_threads,
+    named_distance,
     query_envelope,
+    spec_with,
 )
-from distance_similarity_functions.multi_agent import FeatureWeights
 from soccer_situation_domain import Situation, TrackingSequence
 
 TERMS = [CostTerm((0, 1, 2), 0.5), CostTerm((3, 4), 2.0, "norm"), CostTerm((5,), 1.0)]
@@ -150,7 +150,11 @@ def test_ball_lower_bounds_to_never_exceed_distances_to() -> None:
         ball_situation(f"c{i}", np.cumsum(rng.normal(0, 1, (30, 2)), axis=0)) for i in range(300)
     ]
 
-    for fn in (BallDTWDistance(), BallDTWDistance(window=0), BallDTWDistance(window=4)):
+    for fn in (
+        named_distance("ball"),
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=0)),
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=4)),
+    ):
         bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
         empty = fn.lower_bounds_to(query, [])
 
@@ -167,9 +171,14 @@ def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
     query, candidates = situations[0], situations[1:]
 
     for fn in (
-        MultiAgentDistance(teams),
-        MultiAgentDistance(teams, window=1),
-        MultiAgentDistance(teams, weights=FeatureWeights(ball=0.0, extent=3.0)),
+        named_distance("multi_agent", teams),
+        distance_from_spec(spec_with(NAMED_SPECS["multi_agent"], band_frames=1), teams),
+        distance_from_spec(
+            spec_with(
+                NAMED_SPECS["multi_agent"], weights={"ball_position": 0.0, "team_extent": 3.0}
+            ),
+            teams,
+        ),
     ):
         bounds, exact = fn.lower_bounds_to(query, candidates), fn.distances_to(query, candidates)
         empty = fn.lower_bounds_to(query, [])
@@ -182,7 +191,7 @@ def test_multi_agent_lower_bounds_to_never_exceed_distances_to() -> None:
 
 def test_the_interaction_distance_has_a_bound() -> None:
     # It has one since weighted_mean_bounds; tested in test_weighted_mean_bounds.py.
-    distance = InteractionAwareDistance({})
+    distance = named_distance("interaction", {})
 
     assert isinstance(distance, LowerBoundedDistance)
 
@@ -194,8 +203,10 @@ def test_frame_features_and_cost_terms_reproduce_the_distance() -> None:
     a, b = situations[0], situations[1]
 
     for fn in (
-        BallDTWDistance(window=3, mirror_invariant=False),
-        MultiAgentDistance(teams, window=2, mirror_invariant=False),
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=3, mirror_invariant=False)),
+        distance_from_spec(
+            spec_with(NAMED_SPECS["multi_agent"], band_frames=2, mirror_invariant=False), teams
+        ),
     ):
         assert isinstance(fn, GroupedCostDistance)
         fa, fb = fn.frame_features(a), fn.frame_features(b)
@@ -209,7 +220,7 @@ def test_multi_agent_cost_terms_need_its_feature_columns() -> None:
     teams = {("M", "s0"): "Home"}
 
     with pytest.raises(ValueError, match="feature columns"):
-        MultiAgentDistance(teams).cost_terms(3)
+        named_distance("multi_agent", teams).cost_terms(3)
 
 
 @pytest.mark.parametrize("batch", [0, 1, 5, 63, 1000])

@@ -1,6 +1,7 @@
 # Distance specs: the distances as data
 
-Code: `src/core/domain/distance_similarity_functions/composed.py`.
+Code: `src/core/domain/distance_similarity_functions/composed.py` (the platform),
+`spec_mapping.py` (configs) and `named_specs.py` (the named distances).
 
 Every hand-built distance is a `DistanceSpec`, data that says which features it compares and how.
 `distance_from_spec(spec, possessing_teams)` turns a spec into a distance. One engine
@@ -12,9 +13,10 @@ Every hand-built distance is a `DistanceSpec`, data that says which features it 
 - the per-pair reference distance (`__call__`) and the batched one (`distances_to`);
 - the lower bounds.
 
-`ball`, `multi_agent`, `interaction` and `end_state` are each one spec (`ball_spec`,
-`multi_agent_spec`, `interaction_spec`, `end_state_spec`). Their classes (`BallDTWDistance`, …)
-only build that spec from their arguments. An ablation is another spec.
+`ball`, `multi_agent`, `interaction` and `end_state` are each a config in `named_specs.py`
+(`NAMED_CONFIGS`), read into specs (`NAMED_SPECS`) by the same reader as a config file; no
+distance has a module or a class of its own (D54). `named_distance(name, teams)` builds one, and
+`spec_with` changes a spec's settings in code. An ablation is another config.
 
 ## What a spec says
 
@@ -45,9 +47,9 @@ From these the engine derives:
 | | groups | time | frame cost | scales | other |
 |---|---|---|---|---|---|
 | `ball` | ball position | DTW | Euclidean | 1 (metres) | needs no player tracking |
-| `multi_agent` | ball position, team centroids, compactness, extent, defensive line (`FeatureWeights`) | DTW | weighted RMS | physical | |
-| `interaction` | `multi_agent`'s, then defensive pressure, offensive support, closing speed (`InteractionWeights`) | DTW | weighted RMS | physical, or `InteractionScales` | flag `carrier_assigned`, weight `carrier_status` (0) |
-| `end_state` | all 14 groups (`end_state.END_STATE_GROUPS`) | end state, 5 frames | Euclidean | corpus spreads (`end_state.FEATURES`) | `undefined_values` for the 4 carrier features |
+| `multi_agent` | ball position, team centroids, compactness, extent, defensive line | DTW | weighted RMS | physical | |
+| `interaction` | `multi_agent`'s, then defensive pressure, offensive support, closing speed, carrier status | DTW | weighted RMS | physical | carrier status at weight 0, compared as a flag |
+| `end_state` | all 14 groups | end state, 5 frames | Euclidean | corpus spreads | fill values for the 4 carrier features |
 
 ## Config files
 
@@ -121,6 +123,15 @@ code before (`26a4bc3`). The 13 were:
 
 All 26 comparisons, with and without SoccerTrack, were byte-identical (2026-12-14).
 
+**The state-versus-path grid, rebuilt from configs.** The 12 cells of D47's grid (ball,
+multi-agent and interaction × 5 s with DTW, 5 s without, the last 1 s, the last frame) as 12 config
+files (`"band_frames"` 10 or 0, `"last_frames"` null, 25 or 1), in one `stratalign evaluate
+--matches development --distance-specs grid/*.json` on the prepared corpus (42 development
+matches, 4,507 situations; D54's code, 2026-12-15). Every k = 20 row (Brier score, log-loss and
+count, with the base rate's) was byte-identical to D48's four master runs
+(`outputs/evaluations/2026-12-13_*_grid-*`, 48 of 48), and all 48 cells of the four published
+gain tables (`docs/methods/state_versus_path.md`, PR #246) came out equal to five decimals.
+
 **A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
 `interaction`, `interaction_no_pressure` and `end_state` was exported with `stratalign spec`,
 renamed `*_config`, and run next to the built-in one in the same `evaluate` (the 23 frozen
@@ -160,7 +171,7 @@ The refactor (D52) kept every output identical:
   same precedents and forecasts. `stratalign benchmark` (10^4 situations, 40 queries) gave the same
   pruning and exhaustive checks for each of the four distances.
 - **Speed:** `multi_agent`, `interaction` and `end_state` compute their features and score
-  candidates as fast as before or faster. `BallDTWDistance` caches nothing, so it builds every
+  candidates as fast as before or faster. The ball distance's class cached nothing, so it built every
   candidate's features again on each query, through the platform: 4.6 ms per query against 280
   candidates, against 3.8 ms before. `evaluate` caches the ball distance's features from D53 on,
   and ranks with it in 20.0 s against 19.6 s before.

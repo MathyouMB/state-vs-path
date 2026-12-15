@@ -8,12 +8,12 @@ import pytest
 
 from distance_similarity_functions import (
     DEFAULT_WINDOW_FRAMES,
+    NAMED_SPECS,
     Dtw,
     DtwDistance,
-    EndStateDistance,
-    ball_spec,
-    end_state_spec,
+    distance_from_spec,
     spec_to_mapping,
+    spec_with,
 )
 from evaluation import (
     BASE,
@@ -154,7 +154,9 @@ def test_each_distance_can_compare_only_the_last_frames() -> None:
 
     lengths = {name: build({}, 25, None) for name, build in fixed.items()}
 
-    assert lengths.pop(END_STATE) == EndStateDistance({}, state_frames=25, cache=True)
+    assert lengths.pop(END_STATE) == distance_from_spec(
+        spec_with(NAMED_SPECS["end_state"], state_frames=25), {}, cache=True
+    )
     for name, distance in lengths.items():
         assert isinstance(distance, DTW_DISTANCES), name
         assert distance.last_frames == 25, name
@@ -335,7 +337,7 @@ def test_every_named_distance_is_a_method_by_its_specs_name() -> None:
 
 
 def test_a_distance_spec_is_a_method_under_its_own_name() -> None:
-    renamed = spec_to_mapping(replace(ball_spec(), name="my_ball"))
+    renamed = spec_to_mapping(replace(NAMED_SPECS["ball"], name="my_ball"))
     config = replace(SMALL, methods=(BALL, "my_ball"), distance_specs=(renamed,))
 
     result = evaluate(corpus(), config)
@@ -349,14 +351,14 @@ def test_a_distance_spec_is_a_method_under_its_own_name() -> None:
     "names", [("ball",), ("mine", "mine")], ids=["a built-in name", "the same name twice"]
 )
 def test_each_distance_spec_needs_a_name_of_its_own(names: tuple[str, ...]) -> None:
-    specs = tuple(spec_to_mapping(replace(ball_spec(), name=name)) for name in names)
+    specs = tuple(spec_to_mapping(replace(NAMED_SPECS["ball"], name=name)) for name in names)
 
     with pytest.raises(ValueError, match="a name of its own"):
         EvaluationConfig(methods=(BALL,), distance_specs=specs)
 
 
 def test_a_distance_spec_must_be_valid() -> None:
-    bad = spec_to_mapping(replace(ball_spec(), name="mine"))
+    bad = spec_to_mapping(replace(NAMED_SPECS["ball"], name="mine"))
     bad["groups"] = [{"group": "ball_place", "weight": 1, "features": {}}]
 
     with pytest.raises(ValueError, match="unknown feature group 'ball_place'"):
@@ -364,7 +366,7 @@ def test_a_distance_spec_must_be_valid() -> None:
 
 
 def test_an_end_state_spec_refuses_a_band_and_takes_last_seconds() -> None:
-    mine = spec_to_mapping(replace(end_state_spec(), name="mine"))
+    mine = spec_to_mapping(replace(NAMED_SPECS["end_state"], name="mine"))
 
     config = EvaluationConfig(methods=("mine",), distance_specs=(mine,), last_seconds={"mine": 1})
 
@@ -374,7 +376,7 @@ def test_an_end_state_spec_refuses_a_band_and_takes_last_seconds() -> None:
 
 
 def test_last_frames_in_a_config_is_the_same_as_last_seconds() -> None:
-    two_frames = replace(ball_spec(), name="ball_end", time=Dtw(last_frames=2))
+    two_frames = replace(NAMED_SPECS["ball"], name="ball_end", time=Dtw(last_frames=2))
     config = replace(SMALL, methods=("ball_end",), distance_specs=(spec_to_mapping(two_frames),))
 
     from_config = evaluate(corpus(), config)

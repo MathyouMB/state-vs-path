@@ -6,9 +6,8 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
-    InteractionAwareDistance,
-    MultiAgentDistance,
+    DtwDistance,
+    named_distance,
 )
 from soccer_situation_domain import FRAME_SECONDS, Situation, TrackingSequence
 
@@ -17,15 +16,15 @@ LAST = 8
 PLAYERS = 8
 TEAMS = {("M", str(i)): "Home" for i in range(6)}
 
-type DTWDistance = BallDTWDistance | MultiAgentDistance | InteractionAwareDistance
+type DTWDistance = DtwDistance
 type Build = Callable[[int | None], DTWDistance]
 
 each_distance = pytest.mark.parametrize(
     "build",
     [
-        lambda last: BallDTWDistance(last_frames=last),
-        lambda last: MultiAgentDistance(TEAMS, last_frames=last),
-        lambda last: InteractionAwareDistance(TEAMS, last_frames=last),
+        lambda last: named_distance("ball", last_frames=last),
+        lambda last: named_distance("multi_agent", TEAMS, last_frames=last),
+        lambda last: named_distance("interaction", TEAMS, last_frames=last),
     ],
     ids=["ball", "multi_agent", "interaction"],
 )

@@ -1,8 +1,9 @@
 # Mirror invariance
 
-Code: `src/core/domain/distance_similarity_functions/mirror.py`, and the `mirror_invariant` field of
-every distance (`BallDTWDistance`, `MultiAgentDistance`, `InteractionAwareDistance`,
-`EndStateDistance`, `Play2VecDistance`). Decision: `docs/decisions.md`, D29.
+Code: `src/core/domain/distance_similarity_functions/mirror.py`, the `mirror_invariant` field of
+every distance spec (`DistanceSpec`, on for every named distance; `spec_with(spec,
+mirror_invariant=False)` gives the distance without it), and `Play2VecDistance`'s. Decision:
+`docs/decisions.md`, D29.
 
 ## What it means
 

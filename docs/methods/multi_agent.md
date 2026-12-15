@@ -1,6 +1,6 @@
 # Multi-agent DTW distance
 
-Code: `src/core/domain/distance_similarity_functions/multi_agent.py` (`MultiAgentDistance`). Its features are
+Config: `multi_agent` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec multi_agent`). Its features are
 in `features/` (`docs/methods/features.md`).
 
 ## Input requirements
@@ -55,7 +55,7 @@ the group costs:
     cost(i, j) = sum_g w_g * rms_g(i, j) / sum_g w_g
 
 DTW runs once over this combined cost (one shared alignment for every group),
-with the same Sakoe-Chiba band as BallDTWDistance (default 10 frames). The
+with the same Sakoe-Chiba band as `ball` (default 10 frames). The
 score is C / n, the mean normalised cost per frame (unitless, 0 = identical).
 
 ## Minimum tracking completeness (otherwise an error is raised; nothing is interpolated)

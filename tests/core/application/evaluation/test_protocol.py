@@ -3,7 +3,10 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pytest
 
-from distance_similarity_functions import BallDTWDistance, DistanceFunction
+from distance_similarity_functions import (
+    DistanceFunction,
+    named_distance,
+)
 from evaluation import per_fold_rankings
 from evaluation.protocol import base_rate_forecasts, cross_match_rankings, precedent_forecasts
 from nearest_neighbor_retrieval_algorithms import BruteForceRetriever
@@ -182,9 +185,9 @@ def test_per_fold_rankings_need_two_matches_and_a_worker() -> None:
 def test_parallel_rankings_equal_serial_rankings() -> None:
     # A distance from src/ (picklable by reference); on one-frame situations ball DTW is the
     # Euclidean ball distance, so the expected order is the same as ball_x_distance's.
-    serial = cross_match_rankings(SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3)
+    serial = cross_match_rankings(SITUATIONS, named_distance("ball"), BruteForceRetriever(), 3)
     parallel = cross_match_rankings(
-        SITUATIONS, BallDTWDistance(), BruteForceRetriever(), 3, workers=2
+        SITUATIONS, named_distance("ball"), BruteForceRetriever(), 3, workers=2
     )
 
     assert parallel == serial
@@ -196,7 +199,7 @@ def test_parallel_rankings_report_progress_to_the_end() -> None:
 
     cross_match_rankings(
         SITUATIONS,
-        BallDTWDistance(),
+        named_distance("ball"),
         BruteForceRetriever(),
         3,
         progress=lambda d, n: calls.append((d, n)),

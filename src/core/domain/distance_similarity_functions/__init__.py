@@ -1,6 +1,5 @@
 """The distances between situations, and their DTW engine."""
 
-from .ball_dtw import BallDTWDistance, ball_spec
 from .base import (
     BatchDistanceFunction,
     DistanceFunction,
@@ -11,6 +10,7 @@ from .base import (
 )
 from .checks import DEFAULT_WINDOW_FRAMES, MissingBallObservationError
 from .composed import (
+    STATE_FRAMES,
     ComposedDistance,
     DistanceSpec,
     Dtw,
@@ -23,6 +23,7 @@ from .composed import (
     Tracking,
     WeightedGroup,
     distance_from_spec,
+    spec_with,
 )
 from .dtw.banded import CostTerm, grouped_cost_dtw
 from .dtw.growing import TableEdges, empty_edges, grow_tables
@@ -41,27 +42,19 @@ from .dtw.weighted_mean_bounds import (
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
-from .end_state import (
-    MIN_FRAMES,
-    STATE_FRAMES,
-    VELOCITY_LAG_FRAMES,
-    EndStateDistance,
-    end_state_spec,
-)
-from .interaction import InteractionAwareDistance, InteractionWeights, interaction_spec
+from .fitting import fit_state_scales
 from .mirror import mirrored_situation, nearer, query_versions
-from .multi_agent import MultiAgentDistance, multi_agent_spec
+from .named_specs import NAMED_CONFIGS, NAMED_SPECS, named_distance
 from .play2vec.model import Play2VecConfig, Play2VecFitter, precompute_features
 from .spec_mapping import spec_from_mapping, spec_to_mapping
 
 __all__ = [
     "CHUNKS_PER_THREAD",
     "DEFAULT_WINDOW_FRAMES",
-    "MIN_FRAMES",
+    "NAMED_CONFIGS",
+    "NAMED_SPECS",
     "SAFETY_FACTOR",
     "STATE_FRAMES",
-    "VELOCITY_LAG_FRAMES",
-    "BallDTWDistance",
     "BatchDistanceFunction",
     "ComposedDistance",
     "CostTerm",
@@ -70,17 +63,13 @@ __all__ = [
     "Dtw",
     "DtwDistance",
     "EndState",
-    "EndStateDistance",
     "FlaggedDtwDistance",
     "FlaggedGroupedCostDistance",
     "FrameCost",
     "FrameFlag",
     "GroupedCostDistance",
-    "InteractionAwareDistance",
-    "InteractionWeights",
     "LowerBoundedDistance",
     "MissingBallObservationError",
-    "MultiAgentDistance",
     "Play2VecConfig",
     "Play2VecFitter",
     "StateDistance",
@@ -91,26 +80,25 @@ __all__ = [
     "WeightedGroup",
     "always_active_lower_bounds",
     "always_active_terms",
-    "ball_spec",
     "blocked",
     "box_lower_bounds",
     "check_threads",
     "distance_from_spec",
     "empty_edges",
-    "end_state_spec",
+    "fit_state_scales",
     "grouped_cost_dtw",
     "grouped_cost_lower_bounds",
     "grow_tables",
-    "interaction_spec",
     "max_threads",
     "mirrored_situation",
-    "multi_agent_spec",
+    "named_distance",
     "nearer",
     "precompute_features",
     "query_envelope",
     "query_versions",
     "spec_from_mapping",
     "spec_to_mapping",
+    "spec_with",
     "variable_weight_envelope",
     "variable_weight_lower_bounds",
 ]

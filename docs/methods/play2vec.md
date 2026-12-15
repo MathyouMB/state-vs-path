@@ -31,5 +31,5 @@ fast search is not built (retrieval is exhaustive, as for every other method).
 The model is learned without outcome labels, but it is still fitted on data, so in
 the leave-one-match-out evaluation it must be fitted once per held-out match, on the
 other matches only (`evaluation.protocol.per_fold_rankings`). Input requirements
-are those of `MultiAgentDistance`: situations oriented so the possessing team attacks
+are those of `multi_agent`: situations oriented so the possessing team attacks
 +x, and a `(match_id, situation_id) -> "Home" | "Away"` lookup of the possessing team.

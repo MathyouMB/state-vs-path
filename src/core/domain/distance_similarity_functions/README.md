@@ -10,54 +10,37 @@ swapped and compared.
   so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
   reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
   without it. See `docs/methods/mirror_invariance.md`.
+- `named_specs.py`: the named distances, `ball`, `multi_agent`, `interaction` and `end_state`, as
+  configs (`NAMED_CONFIGS`), read into specs (`NAMED_SPECS`) by the same reader as a config file.
+  `named_distance(name, teams)` builds one. A distance is data here, not a module: adding one
+  means adding a config (D54). Why each is set as it is: `docs/methods/ball.md`,
+  `multi_agent.md`, `interaction.md`, `end_state.md`.
 - `composed.py`: the platform every hand-built distance runs on. A `DistanceSpec` says which
   feature groups a distance compares, with what weights, along a DTW path (`Dtw`) or as an end
   state (`EndState`), with what frame cost, scales and flag. `distance_from_spec` makes it a
   distance (`DtwDistance`, `FlaggedDtwDistance` or `StateDistance`, all `ComposedDistance`),
   which checks the tracking, computes and scales the features, and gives the per-pair
-  reference (`__call__`), the batched `distances_to` and the lower bounds. `ball_dtw`,
-  `multi_agent`, `interaction` and `end_state` are specs on it (`ball_spec`, …), and their
-  classes only build the spec from their arguments. See `docs/methods/distance_specs.md`.
+  reference (`__call__`), the batched `distances_to` and the lower bounds. `spec_with` changes a
+  spec's settings (weights, band, end-state frames, scales, mirroring, the carrier settings).
+  See `docs/methods/distance_specs.md`.
+- `fitting.py`: `fit_state_scales`, an end state's scales (each feature's spread) and its carrier
+  features' fill values, fitted to raw states from the corpus, as `end_state`'s were.
 - `spec_mapping.py`: a spec as JSON-shaped data and back (`spec_to_mapping`,
   `spec_from_mapping`), the form of a distance config file (D53). Groups and features are named
   as in `features.FEATURE_GROUPS`.
 - `checks.py`: the checks of a distance's settings (`check_window`, `check_last_frames`) and
   of the ball's tracking (`validated_ball`, `MissingBallObservationError`), and `last_rows`.
 - `dtw/reference.py`: `dtw_from_cost_matrix`, DTW one table cell at a time, the reference the
-  batched kernels are checked against.
+  batched kernels are checked against, and `dtw_distance`, the ball distance computed pair by
+  pair that way.
 - `features/`: the features the distances are composed of, one per file in a folder per group
   (`features/{group}/{feature}.py`, 14 groups, 37 features). `base.Feature` is one number per
   frame with its scale, whether a reflection negates it and whether it can be undefined;
   `base.FeatureGroup` is the features a distance compares together. `frames.Frames` holds the
   steps several features share (observed players, outfield, centroids, the ball carrier,
-  velocities), each computed once. `multi_agent`, `interaction` and `end_state` list the groups
-  they compare. Another 15 groups (39 features) hold the features `end_state` tried and left
+  velocities), each computed once. The named distances list the groups they compare. Another 15 groups (39 features) hold the features `end_state` tried and left
   out (`docs/methods/end_state_development.md`, section 5), which no distance uses. See
   `docs/methods/features.md`.
-- `ball_dtw.py`: `BallDTWDistance`, DTW over ball x/y with a Sakoe–Chiba
-  window (default 10 frames). Score = cumulative cost / length, i.e. mean
-  metres per frame. Rejects missing ball positions.
-- `multi_agent.py`: `MultiAgentDistance`, one DTW over ball + team shape
-  (centroids, compactness, width/depth, defensive line) for attackers and
-  defenders. Needs a `(match_id, situation_id) -> team` lookup for the team in
-  possession, and situations oriented first (`pitch_orientation`) so that team
-  attacks +x. Unitless score; see `docs/methods/multi_agent.md`.
-- `interaction.py`: `InteractionAwareDistance`, the multi-agent features plus
-  ball-carrier interactions (pressure, teammate support, closing speed) in one
-  DTW. Same team lookup and orientation requirement; frames with no confident
-  carrier are marked unassigned, never zero-filled. Local scales (10 m, 20 m,
-  10 m/s); `carrier_status` weight 0 by default. See `docs/methods/interaction.md`.
-- `end_state.py`: `EndStateDistance`, no DTW: each situation becomes one vector of 37
-  features of the ball, both teams and the ball carrier in the last 0.2 s (`state_frames`) of the window
-  (positions, velocities, goal geometry, players around the ball, pressure and support),
-  each divided by its spread over the corpus (`fit_scales` recomputes the spreads), and the
-  distance is the Euclidean distance between the two vectors. Same team lookup, orientation and completeness rules as
-  `MultiAgentDistance`; `cache=True` as for it. It is a `GroupedCostDistance` of one frame
-  (the end state) with no warping band and one `norm` cost term, so `distances_to`, the
-  feature index and the speed benchmark use the same kernel as the DTW distances. It has
-  no `lower_bounds_to`. `state_trajectory` gives its state after every frame of a
-  situation (`base.StateTrajectoryDistance`), which the live search's `StateIndex` stores.
-  See `docs/methods/end_state.md`.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -65,24 +48,21 @@ swapped and compared.
   (`play2vec/skipgram.py`), and a denoising GRU encoder–decoder turns the token
   sequence into one play vector (`play2vec/sequence.py`, numpy with hand-written
   backpropagation). Distance = Euclidean distance between play vectors. Same team
-  lookup and orientation requirement as `MultiAgentDistance`. It is *fitted*, so
+  lookup and orientation requirement as `multi_agent`. It is *fitted*, so
   evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
   features computed once by `precompute_features`). It has `distances_to`, so
   retrieval scores all candidates in one vectorised step. Defaults in
   `Play2VecConfig` are untuned. Differences from the paper are listed in
   `docs/methods/play2vec.md`.
 
-Both `MultiAgentDistance` and `InteractionAwareDistance` take `cache=True` to compute
-each situation's features once, keyed by `(match_id, situation id)`. It is off by
-default; use it only when that key identifies one fixed situation (as in an
-evaluation run).
+`distance_from_spec` (and `named_distance`) take `cache=True` to compute each situation's features
+once, keyed by `(match_id, situation id)`. It is off by default; use it only when that key
+identifies one fixed situation (as in an evaluation run). They also take `last_frames`, which
+replaces a DTW spec's own `Dtw.last_frames`: how many frames at the end of each situation it
+compares (`stratalign evaluate --last-seconds`, D41). The features are computed from the whole
+situation first. An end state's `EndState.frames` is how many of the last frames it averages.
 
-`BallDTWDistance`, `MultiAgentDistance` and `InteractionAwareDistance` take `last_frames` to
-compare only that many frames at the end of each situation (default: all of them). The
-features are computed from the whole situation first. `EndStateDistance`'s `state_frames`
-is the number of last frames it averages (`stratalign evaluate --last-seconds`, D41).
-
-`dtw/` is the compiled DTW engine the three hand-built distances share:
+`dtw/` is the compiled DTW engine every spec's distance runs on:
 
 `dtw/banded.py`: scores one query against many candidates at once, compiled with
 Numba. Each distance has `distances_to(query, candidates)`, equal to
@@ -91,8 +71,7 @@ order, tested for equality), but much faster than calling the distance per pair.
 `grouped_cost_dtw` computes each frame cost from per-frame features (a list of
 `CostTerm`s: RMS or Euclidean differences over feature columns, weighted) only inside
 the DTW band, and runs the recursion in the same pass, for all of a batch's candidates
-together. `ball`, `multi_agent` and `interaction` describe their frame costs as cost
-terms and call it. `base.BatchDistanceFunction` describes the method;
+together. A spec's frame cost is a list of cost terms (`DistanceSpec.cost_terms`). `base.BatchDistanceFunction` describes the method;
 `BruteForceRetriever` uses it when a distance has it. The compiled code is cached on
 disk, so only the first run on a machine compiles it (a few seconds).
 

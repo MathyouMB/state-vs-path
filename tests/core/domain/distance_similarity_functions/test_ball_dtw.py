@@ -4,12 +4,15 @@ import numpy as np
 import pytest
 
 from distance_similarity_functions import (
-    BallDTWDistance,
+    NAMED_SPECS,
     DistanceFunction,
     MissingBallObservationError,
+    distance_from_spec,
+    named_distance,
+    spec_with,
 )
-from distance_similarity_functions.ball_dtw import dtw_distance
 from distance_similarity_functions.checks import check_window
+from distance_similarity_functions.dtw.reference import dtw_distance
 from soccer_situation_domain import Situation, TrackingSequence
 
 N = 125  # 5 s at 25 Hz
@@ -38,7 +41,7 @@ def lockstep(a: np.ndarray, b: np.ndarray) -> float:
 def test_identical_trajectories_have_zero_distance() -> None:
     ball = straight_run()
 
-    distance = BallDTWDistance()(situation(ball), situation(ball.copy()))
+    distance = named_distance("ball")(situation(ball), situation(ball.copy()))
 
     assert distance == 0.0
 
@@ -67,7 +70,7 @@ def test_distance_is_symmetric() -> None:
     rng = np.random.default_rng(0)
     a = np.cumsum(rng.normal(size=(N, 2)), axis=0)
     b = np.cumsum(rng.normal(size=(N, 2)), axis=0)
-    metric = BallDTWDistance(window=10)
+    metric = distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=10))
 
     forward = metric(situation(a), situation(b))
     backward = metric(situation(b), situation(a))
@@ -126,7 +129,7 @@ def test_missing_ball_observation_is_rejected(frame: int) -> None:
     b[frame] = np.nan
 
     with pytest.raises(MissingBallObservationError, match="1 frame"):
-        BallDTWDistance()(situation(a), situation(b))
+        named_distance("ball")(situation(a), situation(b))
 
 
 def test_missing_error_is_a_value_error() -> None:
@@ -159,7 +162,7 @@ def test_infinite_values_are_rejected() -> None:
 @pytest.mark.parametrize("window", [-1, 2.5, True])
 def test_invalid_window_is_rejected(window) -> None:
     with pytest.raises(ValueError, match="window"):
-        BallDTWDistance(window=window)
+        distance_from_spec(spec_with(NAMED_SPECS["ball"], band_frames=window))
 
     with pytest.raises(ValueError, match="window"):
         dtw_distance(straight_run(), straight_run(), window=window)
@@ -186,7 +189,7 @@ def test_extra_columns_such_as_height_are_ignored() -> None:
 
 
 def test_satisfies_distance_function_protocol() -> None:
-    metric: DistanceFunction = BallDTWDistance()
+    metric: DistanceFunction = named_distance("ball")
 
     distance = metric(situation(straight_run()), situation(straight_run()))
 

@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
-from distance_similarity_functions import BallDTWDistance
+from distance_similarity_functions import (
+    named_distance,
+)
 from pitch_orientation import infer_attacking_directions, normalize_window, orient_tracking
 from pitch_orientation.attacking_direction import (
     AmbiguousAttackingDirectionError,
@@ -238,8 +240,8 @@ def test_mirrored_equivalent_situations_normalize_identically() -> None:
 
     oriented_first = normalize_window(window(first_half, 1, "Home", first_half), directions)
     oriented_second = normalize_window(window(second_half, 2, "Home", second_half), directions)
-    normalized = BallDTWDistance()(oriented_first.situation, oriented_second.situation)
-    raw = BallDTWDistance()(
+    normalized = named_distance("ball")(oriented_first.situation, oriented_second.situation)
+    raw = named_distance("ball")(
         window(first_half, 1, "Home", first_half).situation,
         window(second_half, 2, "Home", second_half).situation,
     )
