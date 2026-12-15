@@ -300,15 +300,18 @@ class ComposedDistance:
         self._memo: dict[SituationKey, Representation] = {}
 
     def __eq__(self, other: object) -> bool:
-        return (
-            type(self) is type(other)
-            and isinstance(other, ComposedDistance)
-            and (self.spec, self.possessing_teams, self.cache, self.last_frames)
-            == (other.spec, other.possessing_teams, other.cache, other.last_frames)
-        )
+        """Equal when they compute the same distance: the same spec, teams and settings,
+        whichever class built them."""
+
+        return isinstance(other, ComposedDistance) and (
+            self.spec,
+            self.possessing_teams,
+            self.cache,
+            self.last_frames,
+        ) == (other.spec, other.possessing_teams, other.cache, other.last_frames)
 
     def __hash__(self) -> int:
-        return hash((type(self), self.spec.name, self.cache, self.last_frames))
+        return hash((self.spec.name, self.cache, self.last_frames))
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.spec.name}, cache={self.cache}, last_frames={self.last_frames})"
