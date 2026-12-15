@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Literal
 
 import numpy as np
@@ -179,25 +180,25 @@ class DistanceSpec:
         ):
             raise ValueError(f"{self.name}: a ball-only distance can read only the ball position")
 
-    @property
+    @cached_property
     def features(self) -> tuple[Feature, ...]:
         return group_features([weighted.group for weighted in self.groups])
 
-    @property
+    @cached_property
     def feature_names(self) -> tuple[str, ...]:
         return tuple(feature.name for feature in self.features)
 
-    @property
+    @cached_property
     def feature_scales(self) -> NDArray[np.float64]:
         return np.array([self.scales.get(feature.name, feature.scale) for feature in self.features])
 
-    @property
+    @cached_property
     def window(self) -> int:
         """The DTW band, or 0 for an end state (one frame against one frame)."""
 
         return self.time.band_frames if isinstance(self.time, Dtw) else 0
 
-    @property
+    @cached_property
     def mirror_columns(self) -> tuple[int, ...]:
         """The columns a left-right reflection negates, or none if not mirror-invariant."""
 
@@ -205,7 +206,7 @@ class DistanceSpec:
             return ()
         return tuple(column for column, feature in enumerate(self.features) if feature.mirrored)
 
-    @property
+    @cached_property
     def cost_terms(self) -> list[CostTerm]:
         """The frame cost over the feature columns, in order."""
 
@@ -342,35 +343,35 @@ class ComposedDistance:
         return self._memo[key]
 
     def build_representation(self, situation: Situation, role: str) -> Representation:
-        frames = self.checked_frames(situation, role)
-        raw = carrier_first_columns(frames, self.spec.features, self.checked_shape(frames))
+        frames, checked = self.checked(situation, role)
+        raw = carrier_first_columns(frames, self.spec.features, checked)
         flags = None
         if self.spec.flag is not None:
             flags = last_rows(self.spec.flag.feature.values(frames) != 0, self.last_frames)
 
         return Representation(last_rows(raw / self.spec.feature_scales, self.last_frames), flags)
 
-    def checked_frames(self, situation: Situation, role: str) -> Frames:
-        """The situation's ``Frames``, once its tracking passed the spec's checks."""
+    def checked(
+        self, situation: Situation, role: str
+    ) -> tuple[Frames, dict[str, NDArray[np.float64]]]:
+        """The situation's ``Frames``, once its tracking passed the spec's checks, and the
+        feature values checking it computed, by name: the ball position for a ball-only
+        distance, the ball and team-shape features (``shape_features``) otherwise."""
 
         if self.spec.tracking == "ball":
-            validated_ball(situation.tracking.ball, role)
-            return Frames(situation.tracking, None)
+            positions = validated_ball(situation.tracking.ball, role)
+            frames = Frames(situation.tracking, None)
+            return frames, {
+                feature.name: positions[:, column]
+                for column, feature in enumerate(BALL_POSITION.features)
+            }
 
         team = possessing_team(self.possessing_teams, situation_key(situation))
-        return validated_frames(
+        frames = validated_frames(
             situation.tracking, team, self.spec.max_carrier_distance, self.spec.velocity_lag_frames
         )
-
-    def checked_shape(self, frames: Frames) -> dict[str, NDArray[np.float64]]:
-        """The ball and team-shape features by name, whose computation checks the players
-        (``shape_features``); none for a ball-only distance."""
-
-        if self.spec.tracking == "ball":
-            return {}
-
         shape = shape_features(frames)
-        return {
+        return frames, {
             feature.name: shape[:, column] for column, feature in enumerate(TEAM_SHAPE_FEATURES)
         }
 
@@ -586,8 +587,7 @@ class StateDistance(ComposedDistance):
         if frames_tracked < self.min_frames:
             raise ValueError(f"need at least {self.min_frames} frames, got {frames_tracked}")
 
-        frames = self.checked_frames(situation, role)
-        self.checked_shape(frames)
+        frames, _ = self.checked(situation, role)
         return raw_state_trajectory(
             frames,
             self.spec.features,
