@@ -101,7 +101,8 @@ Three things follow from these and are not keys:
   `"fill"`: its value when no one had the ball in the last frames (`{"scale": 5.1, "fill": 7.5}`).
   `"fill"` is required there and rejected under `"dtw"`.
 - **Player tracking.** A config whose only group is `ball_position` needs only the ball, and no
-  possessing team; any other needs both teams tracked (`DistanceSpec.tracking`).
+  possessing team; any other needs both teams tracked (`DistanceSpec.tracking`). So does
+  `ball_position` with the carrier flag, which needs the players to find the carrier.
 - **Mirroring, the carrier and the velocity lag.** They are the same for every distance, so a
   config cannot change them: every config is mirror-invariant (D29), takes the carrier as the
   attacker within 2 m of the ball, and computes velocities over 5 frames (0.2 s). They are still

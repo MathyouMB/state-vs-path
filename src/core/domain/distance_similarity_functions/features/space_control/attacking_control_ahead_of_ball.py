@@ -11,10 +11,11 @@ from distance_similarity_functions.features.scales import SHARE
 
 class AttackingControlAheadOfBall(Feature):
     """The share of the pitch nearer the attacked goal line than the ball that is nearer
-    an attacker than any defender."""
+    an attacker than any defender, undefined when no cell lies ahead of the ball."""
 
     name = "attacking_control_ahead_of_ball"
     scale = SHARE
+    always_defined = False
 
     def values(self, frames: Frames) -> NDArray[np.float64]:
         ahead = control_cells()[None, :, 0] > frames.ball[:, None, 0]
