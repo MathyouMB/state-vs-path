@@ -50,7 +50,7 @@ Everything runs through one command, `stratalign`, from the repository root:
 ```bash
 uv run stratalign prepare                            # raw data -> outputs/corpus/
 uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
-uv run stratalign evaluate                           # the full evaluation (no SoccerTrack, D57)
+uv run stratalign evaluate                           # the full evaluation
 uv run stratalign evaluate --situation-seconds 3     # the same, on 3 s situations, not 5 s
 uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
 uv run stratalign benchmark --index clustered        # the same, with the opt-in clustered index
