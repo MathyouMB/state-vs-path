@@ -21,12 +21,12 @@ from dataset_loaders.soccertrack import (
 from pitch_orientation import infer_attacking_directions, normalize_window
 from segmentation import extract_situations, label_window, segment_possessions
 
-ST_DIR = Path(__file__).resolve().parents[4] / "data/raw/soccertrack-v2"
+ST_DIR = Path(__file__).resolve().parents[4] / "data/raw/soccertrack"
 MATCH = "117092"
-real_data = pytest.mark.skipif(not ST_DIR.is_dir(), reason="SoccerTrack v2 raw data not downloaded")
+real_data = pytest.mark.skipif(not ST_DIR.is_dir(), reason="SoccerTrack raw data not downloaded")
 
 
-# Synthetic SoccerTrack v2 files, laid out like the real ones.
+# Synthetic SoccerTrack files, laid out like the real ones.
 METADATA = """<?xml version="1.0" encoding="UTF-8"?>
 <root>
   <match matchId="900" matchTitle="A vs B">

@@ -1,6 +1,6 @@
 """A match as every dataset loader delivers it: per-period tracking plus an event feed.
 
-All four corpus datasets (Metrica, IDSSE, PFF, SoccerTrack v2) are loaded into these
+All four corpus datasets (Metrica, IDSSE, PFF, SoccerTrack) are loaded into these
 types, already normalised (docs/decisions.md, D5):
 
 - positions in metres, centre origin, x along the pitch, y pointing up (105 x 68 m);

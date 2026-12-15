@@ -39,7 +39,7 @@ For P4-a, our proposal (`sources/project_proposal.pdf`) asks whether player
 interactions improve retrieval. It compares four methods: ball-only (StratAlign 1.0),
 multi-agent (team shape), interaction-aware (defensive pressure, teammate support and
 closing speed) and a play2vec-style learned embedding. The corpus is Metrica, IDSSE,
-PFF World Cup 2022 and SoccerTrack v2. Project decisions are recorded in
+PFF World Cup 2022 and SoccerTrack. Project decisions are recorded in
 [`docs/decisions.md`](docs/decisions.md).
 
 ## Using it
@@ -162,12 +162,11 @@ re-run the same command. The result is one folder per dataset:
 
 | Folder | Size |
 |---|---|
-| `soccertrack-v2` | 62 GB |
+| `soccertrack` | 62 GB |
 | `pff-world-cup-2022` | 5.7 GB |
 | `idsse` | 2.6 GB |
 | `skillcorner` | 1.9 GB |
 | `metrica` | 180 MB |
-| `soccertrack` | 40 MB |
 
 To fetch only some datasets, add one `--include` per folder, e.g.
 `--include "metrica/*" --include "skillcorner/*"`.

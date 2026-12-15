@@ -40,7 +40,7 @@ One parser per dataset, the registry, and their cache:
   - Events are parsed here (kloppy has no PFF event reader), translated into
     the shared `EventType` vocabulary, and placed at `round(startTime * 25)`.
   - About 35-60 s per match.
-- `soccertrack.py`: SoccerTrack v2's 10 matches → `Match`.
+- `soccertrack.py`: SoccerTrack's 10 matches → `Match`.
   `load_match(root, "117092")`; `list_matches(root)`.
   - Our own parser (kloppy cannot read it). Players come from the ~2.7 GB-per-half
     GSR JSON via a byte-level scan (about 25-30 s per match); the parse is

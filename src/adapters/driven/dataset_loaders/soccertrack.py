@@ -1,6 +1,6 @@
-"""Load SoccerTrack v2 matches into the shared domain types.
+"""Load SoccerTrack matches into the shared domain types.
 
-SoccerTrack v2 has 10 full matches (two halves each) at 25 Hz. Per match ``<id>``:
+SoccerTrack has 10 full matches (two halves each) at 25 Hz. Per match ``<id>``:
 
     gsr/<id>/<id>_1st.json, _2nd.json     players in pitch metres, SoccerNet-GSR format (~2.7 GB each)
     ball/<id>_1st_ball.npz, _2nd_ball.npz ball x, y per frame
@@ -119,7 +119,7 @@ def _match_files(root: Path, match_id: str) -> _Files:
 
 
 def list_matches(root: Path) -> list[str]:
-    """Match IDs under the SoccerTrack v2 directory that have every file needed."""
+    """Match IDs under the SoccerTrack directory that have every file needed."""
 
     gsr = Path(root) / "gsr"
     if not gsr.is_dir():
@@ -339,7 +339,7 @@ def _convert_events(
 
 
 def load_match(root: Path, match_id: str) -> Match:
-    """Load one SoccerTrack v2 match, e.g. ``load_match(Path("data/raw/soccertrack-v2"), "117092")``.
+    """Load one SoccerTrack match, e.g. ``load_match(Path("data/raw/soccertrack"), "117092")``.
 
     Cached in memory per process like the other loaders: loading the same match again
     returns the same object (arrays read-only) until one of its files changes.
@@ -348,9 +348,7 @@ def load_match(root: Path, match_id: str) -> Match:
     files = _match_files(Path(root), str(match_id))
     missing = [path.name for path in files.all() if not path.is_file()]
     if missing:
-        raise FileNotFoundError(
-            f"SoccerTrack v2 match {match_id} is missing {missing} under {root}"
-        )
+        raise FileNotFoundError(f"SoccerTrack match {match_id} is missing {missing} under {root}")
 
     return _cache.get(files.all(), lambda: _parse_match(str(match_id), files))
 

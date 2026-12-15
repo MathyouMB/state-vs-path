@@ -38,19 +38,19 @@ and both teams appear to attack the same way. Then, if exactly one team's keeper
 unmistakable, with a mean |x| of at least 40 m (inside the penalty area on average), that team
 decides and the other attacks the opposite way. Otherwise `AmbiguousAttackingDirectionError` is
 raised rather than guessing. The rule only applies when the two teams contradict each other,
-so it never changes a period the first rule settles. It was added with the SoccerTrack v2
+so it never changes a period the first rule settles. It was added with the SoccerTrack
 loader (PR #13), for match 118576.
 
 ## On the corpus
 
-Measured on 2026-12-01 over the 50 prepared matches (PFF 31, SoccerTrack v2 10, IDSSE 7,
+Measured on 2026-12-01 over the 50 prepared matches (PFF 31, SoccerTrack 10, IDSSE 7,
 Metrica 2), 102 periods in all:
 
 - Every period gets a direction. None is ambiguous.
-- The keepers' mean |x| runs from 27.4 m (SoccerTrack v2 132831, period 2) to 46.7 m, with a
+- The keepers' mean |x| runs from 27.4 m (SoccerTrack 132831, period 2) to 46.7 m, with a
   median of 38.2 m, so the 25 m depth rule rejects nothing. 148 of the 204 keepers are less
   than 40 m deep, so most of them could not overrule the other team.
 - The presence rule changes which player is picked in 5 periods, but the direction in only
   one: DFL-MAT-J03WR9, period 2, which is ambiguous without it.
-- The contradiction rule decides one period: SoccerTrack v2 118576, period 1, which is
+- The contradiction rule decides one period: SoccerTrack 118576, period 1, which is
   ambiguous without it.

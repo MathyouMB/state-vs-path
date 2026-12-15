@@ -63,8 +63,8 @@ than the old one? This is D18 applied to existing code.
 
 Read the decision before you touch any of these:
 
-- The y-axis flips in the Metrica (kloppy `1 - y`) and SoccerTrack v2 loaders (D2, D3).
-- The SoccerTrack v2 byte-level GSR scan (D3).
+- The y-axis flips in the Metrica (kloppy `1 - y`) and SoccerTrack loaders (D2, D3).
+- The SoccerTrack byte-level GSR scan (D3).
 - PFF's raw ball with smoothed players (D7).
 - The resampling arithmetic in the loaders (D5).
 - The Numba kernels in `distance_similarity_functions/dtw/` (`banded`, `lower_bounds`,
