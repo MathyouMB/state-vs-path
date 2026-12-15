@@ -10,11 +10,23 @@ import numpy as np
 from numpy.typing import NDArray
 
 from distance_similarity_functions.ball_dtw import MissingBallObservationError
-from soccer_situation_domain import AWAY, FRAME_SECONDS, HOME, TrackingSequence
+from soccer_situation_domain import (
+    AWAY,
+    FRAME_SECONDS,
+    HOME,
+    PITCH_LENGTH_M,
+    PITCH_WIDTH_M,
+    TrackingSequence,
+)
 
 MIN_PLAYERS_PER_TEAM = 7
 DEFAULT_MAX_CARRIER_DISTANCE_M = 2.0
 DEFAULT_VELOCITY_LAG_FRAMES = round(0.2 / FRAME_SECONDS)
+ONE_SECOND_FRAMES = round(1.0 / FRAME_SECONDS)
+LANE_CLEARANCE_M = 2.0
+CONTROL_CELL_M = 1.0
+# Frames whose Voronoi control is computed together: about 20 MB of work arrays.
+CONTROL_FRAMES_AT_ONCE = 25
 
 
 class MissingPlayerObservationError(ValueError):
@@ -70,6 +82,15 @@ def backward_velocity(
     per_frame = elapsed.reshape((len(elapsed),) + (1,) * (positions.ndim - 1))
     velocity: NDArray[np.float64] = (positions[lag:] - positions[:-lag]) / per_frame
     return velocity
+
+
+def control_cells() -> NDArray[np.float64]:
+    """(C, 2): the centres of the ``CONTROL_CELL_M`` squares the pitch is divided into."""
+
+    x = np.arange(-PITCH_LENGTH_M / 2, PITCH_LENGTH_M / 2, CONTROL_CELL_M) + CONTROL_CELL_M / 2
+    y = np.arange(-PITCH_WIDTH_M / 2, PITCH_WIDTH_M / 2, CONTROL_CELL_M) + CONTROL_CELL_M / 2
+    cell_x, cell_y = np.meshgrid(x, y, indexing="ij")
+    return np.column_stack([cell_x.ravel(), cell_y.ravel()])
 
 
 def validated_frames(
@@ -274,3 +295,119 @@ class Frames:
         every_frame = np.full(len(self.carrier), np.nan)
         every_frame[self.carrier_frames] = values
         return every_frame
+
+    def velocity_over(self, positions: NDArray[np.float64], lag: int) -> NDArray[np.float64]:
+        """``backward_velocity`` of `positions` over `lag` frames at every frame, NaN before."""
+
+        velocity = np.full(positions.shape, np.nan)
+        velocity[lag:] = backward_velocity(positions, self.times, lag)
+        return velocity
+
+    @cached_property
+    def ball_velocity_over_1s(self) -> NDArray[np.float64]:
+        """(T, 2), over ``ONE_SECOND_FRAMES``; NaN before."""
+
+        return self.velocity_over(self.ball, ONE_SECOND_FRAMES)
+
+    @cached_property
+    def attacking_centroid_velocity_over_1s(self) -> NDArray[np.float64]:
+        return self.velocity_over(self.attacking_centroid, ONE_SECOND_FRAMES)
+
+    @cached_property
+    def defending_centroid_velocity_over_1s(self) -> NDArray[np.float64]:
+        return self.velocity_over(self.defending_centroid, ONE_SECOND_FRAMES)
+
+    @cached_property
+    def attacker_velocities(self) -> NDArray[np.float64]:
+        """(T, A, 2): each attacker's velocity over ``velocity_lag_frames``, NaN before."""
+
+        return self.lagged_velocity(self.attackers)
+
+    @cached_property
+    def defender_velocities(self) -> NDArray[np.float64]:
+        """(T, D, 2): each defender's velocity over ``velocity_lag_frames``, NaN before."""
+
+        return self.lagged_velocity(self.defenders)
+
+    @cached_property
+    def nearest_attacker(self) -> NDArray[np.intp]:
+        """(T,): the attacker nearest the ball, carrying it or not, as an index into
+        ``attackers``."""
+
+        nearest: NDArray[np.intp] = self.attacker_distances.argmin(axis=1)
+        return nearest
+
+    @cached_property
+    def nearest_defender(self) -> NDArray[np.intp]:
+        """(T,): the defender nearest the ball, as an index into ``defenders``."""
+
+        nearest: NDArray[np.intp] = self.defender_distances.argmin(axis=1)
+        return nearest
+
+    @cached_property
+    def sorted_defender_distances(self) -> NDArray[np.float64]:
+        """(T, D): the defenders' distances to the ball, nearest first."""
+
+        return np.sort(self.defender_distances, axis=1)
+
+    @cached_property
+    def offside_line_x(self) -> NDArray[np.float64]:
+        """(T,): the x of the second-last defender, keeper included."""
+
+        second_last: NDArray[np.float64] = np.sort(self.defenders[..., 0], axis=1)[:, -2]
+        return second_last
+
+    @cached_property
+    def passing_lanes(self) -> tuple[NDArray[np.bool_], NDArray[np.float64]]:
+        """(T, A) whether the straight line from the ball to each attacker has no defender
+        within ``LANE_CLEARANCE_M`` (False for the attacker nearest the ball, the passer), and
+        (T, A) each line's length."""
+
+        start = self.ball[:, None, None]  # (T, 1, 1, 2)
+        lane = self.attackers[:, :, None] - start  # (T, A, 1, 2)
+        defenders = self.defenders[:, None]  # (T, 1, D, 2)
+        length_squared = (lane**2).sum(axis=-1)
+        along = ((defenders - start) * lane).sum(axis=-1) / np.maximum(length_squared, 1e-12)
+        closest = start + np.clip(along, 0.0, 1.0)[..., None] * lane
+        clearance = np.linalg.norm(defenders - closest, axis=-1)  # (T, A, D)
+
+        open_lanes = (clearance > LANE_CLEARANCE_M).all(axis=2)
+        open_lanes[np.arange(len(self.ball)), self.nearest_attacker] = False
+        return open_lanes, np.sqrt(length_squared[..., 0])
+
+    @cached_property
+    def attacking_control(self) -> NDArray[np.bool_]:
+        """(T, C): whether an attacker is the player nearest each of ``control_cells`` (its
+        Voronoi cell), ties to the defenders."""
+
+        cells = control_cells()
+        control = np.empty((len(self.ball), len(cells)), dtype=np.bool_)
+        for start in range(0, len(self.ball), CONTROL_FRAMES_AT_ONCE):
+            frames = slice(start, start + CONTROL_FRAMES_AT_ONCE)
+            control[frames] = _nearest_score(self.attackers[frames], cells) < _nearest_score(
+                self.defenders[frames], cells
+            )
+
+        return control
+
+    def attacking_share(self, region: NDArray[np.bool_]) -> NDArray[np.float64]:
+        """(T,): the share of the cells in `region` ((C,) or (T, C)) an attacker controls,
+        NaN where the region is empty."""
+
+        region = np.broadcast_to(region, self.attacking_control.shape)
+        cells = region.sum(axis=1)
+        controlled = (self.attacking_control & region).sum(axis=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            share: NDArray[np.float64] = controlled / cells
+
+        return share
+
+
+def _nearest_score(players: NDArray[np.float64], cells: NDArray[np.float64]) -> NDArray[np.float64]:
+    """(F, C): per frame, each cell's squared distance to the nearest of `players` (F, P, 2),
+    less the cell's own squared norm, which is the same for both teams."""
+
+    cross = players @ cells.T  # (F, P, C)
+    score = (players**2).sum(axis=-1)[..., None] - 2 * cross
+    nearest: NDArray[np.float64] = score.min(axis=1)
+    return nearest

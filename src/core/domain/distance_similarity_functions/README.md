@@ -16,7 +16,9 @@ swapped and compared.
   `base.FeatureGroup` is the features a distance compares together. `frames.Frames` holds the
   steps several features share (observed players, outfield, centroids, the ball carrier,
   velocities), each computed once. `multi_agent`, `interaction` and `end_state` list the groups
-  they compare. See `docs/methods/features.md`.
+  they compare. Another 15 groups (39 features) hold the features `end_state` tried and left
+  out (`docs/methods/end_state_development.md`, section 5), which no distance uses. See
+  `docs/methods/features.md`.
 - `ball_dtw.py`: `BallDTWDistance`, DTW over ball x/y with a Sakoe–Chiba
   window (default 10 frames). Score = cumulative cost / length, i.e. mean
   metres per frame. Rejects missing ball positions.

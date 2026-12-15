@@ -1096,6 +1096,19 @@ decisions at the end of the log, and move an open question into the log once it 
   (`features.md`, last section), so no recorded result changes. The weight classes and their
   field names (`FeatureWeights`, `InteractionWeights`) stay as they are.
 
+### D51. The features `end_state` tried and left out are feature classes too
+
+- **Date:** 2026-12-14
+- **Agreed by:** Matthew ("do we know the features that were tested for end_state but didn't make
+  it in? id like those represented as feature classes so its easy to recreate the ablation").
+- **Decision:** the 39 features of `end_state_development.md`, section 5, that `end_state` does not
+  use are in `features/`, in 15 more groups, just to keep their code. No distance uses them, and no
+  code lists which row of the log each belongs to, so no result changes.
+- **Rebuilt, not copied:** the experiments' code was not kept. Where the log's one-line
+  descriptions leave a choice open (the passer of a passing lane, the Voronoi grid), the choice is
+  recorded in `docs/methods/features.md`, so a rerun tests the same ideas but will not reproduce
+  the log's numbers exactly.
+
 ## Open questions
 
 Not decided yet. Do not act on these without asking the user.
