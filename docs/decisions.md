@@ -1261,3 +1261,19 @@ Not decided yet. Do not act on these without asking the user.
   - D49's "all 83 matches" becomes 73 for the checkpoint paper. The open question on SoccerTrack's
     grid positions does not block it.
   - Records from before this decision include SoccerTrack; they stay as records.
+
+### D58. Each paper experiment is a folder `experiments/e<number>/`
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew ("experiments like this need to be committed to the repo and also need
+  the commands run so that they can be reproduced by reviewers … the results and guide of each
+  experiment to live in a folder like /experiments/e{number}").
+- **Decision:** every key experiment of the paper is committed as `experiments/e<number>/`, with
+  a `README.md` (the question, the compared methods, the exact commands, the results and what
+  they show), the JSON distance configs it ran (`configs/`), the run's log and its result folder
+  (`results/`, written by `stratalign evaluate --output-dir`, with `evaluation.json` naming the
+  commit and settings).
+- **E1, the representation comparison (RQ1):** base rate, play2vec, ball-only (`ball_x`,
+  `ball_y`) and ball and team shape (the ball plus `team_centroids`, `team_compactness` and
+  `team_extent`), all DTW distances on 5 s situations over the 73 matches of D57, scored by
+  Brier score and log-loss. It runs on a corpus prepared fresh with only Metrica, IDSSE and PFF.
