@@ -1,0 +1,9 @@
+{
+  "name": "last_frame_f616899d5f07",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "ball_start", "weight": 1.0, "features": {"start_ball_x": {"scale": 105.0}, "start_ball_y": {"scale": 68.0}, "start_ball_speed": {"scale": 20.0}, "start_touchline_distance": {"scale": 68.0}}}
+  ]
+}

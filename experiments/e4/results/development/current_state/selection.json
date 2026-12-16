@@ -1,0 +1,407 @@
+{
+  "configuration": "current_state",
+  "selected": [
+    "ball_position",
+    "team_motion",
+    "around_ball_context"
+  ],
+  "score": 0.14739620070886528,
+  "stopping_reason": "no qualifying improvement",
+  "iterations": [
+    {
+      "iteration": 1,
+      "selected_before": [
+        "ball_position"
+      ],
+      "score_before": 0.12367812535428628,
+      "remaining": [
+        "around_ball_context",
+        "attacking_line",
+        "ball_motion",
+        "box_presence",
+        "byline",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_line",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "offside_line",
+        "passing_lanes",
+        "pitch_context",
+        "player_speed",
+        "relative_lines",
+        "space_control",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "team_motion"
+      ],
+      "candidates": [
+        {
+          "group": "around_ball_context",
+          "score": 0.1398887836235826
+        },
+        {
+          "group": "team_compactness",
+          "score": 0.13755061823927464
+        },
+        {
+          "group": "space_control",
+          "score": 0.13701781302132035
+        },
+        {
+          "group": "team_extent",
+          "score": 0.1361464276642498
+        },
+        {
+          "group": "team_centroids",
+          "score": 0.1356350939708396
+        },
+        {
+          "group": "team_motion",
+          "score": 0.13333403217442089
+        },
+        {
+          "group": "defensive_line",
+          "score": 0.13134810270821198
+        },
+        {
+          "group": "offside_line",
+          "score": 0.13130328999575072
+        },
+        {
+          "group": "relative_lines",
+          "score": 0.13095324364987956
+        },
+        {
+          "group": "ball_motion",
+          "score": 0.12944962667114138
+        },
+        {
+          "group": "carrier_status",
+          "score": 0.12852066066293444
+        },
+        {
+          "group": "attacking_line",
+          "score": 0.12718092598045141
+        },
+        {
+          "group": "player_speed",
+          "score": 0.12658758462302933
+        },
+        {
+          "group": "carrier_motion",
+          "score": 0.12604688318996768
+        },
+        {
+          "group": "passing_lanes",
+          "score": 0.125278912581984
+        },
+        {
+          "group": "box_presence",
+          "score": 0.12504028626824773
+        },
+        {
+          "group": "pitch_context",
+          "score": 0.1246857543350975
+        },
+        {
+          "group": "byline",
+          "score": 0.12447545517974894
+        },
+        {
+          "group": "nearest_defender_position",
+          "score": 0.11876986712410431
+        },
+        {
+          "group": "defensive_pressure",
+          "score": 0.11844821757429617
+        },
+        {
+          "group": "closing_speed",
+          "score": 0.11658383437842075
+        },
+        {
+          "group": "offensive_support",
+          "score": 0.11582750260121588
+        },
+        {
+          "group": "nearest_defenders",
+          "score": 0.11362377303223636
+        }
+      ],
+      "winner": "around_ball_context",
+      "improvement": 0.01621065826929631,
+      "improvement_low": 0.003856439815688509,
+      "improvement_high": 0.028046991260528918,
+      "accepted": true,
+      "selected_after": [
+        "ball_position",
+        "around_ball_context"
+      ]
+    },
+    {
+      "iteration": 2,
+      "selected_before": [
+        "ball_position",
+        "around_ball_context"
+      ],
+      "score_before": 0.1398887836235826,
+      "remaining": [
+        "attacking_line",
+        "ball_motion",
+        "box_presence",
+        "byline",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_line",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "offside_line",
+        "passing_lanes",
+        "pitch_context",
+        "player_speed",
+        "relative_lines",
+        "space_control",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "team_motion"
+      ],
+      "candidates": [
+        {
+          "group": "team_motion",
+          "score": 0.14739620070886528
+        },
+        {
+          "group": "pitch_context",
+          "score": 0.14620410204830156
+        },
+        {
+          "group": "carrier_motion",
+          "score": 0.14567903132590945
+        },
+        {
+          "group": "space_control",
+          "score": 0.14308402754526664
+        },
+        {
+          "group": "byline",
+          "score": 0.14238583795121482
+        },
+        {
+          "group": "attacking_line",
+          "score": 0.14237696852674145
+        },
+        {
+          "group": "team_centroids",
+          "score": 0.1417709041531575
+        },
+        {
+          "group": "player_speed",
+          "score": 0.14129662847352775
+        },
+        {
+          "group": "team_extent",
+          "score": 0.1399430914941371
+        },
+        {
+          "group": "passing_lanes",
+          "score": 0.13962340120681405
+        },
+        {
+          "group": "ball_motion",
+          "score": 0.1394985726811366
+        },
+        {
+          "group": "defensive_line",
+          "score": 0.13926736395361308
+        },
+        {
+          "group": "offside_line",
+          "score": 0.13926736395361308
+        },
+        {
+          "group": "team_compactness",
+          "score": 0.13863644591816338
+        },
+        {
+          "group": "box_presence",
+          "score": 0.1383552999806643
+        },
+        {
+          "group": "closing_speed",
+          "score": 0.13819668480090364
+        },
+        {
+          "group": "relative_lines",
+          "score": 0.13723531815365106
+        },
+        {
+          "group": "carrier_status",
+          "score": 0.13685717115534143
+        },
+        {
+          "group": "defensive_pressure",
+          "score": 0.13495253533417537
+        },
+        {
+          "group": "offensive_support",
+          "score": 0.1345300430125764
+        },
+        {
+          "group": "nearest_defenders",
+          "score": 0.12877461883438446
+        },
+        {
+          "group": "nearest_defender_position",
+          "score": 0.12387069304369254
+        }
+      ],
+      "winner": "team_motion",
+      "improvement": 0.007507417085282686,
+      "improvement_low": 0.000354383656241898,
+      "improvement_high": 0.014315701228203784,
+      "accepted": true,
+      "selected_after": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "iteration": 3,
+      "selected_before": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ],
+      "score_before": 0.14739620070886528,
+      "remaining": [
+        "attacking_line",
+        "ball_motion",
+        "box_presence",
+        "byline",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_line",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "offside_line",
+        "passing_lanes",
+        "pitch_context",
+        "player_speed",
+        "relative_lines",
+        "space_control",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ],
+      "candidates": [
+        {
+          "group": "byline",
+          "score": 0.15305100060708357
+        },
+        {
+          "group": "pitch_context",
+          "score": 0.15105050296373002
+        },
+        {
+          "group": "team_centroids",
+          "score": 0.15087405426629996
+        },
+        {
+          "group": "defensive_line",
+          "score": 0.15067340198205006
+        },
+        {
+          "group": "offside_line",
+          "score": 0.15067340198205006
+        },
+        {
+          "group": "team_compactness",
+          "score": 0.15062049532243535
+        },
+        {
+          "group": "space_control",
+          "score": 0.14932819307218745
+        },
+        {
+          "group": "box_presence",
+          "score": 0.1491781676341165
+        },
+        {
+          "group": "carrier_status",
+          "score": 0.1479984760515307
+        },
+        {
+          "group": "closing_speed",
+          "score": 0.14791468567256594
+        },
+        {
+          "group": "attacking_line",
+          "score": 0.14789870995614895
+        },
+        {
+          "group": "team_extent",
+          "score": 0.1471968560773281
+        },
+        {
+          "group": "relative_lines",
+          "score": 0.14706729936298643
+        },
+        {
+          "group": "defensive_pressure",
+          "score": 0.1466050017945919
+        },
+        {
+          "group": "offensive_support",
+          "score": 0.14480322831498518
+        },
+        {
+          "group": "player_speed",
+          "score": 0.14473614153630546
+        },
+        {
+          "group": "ball_motion",
+          "score": 0.14334483269812393
+        },
+        {
+          "group": "passing_lanes",
+          "score": 0.14322290448495448
+        },
+        {
+          "group": "carrier_motion",
+          "score": 0.1418486410718989
+        },
+        {
+          "group": "nearest_defenders",
+          "score": 0.13239158519851357
+        },
+        {
+          "group": "nearest_defender_position",
+          "score": 0.12783184180119797
+        }
+      ],
+      "winner": "byline",
+      "improvement": 0.005654799898218293,
+      "improvement_low": -0.00040632746074838536,
+      "improvement_high": 0.012473600956846166,
+      "accepted": false,
+      "selected_after": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    }
+  ]
+}

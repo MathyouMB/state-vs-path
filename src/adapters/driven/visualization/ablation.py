@@ -50,6 +50,8 @@ STATUS_MARKS = {
     "ineligible": INELIGIBLE_MARK,
     "not run": NOT_RUN_MARK,
 }
+# B is dashed so that it stays visible where it follows A exactly.
+CONFIGURATION_LINES = {"current_state": "-", "history_state": "--", "trajectory": "-"}
 # Diverging: red where a group hurts, blue where it helps, a gray midpoint at zero.
 DIVERGING = LinearSegmentedColormap.from_list("e4", ["#d03b3b", "#f0efec", "#2a78d6"])
 THOUSANDTHS = 1000  # heatmap cells are shown in thousandths
@@ -320,8 +322,7 @@ def selection_curve(selections: Mapping[str, Any]) -> Figure:
     for name, selection in selections.items():
         steps = selection_steps(selection)
         sizes, scores = [len(groups) for groups, _ in steps], [score for _, score in steps]
-        colour, branch = CONFIGURATION_COLOURS[name], CONFIGURATION_LABELS[name]
-        axes.plot(sizes, scores, color=colour, linewidth=2, marker="o", markersize=5, label=branch)
+        plot_branch(axes, name, sizes, scores, marker_size=5)
         annotate_steps(axes, steps)
 
     axes.set_xlabel("feature groups selected", fontsize=9, color=MUTED)
@@ -331,6 +332,23 @@ def selection_curve(selections: Mapping[str, Any]) -> Figure:
     axes.legend(frameon=False, fontsize=8)
     figure.suptitle("E4c: forward selection from ball position alone", fontsize=11, color=INK)
     return figure
+
+
+def plot_branch(
+    axes: Axes, name: str, x: Sequence[int], y: Sequence[float], marker_size: int
+) -> None:
+    """One temporal configuration's line, in its colour and line style."""
+
+    axes.plot(
+        x,
+        y,
+        CONFIGURATION_LINES[name],
+        color=CONFIGURATION_COLOURS[name],
+        linewidth=2,
+        marker="o",
+        markersize=marker_size,
+        label=CONFIGURATION_LABELS[name],
+    )
 
 
 def annotate_steps(axes: Axes, steps: Sequence[tuple[list[str], float]]) -> None:
@@ -387,11 +405,7 @@ def target_curves(
         axes = panels[metric_index, target_index]
         for name, selection in selections.items():
             gains = branch_gains(name, selection, references, candidates, target, metric)
-            steps = range(1, len(gains) + 1)
-            colour, branch = CONFIGURATION_COLOURS[name], CONFIGURATION_LABELS[name]
-            axes.plot(
-                steps, gains, color=colour, linewidth=2, marker="o", markersize=4, label=branch
-            )
+            plot_branch(axes, name, range(1, len(gains) + 1), gains, marker_size=4)
 
         gain_panel(axes, target, metric)
 

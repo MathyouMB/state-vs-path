@@ -1,0 +1,9 @@
+{
+  "name": "last_frame_f1d2ee6d1a32",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "offside_line", "weight": 1.0, "features": {"offside_line_x": {"scale": 105.0}}}
+  ]
+}
