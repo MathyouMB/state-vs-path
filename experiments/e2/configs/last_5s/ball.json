@@ -1,0 +1,8 @@
+{
+  "name": "ball",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": 125},
+  "frame_cost": "euclidean",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 1.0}, "ball_y": {"scale": 1.0}}}
+  ]
+}
