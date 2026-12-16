@@ -1261,3 +1261,30 @@ Not decided yet. Do not act on these without asking the user.
   - D49's "all 83 matches" becomes 73 for the checkpoint paper. The open question on SoccerTrack's
     grid positions does not block it.
   - Records from before this decision include SoccerTrack; they stay as records.
+
+### D59. E4, the tactical feature ablation, is pre-registered and runs on the split
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew (the E4 specification: "conducted from scratch … every eligible
+  feature group must receive an equal opportunity to be selected … freeze the resulting
+  configurations before executing E4d").
+- **Decision:** E4 follows `experiments/e4/PROTOCOL.md`, committed before any E4 score.
+  - **Feature groups:** the 29 groups fall into 8 tactical categories and 3 temporal classes.
+  - **Temporal configurations:** three are compared:
+    - the current state (last frame, T1 + T2)
+    - the history-augmented state (last frame, all groups)
+    - the full trajectory (all frames, DTW with E1's 10-frame band)
+  - **Distance:** weighted RMS, every group at weight 1, each feature at its physical scale.
+  - **Development and test:** E4a, E4b and E4c run on the 37 development matches. E4d runs
+    once, on the 36 test matches, from a committed `frozen.json`.
+  - **Forward selection:** starts from `ball_position` alone. It adds the best group only if
+    its gain in macro Brier skill is at least 0.001 and the match-level 95% interval of that
+    gain is above zero.
+- **Unsupported configurations are N/A.** A configuration whose distance is undefined is not
+  scored, and no situation is dropped or filled. That is the case when some compared frame
+  has no defined group, or when the carrier flag is the only thing compared.
+- **Code:** `evaluation` gains `feature_taxonomy`, `ablation_configs`, `ablation_scoring` and
+  `feature_selection`. The new command is `stratalign feature-ablation`.
+  - `ComposedDistance` can read a precomputed `FeatureTable`. It gives identical rankings and
+    lets about 300 configurations share one feature computation.
+  - `scoring` gains a match-level paired bootstrap.

@@ -3,12 +3,12 @@ import numpy as np
 import distance_similarity_functions.features as features
 from distance_similarity_functions import (
     NAMED_SPECS,
+    FeatureGroup,
 )
 from distance_similarity_functions.features import (
     BALL_MOTION,
     BALL_POSITION,
     Feature,
-    FeatureGroup,
     Frames,
     feature_columns,
     group_features,

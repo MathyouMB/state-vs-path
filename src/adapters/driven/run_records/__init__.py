@@ -1,5 +1,13 @@
 """Keeps what a run leaves on disk: its folder, its record and its result files."""
 
+from .ablation_files import (
+    ScoreCache,
+    read_json,
+    read_rows,
+    write_config,
+    write_json,
+    write_rows,
+)
 from .benchmark_files import RESULTS_FILE, hardware_info, write_benchmark
 from .evaluation_files import (
     CALIBRATION_FILE,
@@ -21,6 +29,7 @@ from .folders import (
     new_evaluation_dir,
     read_record,
     start_record,
+    versions,
     write_record,
 )
 
@@ -36,14 +45,21 @@ __all__ = [
     "RESULTS_FILE",
     "RUN_FILE",
     "SCORES_FILE",
+    "ScoreCache",
     "finish_record",
     "git_state",
     "hardware_info",
     "new_evaluation_dir",
+    "read_json",
     "read_record",
+    "read_rows",
     "run_summary",
     "start_record",
+    "versions",
     "write_benchmark",
+    "write_config",
+    "write_json",
     "write_record",
     "write_result",
+    "write_rows",
 ]

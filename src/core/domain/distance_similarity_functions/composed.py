@@ -323,6 +323,50 @@ def spec_with(
 
 
 @dataclass(frozen=True)
+class FeatureTable:
+    """Raw feature values computed once for many situations, so that several distances can
+    share them: by situation key, a (T, F) array whose columns are the features ``names``."""
+
+    names: tuple[str, ...]
+    values: Mapping[SituationKey, NDArray[np.float64]]
+
+    def column_indices(self, names: Sequence[str]) -> list[int]:
+        """The columns of the features ``names``, in that order; a ``KeyError`` for any the
+        table lacks."""
+
+        missing = [name for name in names if name not in self.names]
+        if missing:
+            raise KeyError(f"the feature table has no columns {missing}")
+
+        return [self.names.index(name) for name in names]
+
+    def select(self, names: Sequence[str]) -> FeatureTable:
+        """The table with only the features ``names``, in that order."""
+
+        columns = self.column_indices(names)
+        return FeatureTable(
+            tuple(names), {key: rows[:, columns] for key, rows in self.values.items()}
+        )
+
+    def last(self, frames: int) -> FeatureTable:
+        """The table with only each situation's last ``frames`` frames."""
+
+        return FeatureTable(
+            self.names, {key: last_rows(rows, frames) for key, rows in self.values.items()}
+        )
+
+    def raw(self, key: SituationKey, names: Sequence[str]) -> NDArray[np.float64]:
+        """(T, len(names)): situation ``key``'s values of the features ``names``; a ``KeyError``
+        naming a situation the table lacks."""
+
+        if key not in self.values:
+            raise KeyError(f"the feature table has no situation {key}")
+
+        rows: NDArray[np.float64] = self.values[key][:, self.column_indices(names)]
+        return rows
+
+
+@dataclass(frozen=True)
 class Representation:
     """One situation as a distance compares it: (T, F) scaled features (NaN where undefined;
     one row for an end state) and, for a distance with a flag, (T,) flags."""
@@ -377,7 +421,9 @@ class ComposedDistance:
     ``cache=True`` remembers each situation's representation by that key; only use it when the
     key identifies one fixed situation (as in an evaluation run). ``last_frames``, if given,
     replaces the spec's ``Dtw.last_frames``: how many frames at the end of each situation a DTW
-    distance compares (the features are still computed from all of it).
+    distance compares (the features are still computed from all of it). ``table``, if given,
+    holds every situation's raw features (``feature_table``), which the distance reads instead
+    of computing them; the table must end with the frames the distance compares.
     """
 
     def __init__(
@@ -387,6 +433,7 @@ class ComposedDistance:
         *,
         cache: bool = False,
         last_frames: int | None = None,
+        table: FeatureTable | None = None,
     ) -> None:
         check_last_frames(last_frames)
         if spec.tracking == "ball_and_players" and possessing_teams is None:
@@ -397,6 +444,7 @@ class ComposedDistance:
         self.cache = cache
         spec_last_frames = spec.time.last_frames if isinstance(spec.time, Dtw) else None
         self.last_frames = spec_last_frames if last_frames is None else last_frames
+        self.table = table
         self._memo: dict[SituationKey, Representation] = {}
 
     def __eq__(self, other: object) -> bool:
@@ -442,6 +490,9 @@ class ComposedDistance:
         return self._memo[key]
 
     def build_representation(self, situation: Situation, role: Role) -> Representation:
+        if self.table is not None:
+            return self.table_representation(situation_key(situation))
+
         frames, checked = self.checked(situation, role)
         raw = carrier_first_columns(frames, self.spec.features, checked)
         flags = None
@@ -449,6 +500,25 @@ class ComposedDistance:
             flags = last_rows(self.spec.flag.feature.values(frames) != 0, self.last_frames)
 
         return Representation(last_rows(raw / self.spec.feature_scales, self.last_frames), flags)
+
+    def table_representation(self, key: SituationKey) -> Representation:
+        """Situation ``key``'s representation, from the raw features in ``table``."""
+
+        assert self.table is not None
+        raw = self.table.raw(key, self.spec.feature_names)
+        flags = None
+        if self.spec.flag is not None:
+            flag_values = self.table.raw(key, [self.spec.flag.feature.name])[:, 0]
+            flags = last_rows(flag_values != 0, self.last_frames)
+
+        return Representation(last_rows(raw / self.spec.feature_scales, self.last_frames), flags)
+
+    def raw_features(self, situation: Situation) -> NDArray[np.float64]:
+        """(T, F): the situation's unscaled features, in ``spec.features`` order, once its
+        tracking passed the spec's checks."""
+
+        frames, checked = self.checked(situation, "a")
+        return carrier_first_columns(frames, self.spec.features, checked)
 
     def checked(
         self, situation: Situation, role: Role
@@ -758,17 +828,45 @@ def distance_from_spec(
     *,
     cache: bool = False,
     last_frames: int | None = None,
+    table: FeatureTable | None = None,
 ) -> ComposedDistance:
     """The distance a spec describes: a ``StateDistance`` for an end state (``last_frames``
     must be None; the spec's ``EndState.frames`` says how many it averages), a
-    ``FlaggedDtwDistance`` if it compares a flag, a ``DtwDistance`` otherwise."""
+    ``FlaggedDtwDistance`` if it compares a flag, a ``DtwDistance`` otherwise. A DTW distance
+    can read its features from a ``table`` (``feature_table``)."""
 
     if isinstance(spec.time, EndState):
         if last_frames is not None:
             raise ValueError(f"{spec.name} averages EndState.frames; it takes no last_frames")
+        if table is not None:
+            raise ValueError(f"{spec.name} is an end state, which reads no feature table")
         return StateDistance(spec, possessing_teams, cache=cache)
 
     if spec.flag is not None:
-        return FlaggedDtwDistance(spec, possessing_teams, cache=cache, last_frames=last_frames)
+        return FlaggedDtwDistance(
+            spec, possessing_teams, cache=cache, last_frames=last_frames, table=table
+        )
 
-    return DtwDistance(spec, possessing_teams, cache=cache, last_frames=last_frames)
+    return DtwDistance(spec, possessing_teams, cache=cache, last_frames=last_frames, table=table)
+
+
+def feature_table(
+    spec: DistanceSpec,
+    situations: Sequence[Situation],
+    possessing_teams: Mapping[SituationKey, str] | None = None,
+) -> FeatureTable:
+    """The raw features of ``spec`` (and its flag's) for every situation, each checked as
+    ``spec``'s distance checks it, for distances that share them (``distance_from_spec``'s
+    ``table``)."""
+
+    features = spec.features
+    if spec.flag is not None and spec.flag.feature not in features:
+        features = (*features, spec.flag.feature)
+
+    distance = ComposedDistance(spec, possessing_teams)
+    values = {}
+    for situation in situations:
+        frames, checked = distance.checked(situation, "a")
+        values[situation_key(situation)] = carrier_first_columns(frames, features, checked)
+
+    return FeatureTable(tuple(feature.name for feature in features), values)

@@ -4,6 +4,7 @@ import pytest
 import distance_similarity_functions.features as features
 from distance_similarity_functions import (
     NAMED_SPECS,
+    FeatureGroup,
 )
 from distance_similarity_functions.features import (
     BALL_MOTION_OVER_1S,
@@ -16,7 +17,6 @@ from distance_similarity_functions.features import (
     ONE_SECOND_FRAMES,
     PASSING_LANES,
     SPACE_CONTROL,
-    FeatureGroup,
     Frames,
     feature_columns,
     group_features,

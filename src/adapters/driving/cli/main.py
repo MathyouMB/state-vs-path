@@ -18,7 +18,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from . import benchmark, evaluate, figure, prepare, search, spec
+from . import benchmark, evaluate, feature_ablation, figure, prepare, search, spec
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_parser(commands)
     figure.add_parser(commands)
     spec.add_parser(commands)
+    feature_ablation.add_parser(commands)
 
     return parser
 
