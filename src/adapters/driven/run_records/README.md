@@ -25,6 +25,9 @@ updates.csv                             with --growing: one row per update
   summary of each run. The full field list is in the module docstring.
 - `evaluation_files.py`: `write_result` writes an evaluation run's files, and `run_summary` is
   the run's entry in the record.
+- `ablation_files.py`: E4's files (D59). `ScoreCache` keeps each config's per-situation scores
+  (`<key>.npz`) and each unsupported config's reason, so a stopped run resumes; `write_rows`,
+  `read_rows`, `write_json` and `read_json` write and read its CSV and JSON results.
 - `benchmark_files.py`: `write_benchmark` writes a benchmark's files, and `hardware_info` names
   the machine they were measured on.
 

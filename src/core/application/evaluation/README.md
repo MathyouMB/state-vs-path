@@ -17,6 +17,24 @@ recorded in `docs/decisions.md` (D6). The situations, the targets and the foreca
   reliability-diagram bins, and a paired bootstrap for differences between methods. It has no
   other project imports.
 
+E4, the tactical feature ablation (D59, `experiments/e4/PROTOCOL.md`), adds four modules:
+
+- `feature_taxonomy.py`: `CATEGORIES` (the 29 feature groups in 8 tactical categories),
+  `TEMPORAL_CLASSES` (instantaneous, current motion, historical summary) and the three
+  `TEMPORAL_CONFIGURATIONS`: the current state, the history-augmented state (both the last
+  frame only) and the full trajectory (all frames, DTW).
+- `ablation_configs.py`: `AblationConfig`, a feature composition compared one way, written as a
+  standard weighted-RMS config; the E4a and E4b trials (standalone, additive, removal), the
+  references and the E4d benchmark's entries.
+- `ablation_scoring.py`: `corpus_feature_table` (every feature of every situation, once),
+  `score_config` (a config's per-situation scores at k = 20 on every target),
+  `undefined_situations` (when a config is unsupported), the macro Brier skill
+  (`selection_score`) and match-level intervals for differences between configs.
+- `feature_selection.py`: `forward_selection`, greedy from ball-only, with the stopping rule
+  fixed in the protocol.
+
+`scoring.paired_match_bootstrap` resamples whole matches rather than single forecasts.
+
 A whole run is built from these, one module per step:
 
 - `methods.py`: `METHODS`, every retrieval method by name. Every fixed one is a distance spec
