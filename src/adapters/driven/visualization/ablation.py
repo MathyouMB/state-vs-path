@@ -20,7 +20,7 @@ from evaluation import CATEGORIES, TEMPORAL_CONFIGURATIONS
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e2dc", "#fcfcfb"
 UNSUPPORTED_FILL, INELIGIBLE_FILL = "#bdbcb6", "#f0efec"
-UNSUPPORTED_MARK, INELIGIBLE_MARK = "n/a", "—"
+UNSUPPORTED_MARK, INELIGIBLE_MARK, NOT_RUN_MARK = "n/a", "—", "·"
 # The validated categorical slots 1-3, one per temporal configuration, in a fixed order.
 CONFIGURATION_COLOURS = {
     "current_state": "#2a78d6",
@@ -44,6 +44,11 @@ MODE_LABELS = {
     "standalone": "standalone gain over the base rate",
     "additive": "additive contribution: gain(ball + X) − gain(ball)",
     "removal": "removal contribution: gain(full) − gain(full − X)",
+}
+STATUS_MARKS = {
+    "unsupported": UNSUPPORTED_MARK,
+    "ineligible": INELIGIBLE_MARK,
+    "not run": NOT_RUN_MARK,
 }
 # Diverging: red where a group hurts, blue where it helps, a gray midpoint at zero.
 DIVERGING = LinearSegmentedColormap.from_list("e4", ["#d03b3b", "#f0efec", "#2a78d6"])
@@ -145,9 +150,9 @@ def draw_bar(
 ) -> None:
     """One configuration's bar, with its match-level interval for a contribution."""
 
-    status = row["status"] if row is not None else "ineligible"
+    status = row["status"] if row is not None else "not run"
     if row is None or status != "evaluated":
-        text = UNSUPPORTED_MARK if status == "unsupported" else "ineligible"
+        text = UNSUPPORTED_MARK if status == "unsupported" else status
         axes.text(0, y, f" {text}", va="center", fontsize=6.5, color=MUTED, style="italic")
         return
 
@@ -183,15 +188,13 @@ def heatmap_cells(
     for row_index, group in enumerate(GROUPS):
         for column_index, (configuration, target) in enumerate(COLUMNS):
             row = find(chosen, configuration=configuration, subject=group, target=target)
-            status = row["status"] if row is not None else "ineligible"
+            status = row["status"] if row is not None else "not run"
             if row is not None and status == "evaluated":
                 values[row_index, column_index] = (
                     number(row[value_column(mode, metric)]) * THOUSANDTHS
                 )
             else:
-                marks[(row_index, column_index)] = (
-                    UNSUPPORTED_MARK if status == "unsupported" else INELIGIBLE_MARK
-                )
+                marks[(row_index, column_index)] = STATUS_MARKS[status]
 
     return values, marks
 
@@ -272,7 +275,8 @@ def heatmap_colourbar(figure: Figure, axes: Axes, image: AxesImage, mode: str, m
     bar = figure.colorbar(image, ax=axes, shrink=0.5, location="bottom")
     bar.set_label(
         f"{METRIC_LABELS[metric]} {quantity} (×10⁻³). Blue: the group {meaning}; red: it "
-        f"hurts. {UNSUPPORTED_MARK}: unsupported, {INELIGIBLE_MARK}: ineligible",
+        f"hurts. {UNSUPPORTED_MARK}: unsupported, {INELIGIBLE_MARK}: ineligible, "
+        f"{NOT_RUN_MARK}: not run",
         fontsize=8,
     )
 
