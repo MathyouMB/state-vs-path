@@ -7,6 +7,11 @@ The method is pre-registered in [`PROTOCOL.md`](PROTOCOL.md), committed in `1e02
 any E4 configuration was scored (D59). This README gives the results, how to reproduce them,
 and every departure from the protocol.
 
+> **Correction (D60).** Configuration A here is not a strict single-frame state: it admits the
+> five current-motion groups and computes its features from the whole 5 s situation.
+> [`../e4-a-correction/`](../e4-a-correction/README.md) re-runs A with the instantaneous groups
+> only, computed from the final frame alone, and leaves every result below as it was.
+
 ## In short
 
 1. **Three groups are enough.**
