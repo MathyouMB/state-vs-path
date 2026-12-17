@@ -29,6 +29,20 @@ def check_last_frames(last_frames: int | None) -> None:
         raise ValueError(f"last_frames must be None or >= 1, got {last_frames}")
 
 
+def check_feature_frames(feature_frames: int | None, last_frames: int | None) -> None:
+    """Raise unless ``feature_frames`` is None (features from every frame) or at least 1 and
+    no fewer than the ``last_frames`` compared."""
+
+    if feature_frames is None:
+        return
+    if feature_frames < 1:
+        raise ValueError(f"feature_frames must be None or >= 1, got {feature_frames}")
+    if last_frames is None or last_frames > feature_frames:
+        raise ValueError(
+            f"feature_frames ({feature_frames}) must cover the last_frames compared ({last_frames})"
+        )
+
+
 def last_rows[T: np.generic](per_frame: NDArray[T], last_frames: int | None) -> NDArray[T]:
     """The rows of the last ``last_frames`` frames, or every row if it is None."""
 

@@ -22,11 +22,17 @@ E4, the tactical feature ablation (D59, `experiments/e4/PROTOCOL.md`), adds four
 - `feature_taxonomy.py`: `CATEGORIES` (the 29 feature groups in 8 tactical categories),
   `TEMPORAL_CLASSES` (instantaneous, current motion, historical summary) and the three
   `TEMPORAL_CONFIGURATIONS`: the current state, the history-augmented state (both the last
-  frame only) and the full trajectory (all frames, DTW).
+  frame only) and the full trajectory (all frames, DTW). `INSTANTANEOUS_STATE` is the corrected
+  current state of D60 (`experiments/e4-a-correction/PROTOCOL.md`): the instantaneous groups
+  only, every feature computed from the final frame alone; `ALL_CONFIGURATIONS` holds all four.
 - `ablation_configs.py`: `AblationConfig`, a feature composition compared one way, written as a
   standard weighted-RMS config; the E4a and E4b trials (standalone, additive, removal), the
-  references and the E4d benchmark's entries.
-- `ablation_scoring.py`: `corpus_feature_table` (every feature of every situation, once),
+  references and the E4d benchmark's entries; the correction's entries and planned comparisons
+  (`correction_entries`, `correction_comparisons`).
+- `ablation_scoring.py`: `corpus_feature_table` (every feature of every situation, once; or
+  those of `FINAL_FRAME_GROUPS`, from each situation's final frame alone), `feature_differences`
+  (the correction's audit: which final-frame values change with the frames before them),
+  `base_rate_scores`,
   `score_config` (a config's per-situation scores at k = 20 on every target),
   `undefined_situations` (when a config is unsupported), the macro Brier skill
   (`selection_score`) and match-level intervals for differences between configs.

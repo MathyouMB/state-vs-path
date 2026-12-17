@@ -5,12 +5,16 @@ import pytest
 
 from distance_similarity_functions import FeatureTable, distance_from_spec
 from evaluation import (
+    FINAL_FRAME_GROUPS,
+    INSTANTANEOUS_STATE,
     TEMPORAL_CONFIGURATIONS,
     ConfigScores,
     TargetScores,
     ablation_config,
+    base_rate_scores,
     corpus_feature_table,
     cross_match_rankings,
+    feature_differences,
     gain_differences,
     mean_brier_gain,
     same_population,
@@ -199,3 +203,60 @@ def test_the_table_holds_every_feature_over_every_frame() -> None:
     assert "carrier_assigned" in table.names
     assert {rows.shape for rows in table.values.values()} == {(FRAMES, 76)}
     assert list(table.values) == [situation_key(item) for item in evaluation_corpus.situations]
+
+
+def test_the_final_frame_table_holds_one_row_per_situation() -> None:
+    evaluation_corpus = corpus()
+
+    table = corpus_feature_table(evaluation_corpus, spec=FINAL_FRAME_GROUPS)
+
+    assert table.names == FINAL_FRAME_GROUPS.feature_names
+    assert {rows.shape for rows in table.values.values()} == {(1, len(table.names))}
+
+
+def test_scoring_from_the_final_frame_table_matches_its_distance() -> None:
+    evaluation_corpus = corpus()
+    table = corpus_feature_table(evaluation_corpus, spec=FINAL_FRAME_GROUPS)
+    spec = ablation_config(
+        ["ball_position", "team_extent", "carrier_status"], INSTANTANEOUS_STATE
+    ).spec()
+    standard = distance_from_spec(spec, evaluation_corpus.teams, cache=True)
+
+    from_table = score_config(spec, evaluation_corpus, table, BruteForceRetriever())
+    rankings = cross_match_rankings(
+        list(evaluation_corpus.situations), standard, BruteForceRetriever(), 60
+    )
+    expected = scores_from_rankings(rankings, evaluation_corpus)
+
+    for target in TARGET_NAMES:
+        np.testing.assert_array_equal(
+            from_table.by_target[target].brier, expected.by_target[target].brier
+        )
+
+
+def test_feature_differences_count_the_situations_whose_final_value_moves() -> None:
+    names = ("ball_x", "carrier_assigned")
+    first = FeatureTable(
+        names,
+        {("M", "a"): np.array([[9.0, 9.0], [1.0, np.nan]]), ("M", "b"): np.array([[2.0, 1.0]])},
+    )
+    second = FeatureTable(
+        names, {("M", "a"): np.array([[1.0, np.nan]]), ("M", "b"): np.array([[2.5, 1.0]])}
+    )
+
+    differences = feature_differences(first, second, names)
+
+    assert [(item.feature, item.differing, item.largest) for item in differences] == [
+        ("ball_x", 1, 0.5),
+        ("carrier_assigned", 0, 0.0),
+    ]
+    assert differences[0].situations == 2
+
+
+def test_the_base_rate_has_no_skill_over_itself() -> None:
+    scored = scores([0.3, 0.5], [0.5, 0.4])
+
+    base = base_rate_scores(scored)
+
+    assert selection_score(base) == 0.0
+    assert [summary.brier for summary in summaries(base)] == [0.45] * 3

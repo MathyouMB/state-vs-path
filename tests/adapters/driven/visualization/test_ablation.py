@@ -134,3 +134,19 @@ def test_every_development_figure_is_drawn() -> None:
         figures
     )
     assert not math.isnan(figures["e4c_selection"].axes[0].get_ylim()[0])
+
+
+def test_the_correction_figures_show_the_corrected_a_beside_b_and_c() -> None:
+    configurations = ("instantaneous_state", "history_state", "trajectory")
+    rows = [
+        {**row, "configuration": "instantaneous_state"}
+        for row in trial_rows()
+        if row["configuration"] == "current_state"
+    ] + [row for row in trial_rows() if row["configuration"] != "current_state"]
+
+    figures = ablation_figures(rows, [], {}, [], configurations)
+    values, marks = heatmap_cells(rows, "standalone", "brier", configurations)
+
+    assert {"e4a_additive_brier", "e4b_removal_log_loss"} <= set(figures)
+    assert values.shape == (29, 9)
+    assert len(marks) == 9

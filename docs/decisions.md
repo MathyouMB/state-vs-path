@@ -1288,3 +1288,35 @@ Not decided yet. Do not act on these without asking the user.
   - `ComposedDistance` can read a precomputed `FeatureTable`. It gives identical rankings and
     lets about 300 configurations share one feature computation.
   - `scoring` gains a match-level paired bootstrap.
+
+### D60. E4's current state is corrected to a strict single-frame state
+
+- **Date:** 2026-12-16
+- **Agreed by:** Matthew (the E4 correction specification: "Configuration A must exclusively
+  permit T1 (instantaneous) feature groups … Do not rerun or modify the existing results for
+  configurations B and C").
+- **Why:** E4's configuration A was not a single-frame state.
+  - It admitted the five current-motion (T2) groups, which need the frames of their velocity lag.
+  - Its features were computed from the whole 5 s situation before the last frame was
+    compared. The goalkeepers are the players with the most extreme *mean* x over the
+    situation, so earlier frames change `team_centroids`, `team_compactness`, `team_extent` and
+    `defensive_line` at the final frame. E4's protocol had judged this harmless for last-frame
+    configurations; it is not.
+- **Decision:** the corrected A (`instantaneous_state`) follows
+  `experiments/e4-a-correction/PROTOCOL.md`, committed before any corrected score.
+  - **Eligible groups:** the 19 instantaneous groups only. The audit of every implementation
+    keeps all 19 as instantaneous, provided each is computed from the final frame alone.
+  - **Every feature is computed from the final frame alone.** A DTW spec can now say so:
+    `Dtw.feature_frames` (`"feature_frames": 1` in a config) cuts the situation to its last
+    frames before any feature is computed, so the keepers are found in that frame. A config
+    without the key computes from the whole situation, as every earlier config did.
+  - **Everything else is E4's:** the corpus, split, situations, distance, scoring, selection rule
+    and bootstrap. E4a to E4c run again for A on the development matches, from `ball_position`
+    alone; E4d runs once on the test matches from a committed `frozen.json`.
+  - **B and C are E4's, unchanged:** their frozen selections and, where a config is identical,
+    their cached test scores.
+- **Kept as they are:** `experiments/e4/` and its results, `frozen.json` included. E4's
+  `current_state` stays in the code so that E4 still reproduces.
+- **Code:** `distance_similarity_functions` gains `Dtw.feature_frames`; `evaluation` gains
+  `INSTANTANEOUS_STATE`, the correction's benchmark plan and the final-frame feature table;
+  `stratalign feature-ablation` gains `--plan a_correction`.

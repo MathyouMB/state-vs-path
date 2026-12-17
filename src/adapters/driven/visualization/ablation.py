@@ -1,5 +1,7 @@
 """E4's figures (``experiments/e4/PROTOCOL.md``): category contribution bars, feature group
-contribution heatmaps and forward selection curves, drawn from E4's result files."""
+contribution heatmaps and forward selection curves, drawn from E4's result files, for E4's
+three temporal configurations or for those of its correction of A
+(``experiments/e4-a-correction/PROTOCOL.md``)."""
 
 from __future__ import annotations
 
@@ -21,17 +23,21 @@ from evaluation import CATEGORIES, TEMPORAL_CONFIGURATIONS
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e2dc", "#fcfcfb"
 UNSUPPORTED_FILL, INELIGIBLE_FILL = "#bdbcb6", "#f0efec"
 UNSUPPORTED_MARK, INELIGIBLE_MARK, NOT_RUN_MARK = "n/a", "—", "·"
-# The validated categorical slots 1-3, one per temporal configuration, in a fixed order.
+# The validated categorical slots 1-3, one per temporal configuration, in a fixed order; the
+# corrected A takes A's, since a figure shows one or the other.
 CONFIGURATION_COLOURS = {
     "current_state": "#2a78d6",
+    "instantaneous_state": "#2a78d6",
     "history_state": "#eb6834",
     "trajectory": "#1baf7a",
 }
 CONFIGURATION_LABELS = {
     "current_state": "A: current state",
+    "instantaneous_state": "A: instantaneous state (corrected)",
     "history_state": "B: history-augmented state",
     "trajectory": "C: full trajectory",
 }
+E4_CONFIGURATIONS = tuple(TEMPORAL_CONFIGURATIONS)
 TARGETS = ("next_action", "possession_end", "final_third")
 TARGET_LABELS = {
     "next_action": "Next action",
@@ -51,7 +57,12 @@ STATUS_MARKS = {
     "not run": NOT_RUN_MARK,
 }
 # B is dashed so that it stays visible where it follows A exactly.
-CONFIGURATION_LINES = {"current_state": "-", "history_state": "--", "trajectory": "-"}
+CONFIGURATION_LINES = {
+    "current_state": "-",
+    "instantaneous_state": "-",
+    "history_state": "--",
+    "trajectory": "-",
+}
 # Diverging: red where a group hurts, blue where it helps, a gray midpoint at zero.
 DIVERGING = LinearSegmentedColormap.from_list("e4", ["#d03b3b", "#f0efec", "#2a78d6"])
 THOUSANDTHS = 1000  # heatmap cells are shown in thousandths
@@ -92,20 +103,22 @@ def style(axes: Axes) -> None:
         axes.spines[side].set_color(MUTED)
 
 
-def configuration_legend(figure: Figure) -> None:
+def configuration_legend(figure: Figure, configurations: Sequence[str]) -> None:
     figure.legend(
         handles=[
-            Patch(color=colour, label=CONFIGURATION_LABELS[name])
-            for name, colour in CONFIGURATION_COLOURS.items()
+            Patch(color=CONFIGURATION_COLOURS[name], label=CONFIGURATION_LABELS[name])
+            for name in configurations
         ],
         loc="outside lower center",
-        ncols=len(CONFIGURATION_COLOURS),
+        ncols=len(configurations),
         frameon=False,
         fontsize=8,
     )
 
 
-def category_bars(rows: Sequence[Row], mode: str, metric: str) -> Figure:
+def category_bars(
+    rows: Sequence[Row], mode: str, metric: str, configurations: Sequence[str] = E4_CONFIGURATIONS
+) -> Figure:
     """E4a: one panel per target, the categories down the side and a bar per temporal
     configuration, with ``n/a`` or ``ineligible`` written where there is no bar."""
 
@@ -114,24 +127,32 @@ def category_bars(rows: Sequence[Row], mode: str, metric: str) -> Figure:
     panels = figure.subplots(1, len(TARGETS), sharey=True)
 
     for axes, target in zip(panels, TARGETS, strict=True):
-        category_panel(axes, chosen, target, mode, metric)
+        category_panel(axes, chosen, target, mode, metric, configurations)
 
     panels[0].set_yticks(range(len(CATEGORIES)), [label(name) for name in CATEGORIES])
     panels[0].invert_yaxis()
-    configuration_legend(figure)
+    configuration_legend(figure, configurations)
     figure.suptitle(f"E4a: {MODE_LABELS[mode]} ({METRIC_LABELS[metric]})", fontsize=11, color=INK)
     return figure
 
 
-def category_panel(axes: Axes, rows: Sequence[Row], target: str, mode: str, metric: str) -> None:
+def category_panel(
+    axes: Axes,
+    rows: Sequence[Row],
+    target: str,
+    mode: str,
+    metric: str,
+    configurations: Sequence[str],
+) -> None:
     style(axes)
     axes.axvline(0, color=INK, linewidth=0.8)
-    height = 0.8 / len(TEMPORAL_CONFIGURATIONS)
+    height = 0.8 / len(configurations)
+    middle = (len(configurations) - 1) / 2
 
-    for offset, configuration in enumerate(TEMPORAL_CONFIGURATIONS):
+    for offset, configuration in enumerate(configurations):
         for index, category in enumerate(CATEGORIES):
             row = find(rows, configuration=configuration, subject=category, target=target)
-            y = index + (offset - 1) * height
+            y = index + (offset - middle) * height
             draw_bar(axes, row, y, height, mode, metric, configuration)
 
     axes.set_title(TARGET_LABELS[target], fontsize=10, color=INK)
@@ -178,17 +199,21 @@ def centre_on_zero(axes: Axes) -> None:
 
 
 def heatmap_cells(
-    rows: Sequence[Row], mode: str, metric: str
+    rows: Sequence[Row],
+    mode: str,
+    metric: str,
+    configurations: Sequence[str] = E4_CONFIGURATIONS,
 ) -> tuple[NDArray[np.float64], dict[tuple[int, int], str]]:
     """Every group's value (in thousandths) by temporal configuration and target, and the
     cells that have none, marked ``n/a`` (unsupported) or ``—`` (ineligible)."""
 
     chosen = [row for row in rows if row["stage"] == "E4b" and row["mode"] == mode]
-    values = np.full((len(GROUPS), len(COLUMNS)), np.nan)
+    cells = columns(configurations)
+    values = np.full((len(GROUPS), len(cells)), np.nan)
     marks: dict[tuple[int, int], str] = {}
 
     for row_index, group in enumerate(GROUPS):
-        for column_index, (configuration, target) in enumerate(COLUMNS):
+        for column_index, (configuration, target) in enumerate(cells):
             row = find(chosen, configuration=configuration, subject=group, target=target)
             status = row["status"] if row is not None else "not run"
             if row is not None and status == "evaluated":
@@ -202,21 +227,32 @@ def heatmap_cells(
 
 
 GROUPS = [group for groups in CATEGORIES.values() for group in groups]
-COLUMNS = [(name, target) for name in TEMPORAL_CONFIGURATIONS for target in TARGETS]
 
 
-def group_heatmap(rows: Sequence[Row], mode: str, metric: str, limit: float) -> Figure:
+def columns(configurations: Sequence[str]) -> list[tuple[str, str]]:
+    """The heatmap's columns: every target of each configuration in turn."""
+
+    return [(name, target) for name in configurations for target in TARGETS]
+
+
+def group_heatmap(
+    rows: Sequence[Row],
+    mode: str,
+    metric: str,
+    limit: float,
+    configurations: Sequence[str] = E4_CONFIGURATIONS,
+) -> Figure:
     """E4b: every group, by category, against every temporal configuration and target,
     coloured by its contribution on a scale symmetric about zero."""
 
-    values, marks = heatmap_cells(rows, mode, metric)
+    values, marks = heatmap_cells(rows, mode, metric, configurations)
     figure = Figure(figsize=(9.5, 11), layout="constrained", facecolor=SURFACE)
     axes = figure.subplots()
 
     norm = TwoSlopeNorm(vcenter=0.0, vmin=-limit, vmax=limit)
     image = axes.imshow(np.ma.masked_invalid(values), cmap=DIVERGING, norm=norm, aspect="auto")
     write_cells(axes, values, marks, limit)
-    label_heatmap(axes)
+    label_heatmap(axes, configurations)
 
     heatmap_colourbar(figure, axes, image, mode, metric)
     figure.suptitle(f"E4b: {MODE_LABELS[mode]} ({METRIC_LABELS[metric]})", fontsize=11, color=INK)
@@ -243,12 +279,13 @@ def write_cells(
         axes.text(*position, f"{value:+.1f}", ha="center", va="center", fontsize=6.5, color=colour)
 
 
-def label_heatmap(axes: Axes) -> None:
+def label_heatmap(axes: Axes, configurations: Sequence[str]) -> None:
     """Targets below, temporal configurations above, groups on the left and categories on
     the right, with lines between categories and between configurations."""
 
-    target_names = [TARGET_LABELS[target] for _, target in COLUMNS]
-    axes.set_xticks(range(len(COLUMNS)), target_names, rotation=45, ha="right", fontsize=8)
+    cells = columns(configurations)
+    target_names = [TARGET_LABELS[target] for _, target in cells]
+    axes.set_xticks(range(len(cells)), target_names, rotation=45, ha="right", fontsize=8)
     axes.set_yticks(range(len(GROUPS)), [label(group) for group in GROUPS], fontsize=8)
 
     sizes = [len(groups) for groups in CATEGORIES.values()]
@@ -256,11 +293,11 @@ def label_heatmap(axes: Axes) -> None:
     for boundary in boundaries:
         axes.axhline(boundary - 0.5, color=INK, linewidth=0.8)
 
-    for boundary in range(len(TARGETS), len(COLUMNS), len(TARGETS)):
+    for boundary in range(len(TARGETS), len(cells), len(TARGETS)):
         axes.axvline(boundary - 0.5, color=INK, linewidth=1.2)
 
-    middles = [index * len(TARGETS) + 1 for index in range(len(TEMPORAL_CONFIGURATIONS))]
-    names = [CONFIGURATION_LABELS[name] for name in TEMPORAL_CONFIGURATIONS]
+    middles = [index * len(TARGETS) + 1 for index in range(len(configurations))]
+    names = [CONFIGURATION_LABELS[name] for name in configurations]
     axes.secondary_xaxis("top").set_xticks(middles, names, fontsize=9)
 
     starts = np.concatenate([[0], boundaries])
@@ -429,21 +466,25 @@ def ablation_figures(
     references: Sequence[Row],
     selections: Mapping[str, Any],
     candidates: Sequence[Row],
+    configurations: Sequence[str] = E4_CONFIGURATIONS,
 ) -> dict[str, Figure]:
-    """Every E4 development figure, by file name without its extension."""
+    """Every E4 development figure for ``configurations`` (E4's three by default), by file
+    name without its extension."""
 
     figures: dict[str, Figure] = {}
     for metric in METRICS if trials else ():
         for mode in ("standalone", "additive", "removal"):
-            figures[f"e4a_{mode}_{metric}"] = category_bars(trials, mode, metric)
+            figures[f"e4a_{mode}_{metric}"] = category_bars(trials, mode, metric, configurations)
 
         shared = colour_limit(trials, ("additive", "removal"), metric)
         for mode in ("additive", "removal"):
-            figures[f"e4b_{mode}_{metric}"] = group_heatmap(trials, mode, metric, shared)
+            figures[f"e4b_{mode}_{metric}"] = group_heatmap(
+                trials, mode, metric, shared, configurations
+            )
 
         standalone = colour_limit(trials, ("standalone",), metric)
         figures[f"e4b_standalone_{metric}"] = group_heatmap(
-            trials, "standalone", metric, standalone
+            trials, "standalone", metric, standalone, configurations
         )
 
     if selections:

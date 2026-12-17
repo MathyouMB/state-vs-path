@@ -3,18 +3,21 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from distance_similarity_functions import FEATURE_GROUPS
+from distance_similarity_functions import FEATURE_GROUPS, feature_table
 from distance_similarity_functions.features import validated_frames
 from evaluation import (
+    ALL_CONFIGURATIONS,
     CATEGORIES,
+    FINAL_FRAME_GROUPS,
     GROUP_ORDER,
+    INSTANTANEOUS_STATE,
     TEMPORAL_CLASSES,
     TEMPORAL_CONFIGURATIONS,
     category_of,
     check_taxonomy,
     ordered,
 )
-from soccer_situation_domain import TrackingSequence
+from soccer_situation_domain import Situation, TrackingSequence
 
 FRAMES = 60
 FRAME_SECONDS = 0.04
@@ -189,3 +192,123 @@ def test_a_configuration_cannot_compare_an_ineligible_group() -> None:
         "ball_motion_over_1s",
         "team_motion_over_1s",
     )
+
+
+MOTION_GROUPS = ("ball_motion", "team_motion", "player_speed", "carrier_motion", "closing_speed")
+INSTANTANEOUS_GROUPS = INSTANTANEOUS_STATE.eligible_groups
+# Situation metadata the features may read: the match, its period, the team in possession.
+MATCH, PERIOD, POSSESSION = "M", 1, "Home"
+
+
+def test_the_corrected_current_state_compares_only_instantaneous_groups() -> None:
+    eligible = set(INSTANTANEOUS_GROUPS)
+
+    assert len(eligible) == 19
+    assert {TEMPORAL_CLASSES[group] for group in eligible} == {"instantaneous"}
+    assert not eligible & set(MOTION_GROUPS)
+    assert ALL_CONFIGURATIONS["instantaneous_state"] is INSTANTANEOUS_STATE
+    assert "instantaneous_state" not in TEMPORAL_CONFIGURATIONS
+
+
+def test_the_corrected_current_state_reads_the_final_frame_alone() -> None:
+    configuration = INSTANTANEOUS_STATE
+
+    timing = (configuration.last_frames, configuration.band_frames, configuration.feature_frames)
+
+    assert configuration.comparison == "final_frame"
+    assert timing == (1, 0, 1)
+    assert FINAL_FRAME_GROUPS.feature_names == tuple(
+        feature.name for group in INSTANTANEOUS_GROUPS for feature in FEATURE_GROUPS[group].features
+    )
+
+
+def with_new_past(seq: TrackingSequence, seed: int) -> TrackingSequence:
+    """``seq`` with every frame before its last replaced: other players' paths, another ball,
+    and in every one of those frames a defender behind his own keeper and an attacker behind
+    his, so that over the whole situation they, not the keepers, are the deepest players."""
+
+    other = tracking(seed, len(seq.timestamps))
+    home, away = other.home_players.copy(), other.away_players.copy()
+    home[:, 4], away[:, 4] = [-53.0, 0.0], [53.0, 0.0]
+
+    def last_kept(new: np.ndarray, old: np.ndarray) -> np.ndarray:
+        return np.concatenate([new[:-1], old[-1:]])
+
+    return TrackingSequence(
+        seq.timestamps,
+        last_kept(other.ball, seq.ball),
+        last_kept(home, seq.home_players),
+        last_kept(away, seq.away_players),
+    )
+
+
+def final_frame_values(seq: TrackingSequence) -> dict[str, np.ndarray]:
+    """Every instantaneous group's features at the last frame, as the corrected A computes
+    them, by group."""
+
+    situation = Situation("s", MATCH, PERIOD, seq)
+    table = feature_table(FINAL_FRAME_GROUPS, [situation], {(MATCH, "s"): POSSESSION})
+    return {
+        group: table.raw(
+            (MATCH, "s"), [feature.name for feature in FEATURE_GROUPS[group].features]
+        )[-1]
+        for group in INSTANTANEOUS_GROUPS
+    }
+
+
+# Final frames with the ball at a player's feet (so the carrier groups are defined) and
+# after it has left them.
+FINAL_FRAMES = (FRAMES // 3, FRAMES - 1)
+
+
+@pytest.mark.parametrize("final", FINAL_FRAMES)
+def test_removing_the_frames_before_the_last_changes_no_instantaneous_feature(final: int) -> None:
+    seq = cut(tracking(), 0, final + 1)
+
+    whole, alone, half = (
+        final_frame_values(item)
+        for item in (seq, cut(seq, final, final + 1), cut(seq, final // 2, final + 1))
+    )
+
+    for group in INSTANTANEOUS_GROUPS:
+        np.testing.assert_array_equal(alone[group], whole[group], err_msg=group)
+        np.testing.assert_array_equal(half[group], whole[group], err_msg=group)
+
+
+@pytest.mark.parametrize("final", FINAL_FRAMES)
+@pytest.mark.parametrize("seed", [1, 2])
+def test_changing_the_frames_before_the_last_changes_no_instantaneous_feature(
+    final: int, seed: int
+) -> None:
+    seq = cut(tracking(), 0, final + 1)
+
+    original, rewritten = final_frame_values(seq), final_frame_values(with_new_past(seq, seed))
+
+    for group in INSTANTANEOUS_GROUPS:
+        np.testing.assert_array_equal(rewritten[group], original[group], err_msg=group)
+
+
+def test_the_carrier_groups_are_defined_at_a_carried_final_frame() -> None:
+    seq = cut(tracking(), 0, FRAMES // 3 + 1)
+
+    values = final_frame_values(seq)
+
+    assert values["carrier_status"].tolist() == [1.0]
+    assert not np.isnan(values["defensive_pressure"]).any()
+
+
+WINDOW_KEEPER_GROUPS = ("team_centroids", "team_compactness", "team_extent", "defensive_line")
+
+
+@pytest.mark.parametrize("group", WINDOW_KEEPER_GROUPS)
+def test_computed_over_the_whole_situation_team_shape_depends_on_earlier_frames(
+    group: str,
+) -> None:
+    """Why E4's A was not a single-frame state: it picks each keeper as the player deepest
+    on average over the whole situation, so earlier frames change the final frame's shape."""
+
+    seq = cut(tracking(), 0, FRAMES)
+
+    original, rewritten = values(group, seq)[-1], values(group, with_new_past(seq, 1))[-1]
+
+    assert not np.array_equal(original, rewritten)

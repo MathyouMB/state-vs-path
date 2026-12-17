@@ -1,5 +1,6 @@
 """The feature groups of E4 (``experiments/e4/PROTOCOL.md``): their tactical categories, the
-observations each needs, and the three temporal configurations that compare them."""
+observations each needs, and the three temporal configurations that compare them, with the
+strict single-frame state of its correction (``experiments/e4-a-correction/PROTOCOL.md``)."""
 
 from __future__ import annotations
 
@@ -95,9 +96,10 @@ BALL_ONLY = ("ball_position",)
 # The feature composition of E1's ball and team shape distance (the original multi-agent).
 ORIGINAL_MULTI_AGENT = ("ball_position", "team_centroids", "team_compactness", "team_extent")
 
-# How a configuration compares two situations: their last frame only, or every frame along
-# a DTW path.
-Comparison = Literal["last_frame", "trajectory"]
+# How a configuration compares two situations: their last frame only, with features computed
+# from the whole situation; their last frame, with features computed from that frame alone; or
+# every frame along a DTW path.
+Comparison = Literal["last_frame", "final_frame", "trajectory"]
 
 LAST_FRAME = 1
 
@@ -105,13 +107,16 @@ LAST_FRAME = 1
 @dataclass(frozen=True)
 class TemporalConfiguration:
     """How E4 compares situations under one temporal representation, and which groups it
-    may use. ``last_frames`` None compares every frame; ``band_frames`` 0 is no DTW."""
+    may use. ``last_frames`` None compares every frame; ``band_frames`` 0 is no DTW;
+    ``feature_frames`` None computes the features from every frame, a number from only the
+    last ones (``Dtw.feature_frames``)."""
 
     name: str
     comparison: Comparison
     last_frames: int | None
     band_frames: int
     eligible_classes: tuple[TemporalClass, ...]
+    feature_frames: int | None = None
 
     @property
     def eligible_groups(self) -> tuple[str, ...]:
@@ -148,6 +153,23 @@ TRAJECTORY = TemporalConfiguration(
 TEMPORAL_CONFIGURATIONS: dict[str, TemporalConfiguration] = {
     configuration.name: configuration
     for configuration in (CURRENT_STATE, HISTORY_STATE, TRAJECTORY)
+}
+
+# The correction of A: only what one frame shows, every feature computed from the final frame
+# alone, so that no earlier frame can change it (``experiments/e4-a-correction/PROTOCOL.md``).
+INSTANTANEOUS_STATE = TemporalConfiguration(
+    "instantaneous_state",
+    "final_frame",
+    LAST_FRAME,
+    0,
+    ("instantaneous",),
+    feature_frames=LAST_FRAME,
+)
+
+# E4's configurations and its correction's, by name.
+ALL_CONFIGURATIONS: dict[str, TemporalConfiguration] = {
+    **TEMPORAL_CONFIGURATIONS,
+    INSTANTANEOUS_STATE.name: INSTANTANEOUS_STATE,
 }
 
 

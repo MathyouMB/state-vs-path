@@ -26,11 +26,13 @@ class GroupConfig(TypedDict):
 
 class DtwTime(TypedDict):
     """Compare the frames along a DTW path within ``band_frames``, every frame or the last
-    ``last_frames``."""
+    ``last_frames``; with ``feature_frames``, the features are computed from only the last
+    ``feature_frames`` frames."""
 
     kind: Literal["dtw"]
     band_frames: int
     last_frames: int | None
+    feature_frames: NotRequired[int]
 
 
 class EndStateTime(TypedDict):

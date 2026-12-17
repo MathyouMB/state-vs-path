@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 from distance_similarity_functions import (
     FEATURE_GROUPS,
     DistanceSpec,
+    Dtw,
     FeatureTable,
     WeightedGroup,
     distance_from_spec,
@@ -30,7 +31,7 @@ from situation_corpus import (
 )
 from soccer_situation_domain import SituationKey, situation_key
 
-from .feature_taxonomy import GROUP_ORDER
+from .feature_taxonomy import GROUP_ORDER, INSTANTANEOUS_STATE
 from .protocol import Rankings, cross_match_rankings
 from .report import BASE, forecast_all
 from .scoring import (
@@ -49,27 +50,39 @@ MAX_NEIGHBOURS = 60  # as in ``run.MAX_NEIGHBOURS``: more than k, for neighbours
 EVERY_GROUP = DistanceSpec(
     "every_group", tuple(WeightedGroup(FEATURE_GROUPS[group]) for group in GROUP_ORDER)
 )
+# The groups of the corrected A, computed from each situation's final frame alone: the
+# features its table holds.
+FINAL_FRAME_GROUPS = DistanceSpec(
+    "final_frame_groups",
+    tuple(WeightedGroup(FEATURE_GROUPS[group]) for group in INSTANTANEOUS_STATE.eligible_groups),
+    time=Dtw(0, INSTANTANEOUS_STATE.last_frames, INSTANTANEOUS_STATE.feature_frames),
+)
 TABLE_CHUNK = 50  # situations per task when the table is computed in several processes
 
-_corpus: dict[str, EvaluationCorpus] = {}
+_worker: dict[str, object] = {}
 
 
-def _init_table_worker(corpus: EvaluationCorpus) -> None:
-    _corpus["corpus"] = corpus
+def _init_table_worker(corpus: EvaluationCorpus, spec: DistanceSpec) -> None:
+    _worker["corpus"], _worker["spec"] = corpus, spec
 
 
 def _table_chunk(indices: range) -> dict[SituationKey, NDArray[np.float64]]:
-    corpus = _corpus["corpus"]
+    corpus, spec = _worker["corpus"], _worker["spec"]
+    assert isinstance(corpus, EvaluationCorpus) and isinstance(spec, DistanceSpec)
+
     chosen = [corpus.situations[index] for index in indices]
-    return dict(feature_table(EVERY_GROUP, chosen, corpus.teams).values)
+    return dict(feature_table(spec, chosen, corpus.teams).values)
 
 
-def corpus_feature_table(corpus: EvaluationCorpus, workers: int = 1) -> FeatureTable:
-    """Every feature of every group for every situation of ``corpus``, over all its frames,
-    computed once for all of E4's configs; in ``workers`` processes, with identical values."""
+def corpus_feature_table(
+    corpus: EvaluationCorpus, workers: int = 1, spec: DistanceSpec = EVERY_GROUP
+) -> FeatureTable:
+    """The features of ``spec`` (every group's, over all their frames, by default) for every
+    situation of ``corpus``, computed once for all of E4's configs; in ``workers`` processes,
+    with identical values."""
 
     if workers == 1:
-        return feature_table(EVERY_GROUP, corpus.situations, corpus.teams)
+        return feature_table(spec, corpus.situations, corpus.teams)
 
     total = len(corpus.situations)
     chunks = [
@@ -77,7 +90,7 @@ def corpus_feature_table(corpus: EvaluationCorpus, workers: int = 1) -> FeatureT
     ]
     values: dict[SituationKey, NDArray[np.float64]] = {}
     with ProcessPoolExecutor(
-        workers, initializer=_init_table_worker, initargs=(corpus,)
+        workers, initializer=_init_table_worker, initargs=(corpus, spec)
     ) as executor:
         for chunk in executor.map(_table_chunk, chunks):
             values.update(chunk)
@@ -86,7 +99,59 @@ def corpus_feature_table(corpus: EvaluationCorpus, workers: int = 1) -> FeatureT
         situation_key(situation): values[situation_key(situation)]
         for situation in corpus.situations
     }
-    return FeatureTable(EVERY_GROUP.feature_names, ordered_values)
+    return FeatureTable(spec.feature_names, ordered_values)
+
+
+@dataclass(frozen=True)
+class FeatureDifference:
+    """How one feature at the final frame differs between two tables: in how many situations,
+    and by how much at most."""
+
+    feature: str
+    situations: int
+    differing: int
+    largest: float
+
+
+def feature_differences(
+    first: FeatureTable, second: FeatureTable, names: Sequence[str]
+) -> list[FeatureDifference]:
+    """For each of ``names``, the situations whose last-row value differs between the tables
+    (NaN equal to NaN), such as the features of the whole situation against those of its
+    final frame alone."""
+
+    keys = list(first.values)
+    final_first = np.stack([first.raw(key, names)[-1] for key in keys])
+    final_second = np.stack([second.raw(key, names)[-1] for key in keys])
+
+    same = (final_first == final_second) | (np.isnan(final_first) & np.isnan(final_second))
+    gaps = np.where(same, 0.0, np.abs(final_first - final_second))
+    gaps = np.nan_to_num(gaps, nan=np.inf)
+
+    return [
+        FeatureDifference(
+            name, len(keys), int((~same[:, column]).sum()), float(gaps[:, column].max())
+        )
+        for column, name in enumerate(names)
+    ]
+
+
+def base_rate_scores(scores: ConfigScores) -> ConfigScores:
+    """The global base rate's scores on the situations of ``scores``: its own forecasts are
+    the base rate's."""
+
+    return ConfigScores(
+        {
+            target: TargetScores(
+                target_scores.keys,
+                target_scores.base_brier,
+                target_scores.base_log_loss,
+                target_scores.base_brier,
+                target_scores.base_log_loss,
+            )
+            for target, target_scores in scores.by_target.items()
+        }
+    )
 
 
 @dataclass(frozen=True)

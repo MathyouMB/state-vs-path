@@ -5,7 +5,7 @@ of E4a and E4b, and the benchmark of E4d."""
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,11 +19,15 @@ from distance_similarity_functions import (
 )
 
 from .feature_taxonomy import (
+    ALL_CONFIGURATIONS,
     BALL_ONLY,
     CATEGORIES,
+    GROUP_ORDER,
+    INSTANTANEOUS_STATE,
     ORIGINAL_MULTI_AGENT,
     TEMPORAL_CLASSES,
     TEMPORAL_CONFIGURATIONS,
+    TRAJECTORY,
     Comparison,
     TemporalConfiguration,
     ordered,
@@ -50,6 +54,7 @@ class AblationConfig:
     last_frames: int | None
     band_frames: int
     groups: tuple[str, ...]
+    feature_frames: int | None = None
 
     @property
     def key(self) -> str:
@@ -71,7 +76,7 @@ class AblationConfig:
             groups=tuple(
                 WeightedGroup(FEATURE_GROUPS[group], EQUAL_WEIGHT) for group in self.groups
             ),
-            time=Dtw(self.band_frames, self.last_frames),
+            time=Dtw(self.band_frames, self.last_frames, self.feature_frames),
             frame_cost="weighted_rms",
         )
         return spec_to_mapping(spec)
@@ -96,7 +101,11 @@ def ablation_config(groups: Sequence[str], configuration: TemporalConfiguration)
         raise ValueError(f"{configuration.name} may not compare {ineligible}")
 
     return AblationConfig(
-        configuration.comparison, configuration.last_frames, configuration.band_frames, chosen
+        configuration.comparison,
+        configuration.last_frames,
+        configuration.band_frames,
+        chosen,
+        configuration.feature_frames,
     )
 
 
@@ -121,7 +130,7 @@ class Trial:
         if self.mode == "additive":
             return BALL_ONLY
         if self.mode == "removal":
-            return TEMPORAL_CONFIGURATIONS[self.configuration].eligible_groups
+            return ALL_CONFIGURATIONS[self.configuration].eligible_groups
         return None
 
 
@@ -308,3 +317,149 @@ def history_entries(selected: dict[str, tuple[str, ...]]) -> list[BenchmarkEntry
         BenchmarkEntry("C", label, temporal, config=config)
         for label, (temporal, config) in rows.items()
     ]
+
+
+# The correction's E4d (``experiments/e4-a-correction/PROTOCOL.md``): the same three tables,
+# for the corrected A beside E4's B and C. The global base rate is a row of its own.
+BASE_RATE = "base_rate"
+CORRECTED = INSTANTANEOUS_STATE.name
+
+
+def correction_entries(selected: Mapping[str, tuple[str, ...]]) -> list[BenchmarkEntry]:
+    """Every row of the correction's E4d, given the selected groups of the corrected A
+    (``instantaneous_state``) and of E4's ``history_state`` and ``trajectory``."""
+
+    return [
+        *correction_end_to_end_entries(selected),
+        *correction_by_comparison_entries(selected),
+        *correction_addition_entries(selected[CORRECTED]),
+    ]
+
+
+def correction_end_to_end_entries(selected: Mapping[str, tuple[str, ...]]) -> list[BenchmarkEntry]:
+    """Table A: the base rate, the built-in baselines, the normalised ball-only and original
+    multi-agent compositions, the corrected A's full and selected representations, and E4's
+    selected B and C."""
+
+    history, trajectory = TEMPORAL_CONFIGURATIONS["history_state"], TRAJECTORY
+    rows = [
+        ("ball_only", CORRECTED, ablation_config(BALL_ONLY, INSTANTANEOUS_STATE)),
+        ("original_multi_agent", "trajectory", ablation_config(ORIGINAL_MULTI_AGENT, trajectory)),
+        (
+            f"full_{CORRECTED}",
+            CORRECTED,
+            ablation_config(INSTANTANEOUS_STATE.eligible_groups, INSTANTANEOUS_STATE),
+        ),
+        (
+            f"selected_{CORRECTED}",
+            CORRECTED,
+            ablation_config(selected[CORRECTED], INSTANTANEOUS_STATE),
+        ),
+        (
+            "selected_history_state",
+            "history_state",
+            ablation_config(selected["history_state"], history),
+        ),
+        ("selected_trajectory", "trajectory", ablation_config(selected["trajectory"], trajectory)),
+    ]
+
+    return [
+        BenchmarkEntry("A", BASE_RATE, "none", method=BASE_RATE),
+        BenchmarkEntry("A", "original_ball_only", "native", method="ball"),
+        BenchmarkEntry("A", "play2vec", "native", method="play2vec"),
+        *(BenchmarkEntry("A", label, temporal, config=config) for label, temporal, config in rows),
+    ]
+
+
+def correction_compositions(selected: Mapping[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
+    """The compositions Table B compares under every temporal representation they allow."""
+
+    return {
+        "ball_only": BALL_ONLY,
+        "original_multi_agent": ORIGINAL_MULTI_AGENT,
+        f"full_{CORRECTED}": INSTANTANEOUS_STATE.eligible_groups,
+        f"selected_{CORRECTED}": selected[CORRECTED],
+        "selected_history_state": selected["history_state"],
+        "selected_trajectory": selected["trajectory"],
+    }
+
+
+def correction_by_comparison_entries(
+    selected: Mapping[str, tuple[str, ...]],
+) -> list[BenchmarkEntry]:
+    """Table B: each composition from the final frame alone (when every group is
+    instantaneous), at the last frame with features from the whole situation, and along the
+    trajectory."""
+
+    representations = (
+        INSTANTANEOUS_STATE,
+        TEMPORAL_CONFIGURATIONS["history_state"],
+        TRAJECTORY,
+    )
+
+    entries = []
+    for label, groups in correction_compositions(selected).items():
+        for configuration in representations:
+            if not set(groups) <= set(configuration.eligible_groups):
+                continue
+
+            config = ablation_config(groups, configuration)
+            entries.append(
+                BenchmarkEntry(
+                    "B", f"{label}@{configuration.comparison}", configuration.name, config=config
+                )
+            )
+
+    return entries
+
+
+def correction_addition_entries(corrected: Sequence[str]) -> list[BenchmarkEntry]:
+    """Table C: the corrected selection at the last frame with each current-motion group, with
+    all of them, with every historical summary, and with both."""
+
+    motion = tuple(group for group in GROUP_ORDER if TEMPORAL_CLASSES[group] == "current_motion")
+    summaries = historical_groups(GROUP_ORDER)
+    additions = {
+        **{group: (group,) for group in motion},
+        "current_motion": motion,
+        "historical": summaries,
+        "current_motion+historical": (*motion, *summaries),
+    }
+
+    history = TEMPORAL_CONFIGURATIONS["history_state"]
+    return [
+        BenchmarkEntry(
+            "C",
+            f"selected_{CORRECTED}+{name}",
+            history.name,
+            config=ablation_config([*corrected, *groups], history),
+        )
+        for name, groups in additions.items()
+    ]
+
+
+def correction_comparisons(entries: Sequence[BenchmarkEntry]) -> list[tuple[str, str]]:
+    """The correction's planned comparisons, as (representation, baseline) labels: the corrected
+    selection against every other row of Table A, each Table B composition across the
+    representations it was compared under, and each Table C addition against the corrected
+    selection at the last frame."""
+
+    selected = f"selected_{CORRECTED}"
+    pairs = [
+        (selected, entry.label)
+        for entry in entries
+        if entry.table == "A" and entry.label != selected
+    ]
+
+    by_composition: dict[str, list[str]] = {}
+    for entry in entries:
+        if entry.table == "B":
+            by_composition.setdefault(entry.label.split("@")[0], []).append(entry.label)
+
+    for labels in by_composition.values():
+        pairs += [
+            (first, second) for index, first in enumerate(labels) for second in labels[index + 1 :]
+        ]
+
+    pairs += [(entry.label, f"{selected}@last_frame") for entry in entries if entry.table == "C"]
+    return pairs

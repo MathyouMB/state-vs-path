@@ -23,10 +23,12 @@ from soccer_situation_domain import (
     Situation,
     SituationKey,
     situation_key,
+    slice_tracking,
 )
 
 from .checks import (
     DEFAULT_WINDOW_FRAMES,
+    check_feature_frames,
     check_last_frames,
     check_window,
     last_rows,
@@ -122,15 +124,18 @@ class WeightedGroup:
 @dataclass(frozen=True)
 class Dtw:
     """Compare the frames, aligned by a DTW within a band of ``band_frames``: every frame, or
-    only the last ``last_frames`` of each situation (its features still computed from all of
-    it)."""
+    only the last ``last_frames`` of each situation. The features are computed from all of
+    the situation, or, with ``feature_frames``, from only its last ``feature_frames`` frames,
+    so that nothing before them can change a compared value."""
 
     band_frames: int = DEFAULT_WINDOW_FRAMES
     last_frames: int | None = None
+    feature_frames: int | None = None
 
     def __post_init__(self) -> None:
         check_window(self.band_frames)
         check_last_frames(self.last_frames)
+        check_feature_frames(self.feature_frames, self.last_frames)
 
 
 @dataclass(frozen=True)
@@ -525,8 +530,10 @@ class ComposedDistance:
     ) -> tuple[Frames, dict[str, NDArray[np.float64]]]:
         """The situation's ``Frames``, once its tracking passed the spec's checks, and the
         feature values checking it computed, by name: the ball position for a ball-only
-        distance, the ball and team-shape features (``shape_features``) otherwise."""
+        distance, the ball and team-shape features (``shape_features``) otherwise. Both are
+        computed from the frames ``observed`` keeps."""
 
+        situation = self.observed(situation)
         if self.spec.tracking == "ball":
             positions = validated_ball(situation.tracking.ball, role)
             frames = Frames(situation.tracking, None)
@@ -543,6 +550,18 @@ class ComposedDistance:
         return frames, {
             feature.name: shape[:, column] for column, feature in enumerate(TEAM_SHAPE_FEATURES)
         }
+
+    def observed(self, situation: Situation) -> Situation:
+        """The part of ``situation`` its features are computed from: all of it, or the last
+        ``Dtw.feature_frames`` frames."""
+
+        time = self.spec.time
+        if not isinstance(time, Dtw) or time.feature_frames is None:
+            return situation
+
+        frames = len(situation.tracking.timestamps)
+        start = max(frames - time.feature_frames, 0)
+        return replace(situation, tracking=slice_tracking(situation.tracking, start, frames))
 
     def frame_features(self, situation: Situation) -> NDArray[np.float64]:
         """(T, F) scaled features, the columns ``cost_terms`` reads."""
