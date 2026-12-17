@@ -1,0 +1,506 @@
+{
+  "frozen_at": "2026-12-16T22:59:42-0700",
+  "git": {
+    "commit": "32fde66d95d3d6c7e1d733520af4e5ab0532cb0f",
+    "branch": "experiments/e4-a-correction",
+    "dirty": false
+  },
+  "plan": "a_correction",
+  "e4_frozen": {
+    "path": "experiments/e4/results/frozen.json",
+    "frozen_at": "2026-12-16T01:18:28-0700",
+    "git": {
+      "commit": "4bd679f7bc856349973b30f73484ab9cbbee54cb",
+      "branch": "experiments/e4-feature-ablation",
+      "dirty": false
+    }
+  },
+  "selected": {
+    "instantaneous_state": [
+      "ball_position",
+      "pitch_context",
+      "around_ball_context"
+    ],
+    "history_state": [
+      "ball_position",
+      "team_motion",
+      "around_ball_context"
+    ],
+    "trajectory": [
+      "ball_position",
+      "team_motion",
+      "around_ball_context"
+    ]
+  },
+  "entries": [
+    {
+      "table": "A",
+      "label": "base_rate",
+      "temporal": "none",
+      "method": "base_rate",
+      "config": null,
+      "groups": null
+    },
+    {
+      "table": "A",
+      "label": "original_ball_only",
+      "temporal": "native",
+      "method": "ball",
+      "config": null,
+      "groups": null
+    },
+    {
+      "table": "A",
+      "label": "play2vec",
+      "temporal": "native",
+      "method": "play2vec",
+      "config": null,
+      "groups": null
+    },
+    {
+      "table": "A",
+      "label": "ball_only",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "original_multi_agent",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "full_instantaneous_state",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_0bb31fc96853",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_status",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_instantaneous_state",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_1403259c6cd9",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_history_state",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "ball_only@final_frame",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "ball_only@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "ball_only@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "original_multi_agent@final_frame",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "original_multi_agent@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "original_multi_agent@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "full_instantaneous_state@final_frame",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_0bb31fc96853",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_status",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "full_instantaneous_state@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_0bb31fc96853",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_status",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "full_instantaneous_state@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_0bb31fc96853",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_status",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_instantaneous_state@final_frame",
+      "temporal": "instantaneous_state",
+      "method": null,
+      "config": "final_frame_1403259c6cd9",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_instantaneous_state@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_1403259c6cd9",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_instantaneous_state@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_1403259c6cd9",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_history_state@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_history_state@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_trajectory@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_trajectory@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+ball_motion",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_caae0f2e9b5e",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "ball_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+team_motion",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_1fe72158c076",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+player_speed",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_2048bf7c1e45",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "player_speed",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+carrier_motion",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_233dfbcbee1b",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context",
+        "carrier_motion"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+closing_speed",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_cfe8860a3ee4",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "around_ball_context",
+        "closing_speed"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+current_motion",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_974e1893a94d",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "ball_motion",
+        "team_motion",
+        "player_speed",
+        "around_ball_context",
+        "carrier_motion",
+        "closing_speed"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+historical",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_57fcbbc25300",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "ball_start",
+        "ball_progress",
+        "ball_peak_speed",
+        "ball_motion_over_1s",
+        "team_motion_over_1s",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_instantaneous_state+current_motion+historical",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_b57a4dbd5c52",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "ball_motion",
+        "ball_start",
+        "ball_progress",
+        "ball_peak_speed",
+        "ball_motion_over_1s",
+        "team_motion_over_1s",
+        "team_motion",
+        "player_speed",
+        "around_ball_context",
+        "carrier_motion",
+        "closing_speed"
+      ]
+    }
+  ]
+}
