@@ -1,0 +1,8 @@
+{
+  "name": "final_frame_0a8d489cd72f",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "team_extent", "weight": 1.0, "features": {"att_width": {"scale": 68.0}, "def_width": {"scale": 68.0}, "att_depth": {"scale": 105.0}, "def_depth": {"scale": 105.0}}}
+  ]
+}

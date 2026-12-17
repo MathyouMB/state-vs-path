@@ -1,0 +1,8 @@
+{
+  "name": "final_frame_9d3ff165c514",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "attacking_line", "weight": 1.0, "features": {"att_most_advanced_x": {"scale": 105.0}}}
+  ]
+}
