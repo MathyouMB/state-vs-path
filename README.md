@@ -16,6 +16,17 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="#about-this-project">About this project</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#distance-functions-as-json">Distance functions as JSON</a> ·
+  <a href="#using-the-cli">Using the CLI</a> ·
+  <a href="#reproducing-the-paper">Reproducing the paper</a> ·
+  <a href="#what-is-where">What is where</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#getting-the-data">Getting the data</a>
+</p>
+
 Coaches reason by precedent: *we've been here before, so what happened next?* This project
 finds the past moments most like a given one, across 73 matches of tracking data, and uses what
 happened after them as a forecast.
