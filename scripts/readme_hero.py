@@ -569,7 +569,7 @@ def captions(timeline: Timeline, moment: Moment) -> str:
     finished = max(reveal_time(moment.seconds_to_entry), REVEAL + QUESTION_SECONDS)
     lines = [
         (0, FREEZE + 0.2, "Five seconds into a possession."),
-        (ASK, MEET, f"Search {moment.other_matches} other matches: the 20 most similar moments."),
+        (ASK, MEET, f"Search {moment.other_matches} other matches: the {K} most similar moments."),
         (MEET, REVEAL, "Did their ball reach the final third?"),
         (REVEAL, finished, "And this one?"),
     ]
@@ -579,7 +579,7 @@ def captions(timeline: Timeline, moment: Moment) -> str:
     ]
     answer = f"caption {timeline.appear(finished)}"
     state, path = sum(moment.state.reached), sum(moment.path.reached)
-    verdict = f"It did, like {state} of the state's 20. The path's: {path}."
+    verdict = f"It did, like {state} of the state's {K}. The path's: {path}."
     shown.append(text(GUTTER + 4, 52, answer, verdict))
 
     return "\n".join(shown)
