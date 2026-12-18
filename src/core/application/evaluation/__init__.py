@@ -84,7 +84,15 @@ from .feature_taxonomy import (
 )
 from .methods import BRUTE, METHODS, RETRIEVERS
 from .protocol import Rankings, cross_match_rankings, per_fold_rankings
-from .report import BASE, Comparison, Scored, forecast_all, format_comparisons, format_table
+from .report import (
+    BASE,
+    METRICS,
+    Comparison,
+    Scored,
+    forecast_all,
+    format_comparisons,
+    format_table,
+)
 from .run import (
     K_GRID,
     MAX_NEIGHBOURS,
@@ -125,6 +133,7 @@ __all__ = [
     "MAX_NEIGHBOURS",
     "METHODS",
     "METHOD_NAMES",
+    "METRICS",
     "MIN_IMPROVEMENT",
     "MODES",
     "NO_QUALIFYING_GAIN",

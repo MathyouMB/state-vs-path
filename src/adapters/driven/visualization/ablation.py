@@ -18,7 +18,7 @@ from matplotlib.patches import Patch, Rectangle
 from matplotlib.ticker import MaxNLocator
 from numpy.typing import NDArray
 
-from evaluation import CATEGORIES, TEMPORAL_CONFIGURATIONS
+from evaluation import CATEGORIES, METRICS, TEMPORAL_CONFIGURATIONS
 from situation_corpus import TARGET_NAMES
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e2dc", "#fcfcfb"
@@ -44,7 +44,6 @@ TARGET_LABELS = {
     "possession_end": "Possession end",
     "final_third": "Final-third entry",
 }
-METRICS = ("brier", "log_loss")
 METRIC_LABELS = {"brier": "Brier", "log_loss": "log-loss"}
 MODE_LABELS = {
     "standalone": "standalone gain over the base rate",
