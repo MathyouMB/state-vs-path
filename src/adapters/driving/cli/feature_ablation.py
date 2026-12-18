@@ -45,6 +45,7 @@ from evaluation import (
     EVALUATED_DATASETS,
     FINAL_FRAME_GROUPS,
     INSTANTANEOUS_STATE,
+    MAX_NEIGHBOURS,
     METHODS,
     TEMPORAL_CONFIGURATIONS,
     AblationConfig,
@@ -103,7 +104,6 @@ PLANS = ("e4", "a_correction")
 CORRECTION_CONFIGURATIONS = (INSTANTANEOUS_STATE.name, "history_state", "trajectory")
 DEFAULT_CACHE_DIR = Path("outputs") / "experiments" / "e4_cache"
 SITUATION_SECONDS = 5.0
-MAX_NEIGHBOURS = 60
 FROZEN_FILE = "frozen.json"
 FIGURE_DPI = 200
 STEPS = ("develop", "freeze", "benchmark", "figures")
