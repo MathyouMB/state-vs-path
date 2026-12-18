@@ -120,6 +120,7 @@ flowchart TD
     benchpage --> records
 
     viz --> evaluation
+    viz --> corpus
     records --> evaluation
     loaders --> match_ports
     prepared --> match_ports
