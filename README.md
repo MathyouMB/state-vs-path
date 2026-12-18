@@ -16,34 +16,25 @@
   </picture>
 </p>
 
-Coaches reason by precedent: *we have been in a situation like this before, so what happened
-next?* This project searches 73 matches of tracking data (all 22 players and the ball, 25 times a
-second) for the moments most like a given one, and turns what happened after them into a forecast.
+Coaches reason by precedent: *we've been here before, so what happened next?* This project
+finds the past moments most like a given one, across 73 matches of tracking data, and uses what
+happened after them as a forecast.
 
-The question in the name is what "most like" should mean:
+But what makes two moments alike? We tried two answers:
 
-- **The path:** two moments are alike if play got there the same way. The whole 5 s are compared
-  frame by frame, aligned with dynamic time warping (DTW). This is how trajectory search usually
-  works, including the lab's original [StratAlign](sources/stratalign_paper.pdf).
-- **The state:** two moments are alike if everyone is in the same place *now*. Only the last
-  frame is compared. How they got there does not count.
+- **Path:** play got there the same way. We compare the last 5 s, aligned with dynamic time
+  warping, as the lab's original [StratAlign](sources/stratalign_paper.pdf) does.
+- **State:** everyone is in the same place right now. We compare only the last frame.
 
-We compare two descriptions of a moment, each both ways:
+We describe a moment two ways, by the **ball** alone or by the **ball + team shape** (each
+team's centre, spread, width and depth), and score how well each forecasts what happens next in
+matches it has never seen.
 
-- **Ball only** (`ball`): where the ball is.
-- **Ball + team shape** (`ball_team_shape`): the ball, and each team's centre, compactness, width
-  and depth.
+**The state wins, and it's the only way team shape helps.** Along the path, adding the teams
+does nothing. At the last frame, ball + team shape is the best forecaster on every outcome
+([`experiments/e2`](experiments/e2/README.md)).
 
-We judge them by which one's precedents **forecast what happens next** better, in matches the
-search has never seen: the next action, how the possession ends, and whether the ball reaches the
-final third. **Team shape helps only as a state.** Compared along the whole path, it adds nothing
-to the ball, and hurts on the final third. Compared at the last frame, it beats ball only on the
-next action and on how the possession ends, and ball + team shape at the last frame is the best
-of the 14 configurations on all three outcomes. Ball only hardly changes either way
-([`experiments/e2`](experiments/e2/README.md)). The animation above is one moment, picked to show
-the difference; the table is over 7,415.
-
-| Brier score at k = 20 (lower is better) | Ball, path | Ball, state | Ball + team shape, path | Ball + team shape, state |
+| Brier score (lower is better) | Ball, path | Ball, state | Ball + team shape, path | Ball + team shape, state |
 |---|---|---|---|---|
 | Next action | 0.3852 | 0.3874 | 0.3854 | **0.3685** |
 | Possession end | 0.5248 | 0.5226 | 0.5249 | **0.5144** |
