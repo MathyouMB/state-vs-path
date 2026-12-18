@@ -76,18 +76,43 @@ uv run svp evaluate --methods ball \
 ## Distance functions as JSON
 
 A distance function is a JSON file. This is ball + team shape, compared along the path
-([`experiments/e1/configs/`](experiments/e1/configs), shortened):
+([`experiments/e1/configs/ball_team_shape.json`](experiments/e1/configs/ball_team_shape.json)):
 
-```
+```json
 {
   "name": "ball_team_shape",
   "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
   "frame_cost": "weighted_rms",
   "groups": [
-    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, ...}},
-    {"group": "team_centroids", "weight": 1.0, "features": {...}},
-    {"group": "team_compactness", "weight": 1.0, "features": {...}},
-    {"group": "team_extent", "weight": 1.0, "features": {...}}
+    {
+      "group": "ball_position",
+      "weight": 1.0,
+      "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}
+    },
+    {
+      "group": "team_centroids",
+      "weight": 1.0,
+      "features": {
+        "att_centroid_x": {"scale": 105.0}, "att_centroid_y": {"scale": 68.0},
+        "def_centroid_x": {"scale": 105.0}, "def_centroid_y": {"scale": 68.0}
+      }
+    },
+    {
+      "group": "team_compactness",
+      "weight": 1.0,
+      "features": {
+        "att_compactness": {"scale": 62.5479815821422},
+        "def_compactness": {"scale": 62.5479815821422}
+      }
+    },
+    {
+      "group": "team_extent",
+      "weight": 1.0,
+      "features": {
+        "att_width": {"scale": 68.0}, "def_width": {"scale": 68.0},
+        "att_depth": {"scale": 105.0}, "def_depth": {"scale": 105.0}
+      }
+    }
   ]
 }
 ```
