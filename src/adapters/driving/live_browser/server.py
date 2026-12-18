@@ -32,6 +32,9 @@ from precedent_search import DEFAULT_K
 from .live import LiveBrowser, NotReadyError, UnknownSituationError
 from .playback import UnknownMatchError
 
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8768
+
 STATIC_DIR = Path(__file__).parent / "static"
 # The project logo, served from the repository rather than copied, so there is one logo.
 LOGO = Path(__file__).resolve().parents[4] / "assets" / "logo.svg"
@@ -154,7 +157,7 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
 
 
 def make_server(
-    browser: LiveBrowser, host: str = "127.0.0.1", port: int = 8768, *, quiet: bool = False
+    browser: LiveBrowser, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, *, quiet: bool = False
 ) -> ThreadingHTTPServer:
     """A server for ``browser``, bound but not yet serving (call ``serve_forever``)."""
 

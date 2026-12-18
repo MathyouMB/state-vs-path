@@ -26,6 +26,9 @@ from run_records import CALIBRATION_FILE
 
 from .results import Results, UnknownRunError
 
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8766
+
 STATIC_DIR = Path(__file__).parent / "static"
 # The project logo, served from the repository rather than copied, so there is one logo.
 LOGO = Path(__file__).resolve().parents[4] / "assets" / "logo.svg"
@@ -105,7 +108,7 @@ class ResultsRequestHandler(BaseHTTPRequestHandler):
 
 
 def make_server(
-    results: Results, host: str = "127.0.0.1", port: int = 8766, *, quiet: bool = False
+    results: Results, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, *, quiet: bool = False
 ) -> ThreadingHTTPServer:
     """A server for ``results``, bound but not yet serving (call ``serve_forever``)."""
 
