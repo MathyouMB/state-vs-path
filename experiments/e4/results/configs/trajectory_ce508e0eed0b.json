@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_ce508e0eed0b",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "carrier_motion", "weight": 1.0, "features": {"carrier_velocity_x": {"scale": 10.0}, "carrier_velocity_y": {"scale": 10.0}, "carrier_speed": {"scale": 10.0}}}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "final_frame_ef9340b6221f",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "defensive_pressure", "weight": 1.0, "features": {"pressure": {"scale": 10.0}}}
+  ]
+}

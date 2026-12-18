@@ -2,8 +2,7 @@ import json
 
 import pytest
 
-from distance_similarity_functions import NAMED_CONFIGS
-from distance_similarity_functions.features import FEATURE_GROUPS
+from distance_similarity_functions import FEATURE_GROUPS, NAMED_CONFIGS
 from distance_similarity_functions.named_configs import MULTI_AGENT, DistanceConfig
 
 CONFIGS = list(NAMED_CONFIGS.values())

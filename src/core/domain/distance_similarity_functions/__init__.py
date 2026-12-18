@@ -16,6 +16,7 @@ from .composed import (
     Dtw,
     DtwDistance,
     EndState,
+    FeatureTable,
     FlaggedDtwDistance,
     FrameCost,
     FrameFlag,
@@ -23,6 +24,7 @@ from .composed import (
     Tracking,
     WeightedGroup,
     distance_from_spec,
+    feature_table,
     spec_with,
 )
 from .dtw.banded import CostTerm, grouped_cost_dtw
@@ -42,6 +44,7 @@ from .dtw.weighted_mean_bounds import (
     variable_weight_envelope,
     variable_weight_lower_bounds,
 )
+from .features import FEATURE_GROUPS, FeatureGroup
 from .fitting import fit_state_scales
 from .mirror import mirrored_situation, nearer, query_versions
 from .named_configs import NAMED_CONFIGS
@@ -52,6 +55,7 @@ from .spec_mapping import spec_from_mapping, spec_to_mapping
 __all__ = [
     "CHUNKS_PER_THREAD",
     "DEFAULT_WINDOW_FRAMES",
+    "FEATURE_GROUPS",
     "NAMED_CONFIGS",
     "NAMED_SPECS",
     "SAFETY_FACTOR",
@@ -64,6 +68,8 @@ __all__ = [
     "Dtw",
     "DtwDistance",
     "EndState",
+    "FeatureGroup",
+    "FeatureTable",
     "FlaggedDtwDistance",
     "FlaggedGroupedCostDistance",
     "FrameCost",
@@ -86,6 +92,7 @@ __all__ = [
     "check_threads",
     "distance_from_spec",
     "empty_edges",
+    "feature_table",
     "fit_state_scales",
     "grouped_cost_dtw",
     "grouped_cost_lower_bounds",

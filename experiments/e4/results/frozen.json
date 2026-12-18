@@ -1,0 +1,372 @@
+{
+  "frozen_at": "2026-12-16T01:18:28-0700",
+  "git": {
+    "commit": "4bd679f7bc856349973b30f73484ab9cbbee54cb",
+    "branch": "experiments/e4-feature-ablation",
+    "dirty": false
+  },
+  "selected": {
+    "current_state": [
+      "ball_position",
+      "team_motion",
+      "around_ball_context"
+    ],
+    "history_state": [
+      "ball_position",
+      "team_motion",
+      "around_ball_context"
+    ],
+    "trajectory": [
+      "ball_position",
+      "team_motion",
+      "around_ball_context"
+    ]
+  },
+  "entries": [
+    {
+      "table": "A",
+      "label": "original_ball_only",
+      "temporal": "native",
+      "method": "ball",
+      "config": null,
+      "groups": null
+    },
+    {
+      "table": "A",
+      "label": "play2vec",
+      "temporal": "native",
+      "method": "play2vec",
+      "config": null,
+      "groups": null
+    },
+    {
+      "table": "A",
+      "label": "original_multi_agent",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "full_current_state",
+      "temporal": "current_state",
+      "method": null,
+      "config": "last_frame_3196c90bef83",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "ball_motion",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "team_motion",
+        "player_speed",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "full_history_state",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_bdcad18d2b46",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "ball_motion",
+        "ball_start",
+        "ball_progress",
+        "ball_peak_speed",
+        "ball_motion_over_1s",
+        "team_motion_over_1s",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "team_motion",
+        "player_speed",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "full_trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_bdcad18d2b46",
+      "groups": [
+        "ball_position",
+        "pitch_context",
+        "byline",
+        "ball_motion",
+        "ball_start",
+        "ball_progress",
+        "ball_peak_speed",
+        "ball_motion_over_1s",
+        "team_motion_over_1s",
+        "team_centroids",
+        "team_compactness",
+        "team_extent",
+        "team_motion",
+        "player_speed",
+        "attacking_line",
+        "defensive_line",
+        "offside_line",
+        "relative_lines",
+        "box_presence",
+        "around_ball_context",
+        "carrier_motion",
+        "carrier_status",
+        "closing_speed",
+        "defensive_pressure",
+        "nearest_defender_position",
+        "nearest_defenders",
+        "offensive_support",
+        "passing_lanes",
+        "space_control"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_current_state",
+      "temporal": "current_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_history_state",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "A",
+      "label": "selected_trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "ball_only@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "ball_only@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_b461ee8fa183",
+      "groups": [
+        "ball_position"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "original_multi_agent@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "original_multi_agent@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_576ce7430fde",
+      "groups": [
+        "ball_position",
+        "team_centroids",
+        "team_compactness",
+        "team_extent"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_current_state@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_current_state@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_history_state@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_history_state@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_trajectory@last_frame",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "B",
+      "label": "selected_trajectory@trajectory",
+      "temporal": "trajectory",
+      "method": null,
+      "config": "trajectory_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_current_state",
+      "temporal": "current_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_current_state+historical",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_ddc45a9c51a0",
+      "groups": [
+        "ball_position",
+        "ball_start",
+        "ball_progress",
+        "ball_peak_speed",
+        "ball_motion_over_1s",
+        "team_motion_over_1s",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_history_state",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    },
+    {
+      "table": "C",
+      "label": "selected_history_state-historical",
+      "temporal": "history_state",
+      "method": null,
+      "config": "last_frame_e1620c6e383b",
+      "groups": [
+        "ball_position",
+        "team_motion",
+        "around_ball_context"
+      ]
+    }
+  ]
+}

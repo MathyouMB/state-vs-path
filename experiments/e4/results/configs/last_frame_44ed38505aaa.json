@@ -1,0 +1,8 @@
+{
+  "name": "last_frame_44ed38505aaa",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "team_motion_over_1s", "weight": 1.0, "features": {"att_centroid_velocity_1s_x": {"scale": 10.0}, "att_centroid_velocity_1s_y": {"scale": 10.0}, "def_centroid_velocity_1s_x": {"scale": 10.0}, "def_centroid_velocity_1s_y": {"scale": 10.0}}}
+  ]
+}

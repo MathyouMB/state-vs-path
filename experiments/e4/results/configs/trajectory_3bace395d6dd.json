@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_3bace395d6dd",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "closing_speed", "weight": 1.0, "features": {"closing_speed": {"scale": 10.0}}}
+  ]
+}

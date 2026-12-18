@@ -1,0 +1,9 @@
+{
+  "name": "trajectory_30eb3dce4352",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "team_extent", "weight": 1.0, "features": {"att_width": {"scale": 68.0}, "def_width": {"scale": 68.0}, "att_depth": {"scale": 105.0}, "def_depth": {"scale": 105.0}}}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "trajectory_88754250047f",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "ball_start", "weight": 1.0, "features": {"start_ball_x": {"scale": 105.0}, "start_ball_y": {"scale": 68.0}, "start_ball_speed": {"scale": 20.0}, "start_touchline_distance": {"scale": 68.0}}},
+    {"group": "ball_progress", "weight": 1.0, "features": {"ball_progress_x": {"scale": 105.0}, "ball_progress_y": {"scale": 68.0}, "ball_furthest_x": {"scale": 105.0}}},
+    {"group": "ball_peak_speed", "weight": 1.0, "features": {"ball_peak_speed_1s": {"scale": 20.0}, "ball_peak_speed_so_far": {"scale": 20.0}}},
+    {"group": "ball_motion_over_1s", "weight": 1.0, "features": {"ball_velocity_1s_x": {"scale": 20.0}, "ball_velocity_1s_y": {"scale": 20.0}}},
+    {"group": "team_motion_over_1s", "weight": 1.0, "features": {"att_centroid_velocity_1s_x": {"scale": 10.0}, "att_centroid_velocity_1s_y": {"scale": 10.0}, "def_centroid_velocity_1s_x": {"scale": 10.0}, "def_centroid_velocity_1s_y": {"scale": 10.0}}}
+  ]
+}

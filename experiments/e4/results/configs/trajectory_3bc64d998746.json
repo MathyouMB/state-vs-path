@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_3bc64d998746",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_start", "weight": 1.0, "features": {"start_ball_x": {"scale": 105.0}, "start_ball_y": {"scale": 68.0}, "start_ball_speed": {"scale": 20.0}, "start_touchline_distance": {"scale": 68.0}}}
+  ]
+}

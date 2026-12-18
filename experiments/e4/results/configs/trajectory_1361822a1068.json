@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_1361822a1068",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "nearest_defender_position", "weight": 1.0, "features": {"nearest_defender_offset_x": {"scale": 10.0}, "nearest_defender_offset_y": {"scale": 10.0}}}
+  ]
+}

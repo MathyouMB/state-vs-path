@@ -91,6 +91,24 @@ def test_a_config_reads_every_value_it_writes() -> None:
     assert spec.tracking == "ball"
 
 
+def test_a_config_can_compute_its_features_from_its_last_frames_alone() -> None:
+    time = {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1}
+
+    spec = spec_from_mapping(config(time=time))
+
+    assert spec.time == Dtw(0, 1, 1)
+    assert spec_to_mapping(spec)["time"] == time
+
+
+def test_a_config_without_feature_frames_computes_from_every_frame_and_says_nothing() -> None:
+    spec = spec_from_mapping(config())
+
+    written = spec_to_mapping(spec)
+
+    assert spec.time == Dtw(10, None, None)
+    assert written["time"] == {"kind": "dtw", "band_frames": 10, "last_frames": None}
+
+
 def test_an_end_state_takes_its_frames() -> None:
     spec = spec_from_mapping(config(time={"kind": "end_state", "state_frames": 25}))
 
@@ -119,6 +137,13 @@ def with_ball(**changes: Any) -> dict[str, Any]:
         (config(time={"kind": "lockstep"}), "time kind must be one of"),
         (config(time={"kind": "end_state", "band_frames": 3}), "unknown \\['band_frames'\\]"),
         (config(time={"kind": "dtw", "band_frames": 2.5, "last_frames": None}), "integer"),
+        (
+            config(
+                time={"kind": "dtw", "band_frames": 0, "last_frames": None, "feature_frames": 1}
+            ),
+            "must cover the last_frames compared",
+        ),
+        (config(time={"kind": "end_state", "state_frames": 5, "feature_frames": 1}), "unknown"),
         (config(frame_cost="cosine"), "frame_cost must be one of"),
         (config(name=""), "name must be a non-empty string"),
     ],

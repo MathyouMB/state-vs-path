@@ -18,6 +18,7 @@ impossible-looking event costs a large but finite amount; smoothed forecasts
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -132,3 +133,78 @@ def paired_bootstrap(
     tail = (1 - confidence) / 2
     low, high = np.quantile(resampled, [tail, 1 - tail])
     return BootstrapInterval(float(differences.mean()), float(low), float(high), n_resamples)
+
+
+def match_draws(
+    n_matches: int, *, n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES, seed: int = 0
+) -> NDArray[np.int64]:
+    """(n_resamples, n_matches): how often each match is drawn in each resample, when
+    ``n_matches`` matches are drawn with replacement."""
+
+    if n_matches < 1 or n_resamples < 1:
+        raise ValueError("need at least one match and one resample")
+
+    rng = np.random.default_rng(seed)
+    drawn = rng.integers(0, n_matches, size=(n_resamples, n_matches))
+    counts = np.zeros((n_resamples, n_matches), dtype=np.int64)
+    np.add.at(counts, (np.arange(n_resamples)[:, None], drawn), 1)
+    return counts
+
+
+def match_totals(
+    values: NDArray[np.float64], matches: Sequence[str], match_order: Sequence[str]
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The sum of ``values`` over each match of ``match_order``, and how many each has."""
+
+    if len(values) != len(matches):
+        raise ValueError(f"{len(values)} values but {len(matches)} matches")
+
+    index = {match: position for position, match in enumerate(match_order)}
+    rows = np.array([index[match] for match in matches], dtype=np.int64)
+    sums = np.bincount(rows, weights=values, minlength=len(match_order))
+    counts = np.bincount(rows, minlength=len(match_order)).astype(np.float64)
+    return sums, counts
+
+
+def percentile_interval(
+    observed: float, resampled: NDArray[np.float64], confidence: float = 0.95
+) -> BootstrapInterval:
+    """The percentile interval of ``resampled`` statistics around the ``observed`` one."""
+
+    if not 0 < confidence < 1:
+        raise ValueError("confidence must be in (0, 1)")
+
+    tail = (1 - confidence) / 2
+    low, high = np.quantile(resampled, [tail, 1 - tail])
+    return BootstrapInterval(observed, float(low), float(high), len(resampled))
+
+
+def paired_match_bootstrap(
+    scores_a: NDArray[np.float64],
+    scores_b: NDArray[np.float64],
+    matches: Sequence[str],
+    *,
+    n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    confidence: float = 0.95,
+    seed: int = 0,
+) -> BootstrapInterval:
+    """Percentile interval for mean(scores_a - scores_b), resampling whole matches with
+    replacement: ``matches[i]`` is the match of forecast ``i``.
+
+    Forecasts from one match share its players, tactics and conditions, so they are not
+    independent; resampling matches keeps that dependence. Negative means A scores lower
+    (better) than B.
+    """
+
+    if scores_a.shape != scores_b.shape or scores_a.ndim != 1 or len(scores_a) == 0:
+        raise ValueError(
+            f"expected two equal, non-empty 1-D arrays: {scores_a.shape}, {scores_b.shape}"
+        )
+
+    match_order = list(dict.fromkeys(matches))
+    sums, counts = match_totals(scores_a - scores_b, matches, match_order)
+    draws = match_draws(len(match_order), n_resamples=n_resamples, seed=seed)
+    resampled = (draws @ sums) / (draws @ counts)
+
+    observed = float((scores_a - scores_b).mean())
+    return percentile_interval(observed, resampled, confidence)

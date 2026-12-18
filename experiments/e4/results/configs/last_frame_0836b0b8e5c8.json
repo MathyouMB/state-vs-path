@@ -1,0 +1,11 @@
+{
+  "name": "last_frame_0836b0b8e5c8",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "team_motion", "weight": 1.0, "features": {"att_centroid_velocity_x": {"scale": 10.0}, "att_centroid_velocity_y": {"scale": 10.0}, "def_centroid_velocity_x": {"scale": 10.0}, "def_centroid_velocity_y": {"scale": 10.0}}},
+    {"group": "around_ball_context", "weight": 1.0, "features": {"nearest_defender_distance": {"scale": 10.0}, "nearest_attacker_distance": {"scale": 10.0}, "defenders_within_5m": {"scale": 11.0}, "defenders_within_10m": {"scale": 11.0}, "attackers_within_10m": {"scale": 11.0}, "defenders_goal_side": {"scale": 11.0}, "attackers_ahead_of_ball": {"scale": 11.0}, "defenders_in_shooting_cone": {"scale": 11.0}}},
+    {"group": "nearest_defender_position", "weight": 1.0, "features": {"nearest_defender_offset_x": {"scale": 10.0}, "nearest_defender_offset_y": {"scale": 10.0}}}
+  ]
+}

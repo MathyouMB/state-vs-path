@@ -1,0 +1,55 @@
+{
+  "step": "benchmark",
+  "configurations": [
+    "current_state",
+    "history_state",
+    "trajectory"
+  ],
+  "plan": "e4",
+  "stages": [
+    "a",
+    "b",
+    "c"
+  ],
+  "started": "2026-12-16T23:12:26-0700",
+  "git": {
+    "commit": "f6250e2cc42b949f8790c1b686ae64a647e27987",
+    "branch": "experiments/e4-a-correction",
+    "dirty": false
+  },
+  "versions": {
+    "python": "3.15.2",
+    "stratalign2": "0.1.0",
+    "numpy": "2.5.4",
+    "numba": "0.68.1",
+    "kloppy": "3.19.1"
+  },
+  "corpus_dir": "/Users/matthew/p4a/outputs/experiments/corpus",
+  "population": {
+    "matches": 36,
+    "situations": 3712,
+    "by_dataset": {
+      "idsse": {
+        "matches": 3,
+        "situations": 339
+      },
+      "metrica": {
+        "matches": 1,
+        "situations": 139
+      },
+      "pff": {
+        "matches": 32,
+        "situations": 3234
+      }
+    },
+    "excluded": {
+      "rejected by extraction: too_short": 9020,
+      "rejected by extraction: ball_missing_fraction": 661,
+      "possession ended inside the window": 34,
+      "rejected by extraction: ball_missing_at_prefix_end": 274,
+      "incomplete tracking: MissingPlayerObservationError": 2
+    }
+  },
+  "workers": 14,
+  "same_population": true
+}

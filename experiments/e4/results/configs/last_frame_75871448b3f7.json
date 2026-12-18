@@ -1,0 +1,8 @@
+{
+  "name": "last_frame_75871448b3f7",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "passing_lanes", "weight": 1.0, "features": {"open_passing_lanes": {"scale": 11.0}, "open_forward_passing_lanes": {"scale": 11.0}, "open_short_passing_lanes": {"scale": 11.0}}}
+  ]
+}

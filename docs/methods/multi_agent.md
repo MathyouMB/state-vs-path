@@ -22,6 +22,9 @@ the other defends. Home/away labels are never used to decide roles.
 
 Goalkeepers: per team, the player with the most extreme mean x over the
 situation toward its own goal (attackers: lowest x; defenders: highest x).
+A spec that computes its features from the last frames alone
+(`Dtw.feature_frames`, D60) takes the mean over those frames only, so with
+one frame the keeper is the deepest player in it.
 Every other observed player counts as outfield. Every feature is computed from
 a team's set of positions, so player order and slot identity don't matter.
 

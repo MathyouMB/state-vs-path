@@ -71,7 +71,8 @@ uv run stratalign evaluate --distance-specs ablation/*.json --matches developmen
 ```
 
 Every config has the same four keys, all required, and writes every value out; nothing is
-implied by a default:
+implied by a default, except that a DTW config without `feature_frames` computes its features
+from every frame, as every config did before the key existed:
 
 ```json
 {
@@ -89,7 +90,7 @@ implied by a default:
 | Key | Value |
 |---|---|
 | `name` | the method's name, not a built-in one's |
-| `time` | `{"kind": "dtw", "band_frames": B, "last_frames": L}`: every frame (`L` null) or the last `L` frames, aligned by DTW within a band of `B` frames (0: frame t against frame t only, without DTW); or `{"kind": "end_state", "state_frames": N}`: one state, each feature averaged over the last `N` frames. 25 frames are 1 s |
+| `time` | `{"kind": "dtw", "band_frames": B, "last_frames": L}`: every frame (`L` null) or the last `L` frames, aligned by DTW within a band of `B` frames (0: frame t against frame t only, without DTW). The features are computed from the whole situation, even when only its last frames are compared; an optional `"feature_frames": F` (at least `L`) computes them from the last `F` frames alone, so that nothing earlier can change them (`{"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1}` is a strict single-frame state, E4's corrected configuration A). Or `{"kind": "end_state", "state_frames": N}`: one state, each feature averaged over the last `N` frames. 25 frames are 1 s |
 | `frame_cost` | `"weighted_rms"`: the weighted mean of the groups' RMS differences; or `"euclidean"`: the Euclidean distance over every feature (the weights play no part) |
 | `groups` | in column order, each `{"group": name, "weight": w, "features": {...}}`. Group names are those of `features/` (`docs/methods/features.md`), and a group lists every one of its features as `{"scale": s}`, the divisor of its raw value. A weight of 0 keeps a group's columns but leaves it out of the frame cost |
 

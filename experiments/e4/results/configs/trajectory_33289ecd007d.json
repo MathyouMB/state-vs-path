@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_33289ecd007d",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "player_speed", "weight": 1.0, "features": {"att_mean_player_speed": {"scale": 10.0}, "def_mean_player_speed": {"scale": 10.0}}}
+  ]
+}

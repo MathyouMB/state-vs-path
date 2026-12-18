@@ -1,0 +1,10 @@
+{
+  "name": "final_frame_a7030b88707a",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "pitch_context", "weight": 1.0, "features": {"goal_distance": {"scale": 105.0}, "goal_angle": {"scale": 1.5707963267948966}, "touchline_distance": {"scale": 68.0}}},
+    {"group": "byline", "weight": 1.0, "features": {"byline_distance": {"scale": 105.0}}}
+  ]
+}

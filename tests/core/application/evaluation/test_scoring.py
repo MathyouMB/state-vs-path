@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from evaluation import calibration_bins
+from evaluation import calibration_bins, match_draws, match_totals, paired_match_bootstrap
 from evaluation.scoring import (
     LOG_LOSS_FLOOR,
     brier_scores,
@@ -139,3 +139,44 @@ def test_bootstrap_is_seeded_and_brackets_the_mean() -> None:
 def test_bootstrap_rejects_mismatched_inputs() -> None:
     with pytest.raises(ValueError, match="equal"):
         paired_bootstrap(float_array([0.1, 0.2]), float_array([0.1]))
+
+
+def test_match_draws_draw_as_many_matches_as_there_are() -> None:
+    draws = match_draws(5, n_resamples=200, seed=1)
+
+    assert draws.shape == (200, 5)
+    assert (draws.sum(axis=1) == 5).all()
+    assert (draws >= 0).all()
+
+
+def test_match_totals_sum_each_matchs_values() -> None:
+    sums, counts = match_totals(np.array([1.0, 2.0, 4.0]), ["b", "a", "b"], ["a", "b"])
+
+    np.testing.assert_array_equal(sums, [2.0, 5.0])
+    np.testing.assert_array_equal(counts, [1.0, 2.0])
+
+
+def test_a_match_bootstrap_is_wider_than_a_forecast_one_when_matches_differ() -> None:
+    rng = np.random.default_rng(0)
+    matches = [f"m{index // 50}" for index in range(500)]
+    match_effect = np.repeat(rng.normal(scale=0.2, size=10), 50)
+    a = 0.4 + match_effect + rng.normal(scale=0.01, size=500)
+    b = np.full(500, 0.4)
+
+    by_match = paired_match_bootstrap(a, b, matches, n_resamples=500)
+    by_forecast = paired_bootstrap(a, b, n_resamples=500)
+
+    assert by_match.mean == pytest.approx(by_forecast.mean)
+    assert by_match.high - by_match.low > 3 * (by_forecast.high - by_forecast.low)
+    assert by_match.low <= by_match.mean <= by_match.high
+
+
+def test_a_match_bootstrap_is_reproducible_and_checks_its_inputs() -> None:
+    a, b = np.array([0.1, 0.2, 0.3, 0.4]), np.array([0.2, 0.2, 0.2, 0.2])
+
+    first = paired_match_bootstrap(a, b, ["x", "x", "y", "y"], seed=3)
+    second = paired_match_bootstrap(a, b, ["x", "x", "y", "y"], seed=3)
+
+    assert first == second
+    with pytest.raises(ValueError, match="equal, non-empty"):
+        paired_match_bootstrap(a, b[:2], ["x", "x", "y", "y"])
