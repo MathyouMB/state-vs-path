@@ -57,6 +57,10 @@ Ball + team shape − ball, Brier:
 
 Log-loss differences are in [`e2/summary.csv`](e2/summary.csv).
 
+![E2, next action](figures/e2_next_action.png)
+![E2, possession end](figures/e2_possession_end.png)
+![E2, final third](figures/e2_final_third.png)
+
 ## E3. DTW ablation ([README](e3/README.md))
 
 Change in Brier from removing DTW (no DTW − DTW), ball / ball + team shape:
@@ -70,6 +74,10 @@ Change in Brier from removing DTW (no DTW − DTW), ball / ball + team shape:
 | 1 s | +0.0025 / +0.0000 | +0.0010 / +0.0000 | −0.0006 / +0.0000 |
 | 0.2 s | +0.0001 / +0.0000 | +0.0000 / +0.0000 | −0.0001 / +0.0000 |
 | 1 frame | 0 / 0 | 0 / 0 | 0 / 0 |
+
+![E3, next action](figures/e3_next_action.png)
+![E3, possession end](figures/e3_possession_end.png)
+![E3, final third](figures/e3_final_third.png)
 
 Ball + team shape − ball without DTW, Brier:
 
