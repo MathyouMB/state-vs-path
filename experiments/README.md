@@ -165,3 +165,16 @@ Differences in macro Brier skill, test:
 | A − all 19 instantaneous groups | +0.003 [−0.010, +0.015] |
 | A + `team_motion` − A | **+0.011 [+0.005, +0.017]** |
 | A + five historical summaries − A | −0.003 [−0.011, +0.005] |
+
+Each category added to ball position, change in macro Brier skill (development):
+
+![E4, categories](figures/e4_categories_brier.png)
+
+Each feature group added to ball position, Brier and log-loss:
+
+![E4, feature groups, Brier](figures/e4_groups_brier.png)
+![E4, feature groups, log-loss](figures/e4_groups_log_loss.png)
+
+Forward selection (development):
+
+![E4, forward selection](figures/e4_forward_selection.png)
