@@ -120,12 +120,13 @@ A distance function is a JSON file. This is ball + team shape, compared along th
 | Key | Meaning |
 |---|---|
 | `name` | Its name in the results; not a built-in method's name. |
-| `time` | `last_frames`: `null` compares all 5 s (the path), `1` only the last frame (the state). `band_frames`: how far DTW may shift frames (`0` turns it off). |
+| `time` | `last_frames`: `null` compares all 5 s (the path), `1` only the last frame (the state). `feature_frames` (optional): compute the features from only the last frames, so nothing before them changes a compared value. `band_frames`: how far DTW may shift frames (`0` turns it off). |
 | `frame_cost` | `"euclidean"` or `"weighted_rms"` (each group's RMS difference, weighted). |
 | `groups` | The feature groups, each with a weight and every feature's scale. The groups are in [`docs/methods/features.md`](docs/methods/features.md). |
 
-The state version is the same file with `"last_frames": 1`
-([`experiments/e2/configs/last_1frame/`](experiments/e2/configs/last_1frame)). To try your own:
+The state version is the same file with `"last_frames": 1, "feature_frames": 1`
+([`experiments/e2/configs/last_1frame/`](experiments/e2/configs/last_1frame)), so the teams are
+read from the last frame alone (D64). To try your own:
 
 ```bash
 uv run svp spec ball > my_config.json      # a starting point; change "name" and anything else

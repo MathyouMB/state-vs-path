@@ -11,8 +11,8 @@ Corpus: 7415 situations from 73 matches
   excluded      2  incomplete tracking: MissingPlayerObservationError
 
 Ranking precedents (other matches only):
-  ball                            7415/7415  (26s)
-  ball_team_shape                 7415/7415  (73s)
+  ball                            7415/7415  (63s)
+  ball_team_shape                 7415/7415  (114s)
 
 == next_action  (n = 7415; {'pass': 5435, 'loss': 1633, 'shot': 197, 'stoppage': 150})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -20,8 +20,8 @@ Ranking precedents (other matches only):
   ball                             0.383     0.709               0.410  0.391  0.383  0.379
   ball_team_shape                  0.379     0.706               0.412  0.392  0.379  0.376
      ball                           vs base_rate    Brier diff -0.0304 [-0.0363, -0.0242]  better
-     ball_team_shape                vs base_rate    Brier diff -0.0339 [-0.0397, -0.0284]  better
-     ball_team_shape                vs ball         Brier diff -0.0036 [-0.0090, +0.0015]  no clear difference
+     ball_team_shape                vs base_rate    Brier diff -0.0339 [-0.0396, -0.0282]  better
+     ball_team_shape                vs ball         Brier diff -0.0035 [-0.0090, +0.0016]  no clear difference
 
 == possession_end  (n = 7380; {'turnover': 4830, 'shot': 692, 'out_of_play': 1376, 'foul_won': 482})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -29,8 +29,8 @@ Ranking precedents (other matches only):
   ball                             0.523     1.045               0.567  0.538  0.523  0.515
   ball_team_shape                  0.520     1.048               0.563  0.536  0.520  0.512
      ball                           vs base_rate    Brier diff -0.0012 [-0.0064, +0.0042]  no clear difference
-     ball_team_shape                vs base_rate    Brier diff -0.0040 [-0.0093, +0.0014]  no clear difference
-     ball_team_shape                vs ball         Brier diff -0.0028 [-0.0085, +0.0028]  no clear difference
+     ball_team_shape                vs base_rate    Brier diff -0.0039 [-0.0092, +0.0014]  no clear difference
+     ball_team_shape                vs ball         Brier diff -0.0027 [-0.0085, +0.0029]  no clear difference
 
 == final_third  (n = 7414; {'yes': 3890, 'no': 3524})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -38,8 +38,8 @@ Ranking precedents (other matches only):
   ball                             0.361     0.528               0.397  0.377  0.361  0.355
   ball_team_shape                  0.368     0.537               0.395  0.378  0.368  0.363
      ball                           vs base_rate    Brier diff -0.1380 [-0.1484, -0.1280]  better
-     ball_team_shape                vs base_rate    Brier diff -0.1315 [-0.1410, -0.1219]  better
-     ball_team_shape                vs ball         Brier diff +0.0065 [+0.0007, +0.0121]  worse
+     ball_team_shape                vs base_rate    Brier diff -0.1315 [-0.1408, -0.1219]  better
+     ball_team_shape                vs ball         Brier diff +0.0066 [+0.0008, +0.0122]  worse
 
 Saved scores.csv, comparisons.csv, calibration.png, run.json to experiments/e2/results/last_2s
 

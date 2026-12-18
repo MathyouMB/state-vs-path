@@ -30,7 +30,9 @@ ball + team shape.
 - **The configs:** each folder holds `ball.json` and `ball_team_shape.json`. They are E1's configs
   with `time.last_frames` set to the window, and they keep the same features.
   - Ball only: `ball_x` and `ball_y`.
-  - Ball + team shape: the ball, `team_centroids`, `team_compactness` and `team_extent`.
+  - Ball + team shape: the ball, `team_centroids`, `team_compactness` and `team_extent`. From 4 s
+    down it also sets `"feature_frames"` to the window, so these features are computed from
+    the compared frames alone (D64).
 - **DTW settings:** DTW keeps its 10-frame band (0.4 s) at every window.
   - At 0.2 s the band is wider than the window, so the alignment is unconstrained.
   - At 1 frame there is nothing left to align.
@@ -55,11 +57,14 @@ OUT=outputs/experiments/e2 experiments/e2/run.sh
 
 - **What `run.sh` runs:** one `svp evaluate` per window. The full command of each run is
   also recorded in `results/last_<window>/evaluation.json`.
-- **The runs here:** they used the corpus at `outputs/experiments/corpus`. They were first run
-  on code `f1d6a89` (master `d2edb4c` plus these configs), and run again on `907e68b`, when the
-  intervals changed to resample whole matches (D63). These are the second runs' results. The
-  scores are identical in both, and only the intervals differ. `dirty: true` in
-  `evaluation.json` is the results being written into this tracked folder; no code was changed.
+- **The runs here:** they used the corpus at `outputs/experiments/corpus`.
+  - They were first run on code `f1d6a89` (master `d2edb4c` plus these configs).
+  - The 5 s run was run again on `907e68b`, when the intervals changed to resample whole matches
+    (D63). Its scores are identical, and only its intervals differ.
+  - The 4 s to 1-frame runs were run again on `24bf198`, with team shape computed from the
+    compared frames only (D64).
+  - `dirty: true` in `evaluation.json` is the results being written into this tracked folder; no
+    code was changed.
 
 ## Files
 
@@ -84,36 +89,36 @@ with its 95% paired-bootstrap interval, which resamples whole matches (D63). **B
 | Window | Ball | Ball + team shape | Δ (Brier) | Δ (log-loss) |
 |---|---|---|---|---|
 | 5 s | 0.3852 | 0.3854 | +0.0001 [−0.0042, +0.0049] | +0.0043 [−0.0107, +0.0211] |
-| 4 s | 0.3865 | 0.3845 | −0.0020 [−0.0070, +0.0032] | +0.0110 [−0.0057, +0.0271] |
-| 3 s | 0.3856 | 0.3812 | −0.0043 [−0.0096, +0.0012] | +0.0006 [−0.0150, +0.0168] |
-| 2 s | 0.3829 | 0.3794 | −0.0036 [−0.0090, +0.0015] | −0.0028 [−0.0179, +0.0124] |
-| 1 s | 0.3816 | 0.3766 | −0.0050 [−0.0112, +0.0010] | −0.0111 [−0.0294, +0.0057] |
-| 0.2 s | 0.3880 | 0.3709 | **−0.0171 [−0.0222, −0.0119]** | **−0.0276 [−0.0436, −0.0120]** |
-| 1 frame | 0.3874 | **0.3685** | **−0.0189 [−0.0241, −0.0137]** | **−0.0301 [−0.0447, −0.0154]** |
+| 4 s | 0.3865 | 0.3845 | −0.0020 [−0.0069, +0.0032] | +0.0110 [−0.0058, +0.0271] |
+| 3 s | 0.3856 | 0.3813 | −0.0043 [−0.0096, +0.0012] | +0.0007 [−0.0148, +0.0169] |
+| 2 s | 0.3829 | 0.3795 | −0.0035 [−0.0090, +0.0016] | −0.0026 [−0.0178, +0.0124] |
+| 1 s | 0.3816 | 0.3767 | −0.0049 [−0.0112, +0.0011] | −0.0109 [−0.0291, +0.0057] |
+| 0.2 s | 0.3880 | 0.3710 | **−0.0170 [−0.0220, −0.0117]** | **−0.0281 [−0.0440, −0.0123]** |
+| 1 frame | 0.3874 | **0.3686** | **−0.0188 [−0.0241, −0.0137]** | **−0.0300 [−0.0447, −0.0152]** |
 
 **possession_end** (n = 7,380; base rate 0.524)
 
 | Window | Ball | Ball + team shape | Δ (Brier) | Δ (log-loss) |
 |---|---|---|---|---|
 | 5 s | 0.5248 | 0.5249 | +0.0001 [−0.0048, +0.0048] | −0.0050 [−0.0235, +0.0128] |
-| 4 s | 0.5249 | 0.5244 | −0.0006 [−0.0056, +0.0042] | +0.0076 [−0.0110, +0.0245] |
-| 3 s | 0.5235 | 0.5225 | −0.0011 [−0.0067, +0.0046] | **+0.0175 [+0.0016, +0.0337]** |
-| 2 s | 0.5229 | 0.5201 | −0.0028 [−0.0085, +0.0028] | +0.0030 [−0.0156, +0.0211] |
-| 1 s | 0.5214 | 0.5193 | −0.0021 [−0.0076, +0.0037] | +0.0101 [−0.0051, +0.0275] |
-| 0.2 s | 0.5212 | 0.5146 | **−0.0066 [−0.0118, −0.0012]** | +0.0052 [−0.0143, +0.0241] |
-| 1 frame | 0.5226 | **0.5144** | **−0.0082 [−0.0139, −0.0024]** | −0.0049 [−0.0267, +0.0161] |
+| 4 s | 0.5249 | 0.5244 | −0.0006 [−0.0057, +0.0042] | +0.0075 [−0.0111, +0.0243] |
+| 3 s | 0.5235 | 0.5225 | −0.0010 [−0.0067, +0.0046] | **+0.0177 [+0.0018, +0.0337]** |
+| 2 s | 0.5229 | 0.5202 | −0.0027 [−0.0085, +0.0029] | +0.0032 [−0.0154, +0.0212] |
+| 1 s | 0.5214 | 0.5193 | −0.0021 [−0.0077, +0.0037] | +0.0102 [−0.0048, +0.0277] |
+| 0.2 s | 0.5212 | 0.5147 | **−0.0066 [−0.0118, −0.0013]** | +0.0050 [−0.0144, +0.0239] |
+| 1 frame | 0.5226 | **0.5144** | **−0.0082 [−0.0139, −0.0025]** | −0.0054 [−0.0266, +0.0152] |
 
 **final_third** (n = 7,414; base rate 0.499)
 
 | Window | Ball | Ball + team shape | Δ (Brier) | Δ (log-loss) |
 |---|---|---|---|---|
 | 5 s | 0.3672 | 0.3768 | **+0.0096 [+0.0037, +0.0156]** | **+0.0135 [+0.0060, +0.0213]** |
-| 4 s | 0.3661 | 0.3718 | +0.0056 [−0.0000, +0.0115] | **+0.0102 [+0.0036, +0.0173]** |
-| 3 s | 0.3641 | 0.3690 | +0.0049 [−0.0007, +0.0105] | **+0.0090 [+0.0019, +0.0161]** |
-| 2 s | 0.3611 | 0.3676 | **+0.0065 [+0.0007, +0.0121]** | **+0.0093 [+0.0025, +0.0162]** |
-| 1 s | 0.3610 | 0.3637 | +0.0026 [−0.0031, +0.0082] | **+0.0075 [+0.0002, +0.0148]** |
-| 0.2 s | 0.3613 | 0.3568 | −0.0045 [−0.0097, +0.0008] | −0.0020 [−0.0084, +0.0045] |
-| 1 frame | 0.3602 | **0.3561** | −0.0041 [−0.0096, +0.0017] | −0.0012 [−0.0080, +0.0061] |
+| 4 s | 0.3661 | 0.3718 | **+0.0057 [+0.0000, +0.0116]** | **+0.0102 [+0.0036, +0.0173]** |
+| 3 s | 0.3641 | 0.3691 | +0.0050 [−0.0007, +0.0107] | **+0.0092 [+0.0021, +0.0163]** |
+| 2 s | 0.3611 | 0.3676 | **+0.0066 [+0.0008, +0.0122]** | **+0.0094 [+0.0026, +0.0163]** |
+| 1 s | 0.3610 | 0.3637 | +0.0027 [−0.0031, +0.0082] | **+0.0077 [+0.0004, +0.0149]** |
+| 0.2 s | 0.3613 | 0.3569 | −0.0044 [−0.0096, +0.0009] | −0.0019 [−0.0083, +0.0045] |
+| 1 frame | 0.3602 | **0.3561** | −0.0041 [−0.0097, +0.0017] | −0.0012 [−0.0080, +0.0060] |
 
 All the k values (5, 10, 20, 40) and the comparisons against the base rate are in
 `results/last_<window>/`.
@@ -122,8 +127,23 @@ All the k values (5, 10, 20, 40) and the comparisons against the base rate are i
 
 The intervals resample whole matches, because situations from one match are not independent.
 They were first computed by resampling single situations. The change widens them only slightly,
-and no difference in the tables above changes its verdict. The one verdict that changes is E1's:
-at 5 s, ball + team shape's log-loss gain over the base rate on `next_action` is no longer clear.
+and no difference in the tables changed its verdict. The one verdict that changed is E1's: at
+5 s, ball + team shape's log-loss gain over the base rate on `next_action` is no longer clear.
+
+### Team shape from the compared frames only (D64)
+
+From 4 s down, `ball_team_shape.json` sets `"feature_frames"` to the window, so team shape is
+computed from the compared frames alone. Before, it was computed from the whole 5 s: the
+goalkeepers, whom the team-shape features leave out, were the deepest players on average over
+the situation, so frames before the window could change a compared value (the flaw D60 fixed in
+E4). The last-frame row is therefore now a pure single-frame state.
+
+- **Effect:** ball + team shape's Brier score moves by at most 0.0001 at any window, and ball only
+  is unchanged.
+- **One verdict changes:** on `final_third` at 4 s, ball + team shape is now clearly worse than ball
+  only, +0.0057 [+0.0000, +0.0116]. Its interval only just excludes zero; it was
+  [−0.0000, +0.0115] before.
+- **Earlier results:** the runs that computed team shape from the whole 5 s are replaced.
 
 ## What it shows
 
@@ -141,7 +161,7 @@ at 5 s, ball + team shape's log-loss gain over the base rate on `next_action` is
    - On `possession_end`, ball + team shape at 0.2 s and at the last frame are the only
      configurations whose Brier score beats the base rate significantly. At the last frame the
      difference is −0.0097 [−0.0154, −0.0040].
-   - On `possession_end` every configuration's log-loss is still worse than the base rate's: 1.042
+   - On `possession_end` every configuration's log-loss is still worse than the base rate's: 1.041
      against 0.991 at the last frame.
 3. **Ball only depends little on the window.** Its Brier score moves by at most about 0.007 on any
    target. It improves slightly from 5 s down to about 1 s. Below 1 s it gets slightly worse on

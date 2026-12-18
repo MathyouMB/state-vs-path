@@ -3,12 +3,12 @@
   "id": "last_1frame",
   "name": "e2-last-1frame",
   "status": "complete",
-  "started_at": "2026-12-18T14:16:52-07:00",
-  "finished_at": "2026-12-18T14:17:39-07:00",
-  "duration_seconds": 47.7,
+  "started_at": "2026-12-18T15:37:02-07:00",
+  "finished_at": "2026-12-18T15:37:56-07:00",
+  "duration_seconds": 54.4,
   "command": "svp evaluate --corpus /Users/matthew/p4a/outputs/experiments/corpus --methods ball --last-seconds ball=0.04 --distance-specs experiments/e2/configs/last_1frame/ball_team_shape.json --classifiers --matches all --situation-seconds 5 --workers 14 --name e2-last-1frame --output-dir experiments/e2/results/last_1frame",
   "git": {
-    "commit": "907e68bc5672949de54da5474a2e427983715ca7",
+    "commit": "24bf198c9499f113343cf61a717bc257440eaedc",
     "branch": "evaluation/match-level-bootstrap",
     "dirty": true
   },
@@ -61,7 +61,8 @@
         "time": {
           "kind": "dtw",
           "band_frames": 10,
-          "last_frames": 1
+          "last_frames": 1,
+          "feature_frames": 1
         },
         "frame_cost": "weighted_rms",
         "groups": [
@@ -135,7 +136,7 @@
       "folder": ".",
       "matches": 73,
       "situations": 7415,
-      "ranking_seconds": 44.0
+      "ranking_seconds": 49.9
     }
   ],
   "error": null

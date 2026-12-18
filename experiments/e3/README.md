@@ -22,7 +22,8 @@ The only difference is `band_frames`, which is 0 here and 10 (0.4 s) in E2:
 ## What is compared
 
 - **Configs:** each window has a folder `configs/last_<window>/` with `ball.json` and
-  `ball_team_shape.json`. They are E2's configs with `"band_frames": 0`.
+  `ball_team_shape.json`. They are E2's configs with `"band_frames": 0`, including E2's
+  `"feature_frames"` from 4 s down (D64).
 - **Features:** ball only uses `ball_x` and `ball_y`. Ball + team shape adds `team_centroids`,
   `team_compactness` and `team_extent`.
 - **How the two methods are run:**
@@ -46,10 +47,10 @@ OUT=outputs/experiments/e3 experiments/e3/run.sh
 ```
 
 These runs used the corpus at `outputs/experiments/corpus`. They were first run on code `398aa0d`
-(master `d2edb4c` plus these configs), and run again on `907e68b`, when the intervals changed to
-resample whole matches (D63). These are the second runs' results; the scores are identical in
-both, and only the intervals differ. `dirty: true` in `evaluation.json` is the results being
-written into this tracked folder; no code was changed. Each run's exact command is in
+(master `d2edb4c` plus these configs). The 5 s run was run again on `907e68b`, when the intervals
+changed to resample whole matches (D63), with identical scores. The 4 s to 1-frame runs were run
+again on `24bf198`, with team shape computed from the compared frames only (D64). `dirty: true`
+in `evaluation.json` is the results being written into this tracked folder; no code was changed. Each run's exact command is in
 `results/last_<window>/evaluation.json`.
 
 ## Files
@@ -73,22 +74,22 @@ E2. A positive Δ means DTW helped.
 |---|---|---|---|---|---|---|
 | 5 s | 0.3852 | 0.3861 | +0.0009 | 0.3854 | 0.3859 | +0.0005 |
 | 4 s | 0.3865 | 0.3877 | +0.0012 | 0.3845 | 0.3843 | −0.0002 |
-| 3 s | 0.3856 | 0.3863 | +0.0007 | 0.3812 | 0.3816 | +0.0004 |
-| 2 s | 0.3829 | 0.3856 | +0.0026 | 0.3794 | 0.3794 | +0.0001 |
-| 1 s | 0.3816 | 0.3842 | +0.0025 | 0.3766 | 0.3766 | +0.0000 |
-| 0.2 s | 0.3880 | 0.3880 | +0.0001 | 0.3709 | 0.3709 | +0.0000 |
-| 1 frame | 0.3874 | 0.3874 | 0 | 0.3685 | 0.3685 | 0 |
+| 3 s | 0.3856 | 0.3863 | +0.0007 | 0.3813 | 0.3816 | +0.0003 |
+| 2 s | 0.3829 | 0.3856 | +0.0026 | 0.3795 | 0.3795 | +0.0000 |
+| 1 s | 0.3816 | 0.3842 | +0.0025 | 0.3767 | 0.3767 | +0.0000 |
+| 0.2 s | 0.3880 | 0.3880 | +0.0001 | 0.3710 | 0.3710 | +0.0000 |
+| 1 frame | 0.3874 | 0.3874 | 0 | 0.3686 | 0.3686 | 0 |
 
 **possession_end** (base rate 0.524)
 
 | Window | Ball, DTW | Ball, no DTW | Δ | Ball + shape, DTW | Ball + shape, no DTW | Δ |
 |---|---|---|---|---|---|---|
 | 5 s | 0.5248 | 0.5241 | −0.0008 | 0.5249 | 0.5254 | +0.0005 |
-| 4 s | 0.5249 | 0.5253 | +0.0004 | 0.5244 | 0.5245 | +0.0002 |
-| 3 s | 0.5235 | 0.5229 | −0.0006 | 0.5225 | 0.5229 | +0.0004 |
-| 2 s | 0.5229 | 0.5236 | +0.0007 | 0.5201 | 0.5202 | +0.0001 |
+| 4 s | 0.5249 | 0.5253 | +0.0004 | 0.5244 | 0.5245 | +0.0001 |
+| 3 s | 0.5235 | 0.5229 | −0.0006 | 0.5225 | 0.5230 | +0.0004 |
+| 2 s | 0.5229 | 0.5236 | +0.0007 | 0.5202 | 0.5203 | +0.0001 |
 | 1 s | 0.5214 | 0.5224 | +0.0010 | 0.5193 | 0.5193 | +0.0000 |
-| 0.2 s | 0.5212 | 0.5213 | +0.0000 | 0.5146 | 0.5146 | +0.0000 |
+| 0.2 s | 0.5212 | 0.5213 | +0.0000 | 0.5147 | 0.5147 | +0.0000 |
 | 1 frame | 0.5226 | 0.5226 | 0 | 0.5144 | 0.5144 | 0 |
 
 **final_third** (base rate 0.499)
@@ -96,11 +97,11 @@ E2. A positive Δ means DTW helped.
 | Window | Ball, DTW | Ball, no DTW | Δ | Ball + shape, DTW | Ball + shape, no DTW | Δ |
 |---|---|---|---|---|---|---|
 | 5 s | 0.3672 | 0.3701 | +0.0028 | 0.3768 | 0.3772 | +0.0003 |
-| 4 s | 0.3661 | 0.3686 | +0.0025 | 0.3718 | 0.3724 | +0.0007 |
-| 3 s | 0.3641 | 0.3651 | +0.0010 | 0.3690 | 0.3693 | +0.0003 |
+| 4 s | 0.3661 | 0.3686 | +0.0025 | 0.3718 | 0.3724 | +0.0006 |
+| 3 s | 0.3641 | 0.3651 | +0.0010 | 0.3691 | 0.3694 | +0.0002 |
 | 2 s | 0.3611 | 0.3635 | +0.0025 | 0.3676 | 0.3678 | +0.0002 |
 | 1 s | 0.3610 | 0.3604 | −0.0006 | 0.3637 | 0.3637 | +0.0000 |
-| 0.2 s | 0.3613 | 0.3613 | −0.0001 | 0.3568 | 0.3568 | +0.0000 |
+| 0.2 s | 0.3613 | 0.3613 | −0.0001 | 0.3569 | 0.3569 | +0.0000 |
 | 1 frame | 0.3602 | 0.3602 | 0 | 0.3561 | 0.3561 | 0 |
 
 Log-loss tells the same story; it is in `summary.csv`.
@@ -113,12 +114,12 @@ interval, which resamples whole matches (D63). **Bold** marks an interval that e
 | Window | next_action | possession_end | final_third |
 |---|---|---|---|
 | 5 s | −0.0002 [−0.0044, +0.0039] | +0.0013 [−0.0034, +0.0059] | **+0.0071 [+0.0016, +0.0130]** |
-| 4 s | −0.0033 [−0.0082, +0.0019] | −0.0008 [−0.0056, +0.0041] | +0.0038 [−0.0017, +0.0098] |
-| 3 s | −0.0047 [−0.0101, +0.0006] | −0.0000 [−0.0054, +0.0055] | +0.0042 [−0.0017, +0.0099] |
-| 2 s | **−0.0061 [−0.0113, −0.0014]** | −0.0034 [−0.0092, +0.0020] | +0.0042 [−0.0018, +0.0098] |
-| 1 s | **−0.0076 [−0.0132, −0.0022]** | −0.0031 [−0.0086, +0.0027] | +0.0033 [−0.0024, +0.0088] |
-| 0.2 s | **−0.0172 [−0.0223, −0.0119]** | **−0.0066 [−0.0118, −0.0013]** | −0.0044 [−0.0096, +0.0008] |
-| 1 frame | **−0.0189 [−0.0241, −0.0137]** | **−0.0082 [−0.0139, −0.0024]** | −0.0041 [−0.0096, +0.0017] |
+| 4 s | −0.0033 [−0.0082, +0.0019] | −0.0008 [−0.0056, +0.0040] | +0.0039 [−0.0017, +0.0098] |
+| 3 s | −0.0047 [−0.0101, +0.0006] | +0.0001 [−0.0053, +0.0055] | +0.0042 [−0.0017, +0.0100] |
+| 2 s | **−0.0061 [−0.0112, −0.0013]** | −0.0033 [−0.0091, +0.0020] | +0.0043 [−0.0017, +0.0098] |
+| 1 s | **−0.0075 [−0.0131, −0.0021]** | −0.0031 [−0.0086, +0.0027] | +0.0033 [−0.0025, +0.0087] |
+| 0.2 s | **−0.0171 [−0.0222, −0.0117]** | **−0.0066 [−0.0118, −0.0013]** | −0.0044 [−0.0096, +0.0008] |
+| 1 frame | **−0.0188 [−0.0241, −0.0137]** | **−0.0082 [−0.0139, −0.0025]** | −0.0041 [−0.0097, +0.0017] |
 
 ### Intervals over matches (D63)
 
@@ -130,7 +131,14 @@ and no difference in the table above changes its verdict. Three log-loss compari
 - Ball only against the base rate, on `next_action`, without DTW: at 5 s (−0.0154
   [−0.0323, +0.0011]) and at 3 s (−0.0168 [−0.0331, +0.0001]), the gain is no longer clear.
 - Ball + team shape against ball only, on `final_third` at 2 s: its log-loss is no longer clearly
-  worse (+0.0068 [−0.0002, +0.0137]).
+  worse (+0.0069 [−0.0002, +0.0138]).
+
+### Team shape from the compared frames only (D64)
+
+As in E2, from 4 s down `ball_team_shape.json` sets `"feature_frames"` to the window, so team
+shape is computed from the compared frames alone, and the goalkeepers are found in those frames.
+The earlier runs, which computed it from the whole 5 s, are replaced. Ball + team shape's Brier
+score moves by at most 0.0001, ball only is unchanged, and no verdict changes.
 
 ## What it shows
 
