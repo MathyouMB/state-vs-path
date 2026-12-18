@@ -1,0 +1,207 @@
+{
+  "config": {
+    "methods": [
+      "ball",
+      "ball_team_shape"
+    ],
+    "classifiers": [],
+    "targets": [
+      "next_action",
+      "possession_end",
+      "final_third"
+    ],
+    "situation_seconds": 5.0,
+    "last_seconds": {
+      "ball": 4.0
+    },
+    "band_seconds": {},
+    "matches": "all",
+    "k": 20,
+    "k_grid": [
+      5,
+      10,
+      20,
+      40
+    ],
+    "prior_strength": 1.0,
+    "max_neighbours": 60,
+    "bootstrap_resamples": 2000,
+    "seed": 0,
+    "workers": 14,
+    "retriever": "brute",
+    "distance_specs": [
+      {
+        "name": "ball_team_shape",
+        "time": {
+          "kind": "dtw",
+          "band_frames": 10,
+          "last_frames": 100
+        },
+        "frame_cost": "weighted_rms",
+        "groups": [
+          {
+            "group": "ball_position",
+            "weight": 1.0,
+            "features": {
+              "ball_x": {
+                "scale": 105.0
+              },
+              "ball_y": {
+                "scale": 68.0
+              }
+            }
+          },
+          {
+            "group": "team_centroids",
+            "weight": 1.0,
+            "features": {
+              "att_centroid_x": {
+                "scale": 105.0
+              },
+              "att_centroid_y": {
+                "scale": 68.0
+              },
+              "def_centroid_x": {
+                "scale": 105.0
+              },
+              "def_centroid_y": {
+                "scale": 68.0
+              }
+            }
+          },
+          {
+            "group": "team_compactness",
+            "weight": 1.0,
+            "features": {
+              "att_compactness": {
+                "scale": 62.5479815821422
+              },
+              "def_compactness": {
+                "scale": 62.5479815821422
+              }
+            }
+          },
+          {
+            "group": "team_extent",
+            "weight": 1.0,
+            "features": {
+              "att_width": {
+                "scale": 68.0
+              },
+              "def_width": {
+                "scale": 68.0
+              },
+              "att_depth": {
+                "scale": 105.0
+              },
+              "def_depth": {
+                "scale": 105.0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "corpus": {
+    "matches": {
+      "metrica": [
+        "Sample_Game_1",
+        "Sample_Game_2"
+      ],
+      "idsse": [
+        "DFL-MAT-J03WMX",
+        "DFL-MAT-J03WN1",
+        "DFL-MAT-J03WOH",
+        "DFL-MAT-J03WOY",
+        "DFL-MAT-J03WPY",
+        "DFL-MAT-J03WQQ",
+        "DFL-MAT-J03WR9"
+      ],
+      "pff": [
+        "10502",
+        "10503",
+        "10504",
+        "10505",
+        "10506",
+        "10507",
+        "10508",
+        "10509",
+        "10510",
+        "10511",
+        "10512",
+        "10513",
+        "10514",
+        "10515",
+        "10516",
+        "10517",
+        "3812",
+        "3813",
+        "3814",
+        "3815",
+        "3816",
+        "3817",
+        "3818",
+        "3819",
+        "3820",
+        "3821",
+        "3822",
+        "3823",
+        "3824",
+        "3825",
+        "3826",
+        "3827",
+        "3828",
+        "3829",
+        "3830",
+        "3831",
+        "3832",
+        "3833",
+        "3834",
+        "3835",
+        "3836",
+        "3837",
+        "3838",
+        "3839",
+        "3840",
+        "3841",
+        "3842",
+        "3843",
+        "3844",
+        "3845",
+        "3846",
+        "3847",
+        "3848",
+        "3849",
+        "3850",
+        "3851",
+        "3852",
+        "3853",
+        "3854",
+        "3855",
+        "3856",
+        "3857",
+        "3858",
+        "3859"
+      ]
+    },
+    "situations": 7415,
+    "situations_by_dataset": {
+      "metrica": 275,
+      "idsse": 792,
+      "pff": 6348
+    },
+    "excluded": {
+      "rejected by extraction: too_short": 18778,
+      "rejected by extraction: ball_missing_fraction": 1328,
+      "rejected by extraction: ball_missing_at_prefix_end": 565,
+      "possession ended inside the window": 65,
+      "incomplete tracking: MissingPlayerObservationError": 2
+    }
+  },
+  "ranking_seconds": {
+    "ball": 75.1,
+    "ball_team_shape": 161.4
+  },
+  "classifier_seconds": {}
+}

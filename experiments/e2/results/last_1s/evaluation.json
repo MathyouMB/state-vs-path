@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "id": "last_1s",
+  "name": "e2-last-1s",
+  "status": "complete",
+  "started_at": "2026-12-15T17:51:36-07:00",
+  "finished_at": "2026-12-15T17:52:56-07:00",
+  "duration_seconds": 80.5,
+  "command": "stratalign evaluate --corpus /Users/matthew/p4a/outputs/experiments/corpus --methods ball --last-seconds ball=1 --distance-specs experiments/e2/configs/last_1s/ball_team_shape.json --classifiers --matches all --situation-seconds 5 --workers 14 --name e2-last-1s --output-dir experiments/e2/results/last_1s",
+  "git": {
+    "commit": "f1d6a89e0eac240706bdd1aadcfee5e438dc64c3",
+    "branch": "experiments/e2-temporal-window",
+    "dirty": false
+  },
+  "versions": {
+    "python": "3.15.2",
+    "stratalign2": "0.1.0",
+    "numpy": "2.5.4",
+    "numba": "0.68.1",
+    "kloppy": "3.19.1"
+  },
+  "corpus_dir": "/Users/matthew/p4a/outputs/experiments/corpus",
+  "datasets": [
+    "metrica",
+    "idsse",
+    "pff"
+  ],
+  "config": {
+    "methods": [
+      "ball",
+      "ball_team_shape"
+    ],
+    "classifiers": [],
+    "targets": [
+      "next_action",
+      "possession_end",
+      "final_third"
+    ],
+    "situation_seconds": 5.0,
+    "last_seconds": {
+      "ball": 1.0
+    },
+    "band_seconds": {},
+    "matches": "all",
+    "k": 20,
+    "k_grid": [
+      5,
+      10,
+      20,
+      40
+    ],
+    "prior_strength": 1.0,
+    "max_neighbours": 60,
+    "bootstrap_resamples": 2000,
+    "seed": 0,
+    "workers": 14,
+    "retriever": "brute",
+    "distance_specs": [
+      {
+        "name": "ball_team_shape",
+        "time": {
+          "kind": "dtw",
+          "band_frames": 10,
+          "last_frames": 25
+        },
+        "frame_cost": "weighted_rms",
+        "groups": [
+          {
+            "group": "ball_position",
+            "weight": 1.0,
+            "features": {
+              "ball_x": {
+                "scale": 105.0
+              },
+              "ball_y": {
+                "scale": 68.0
+              }
+            }
+          },
+          {
+            "group": "team_centroids",
+            "weight": 1.0,
+            "features": {
+              "att_centroid_x": {
+                "scale": 105.0
+              },
+              "att_centroid_y": {
+                "scale": 68.0
+              },
+              "def_centroid_x": {
+                "scale": 105.0
+              },
+              "def_centroid_y": {
+                "scale": 68.0
+              }
+            }
+          },
+          {
+            "group": "team_compactness",
+            "weight": 1.0,
+            "features": {
+              "att_compactness": {
+                "scale": 62.5479815821422
+              },
+              "def_compactness": {
+                "scale": 62.5479815821422
+              }
+            }
+          },
+          {
+            "group": "team_extent",
+            "weight": 1.0,
+            "features": {
+              "att_width": {
+                "scale": 68.0
+              },
+              "def_width": {
+                "scale": 68.0
+              },
+              "att_depth": {
+                "scale": 105.0
+              },
+              "def_depth": {
+                "scale": 105.0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "all",
+      "folder": ".",
+      "matches": 73,
+      "situations": 7415,
+      "ranking_seconds": 76.0
+    }
+  ],
+  "error": null
+}
