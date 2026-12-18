@@ -138,7 +138,7 @@ files (`"band_frames"` 10 or 0, `"last_frames"` null, 25 or 1), in one `svp eval
 matches, 4,507 situations; D54's code, 2026-12-15). Every k = 20 row (Brier score, log-loss and
 count, with the base rate's) was byte-identical to D48's four master runs
 (`outputs/evaluations/2026-12-13_*_grid-*`, 48 of 48), and all 48 cells of the four published
-gain tables (`docs/methods/state_versus_path.md`, PR #246) came out equal to five decimals.
+gain tables (in PR #246, which was closed unmerged) came out equal to five decimals.
 
 **A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
 `interaction`, `interaction_no_pressure` and `end_state` was exported with `svp spec`,
