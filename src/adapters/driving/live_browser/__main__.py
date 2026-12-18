@@ -19,7 +19,7 @@ from prepared_corpus import list_prepared
 from situation_corpus import CORPUS_DATASETS
 
 from .live import LiveBrowser
-from .server import make_server
+from .server import DEFAULT_HOST, DEFAULT_PORT, make_server
 
 DEFAULT_CORPUS_DIR = Path("outputs") / "corpus"
 DEFAULT_SYNTHETIC_DIR = Path("outputs") / "synthetic"
@@ -66,8 +66,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument("--threads", type=int, help="threads per search (default: every core)")
-    parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8768, help="port (default: 8768)")
+    parser.add_argument(
+        "--host", default=DEFAULT_HOST, help=f"address to bind (default: {DEFAULT_HOST})"
+    )
+    parser.add_argument(
+        "--port", type=int, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})"
+    )
     parser.add_argument("--open", action="store_true", help="open the page in a web browser")
 
     return parser

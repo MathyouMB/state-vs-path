@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .results import Results
-from .server import make_server
+from .server import DEFAULT_HOST, DEFAULT_PORT, make_server
 
 DEFAULT_RESULTS_DIR = Path("outputs") / "evaluations"
 
@@ -33,8 +33,12 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
-    parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8766, help="port (default: 8766)")
+    parser.add_argument(
+        "--host", default=DEFAULT_HOST, help=f"address to bind (default: {DEFAULT_HOST})"
+    )
+    parser.add_argument(
+        "--port", type=int, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})"
+    )
     parser.add_argument("--open", action="store_true", help="open the page in a web browser")
 
     return parser
