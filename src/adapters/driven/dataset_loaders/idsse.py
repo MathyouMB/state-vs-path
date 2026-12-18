@@ -312,7 +312,7 @@ def _convert_events(
         )
 
     # Stable sort keeps SET PIECE before its pass or shot at the same frame.
-    converted.sort(key=lambda e: (e.period, e.start_frame))
+    converted.sort(key=lambda event: (event.period, event.start_frame))
     return tuple(converted)
 
 

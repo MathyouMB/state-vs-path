@@ -34,6 +34,7 @@ from soccer_situation_domain import SituationKey, situation_key
 from .feature_taxonomy import GROUP_ORDER, INSTANTANEOUS_STATE
 from .protocol import Rankings, cross_match_rankings
 from .report import BASE, forecast_all
+from .run import MAX_NEIGHBOURS
 from .scoring import (
     DEFAULT_BOOTSTRAP_RESAMPLES,
     BootstrapInterval,
@@ -44,7 +45,6 @@ from .scoring import (
 )
 
 METHOD = "method"
-MAX_NEIGHBOURS = 60  # as in ``run.MAX_NEIGHBOURS``: more than k, for neighbours without a label
 
 # Every feature group, the carrier status as a column: the features E4's table holds.
 EVERY_GROUP = DistanceSpec(
