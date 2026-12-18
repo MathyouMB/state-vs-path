@@ -30,15 +30,13 @@ We describe a moment two ways, by the **ball** alone or by the **ball + team sha
 team's centre, spread, width and depth), and score how well each forecasts what happens next in
 matches it has never seen.
 
-**The state wins, and it's the only way team shape helps.** Along the path, adding the teams
-does nothing. At the last frame, ball + team shape is the best forecaster on every outcome
-([`experiments/e2`](experiments/e2/README.md)).
+**The state forecasts better.** With the teams included, comparing just the last frame beats
+comparing the whole path, and the teams only help when compared that way
+([`experiments/`](experiments)).
 
-| Brier score (lower is better) | Ball, path | Ball, state | Ball + team shape, path | Ball + team shape, state |
-|---|---|---|---|---|
-| Next action | 0.3852 | 0.3874 | 0.3854 | **0.3685** |
-| Possession end | 0.5248 | 0.5226 | 0.5249 | **0.5144** |
-| Final third | 0.3672 | 0.3602 | 0.3768 | **0.3561** |
+That raises a question of its own: is forecasting what happens next the right test? A
+representation can predict outcomes well and still miss how play unfolded, which is much of what
+makes two situations tactically alike.
 
 ## About this project
 
