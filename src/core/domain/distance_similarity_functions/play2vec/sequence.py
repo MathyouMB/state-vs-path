@@ -103,7 +103,7 @@ def gru_backward(
 ) -> tuple[list[Array], Array, Array]:
     """Gradients (wx, uh, bx, bh), d inputs (B, T, D) and d h0 (B, H) for d loss / d states."""
 
-    grads = [np.zeros_like(array) for array in params.arrays()]
+    d_wx, d_uh, d_bx, d_bh = (np.zeros_like(array) for array in params.arrays())
     d_x = np.empty((d_states.shape[0], len(caches), params.wx.shape[0]))
     d_h = np.zeros_like(d_states[:, 0])
     for t in range(len(caches) - 1, -1, -1):
@@ -122,15 +122,15 @@ def gru_backward(
         d_gx = np.concatenate([d_az, d_ar, d_an], axis=1)
         d_gh = np.concatenate([d_az, d_ar, d_an * cache.r], axis=1)
 
-        grads[0] += cache.x.T @ d_gx
-        grads[1] += cache.h_prev.T @ d_gh
-        grads[2] += d_gx.sum(axis=0)
-        grads[3] += d_gh.sum(axis=0)
+        d_wx += cache.x.T @ d_gx
+        d_uh += cache.h_prev.T @ d_gh
+        d_bx += d_gx.sum(axis=0)
+        d_bh += d_gh.sum(axis=0)
 
         d_x[:, t] = d_gx @ params.wx.T
         d_h = d_h + d_gh @ params.uh.T
 
-    return grads, d_x, d_h
+    return [d_wx, d_uh, d_bx, d_bh], d_x, d_h
 
 
 @dataclass
