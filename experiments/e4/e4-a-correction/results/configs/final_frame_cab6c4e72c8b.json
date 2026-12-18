@@ -1,0 +1,8 @@
+{
+  "name": "final_frame_cab6c4e72c8b",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "offensive_support", "weight": 1.0, "features": {"support_nearest": {"scale": 20.0}, "support_mean3": {"scale": 20.0}}}
+  ]
+}

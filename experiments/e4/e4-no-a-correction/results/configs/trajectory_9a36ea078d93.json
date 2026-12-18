@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_9a36ea078d93",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "defensive_line", "weight": 1.0, "features": {"def_deepest_outfield_x": {"scale": 105.0}}}
+  ]
+}

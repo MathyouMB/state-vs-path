@@ -1,0 +1,9 @@
+{
+  "name": "last_frame_09a81523d461",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "attacking_line", "weight": 1.0, "features": {"att_most_advanced_x": {"scale": 105.0}}}
+  ]
+}

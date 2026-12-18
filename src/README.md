@@ -22,7 +22,7 @@ and what runs when you use the entry points:
 2. [Loading the corpus](#2-loading-the-prepared-corpus-load_corpus), the step every
    other entry point starts with
 3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark) (`stratalign evaluate`,
-   `search`, `figure`, `benchmark`)
+   `search`, `figure`, `benchmark`, `feature-ablation`)
 4. [The live browser](#4-the-live-browser-live_browser) (`python -m live_browser`)
 
 > **Keep this page current.** When a package or module is added, moved, renamed or
@@ -109,6 +109,7 @@ flowchart TD
     cli --> preparation
     cli --> corpus
     cli --> dist
+    cli --> nn
 
     live --> prepared
     live --> search
@@ -303,6 +304,48 @@ sequenceDiagram
     CLI->>Methods: METHODS[name].spec
     CLI->>Specs: spec_to_mapping(spec)
     CLI-->>User: the JSON config, to edit and pass to evaluate --distance-specs
+```
+
+### `stratalign feature-ablation`: experiment E4 (D59) and its correction of A (D60)
+
+`develop` runs E4a to E4c on the development matches; `freeze` writes the selected configurations;
+`benchmark` scores them once on the test matches (`experiments/e4/e4-no-a-correction/PROTOCOL.md`).
+Every feature is computed once per situation into a `FeatureTable`, which every config's distance
+reads, and each config's scores are cached, so a stopped run resumes. A second table holds the
+instantaneous groups computed from each situation's final frame alone, which the corrected A reads;
+`--plan a_correction` freezes and benchmarks it beside E4's frozen B and C
+(`experiments/e4/e4-a-correction/PROTOCOL.md`).
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as cli/feature_ablation.py
+    participant Corpus as situation_corpus/corpus.py
+    participant Scoring as evaluation/ablation_scoring.py
+    participant Configs as evaluation/ablation_configs.py
+    participant Selection as evaluation/feature_selection.py
+    participant Records as run_records/ablation_files.py
+    participant Viz as visualization/ablation.py
+
+    User->>CLI: stratalign feature-ablation develop --configurations ...
+    CLI->>Corpus: load_corpus, then selected_matches (development)
+    CLI->>Scoring: corpus_feature_table (every feature, once; and FINAL_FRAME_GROUPS)
+    loop each temporal configuration
+        CLI->>Configs: reference_configs, category_trials, group_trials
+        loop each config not in the cache
+            CLI->>Scoring: undefined_situations, then score_config (reads the table)
+            CLI->>Records: ScoreCache.save
+        end
+        CLI->>Scoring: gain_differences, selection_score_difference (contributions)
+        CLI->>Selection: forward_selection (evaluates through the cache)
+        CLI->>Records: write_rows, write_json (trials, references, selection, candidates)
+    end
+    User->>CLI: stratalign feature-ablation freeze, then benchmark
+    CLI->>Configs: benchmark_entries(selected), or correction_entries with --plan a_correction
+    CLI->>Scoring: score_config on the test matches; built-in methods rank as in evaluate
+    CLI->>Records: benchmark.csv, comparisons.csv
+    User->>CLI: stratalign feature-ablation figures
+    CLI->>Viz: ablation_figures(rows)
 ```
 
 ### `stratalign search` and `stratalign figure`: one moment of a match (D19)

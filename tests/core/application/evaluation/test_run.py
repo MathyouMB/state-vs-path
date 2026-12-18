@@ -18,6 +18,7 @@ from distance_similarity_functions import (
 from evaluation import (
     BASE,
     METHODS,
+    BootstrapInterval,
     EvaluationConfig,
     MatchSelection,
     evaluate,
@@ -28,7 +29,6 @@ from evaluation import (
 from evaluation.methods import ABLATIONS, BALL, END_STATE, INTERACTION, Method
 from evaluation.report import comparisons, verdict
 from evaluation.run import WITHOUT_SOCCERTRACK
-from evaluation.scoring import BootstrapInterval
 from situation_corpus import TARGET_NAMES, EvaluationCorpus
 from soccer_situation_domain import (
     NextAction,

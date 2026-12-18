@@ -1,0 +1,14 @@
+test: 36 matches, 3712 situations
+feature table: 76 features in 23s
+  ranked ball in 26s
+  ranked play2vec in 131s
+  scored trajectory_576ce7430fde           4 groups    20.7s  skill +0.0953
+  scored last_frame_3196c90bef83          24 groups    14.5s  skill +0.1440
+  scored last_frame_bdcad18d2b46          29 groups    14.6s  skill +0.1459
+  scored trajectory_bdcad18d2b46          29 groups   275.5s  skill +0.1078
+  scored last_frame_e1620c6e383b           3 groups    14.4s  skill +0.1415
+  scored trajectory_e1620c6e383b           3 groups    32.8s  skill +0.1094
+  scored last_frame_b461ee8fa183           1 groups    14.4s  skill +0.1059
+  scored trajectory_b461ee8fa183           1 groups    15.1s  skill +0.0980
+  scored last_frame_576ce7430fde           4 groups    14.4s  skill +0.1279
+  scored last_frame_ddc45a9c51a0           8 groups    14.5s  skill +0.1245

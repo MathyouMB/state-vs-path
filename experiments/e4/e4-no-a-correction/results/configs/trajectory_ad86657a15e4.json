@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_ad86657a15e4",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "byline", "weight": 1.0, "features": {"byline_distance": {"scale": 105.0}}}
+  ]
+}

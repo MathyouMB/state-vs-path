@@ -33,7 +33,8 @@ swapped and compared.
 - `spec_mapping.py`: a spec as JSON-shaped data and back (`spec_to_mapping`,
   `spec_from_mapping`), the form of a distance config file (D53). Groups and features are named
   as in `features.FEATURE_GROUPS`.
-- `checks.py`: the checks of a distance's settings (`check_window`, `check_last_frames`) and
+- `checks.py`: the checks of a distance's settings (`check_window`, `check_last_frames`,
+  `check_feature_frames`) and
   of the ball's tracking (`validated_ball`, `MissingBallObservationError`), and `last_rows`.
 - `dtw/reference.py`: `dtw_from_cost_matrix`, DTW one table cell at a time, the reference the
   batched kernels are checked against, and `dtw_distance`, the ball distance computed pair by
@@ -65,7 +66,9 @@ once, keyed by `(match_id, situation id)`. It is off by default; use it only whe
 identifies one fixed situation (as in an evaluation run). They also take `last_frames`, which
 replaces a DTW spec's own `Dtw.last_frames`: how many frames at the end of each situation it
 compares (`stratalign evaluate --last-seconds`, D41). The features are computed from the whole
-situation first. An end state's `EndState.frames` is how many of the last frames it averages.
+situation first, unless the spec sets `Dtw.feature_frames`: then the situation is cut to its last
+`feature_frames` frames before any feature is computed, so that nothing earlier can change them
+(D60). An end state's `EndState.frames` is how many of the last frames it averages.
 
 `dtw/` is the compiled DTW engine every spec's distance runs on:
 

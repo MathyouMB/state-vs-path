@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_fb609387e43e",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "box_presence", "weight": 1.0, "features": {"players_in_box": {"scale": 22.0}, "attackers_in_attacking_third": {"scale": 11.0}}}
+  ]
+}

@@ -25,6 +25,9 @@ DTW, END_STATE = "dtw", "end_state"
 CARRIER_FLAG = CARRIER_STATUS.features[0]
 KEYS = ("name", "time", "frame_cost", "groups")
 TIME_KEYS = {DTW: ("kind", "band_frames", "last_frames"), END_STATE: ("kind", "state_frames")}
+# Time keys a config may leave out, for their default: a config written before they existed
+# reads as it did, and one that keeps the default is written without them.
+OPTIONAL_TIME_KEYS = {DTW: ("feature_frames",), END_STATE: ()}
 GROUP_KEYS = ("group", "weight", "features")
 FRAME_COSTS: tuple[FrameCost, ...] = get_args(FrameCost)
 # The spec fields a config cannot set: every config has DistanceSpec's defaults for them.
@@ -64,9 +67,18 @@ def spec_to_mapping(spec: DistanceSpec) -> dict[str, object]:
 
 
 def _time_mapping(time: Dtw | EndState) -> dict[str, object]:
-    if isinstance(time, Dtw):
-        return {"kind": DTW, "band_frames": time.band_frames, "last_frames": time.last_frames}
-    return {"kind": END_STATE, "state_frames": time.frames}
+    if not isinstance(time, Dtw):
+        return {"kind": END_STATE, "state_frames": time.frames}
+
+    mapping: dict[str, object] = {
+        "kind": DTW,
+        "band_frames": time.band_frames,
+        "last_frames": time.last_frames,
+    }
+    if time.feature_frames is not None:
+        mapping["feature_frames"] = time.feature_frames
+
+    return mapping
 
 
 def _group_mapping(
@@ -119,8 +131,13 @@ def spec_from_mapping(mapping: Mapping[str, object]) -> DistanceSpec:
     )
 
 
-def _check_keys(mapping: Mapping[str, object], keys: tuple[str, ...], what: str) -> None:
-    unknown = [key for key in mapping if key not in keys]
+def _check_keys(
+    mapping: Mapping[str, object],
+    keys: tuple[str, ...],
+    what: str,
+    optional: tuple[str, ...] = (),
+) -> None:
+    unknown = [key for key in mapping if key not in keys and key not in optional]
     missing = [key for key in keys if key not in mapping]
     if unknown or missing:
         raise ValueError(f"{what} has keys {list(keys)}; unknown {unknown}, missing {missing}")
@@ -131,12 +148,14 @@ def _time(mapping: Mapping[str, object]) -> Dtw | EndState:
     if kind not in TIME_KEYS:
         raise ValueError(f"time kind must be one of {list(TIME_KEYS)}, got {kind!r}")
 
-    _check_keys(mapping, TIME_KEYS[str(kind)], f"time {kind!r}")
+    _check_keys(mapping, TIME_KEYS[str(kind)], f"time {kind!r}", OPTIONAL_TIME_KEYS[str(kind)])
     if kind == DTW:
         last_frames = mapping["last_frames"]
+        feature_frames = mapping.get("feature_frames")
         return Dtw(
             _integer(mapping, "band_frames"),
             None if last_frames is None else _integer(mapping, "last_frames"),
+            None if feature_frames is None else _integer(mapping, "feature_frames"),
         )
 
     return EndState(_integer(mapping, "state_frames"))

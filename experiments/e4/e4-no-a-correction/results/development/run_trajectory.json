@@ -1,0 +1,52 @@
+{
+  "step": "develop",
+  "configurations": [
+    "trajectory"
+  ],
+  "stages": [
+    "a",
+    "b",
+    "c"
+  ],
+  "started": "2026-12-16T00:58:54-0700",
+  "git": {
+    "commit": "2c48f770fbca0d86d449c3d9bc343a875332e3de",
+    "branch": "experiments/e4-feature-ablation",
+    "dirty": true
+  },
+  "versions": {
+    "python": "3.15.2",
+    "stratalign2": "0.1.0",
+    "numpy": "2.5.4",
+    "numba": "0.68.1",
+    "kloppy": "3.19.1"
+  },
+  "corpus_dir": "/Users/matthew/p4a/outputs/experiments/corpus",
+  "population": {
+    "matches": 37,
+    "situations": 3703,
+    "by_dataset": {
+      "idsse": {
+        "matches": 4,
+        "situations": 453
+      },
+      "metrica": {
+        "matches": 1,
+        "situations": 136
+      },
+      "pff": {
+        "matches": 32,
+        "situations": 3114
+      }
+    },
+    "excluded": {
+      "rejected by extraction: too_short": 9758,
+      "rejected by extraction: ball_missing_fraction": 667,
+      "possession ended inside the window": 31,
+      "rejected by extraction: ball_missing_at_prefix_end": 291
+    }
+  },
+  "workers": 14,
+  "finished": "2026-12-16T01:06:12-0700",
+  "same_population": true
+}

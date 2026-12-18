@@ -1,0 +1,9 @@
+{
+  "name": "final_frame_f8545efba2e5",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1, "feature_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "box_presence", "weight": 1.0, "features": {"players_in_box": {"scale": 22.0}, "attackers_in_attacking_third": {"scale": 11.0}}}
+  ]
+}

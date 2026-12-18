@@ -1261,3 +1261,93 @@ Not decided yet. Do not act on these without asking the user.
   - D49's "all 83 matches" becomes 73 for the checkpoint paper. The open question on SoccerTrack's
     grid positions does not block it.
   - Records from before this decision include SoccerTrack; they stay as records.
+
+### D58. Each paper experiment is a folder `experiments/e<number>/`
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew ("experiments like this need to be committed to the repo and also need
+  the commands run so that they can be reproduced by reviewers … the results and guide of each
+  experiment to live in a folder like /experiments/e{number}").
+- **Decision:** every key experiment of the paper is committed as `experiments/e<number>/`, with
+  a `README.md` (the question, the compared methods, the exact commands, the results and what
+  they show), the JSON distance configs it ran (`configs/`), the run's log and its result folder
+  (`results/`, written by `stratalign evaluate --output-dir`, with `evaluation.json` naming the
+  commit and settings).
+- **E1, the representation comparison (RQ1):** base rate, play2vec, ball-only (`ball_x`,
+  `ball_y`) and ball and team shape (the ball plus `team_centroids`, `team_compactness` and
+  `team_extent`), all DTW distances on 5 s situations over the 73 matches of D57, scored by
+  Brier score and log-loss. It runs on a corpus prepared fresh with only Metrica, IDSSE and PFF.
+
+### D59. E4, the tactical feature ablation, is pre-registered and runs on the split
+
+- **Date:** 2026-12-15
+- **Agreed by:** Matthew (the E4 specification: "conducted from scratch … every eligible
+  feature group must receive an equal opportunity to be selected … freeze the resulting
+  configurations before executing E4d").
+- **Decision:** E4 follows `experiments/e4/e4-no-a-correction/PROTOCOL.md`, committed before any E4
+  score.
+  - **Feature groups:** the 29 groups fall into 8 tactical categories and 3 temporal classes.
+  - **Temporal configurations:** three are compared:
+    - the current state (last frame, T1 + T2)
+    - the history-augmented state (last frame, all groups)
+    - the full trajectory (all frames, DTW with E1's 10-frame band)
+  - **Distance:** weighted RMS, every group at weight 1, each feature at its physical scale.
+  - **Development and test:** E4a, E4b and E4c run on the 37 development matches. E4d runs
+    once, on the 36 test matches, from a committed `frozen.json`.
+  - **Forward selection:** starts from `ball_position` alone. It adds the best group only if
+    its gain in macro Brier skill is at least 0.001 and the match-level 95% interval of that
+    gain is above zero.
+- **Unsupported configurations are N/A.** A configuration whose distance is undefined is not
+  scored, and no situation is dropped or filled. That is the case when some compared frame
+  has no defined group, or when the carrier flag is the only thing compared.
+- **Code:** `evaluation` gains `feature_taxonomy`, `ablation_configs`, `ablation_scoring` and
+  `feature_selection`. The new command is `stratalign feature-ablation`.
+  - `ComposedDistance` can read a precomputed `FeatureTable`. It gives identical rankings and
+    lets about 300 configurations share one feature computation.
+  - `scoring` gains a match-level paired bootstrap.
+
+### D60. E4's current state is corrected to a strict single-frame state
+
+- **Date:** 2026-12-16
+- **Agreed by:** Matthew (the E4 correction specification: "Configuration A must exclusively
+  permit T1 (instantaneous) feature groups … Do not rerun or modify the existing results for
+  configurations B and C").
+- **Why:** E4's configuration A was not a single-frame state.
+  - It admitted the five current-motion (T2) groups, which need the frames of their velocity lag.
+  - Its features were computed from the whole 5 s situation before the last frame was
+    compared. The goalkeepers are the players with the most extreme *mean* x over the
+    situation, so earlier frames change `team_centroids`, `team_compactness`, `team_extent` and
+    `defensive_line` at the final frame. E4's protocol had judged this harmless for last-frame
+    configurations; it is not.
+- **Decision:** the corrected A (`instantaneous_state`) follows
+  `experiments/e4/e4-a-correction/PROTOCOL.md`, committed before any corrected score.
+  - **Eligible groups:** the 19 instantaneous groups only. The audit of every implementation
+    keeps all 19 as instantaneous, provided each is computed from the final frame alone.
+  - **Every feature is computed from the final frame alone.** A DTW spec can now say so:
+    `Dtw.feature_frames` (`"feature_frames": 1` in a config) cuts the situation to its last
+    frames before any feature is computed, so the keepers are found in that frame. A config
+    without the key computes from the whole situation, as every earlier config did.
+  - **Everything else is E4's:** the corpus, split, situations, distance, scoring, selection rule
+    and bootstrap. E4a to E4c run again for A on the development matches, from `ball_position`
+    alone; E4d runs once on the test matches from a committed `frozen.json`.
+  - **B and C are E4's, unchanged:** their frozen selections and, where a config is identical,
+    their cached test scores.
+- **Kept as they are:** E4's results (`experiments/e4/e4-no-a-correction/`), `frozen.json`
+  included. E4's `current_state` stays in the code so that E4 still reproduces.
+- **Code:** `distance_similarity_functions` gains `Dtw.feature_frames`; `evaluation` gains
+  `INSTANTANEOUS_STATE`, the correction's benchmark plan and the final-frame feature table;
+  `stratalign feature-ablation` gains `--plan a_correction`.
+
+### D61. E4 and its correction share one folder, `experiments/e4/`
+
+- **Date:** 2026-12-17
+- **Agreed by:** Matthew ("have the current e4 and e4a correct live in one e4 folder … a readme
+  that explains at a high level what went wrong and what the results should be with the
+  correction").
+- **Decision:** `experiments/e4/` holds both runs: `e4-no-a-correction/` (E4 as first run, D59)
+  and `e4-a-correction/` (the correction of A, D60). Its `README.md` explains what went wrong
+  with A and gives E4's results with the correction, which are the ones to cite.
+- **Kept as committed:** the protocols and result records of both runs, whose paths name the old
+  folders (`experiments/e4/`, `experiments/e4-a-correction/`).
+- **Code:** `stratalign feature-ablation` defaults `--results-dir` and `--e4-results-dir` to
+  `experiments/e4/e4-no-a-correction/results`.

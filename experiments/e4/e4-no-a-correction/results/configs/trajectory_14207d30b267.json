@@ -1,0 +1,10 @@
+{
+  "name": "trajectory_14207d30b267",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "passing_lanes", "weight": 1.0, "features": {"open_passing_lanes": {"scale": 11.0}, "open_forward_passing_lanes": {"scale": 11.0}, "open_short_passing_lanes": {"scale": 11.0}}},
+    {"group": "space_control", "weight": 1.0, "features": {"attacking_control_pitch": {"scale": 1.0}, "attacking_control_final_third": {"scale": 1.0}, "attacking_control_box": {"scale": 1.0}, "attacking_control_near_ball": {"scale": 1.0}, "attacking_control_ahead_of_ball": {"scale": 1.0}}}
+  ]
+}

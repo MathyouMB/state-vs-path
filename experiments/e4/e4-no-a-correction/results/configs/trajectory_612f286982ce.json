@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_612f286982ce",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "relative_lines", "weight": 1.0, "features": {"offside_line_to_ball": {"scale": 105.0}, "most_advanced_beyond_offside_line": {"scale": 105.0}}}
+  ]
+}

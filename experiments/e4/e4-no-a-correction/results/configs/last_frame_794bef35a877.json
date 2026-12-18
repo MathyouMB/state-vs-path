@@ -1,0 +1,8 @@
+{
+  "name": "last_frame_794bef35a877",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_progress", "weight": 1.0, "features": {"ball_progress_x": {"scale": 105.0}, "ball_progress_y": {"scale": 68.0}, "ball_furthest_x": {"scale": 105.0}}}
+  ]
+}

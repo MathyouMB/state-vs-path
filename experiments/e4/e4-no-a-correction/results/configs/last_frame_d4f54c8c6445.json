@@ -1,0 +1,9 @@
+{
+  "name": "last_frame_d4f54c8c6445",
+  "time": {"kind": "dtw", "band_frames": 0, "last_frames": 1},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},
+    {"group": "ball_peak_speed", "weight": 1.0, "features": {"ball_peak_speed_1s": {"scale": 20.0}, "ball_peak_speed_so_far": {"scale": 20.0}}}
+  ]
+}

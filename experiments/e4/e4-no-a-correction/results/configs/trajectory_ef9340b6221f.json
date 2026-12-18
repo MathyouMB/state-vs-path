@@ -1,0 +1,8 @@
+{
+  "name": "trajectory_ef9340b6221f",
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
+  "frame_cost": "weighted_rms",
+  "groups": [
+    {"group": "defensive_pressure", "weight": 1.0, "features": {"pressure": {"scale": 10.0}}}
+  ]
+}
