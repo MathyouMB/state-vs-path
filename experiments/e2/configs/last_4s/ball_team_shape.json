@@ -1,6 +1,6 @@
 {
   "name": "ball_team_shape",
-  "time": {"kind": "dtw", "band_frames": 10, "last_frames": 100},
+  "time": {"kind": "dtw", "band_frames": 10, "last_frames": 100, "feature_frames": 100},
   "frame_cost": "weighted_rms",
   "groups": [
     {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}},

@@ -199,9 +199,9 @@
     }
   },
   "ranking_seconds": {
-    "ball": 94.0,
-    "play2vec": 603.4,
-    "ball_team_shape": 201.4
+    "ball": 82.8,
+    "play2vec": 595.8,
+    "ball_team_shape": 232.7
   },
   "classifier_seconds": {}
 }

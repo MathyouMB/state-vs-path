@@ -11,10 +11,10 @@ Corpus: 7415 situations from 73 matches
   excluded      2  incomplete tracking: MissingPlayerObservationError
 
 Ranking precedents (other matches only):
-  ball                            7415/7415  (73s)
-  play2vec                        4000/7415  (255s)
-  play2vec                        7415/7415  (486s)
-  ball_team_shape                 7415/7415  (179s)
+  ball                            7415/7415  (63s)
+  play2vec                        4000/7415  (231s)
+  play2vec                        7415/7415  (493s)
+  ball_team_shape                 7415/7415  (210s)
 
 == next_action  (n = 7415; {'pass': 5435, 'loss': 1633, 'shot': 197, 'stoppage': 150})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -22,11 +22,11 @@ Ranking precedents (other matches only):
   ball                             0.385     0.718               0.416  0.397  0.385  0.380
   play2vec                         0.399     0.745               0.428  0.412  0.399  0.394
   ball_team_shape                  0.385     0.723               0.415  0.397  0.385  0.380
-     ball                           vs base_rate    Brier diff -0.0281 [-0.0339, -0.0227]  better
-     play2vec                       vs base_rate    Brier diff -0.0142 [-0.0194, -0.0087]  better
-     ball_team_shape                vs base_rate    Brier diff -0.0280 [-0.0332, -0.0225]  better
-     play2vec                       vs ball         Brier diff +0.0139 [+0.0082, +0.0202]  worse
-     ball_team_shape                vs ball         Brier diff +0.0001 [-0.0049, +0.0053]  no clear difference
+     ball                           vs base_rate    Brier diff -0.0281 [-0.0341, -0.0221]  better
+     play2vec                       vs base_rate    Brier diff -0.0142 [-0.0200, -0.0088]  better
+     ball_team_shape                vs base_rate    Brier diff -0.0280 [-0.0340, -0.0221]  better
+     play2vec                       vs ball         Brier diff +0.0139 [+0.0079, +0.0199]  worse
+     ball_team_shape                vs ball         Brier diff +0.0001 [-0.0042, +0.0049]  no clear difference
 
 == possession_end  (n = 7380; {'turnover': 4830, 'shot': 692, 'out_of_play': 1376, 'foul_won': 482})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -34,11 +34,11 @@ Ranking precedents (other matches only):
   ball                             0.525     1.049               0.563  0.539  0.525  0.516
   play2vec                         0.532     1.054               0.574  0.550  0.532  0.521
   ball_team_shape                  0.525     1.044               0.569  0.541  0.525  0.514
-     ball                           vs base_rate    Brier diff +0.0007 [-0.0037, +0.0054]  no clear difference
-     play2vec                       vs base_rate    Brier diff +0.0076 [+0.0031, +0.0118]  worse
-     ball_team_shape                vs base_rate    Brier diff +0.0008 [-0.0042, +0.0051]  no clear difference
-     play2vec                       vs ball         Brier diff +0.0069 [+0.0012, +0.0122]  worse
-     ball_team_shape                vs ball         Brier diff +0.0001 [-0.0050, +0.0049]  no clear difference
+     ball                           vs base_rate    Brier diff +0.0007 [-0.0041, +0.0056]  no clear difference
+     play2vec                       vs base_rate    Brier diff +0.0076 [+0.0035, +0.0119]  worse
+     ball_team_shape                vs base_rate    Brier diff +0.0008 [-0.0036, +0.0051]  no clear difference
+     play2vec                       vs ball         Brier diff +0.0069 [+0.0015, +0.0122]  worse
+     ball_team_shape                vs ball         Brier diff +0.0001 [-0.0048, +0.0048]  no clear difference
 
 == final_third  (n = 7414; {'yes': 3890, 'no': 3524})
   method                           Brier  log-loss   Brier by k      5     10     20     40
@@ -46,11 +46,11 @@ Ranking precedents (other matches only):
   ball                             0.367     0.538               0.405  0.382  0.367  0.363
   play2vec                         0.394     0.575               0.425  0.405  0.394  0.390
   ball_team_shape                  0.377     0.551               0.406  0.388  0.377  0.369
-     ball                           vs base_rate    Brier diff -0.1319 [-0.1409, -0.1230]  better
-     play2vec                       vs base_rate    Brier diff -0.1047 [-0.1137, -0.0962]  better
-     ball_team_shape                vs base_rate    Brier diff -0.1223 [-0.1312, -0.1135]  better
-     play2vec                       vs ball         Brier diff +0.0272 [+0.0197, +0.0346]  worse
-     ball_team_shape                vs ball         Brier diff +0.0096 [+0.0038, +0.0151]  worse
+     ball                           vs base_rate    Brier diff -0.1319 [-0.1420, -0.1225]  better
+     play2vec                       vs base_rate    Brier diff -0.1047 [-0.1166, -0.0939]  better
+     ball_team_shape                vs base_rate    Brier diff -0.1223 [-0.1318, -0.1132]  better
+     play2vec                       vs ball         Brier diff +0.0272 [+0.0179, +0.0370]  worse
+     ball_team_shape                vs ball         Brier diff +0.0096 [+0.0037, +0.0156]  worse
 
 Saved scores.csv, comparisons.csv, calibration.png, run.json to experiments/e1/results
 

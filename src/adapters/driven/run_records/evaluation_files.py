@@ -30,7 +30,7 @@ def write_result(
     """Write the run's files to ``output_dir``; returns their paths.
 
     scores.csv        mean Brier / log-loss per target, method and k
-    comparisons.csv   paired-bootstrap 95% intervals at the primary k
+    comparisons.csv   match-level paired-bootstrap 95% intervals at the primary k
     calibration.png   the ``calibration`` figure, if there is one
     run.json          the settings, the corpus, the ranking time per method and the
                       fitting time per classifier

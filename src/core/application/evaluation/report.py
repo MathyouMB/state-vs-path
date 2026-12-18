@@ -8,7 +8,8 @@ Planned comparisons (docs/decisions.md, D6), at the primary k:
 - every retrieval method against each classifier baseline (``classifiers``).
 
 Each is a paired bootstrap interval on the mean score difference, for Brier score and
-log-loss. A negative difference means the method scores lower, i.e. better.
+log-loss, resampling whole matches (D63). A negative difference means the method scores
+lower, i.e. better.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from .scoring import (
     BootstrapInterval,
     brier_scores,
     log_losses,
-    paired_bootstrap,
+    paired_match_bootstrap,
 )
 
 BASE = "base_rate"
@@ -115,15 +116,18 @@ def comparisons(
         for method in retrieval
     ]
 
+    # Every method forecasts the same situations as the base rate (``forecast_all``).
+    matches = [match for match, _ in scored[BASE].forecasts.keys]
+
     compared = []
     for method, baseline in planned:
         for metric in METRICS:
-            method_scores, baseline_scores = (
+            interval = paired_match_bootstrap(
                 getattr(scored[method], metric),
                 getattr(scored[baseline], metric),
-            )
-            interval = paired_bootstrap(
-                method_scores, baseline_scores, n_resamples=n_resamples, seed=seed
+                matches,
+                n_resamples=n_resamples,
+                seed=seed,
             )
             compared.append(Comparison(metric, method, baseline, interval))
 

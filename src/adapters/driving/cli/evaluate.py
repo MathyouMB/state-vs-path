@@ -283,7 +283,7 @@ def _add_protocol_options(parser: argparse.ArgumentParser) -> None:
         type=int,
         default=EvaluationConfig.bootstrap_resamples,
         help=(
-            "paired-bootstrap resamples per comparison "
+            "match-level bootstrap resamples per comparison "
             f"(default: {EvaluationConfig.bootstrap_resamples})"
         ),
     )

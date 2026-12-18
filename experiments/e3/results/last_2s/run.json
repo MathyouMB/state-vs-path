@@ -37,7 +37,8 @@
         "time": {
           "kind": "dtw",
           "band_frames": 0,
-          "last_frames": 50
+          "last_frames": 50,
+          "feature_frames": 50
         },
         "frame_cost": "weighted_rms",
         "groups": [
@@ -202,8 +203,8 @@
     }
   },
   "ranking_seconds": {
-    "ball": 24.0,
-    "ball_team_shape": 34.3
+    "ball": 43.6,
+    "ball_team_shape": 56.7
   },
   "classifier_seconds": {}
 }
