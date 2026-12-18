@@ -24,6 +24,7 @@ from evaluation import (
     evaluate,
     format_comparisons,
     format_table,
+    paired_match_bootstrap,
     runs_required,
 )
 from evaluation.methods import ABLATIONS, BALL, END_STATE, INTERACTION, Method
@@ -303,6 +304,19 @@ def test_planned_comparisons_include_ball_and_ablations() -> None:
         ("interaction_no_pressure", BALL),
         ("interaction_no_pressure", INTERACTION),
     }
+
+
+def test_comparisons_resample_whole_matches() -> None:
+    scored = evaluate(corpus(), SMALL).targets["final_third"].by_k[3]
+    method, base = scored[BALL], scored[BASE]
+    matches = [match for match, _ in base.forecasts.keys]
+
+    compared = comparisons(scored, n_resamples=200, seed=4)
+
+    brier = next(c for c in compared if (c.metric, c.method) == ("brier", BALL))
+    assert brier.interval == paired_match_bootstrap(
+        method.brier, base.brier, matches, n_resamples=200, seed=4
+    )
 
 
 @pytest.mark.parametrize(

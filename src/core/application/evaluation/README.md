@@ -40,7 +40,8 @@ modules:
 - `feature_selection.py`: `forward_selection`, greedy from ball-only, with the stopping rule
   fixed in the protocol.
 
-`scoring.paired_match_bootstrap` resamples whole matches rather than single forecasts.
+`scoring.paired_match_bootstrap` resamples whole matches rather than single forecasts. Every
+interval `svp evaluate` reports uses it (D63), as E4's do.
 
 A whole run is built from these, one module per step:
 

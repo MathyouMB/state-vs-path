@@ -142,7 +142,8 @@ decisions at the end of the log, and move an open question into the log once it 
     better.
   - **Comparisons.** Each method against the base rate, each method against ball-only, and each
     interaction ablation against the full interaction distance. Each comparison reports a
-    paired bootstrap 95% interval on the mean score difference, resampling situations.
+    paired bootstrap 95% interval on the mean score difference, resampling whole matches
+    (D63; until D63 it resampled situations).
   - **Ablation.** The interaction-aware distance is re-run with one interaction group's weight
     set to 0 (pressure, support, closing speed).
 
@@ -1372,3 +1373,18 @@ Not decided yet. Do not act on these without asking the user.
   `state-vs-path` in their versions.
 - **To do by hand:** rename the GitHub repository to `state-vs-path` (GitHub redirects the old
   URL).
+
+### D63. `svp evaluate`'s intervals resample whole matches
+
+- **Date:** 2026-12-18
+- **Agreed by:** Matthew ("fix the code and rerun e1 - e3", after the audit found the
+  situation-level bootstrap).
+- **Decision:** every planned comparison of `svp evaluate` (`comparisons.csv`) is a paired
+  bootstrap that resamples whole matches with replacement (`scoring.paired_match_bootstrap`),
+  as E4's comparisons already did (D59). This replaces D6's resampling of situations.
+- **Why:** forecasts from one match share its teams, players and conditions, so they are not
+  independent. Resampling single situations treats them as independent and makes the intervals
+  too narrow. E1 to E3 and E4 were also reported on different footings.
+- **Re-run:** E1, E2 and E3 are run again from scratch on the same corpus, configs and commands.
+  Their scores are unchanged (the bootstrap touches only the intervals); their
+  `comparisons.csv`, `summary.csv` and READMEs are replaced by the new run's.
