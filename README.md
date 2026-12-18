@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="State vs. Path logo" width="112">
+  <img src="assets/logo.png" alt="State vs. Path logo" width="112">
 </p>
 
 <h1 align="center">State vs. Path</h1>
@@ -11,8 +11,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/state-vs-path-still.svg">
-    <img src="assets/state-vs-path.svg" width="100%" alt="Two pitches, side by side, show the same five seconds of a possession: the ball is played back, then long down the right towards the final third. Each pitch is then searched with ball + team shape for the 20 most similar moments in 72 other matches: on the left by its path, the whole five seconds aligned in time, and on the right by its state, the last frame. The path's precedents follow a similar route but end spread over the pitch, and 9 of the 20 go on to reach the final third. The state's come from all over but end where this one ends, at the edge of the final third, and 19 of the 20 reach it. Then the real continuation is shown: it reaches the final third.">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/state-vs-path-still.png">
+    <img src="assets/state-vs-path.gif" width="100%" alt="Two pitches, side by side, show the same five seconds of a possession: the ball is played back, then long down the right towards the final third. Each pitch is then searched with ball + team shape for the 20 most similar moments in 72 other matches: on the left by its path, the whole five seconds aligned in time, and on the right by its state, the last frame. The path's precedents follow a similar route but end spread over the pitch, and 9 of the 20 go on to reach the final third. The state's come from all over but end where this one ends, at the edge of the final third, and 19 of the 20 reach it. Then the real continuation is shown: it reaches the final third.">
   </picture>
 </p>
 
@@ -337,7 +337,7 @@ OUT=outputs/experiments/e2 experiments/e2/run.sh       # for example, E2's seven
 | [`docs/methods/`](docs/methods/README.md) | How each method works and why it was designed that way. |
 | [`sources/`](sources/README.md) | The course page, the proposal, the research program and the original StratAlign paper. |
 | [`assets/`](assets) | The logo and this page's animation. |
-| [`scripts/`](scripts) | The quality gate (`check.sh`) and the script that draws this page's animation. |
+| [`scripts/`](scripts) | The quality gate (`check.sh`) and the scripts that draw this page's animation. |
 | `data/raw/` | The raw datasets, not in Git (see below). Read-only. |
 | `outputs/` | Everything the CLI writes: the prepared corpus, evaluations, figures, benchmarks. Not in Git. |
 
@@ -354,7 +354,8 @@ scripts/check.sh                      # ruff, mypy, import contracts, tests
 ```
 
 The animation at the top is drawn from the prepared corpus by
-`uv run python scripts/readme_hero.py`. Rules for AI coding agents, and the guardrails that enforce
+`uv run python scripts/readme_hero.py` (as SVG), then turned into the GIF and PNGs the README
+shows by `uv run python scripts/readme_hero_gif.py`, which needs Chrome and ffmpeg. Rules for AI coding agents, and the guardrails that enforce
 them, are in [AGENTS.md](AGENTS.md).
 
 ## Getting the data
