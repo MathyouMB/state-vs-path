@@ -229,8 +229,8 @@ decisions at the end of the log, and move an open question into the log once it 
 
 ### D11. The project is StratAlign 2.0; the original StratAlign is "StratAlign 1.0"
 
-- **Superseded in part by D62:** the project is now State vs. Path and its command `svp`.
-  StratAlign 1.0 still names the original method.
+- **Superseded in part by D62:** the project is now State vs. Path. StratAlign 1.0 still names
+  the original method.
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
 - **Decision:** the project is called StratAlign 2.0, the name the research program gives
@@ -241,8 +241,8 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** the project is being broadened to P4-b, and the lab and our proposal already use this
   name.
 - **Consequences:**
-  - The command-line entry points use a `stratalign` prefix (for example `stratalign prepare`
-    and `stratalign evaluate`), not `p4a`.
+  - The command-line entry points use an `svp` prefix (for example `svp prepare`
+    and `svp evaluate`), not `p4a`.
   - The paper calls the ball-only baseline "ball-only (StratAlign 1.0)".
   - The GitHub repository was renamed to `stratalign2` on 2026-11-27, and the `pyproject.toml`
     project follows it (D12). The logo and the local folder are not renamed.
@@ -252,18 +252,18 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
 - **Decision:**
-  - **Entry points.** The project has one command, `stratalign`, with a subcommand per entry
-    point: `stratalign prepare` now, `stratalign evaluate` next. They live in the `cli`
+  - **Entry points.** The project has one command, `svp`, with a subcommand per entry
+    point: `svp prepare` now, `svp evaluate` next. They live in the `cli`
     package, which only parses arguments, calls library code and prints the result. Pipeline
     logic stays in the other packages.
-  - **Prepared corpus.** `stratalign prepare` writes whole normalised matches, not situations:
+  - **Prepared corpus.** `svp prepare` writes whole normalised matches, not situations:
     one folder per match with `match.json` (metadata and events, readable JSON) and
     `tracking.npz` (the arrays, exactly as the loader returned them). The format is described
     in `src/adapters/driven/prepared_corpus/matches.py` (D42). Whole matches keep the tracking after each
     situation, so new outcomes or window lengths never need the raw data again.
-  - **Targets.** `stratalign evaluate` starts with the three D6 targets only. Player-based
+  - **Targets.** `svp evaluate` starts with the three D6 targets only. Player-based
     targets need their own decision first.
-  - **Old script.** `scripts/evaluate_retrieval.py` is deleted once `stratalign evaluate`
+  - **Old script.** `scripts/evaluate_retrieval.py` is deleted once `svp evaluate`
     reproduces its `scores.csv` and `comparisons.csv` exactly on Metrica. Deleted on 2026-11-28,
     once the parity below was confirmed.
   - **Project name.** The `pyproject.toml` project is renamed from `p4a` to `stratalign2`, the
@@ -272,7 +272,7 @@ decisions at the end of the log, and move an open question into the log once it 
   - All 50 prepared matches read back equal to their raw loaders' output (events, and every
     array including NaNs). A prepared match loads in 0.01-0.03 s, against 7-40 s from raw.
     The corpus takes 5.4 GB.
-  - Parity: on Metrica with every method (play2vec included), `stratalign evaluate` writes
+  - Parity: on Metrica with every method (play2vec included), `svp evaluate` writes
     `scores.csv`, `comparisons.csv` and `calibration.png` byte-identical to
     `scripts/evaluate_retrieval.py`'s, in 27 s against 42 s.
 - **Import contract:** Matthew added `cli` to `[tool.importlinter]`, as a root package and as
@@ -306,12 +306,12 @@ decisions at the end of the log, and move an open question into the log once it 
   `master` is always in a state that could be submitted.
 - **In practice:**
   - **Additive by default.** P4-b code goes in new modules, new options or new subcommands.
-    Defaults stay as P4-a uses them: `stratalign prepare` and `stratalign evaluate` behave the
+    Defaults stay as P4-a uses them: `svp prepare` and `svp evaluate` behave the
     same unless an option asks for P4-b behaviour (for example, retrieval stays brute force
     by default).
   - **Shared code keeps P4-a's results.** A P4-b change to code P4-a uses (for example a faster
     DTW in `distance_similarity_functions`) must leave P4-a's output unchanged. Check this as
-    D12 did: `stratalign evaluate` on Metrica writes byte-identical `scores.csv` and
+    D12 did: `svp evaluate` on Metrica writes byte-identical `scores.csv` and
     `comparisons.csv` before and after, and the PR says so.
   - **P4-a first when they compete.** If a P4-b change would delay or risk a P4-a deliverable,
     it waits.
@@ -328,7 +328,7 @@ decisions at the end of the log, and move an open question into the log once it 
   segments. They never enter an evaluation corpus, and no quality result (Brier score,
   log-loss, comparisons) is computed on them.
 - **How it is kept apart:** augmented ids contain `+aug` (`is_augmented`), and only the
-  benchmark builds augmented corpora; `stratalign evaluate` reads the prepared corpus only.
+  benchmark builds augmented corpora; `svp evaluate` reads the prepared corpus only.
 - **Known limitation, to report with any benchmark:** a variant is close to its source.
   On the real corpus the median `multi_agent` distance from a situation to one of its
   variants is about a third of the distance to its nearest real neighbour from another
@@ -341,7 +341,7 @@ decisions at the end of the log, and move an open question into the log once it 
 
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
-- **Decision:** `stratalign evaluate` writes each evaluation into a new folder,
+- **Decision:** `svp evaluate` writes each evaluation into a new folder,
   `outputs/evaluations/<YYYY-MM-DD_HH-MM-SS>[_<name>]/`, instead of overwriting
   `outputs/evaluation/`. The folder holds the run on every chosen dataset, the D8 rerun in
   `without_soccertrack/`, and an `evaluation.json`: status (`running`, `complete`, `failed`,
@@ -363,7 +363,7 @@ decisions at the end of the log, and move an open question into the log once it 
 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew
-- **Decision:** `stratalign benchmark` writes each benchmark into a new folder,
+- **Decision:** `svp benchmark` writes each benchmark into a new folder,
   `outputs/benchmarks/<YYYY-MM-DD_HH-MM-SS>[_<name>]/`, the same way as D16 for
   evaluations, instead of overwriting `outputs/benchmark/<method>/`. The folder holds
   `results.csv`, `run.json` and a `benchmark.json`: the same record as `evaluation.json`
@@ -403,7 +403,7 @@ decisions at the end of the log, and move an open question into the log once it 
   ground-truth tracking stands in for streaming tracking from broadcast video. There is no
   video, so the program's "OCR-aligned video clips" become a pitch preview of each precedent.
 - **Where:** one search interface, `precedent_search` (`LiveMatch`,
-  `PrecedentSearch`), used by `stratalign search` and by `live_browser`.
+  `PrecedentSearch`), used by `svp search` and by `live_browser`.
 - **Why:** none of the remaining P4-b items (prefix signatures, clusters, the set-valued
   distance, Google Research Football) is needed for it: at the real corpus size a fresh exact
   search on each update takes milliseconds.
@@ -420,15 +420,15 @@ decisions at the end of the log, and move an open question into the log once it 
   `simplify/*` branches). The guide is kept in `docs/` because agents may not edit `.claude/`. A
   Claude Code skill in `.claude/skills/` that points at this file is left to Matthew.
 
-### D21. Retrieval figures come from `stratalign figure`, not demo scripts
+### D21. Retrieval figures come from `svp figure`, not demo scripts
 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew
 - **Decision:** `scripts/demo_retrieval.py`, `scripts/compare_retrieval.py` and
   `scripts/demo_retrievals/` are deleted. They loaded raw data and rebuilt their own
   segmentation. The pitch figure of a query and its precedents is now
-  `stratalign figure --match … --at …`: the same query and exact search as
-  `stratalign search` (D19), over the prepared corpus, drawn with
+  `svp figure --match … --at …`: the same query and exact search as
+  `svp search` (D19), over the prepared corpus, drawn with
   `visualization.pitch.comparison_figure` and saved under `outputs/figures/`.
 - **Why:** one pipeline for every retrieval result, so a figure can never show a different
   query or corpus from the one the evaluation and the live browser use. The figure stays
@@ -442,7 +442,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Why:** they were for choosing the corpus, which is now settled (D1 and later). Nothing
   imported them, two of their six inspectors covered data the corpus excludes (SkillCorner, D1,
   and a SoccerTrack sample since removed, D56), and the corpus datasets are now read through
-  their loaders (`stratalign prepare`) and can be viewed in `live_browser` (D28). To look inside
+  their loaders (`svp prepare`) and can be viewed in `live_browser` (D28). To look inside
   a new dataset, write its loader.
 
 ### D23. Packages are split into subpackages, one PR each
@@ -454,7 +454,7 @@ decisions at the end of the log, and move an open question into the log once it 
   change: `distance_similarity_functions/dtw/` and `play2vec/`, `dataset_loaders/sources/`,
   and `evaluation/forecasting/`, `benchmark/` and `precedent_search/`. Each is its own PR,
   made of file moves (`git mv`) and import updates only, with the tests moved to mirror `src/`.
-- **Checks:** besides `scripts/check.sh`, each PR runs `stratalign search`, `figure`,
+- **Checks:** besides `scripts/check.sh`, each PR runs `svp search`, `figure`,
   `benchmark` and `evaluate` on the prepared corpus before and after the change, and shows
   that the outputs are identical once timings are left out (figures compared pixel by pixel).
 - **Not decided yet:** the larger changes in section 4 of the proposal, and the
@@ -465,7 +465,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew
 - **Decision:** after D23, four more moves are made, one PR each and checked the same way
-  (moves and renames only, identical `stratalign` output):
+  (moves and renames only, identical `svp` output):
   - `soccer_situation_domain` gets `pitch.py` (`PITCH_LENGTH_M`, `PITCH_WIDTH_M`,
     `FINAL_THIRD_X_M`) and one situation key (`SituationKey`, `situation_key`), replacing
     the copies in the loaders, distances, retrievers, visualization and evaluation.
@@ -484,7 +484,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `precedent_search`, a layer of its own between `cli` and `evaluation` in the import-linter
   layers contract. It is also added to `root_packages`, to the domain contract's forbidden
   modules, and to the wheel's packages. `evaluation` now holds only the experiments
-  (accuracy and the speed benchmark); the live search that `stratalign search`, `figure`
+  (accuracy and the speed benchmark); the live search that `svp search`, `figure`
   and the live browser use reuses its corpus, targets and forecasts from above.
 - **Why:** the search is the product (P4-c, D19), not an experiment, and nothing in
   `evaluation` imports it.
@@ -499,7 +499,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew, following the professor's feedback on the proposal (Ahmed El-Roby,
   2026-11-10: "Would you add a non-retrieval baseline (gradient boosting on the same state
   features)?").
-- **Decision:** `stratalign evaluate` also scores `gradient_boosting`, a classifier that
+- **Decision:** `svp evaluate` also scores `gradient_boosting`, a classifier that
   forecasts each target directly from the situation's state features. It retrieves nothing.
   It is on by default (`--classifiers`; give none to skip it), and `EvaluationConfig.classifiers`
   holds it apart from the retrieval `methods`.
@@ -515,7 +515,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `[[tool.mypy.overrides]]` entry for `sklearn.*` with `follow_untyped_imports = true`, like
   kloppy's (D2). Matthew authorised the agent to add it in this one PR; agents may not
   otherwise edit `[tool.mypy]`.
-- **Checked:** with `--classifiers` given no values, `stratalign evaluate` on Metrica (ball,
+- **Checked:** with `--classifiers` given no values, `svp evaluate` on Metrica (ball,
   multi_agent, interaction) writes `scores.csv`, `comparisons.csv` and `calibration.png`
   byte-identical to master's (D14), checked again after the D23-D25 refactor.
 - **Not decided:** whether play2vec becomes optional (the professor's other suggestion), and
@@ -526,7 +526,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-28
 - **Agreed by:** Matthew
 - **Decision:** `src/README.md` shows, in Mermaid, how the packages depend on each other
-  and what each entry point calls: `stratalign prepare`, loading the prepared corpus
+  and what each entry point calls: `svp prepare`, loading the prepared corpus
   (`load_corpus`), the CLI subcommands (`evaluate`, `search`/`figure`, `benchmark`) and
   the live browser. `AGENTS.md` requires the diagrams to be updated in the same PR as any
   change to packages, modules, cross-package imports or entry-point calls.
@@ -565,14 +565,14 @@ decisions at the end of the log, and move an open question into the log once it 
   and keeps the smaller value. The lower bounds take the smaller of the two bounds, which is
   still a lower bound, so the cascade and the feature index stay exact (tested against brute
   force). A query costs about twice as much; memory is unchanged. Measured with
-  `stratalign benchmark --method multi_agent` (one thread, Metrica + IDSSE seeds, Apple M4
+  `svp benchmark --method multi_agent` (one thread, Metrica + IDSSE seeds, Apple M4
   Max): median query 14.2 -> 24.4 ms at 10^4 situations and 96.9 -> 193.5 ms at 10^5, every
   exhaustive check identical.
 - **Checked:**
   - A mirrored copy is at distance exactly 0 under every distance, and mirroring either side
     or both gives the same distance (`tests/core/domain/distance_similarity_functions/test_mirror.py`,
     play2vec's tests, and the feature index's).
-  - With `mirror_invariant=False` on every distance, `stratalign evaluate` on Metrica
+  - With `mirror_invariant=False` on every distance, `svp evaluate` on Metrica
     writes `scores.csv`, `comparisons.csv` and `calibration.png` byte-identical to master
     (175cfba), so the only change is the mirror.
 - **Consequences:**
@@ -589,7 +589,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-29
 - **Agreed by:** Matthew
 - **Decision:** `ClusteredFeatureIndex` (P4-b; `docs/methods/clustered_index.md`) is merged as
-  an option of the speed benchmark only: `stratalign benchmark --index clustered`. The flat
+  an option of the speed benchmark only: `svp benchmark --index clustered`. The flat
   `FeatureIndex` stays the default there and in `search`, `figure` and the live browser, and
   `evaluate` keeps ranking by brute force.
 - **Why:** its results are identical, but it is faster only on large corpora (multi_agent, 12
@@ -597,7 +597,7 @@ decisions at the end of the log, and move an open question into the log once it 
   the memory, and the real corpus (about 5,800 situations) is below where it helps. Its gain at
   10^6 is measured on augmented situations, which make its boxes tighter than real ones would
   (D15, D29); report that with any number from it.
-- **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
+- **Checked (D14):** `svp evaluate --datasets metrica` writes byte-identical
   `scores.csv` and `comparisons.csv` before (master, d9ec9a9) and after.
 
 ### D31. Retrieval distances use tracking only, never outcome labels
@@ -631,8 +631,8 @@ decisions at the end of the log, and move an open question into the log once it 
 
 - **Date:** 2026-11-30
 - **Agreed by:** Matthew
-- **Decision:** `end_state` is the fourth distance of `precedent_search`, so `stratalign
-  search`, `stratalign figure` and the live browser search it by default beside `ball`,
+- **Decision:** `end_state` is the fourth distance of `precedent_search`, so `svp
+  search`, `svp figure` and the live browser search it by default beside `ball`,
   `multi_agent` and `interaction`. A query of `frames` frames is compared with each corpus
   situation's end state after its first `frames` frames: `StateIndex`
   (`nearest_neighbor_retrieval_algorithms/state_index.py`) stores every situation's state
@@ -673,7 +673,7 @@ decisions at the end of the log, and move an open question into the log once it 
   searches the possession in progress against the real corpus, as for a recorded match.
   They are never indexed, so no precedent, base rate or forecast is drawn from them, and
   no quality result is computed on them. D15 otherwise stands.
-- **How it is kept apart:** `stratalign prepare --synthetic` writes them to
+- **How it is kept apart:** `svp prepare --synthetic` writes them to
   `outputs/synthetic/`, never to the corpus folder, and refuses corpus datasets (and
   `prepare` refuses `grf` without the flag). `SYNTHETIC_DATASETS` is a registry of its
   own, so `evaluate`, `benchmark`, `search` and `PrecedentSearch.load` never see GRF.
@@ -698,7 +698,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-11-30
 - **Agreed by:** Matthew ("I think on a worktree we need to do this", on timing short live
   queries at 10^4-10^6, with Google Research Football games supplying the queries).
-- **Decision:** `stratalign benchmark --prefix-seconds 1 2 3 4 5` times each query cut to
+- **Decision:** `svp benchmark --prefix-seconds 1 2 3 4 5` times each query cut to
   each of those lengths (5 s is the whole situation), as the live search searches a
   possession in progress (D19): a query of `frames` frames in the index's `prefix(frames)`,
   and for `end_state` in a `StateIndex` (D32). `--queries-from outputs/synthetic` draws the
@@ -742,7 +742,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Consequences:**
   - The evaluation corpus grows from 50 matches and 5,831 situations to 83 and 9,088, and
     PFF's share of the situations from 53% to 70%. 10503 and 10508 now load.
-  - `stratalign prepare` must be re-run to add the 33 matches. Evaluation and benchmark
+  - `svp prepare` must be re-run to add the 33 matches. Evaluation and benchmark
     records from before this decision are on 50 matches; they stay as records, and results
     are re-run on 83.
   - `end_state`'s scales and undefined-carrier values were fitted on the 50 matches. Over the
@@ -765,9 +765,9 @@ decisions at the end of the log, and move an open question into the log once it 
   updates that answer instead of searching again. Every stored situation keeps the final
   terms of its lower bound, which grow by one term per frame. The situations scored so far
   keep the last row and column of their DTW tables (`dtw/growing.py`), which grow by
-  `2 * window + 1` cells per frame. `stratalign benchmark --prefix-seconds ... --growing`
+  `2 * window + 1` cells per frame. `svp benchmark --prefix-seconds ... --growing`
   measures it by following each query a frame at a time. It is opt-in: the live browser and
-  `stratalign search` still search afresh at each frame, and `end_state`, whose state a new
+  `svp search` still search afresh at each frame, and `end_state`, whose state a new
   frame replaces rather than extends, is not grown.
 - **Why:** the research program asks for "incremental maintenance of the result set as the
   live prefix grows" (Project 4, problem statement (iv)), and for the live demo's "DTW
@@ -782,11 +782,11 @@ decisions at the end of the log, and move an open question into the log once it 
   every `ball` update and 97% of `multi_agent` updates take less than the 40 ms between
   frames. Starting a search costs 1.2-2.5 times a fresh one. Every
   exhaustive check was exact.
-- **Checked (D14):** `stratalign evaluate --datasets metrica` writes byte-identical
+- **Checked (D14):** `svp evaluate --datasets metrica` writes byte-identical
   `scores.csv`, `comparisons.csv` and `calibration.png` before (master, dfc4b8e) and
   after. The change to code P4-a runs is a rename (`banded.frame_costs`, `banded.min3`).
 - **Not in it:** prefix signatures (P4-b), in a change of their own; using `GrowingSearch`
-  in the live browser and `stratalign search`.
+  in the live browser and `svp search`.
 
 ### D38. Prefix signatures order the clustered index's tree, as a third benchmark index
 
@@ -798,7 +798,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `ClusteredFeatureIndex` whose situations are put in order by their prefix signatures:
   their features averaged over 0.4 s blocks, each block scaled by the share of query
   lengths that include it, so the tree splits first on how situations start. It is the
-  benchmark's third index, `stratalign benchmark --index signatures`. The flat index stays
+  benchmark's third index, `svp benchmark --index signatures`. The flat index stays
   the default everywhere (D30), and the answers are identical whichever index is used.
 - **Why:** P4-b asks for "cluster-based and prefix-signature indexing (coarse zone-sequence
   signatures so a growing prefix maps to a stable, refinable candidate set)". The live
@@ -846,12 +846,12 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Date:** 2026-12-06
 - **Agreed by:** Matthew ("make the possession size a configurable variable the cli can pass
   ... that way we can easily run the evaluation on different possession lengths")
-- **Decision:** `stratalign evaluate --situation-seconds` sets how much of each possession's
+- **Decision:** `svp evaluate --situation-seconds` sets how much of each possession's
   start is a situation. The default stays 5 s, so D6's protocol and the reported results do not
   change. The length is saved with the other settings in `evaluation.json` and `run.json`.
 - **Why:** 5 s was never compared with another length, and `end_state` reads only the window's
   last 0.4 s, so its lead over the DTW distances may depend on the length.
-- **How:** the prepared corpus holds whole matches, so no length needs `stratalign prepare`
+- **How:** the prepared corpus holds whole matches, so no length needs `svp prepare`
   again. Every method follows the length; gradient boosting keeps one summary block per second.
   The shortest length allowed is 1 s.
 - **Reading results across lengths:** each length has its own situations (shorter possessions
@@ -867,7 +867,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew ("we should have another configurable param we can pass in the cli which
   is like configuring that 0.2 value", then "wouldn't it make sense to be able to pass the seconds
   to each distance function")
-- **Decision:** `stratalign evaluate --last-seconds ball=0.2 end_state=1` sets, for each method it
+- **Decision:** `svp evaluate --last-seconds ball=0.2 end_state=1` sets, for each method it
   names, how much of each situation's end is compared, to the nearest frame. The defaults do not
   change: `ball`, `multi_agent`, `interaction` and its ablations compare the whole situation, and
   `end_state` averages the last 0.2 s. So the reported results do not change either. The lengths
@@ -896,27 +896,27 @@ decisions at the end of the log, and move an open question into the log once it 
   between that package and `dataset_loaders`. Loading the raw matches and saving them
   (`prepare_corpus`) stays with the loaders, in `dataset_loaders/prepare.py`.
 - **Why:** `dataset_loaders` held two layers (`docs/module-rebalance-proposal.md`, F9): the
-  parsers, which only `stratalign prepare` runs, and the corpus everything else reads. So
+  parsers, which only `svp prepare` runs, and the corpus everything else reads. So
   reading a prepared match also imported kloppy and every parser. `evaluation` no longer
-  imports `dataset_loaders` at all. `stratalign prepare` runs it, and the rest of `cli`,
+  imports `dataset_loaders` at all. `svp prepare` runs it, and the rest of `cli`,
   `precedent_search` and the live browser take only the dataset names from its registry.
 - **Import contract:** `prepared_corpus` is in `[tool.importlinter]` as a root package, in the
   domain contract's forbidden modules, and as the layer between `dataset_loaders` and
   `soccer_situation_domain`. import-linter therefore rejects a parser import inside it.
-- **Names:** the package is named after `stratalign prepare`, like `list_prepared` and
+- **Names:** the package is named after `svp prepare`, like `list_prepared` and
   `PreparedMatch`. The *prepared corpus* is the whole matches on disk (D12), which the research
   program and the proposal call the *unified corpus*. The *evaluation corpus* is the
   situations cut from them (`situation_corpus`).
 - **Not changed:** the files, their schema version and the function names. A corpus that is
-  already prepared does not need `stratalign prepare` again.
+  already prepared does not need `svp prepare` again.
 - **Also moved:** `freeze`, which makes a match's arrays read-only, went from the loaders'
   match cache to `soccer_situation_domain/match.py`, since both packages use it.
 - **Checked:** one match of every dataset (and one synthetic game), loaded from the raw files
   and written again, is byte-identical to the existing copy, and so is all of Metrica through
-  `stratalign prepare`. `stratalign search`, `figure`, `evaluate` (Metrica) and `benchmark` give
+  `svp prepare`. `svp search`, `figure`, `evaluate` (Metrica) and `benchmark` give
   the same results as master (1150eae).
 - **Changed by D44:** `prepare_corpus` left the loaders for `corpus_preparation`, and
-  `prepared_corpus` is a driven adapter: the core no longer imports it. Only `stratalign prepare`
+  `prepared_corpus` is a driven adapter: the core no longer imports it. Only `svp prepare`
   takes the dataset names from the registry. The others take them from `situation_corpus`.
 
 ### D43. Packages import each other from the package root
@@ -937,7 +937,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `pyproject.toml`, so a new package needs one too. The tests are not a package, so
   `tests/test_package_roots.py` checks that they import exported names from the root.
 - **Cost:** importing one name loads the whole package. `evaluation` brings in scikit-learn and
-  matplotlib, so importing the live browser takes about 0.8 s instead of 0.2 s. The `stratalign`
+  matplotlib, so importing the live browser takes about 0.8 s instead of 0.2 s. The `svp`
   command already loaded everything and takes as long as before.
 - **Renamed:** `evaluation/targets.py` is now `evaluation/outcome_targets.py`. An exported name
   must not also be the name of a file in the package: import-linter read `from evaluation import
@@ -991,7 +991,7 @@ decisions at the end of the log, and move an open question into the log once it 
     `tests/test_repository_paths.py` checks the counts.
   - Start-up (D43): importing the live browser takes 0.13 s instead of 0.74 s, because it no longer
     loads kloppy, scikit-learn and matplotlib. The two results pages take 0.72 s instead of 0.02 s,
-    because `run_records` needs `evaluation`'s result types. `stratalign` is as before.
+    because `run_records` needs `evaluation`'s result types. `svp` is as before.
 - **Checked (D14)** on the real data, at 188fbc0 against master (b97df1a):
   - `prepare` on all the raw data writes the files that are in `outputs/corpus` (83 matches) and
     `outputs/synthetic` (3,000), byte for byte.
@@ -1031,7 +1031,7 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew ("could we have made these additions part of `evaluate` such that they
   are just cli params", and "this cli should not worry about formatting ... it should just be
   able to output the number").
-- **Decision:** two options of `stratalign evaluate`, both off by default, so its results do not
+- **Decision:** two options of `svp evaluate`, both off by default, so its results do not
   change:
   - `--matches development` or `--matches test` keeps only D39's development or test matches
     (`evaluation.DEVELOPMENT_MATCHES`, `TEST_MATCHES`); `all` is the default. Leave one match
@@ -1044,8 +1044,8 @@ decisions at the end of the log, and move an open question into the log once it 
   record, log-loss, k sensitivity and bootstrap intervals, and later experiments become options:
 
   ```bash
-  stratalign evaluate --matches development --methods ball multi_agent interaction end_state
-  stratalign evaluate --matches development --methods ball multi_agent interaction \
+  svp evaluate --matches development --methods ball multi_agent interaction end_state
+  svp evaluate --matches development --methods ball multi_agent interaction \
       --band-seconds ball=0 multi_agent=0 interaction=0                                 # + --last-seconds X=1 or X=0.04
   ```
 - **Checked:** the four runs on the development matches (records
@@ -1065,8 +1065,8 @@ decisions at the end of the log, and move an open question into the log once it 
   on, on the full prepared corpus: all 83 matches (D36: Metrica 2, IDSSE 7, PFF 64,
   SoccerTrack 10). Results from earlier runs are not reused in the paper, even where the
   method has not changed.
-- **From scratch** means: re-run `stratalign prepare` from the current `master` first, then run
-  each experiment with the CLI (`stratalign evaluate`, `benchmark`, `figure`, …) so that each
+- **From scratch** means: re-run `svp prepare` from the current `master` first, then run
+  each experiment with the CLI (`svp evaluate`, `benchmark`, `figure`, …) so that each
   result has its own record under `outputs/`. A figure or table in the paper cites the record
   it comes from.
 - **Why:** results were collected over several weeks, on corpora of 50 and 83 matches and on
@@ -1122,7 +1122,7 @@ decisions at the end of the log, and move an open question into the log once it 
   `ComposedDistance`). `ball`, `multi_agent`, `interaction` and `end_state` are specs on it
   (`docs/methods/distance_specs.md`); their classes keep their arguments and methods and only
   build the spec. Every recorded result stays byte-for-byte what it was (checked on frozen
-  situations and with full `stratalign evaluate` runs before and after).
+  situations and with full `svp evaluate` runs before and after).
 
 ### D53. Distances can be config files, and `evaluate` compares them
 
@@ -1130,8 +1130,8 @@ decisions at the end of the log, and move an open question into the log once it 
 - **Agreed by:** Matthew (D52's request: "it is very easy to do an ablation cus you just run a
   bunch of different configs and compare them").
 - **Decision:** a distance spec can be written as a JSON config (`spec_mapping.py`,
-  `docs/methods/distance_specs.md`). `stratalign evaluate --distance-specs FILE ...` compares each
-  under its own name, and records the configs in `evaluation.json`; `stratalign spec NAME` prints
+  `docs/methods/distance_specs.md`). `svp evaluate --distance-specs FILE ...` compares each
+  under its own name, and records the configs in `evaluation.json`; `svp spec NAME` prints
   a named method's config to start from. `evaluation.METHODS` is built from the named specs
   (`NAMED_SPECS`), so a built-in method and the same config give identical results.
 - **One shape for every config:** `name`, `time`, `frame_cost` and `groups`, all required, every
@@ -1214,7 +1214,7 @@ Not decided yet. Do not act on these without asking the user.
 - **The end-state distance (`end_state`).** It was designed on 26 development matches and
   checked once on the other 24; since D39 there are 41 test matches
   (`docs/methods/end_state.md`). How should the paper report it: as the main method, with
-  the test-match figures as the clean estimate beside `stratalign evaluate`'s
+  the test-match figures as the clean estimate beside `svp evaluate`'s
   leave-one-match-out over all 83, or as an exploratory result? Its scales are standard
   deviations over all 83 matches (no labels, D36). Should they come from the development
   matches only? (Whether the live search gets it: D32.)
@@ -1244,8 +1244,8 @@ Not decided yet. Do not act on these without asking the user.
   due dec 18. This means I dont want it in the match sets, but we can mention it in the repo").
 - **Decision:** the checkpoint paper's experiments run on Metrica, IDSSE and PFF: 73 matches.
   SoccerTrack's 10 matches leave `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, and
-  `stratalign evaluate` reads `EVALUATED_DATASETS` (Metrica, IDSSE, PFF) unless `--datasets`
-  names SoccerTrack. SoccerTrack stays in the repository: its loader, `stratalign prepare`, the
+  `svp evaluate` reads `EVALUATED_DATASETS` (Metrica, IDSSE, PFF) unless `--datasets`
+  names SoccerTrack. SoccerTrack stays in the repository: its loader, `svp prepare`, the
   prepared corpus, the live search and the benchmark keep it, and the README mentions it.
 - **The split stays balanced, without a redraw.** D39's draw put 5 SoccerTrack matches on each
   side, so removing them leaves 37 development matches (Metrica 1, IDSSE 4, PFF 32) and 36 test
@@ -1273,7 +1273,7 @@ Not decided yet. Do not act on these without asking the user.
 - **Decision:** every key experiment of the paper is committed as `experiments/e<number>/`, with
   a `README.md` (the question, the compared methods, the exact commands, the results and what
   they show), the JSON distance configs it ran (`configs/`), the run's log and its result folder
-  (`results/`, written by `stratalign evaluate --output-dir`, with `evaluation.json` naming the
+  (`results/`, written by `svp evaluate --output-dir`, with `evaluation.json` naming the
   commit and settings).
 - **E1, the representation comparison (RQ1):** base rate, play2vec, ball-only (`ball_x`,
   `ball_y`) and ball and team shape (the ball plus `team_centroids`, `team_compactness` and
@@ -1303,7 +1303,7 @@ Not decided yet. Do not act on these without asking the user.
   scored, and no situation is dropped or filled. That is the case when some compared frame
   has no defined group, or when the carrier flag is the only thing compared.
 - **Code:** `evaluation` gains `feature_taxonomy`, `ablation_configs`, `ablation_scoring` and
-  `feature_selection`. The new command is `stratalign feature-ablation`.
+  `feature_selection`. The new command is `svp feature-ablation`.
   - `ComposedDistance` can read a precomputed `FeatureTable`. It gives identical rankings and
     lets about 300 configurations share one feature computation.
   - `scoring` gains a match-level paired bootstrap.
@@ -1338,7 +1338,7 @@ Not decided yet. Do not act on these without asking the user.
   included. E4's `current_state` stays in the code so that E4 still reproduces.
 - **Code:** `distance_similarity_functions` gains `Dtw.feature_frames`; `evaluation` gains
   `INSTANTANEOUS_STATE`, the correction's benchmark plan and the final-frame feature table;
-  `stratalign feature-ablation` gains `--plan a_correction`.
+  `svp feature-ablation` gains `--plan a_correction`.
 
 ### D61. E4 and its correction share one folder, `experiments/e4/`
 
@@ -1351,26 +1351,24 @@ Not decided yet. Do not act on these without asking the user.
   with A and gives E4's results with the correction, which are the ones to cite.
 - **Kept as committed:** the protocols and result records of both runs, whose paths name the old
   folders (`experiments/e4/`, `experiments/e4-a-correction/`).
-- **Code:** `stratalign feature-ablation` defaults `--results-dir` and `--e4-results-dir` to
+- **Code:** `svp feature-ablation` defaults `--results-dir` and `--e4-results-dir` to
   `experiments/e4/e4-no-a-correction/results`.
 
-### D62. The project is State vs. Path, and its command is `svp`
+### D62. The project is State vs. Path
 
 - **Date:** 2026-12-17
 - **Agreed by:** Matthew ("rename the project to something not stratalign2.0 cus this is my
   course project and not the final publishable thing for my prof").
 - **Decision:** the project is called **State vs. Path**, after its paper, *State vs. Path:
   Evaluating Outcome-Predictive Validity in Multi-Agent Tactical Precedent Retrieval*. The
-  repository and the `pyproject.toml` project are `state-vs-path`, and the command is `svp`
-  (`svp prepare`, `svp evaluate`, …). This replaces D11's name for the project and the
-  `stratalign` command of D11 and D12.
+  repository and the `pyproject.toml` project are renamed from `stratalign2` to
+  `state-vs-path`. The command stays `svp` (D12). This replaces D11's name for the project.
 - **Why:** this is a course project. StratAlign 2.0, the research program's name for Project 4,
   is kept for the lab's final, publishable work.
-- **Kept as they are:**
-  - **StratAlign 1.0** still names the original, ball-only method (D11), and
-    `sources/stratalign_paper.pdf` keeps its name.
-  - Earlier decisions, the experiments' protocols and their result records keep the old names
-    (`stratalign` commands, the `stratalign2` package version). They record what was run.
-  - The Hugging Face dataset stays `p4a-raw`, and the logo and the local folder are not renamed.
+- **Kept as they are:** **StratAlign 1.0** still names the original, ball-only method (D11),
+  and `sources/stratalign_paper.pdf` keeps its name. The Hugging Face dataset stays `p4a-raw`,
+  and the logo and the local folder are not renamed.
+- **Run records:** the experiments' `evaluation.json` and `run.json` files name the package
+  `state-vs-path` in their versions.
 - **To do by hand:** rename the GitHub repository to `state-vs-path` (GitHub redirects the old
   URL).

@@ -98,7 +98,7 @@ endpoint is read. It is kept as the platform defines it, not changed for E4.
 ## 5. Data
 
 - **Corpus:** a fresh corpus prepared from Metrica, IDSSE and PFF
-  (`stratalign prepare --datasets metrica idsse pff`), 73 matches.
+  (`svp prepare --datasets metrica idsse pff`), 73 matches.
 - **Split:**
   - **Development:** D39/D57's 37 matches, holding 3,703 situations (PFF 32 matches and 3,114
     situations, IDSSE 4 and 453, Metrica 1 and 136). E4a to E4c use only these, with leave one
@@ -113,7 +113,7 @@ endpoint is read. It is kept as the platform defines it, not changed for E4.
 ## 6. Distance
 
 The same formulation applies to every E4 config. `evaluation.ablation_configs.AblationConfig`
-writes each config as a `stratalign spec`-style JSON file.
+writes each config as a `svp spec`-style JSON file.
 
 - **Frame cost:** `weighted_rms`. Within a group it is the RMS of the scaled feature
   differences. Across groups it is the weighted mean, with every group at weight 1. A group with
