@@ -53,10 +53,7 @@ the difference; the table is over 7,415.
 
 This is a term project for [COMP 5118](sources/comp5118_course_page.html), taught by Dr. Ahmed
 El-Roby. It is the course-sized first part (P4-a) of Project 4 in the CARDS lab's research program,
-*From Pixels to Decisions* ([`sources/`](sources/README.md)). The program calls Project 4
-StratAlign 2.0; that name is kept for the lab's later, publishable work, and this repository is
-named after its paper, *State vs. Path: Evaluating Outcome-Predictive Validity in Multi-Agent
-Tactical Precedent Retrieval* (D62).
+*From Pixels to Decisions* ([`sources/`](sources/README.md)).
 
 What it is, and is not:
 
