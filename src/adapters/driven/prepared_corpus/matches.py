@@ -175,14 +175,17 @@ def list_prepared(corpus_dir: Path, datasets: Sequence[str] | None = None) -> li
     """
 
     root = Path(corpus_dir)
-    names = sorted(p.name for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+    if not root.is_dir():
+        return []
+
+    present = sorted(folder.name for folder in root.iterdir() if folder.is_dir())
     if datasets is not None:
-        names = [n for n in names if n in datasets]
+        present = [dataset for dataset in present if dataset in datasets]
 
     return [
-        PreparedMatch(name, folder.name, folder)
-        for name in names
-        for folder in sorted((root / name).iterdir())
+        PreparedMatch(dataset, folder.name, folder)
+        for dataset in present
+        for folder in sorted((root / dataset).iterdir())
         if (folder / MATCH_FILE).is_file()
     ]
 
