@@ -3,14 +3,14 @@
   "id": "last_4s",
   "name": "e2-last-4s",
   "status": "complete",
-  "started_at": "2026-12-15T17:42:03-07:00",
-  "finished_at": "2026-12-15T17:46:03-07:00",
-  "duration_seconds": 240.6,
+  "started_at": "2026-12-18T14:03:26-07:00",
+  "finished_at": "2026-12-18T14:08:00-07:00",
+  "duration_seconds": 274.9,
   "command": "svp evaluate --corpus /Users/matthew/p4a/outputs/experiments/corpus --methods ball --last-seconds ball=4 --distance-specs experiments/e2/configs/last_4s/ball_team_shape.json --classifiers --matches all --situation-seconds 5 --workers 14 --name e2-last-4s --output-dir experiments/e2/results/last_4s",
   "git": {
-    "commit": "f1d6a89e0eac240706bdd1aadcfee5e438dc64c3",
-    "branch": "experiments/e2-temporal-window",
-    "dirty": false
+    "commit": "907e68bc5672949de54da5474a2e427983715ca7",
+    "branch": "evaluation/match-level-bootstrap",
+    "dirty": true
   },
   "versions": {
     "python": "3.15.2",
@@ -135,7 +135,7 @@
       "folder": ".",
       "matches": 73,
       "situations": 7415,
-      "ranking_seconds": 236.6
+      "ranking_seconds": 271.1
     }
   ],
   "error": null

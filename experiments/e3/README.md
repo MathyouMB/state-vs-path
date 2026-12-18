@@ -45,8 +45,11 @@ uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 OUT=outputs/experiments/e3 experiments/e3/run.sh
 ```
 
-These runs used the corpus at `outputs/experiments/corpus` and code `398aa0d` (master `d2edb4c`
-plus these configs) on a clean working tree. Each run's exact command is in
+These runs used the corpus at `outputs/experiments/corpus`. They were first run on code `398aa0d`
+(master `d2edb4c` plus these configs), and run again on `907e68b`, when the intervals changed to
+resample whole matches (D63). These are the second runs' results; the scores are identical in
+both, and only the intervals differ. `dirty: true` in `evaluation.json` is the results being
+written into this tracked folder; no code was changed. Each run's exact command is in
 `results/last_<window>/evaluation.json`.
 
 ## Files
@@ -105,17 +108,29 @@ Log-loss tells the same story; it is in `summary.csv`.
 ### Ball + team shape against ball only, without DTW
 
 Each Δ is ball + team shape minus ball only, in Brier score, with its 95% paired-bootstrap
-interval. **Bold** marks an interval that excludes zero.
+interval, which resamples whole matches (D63). **Bold** marks an interval that excludes zero.
 
 | Window | next_action | possession_end | final_third |
 |---|---|---|---|
-| 5 s | −0.0002 [−0.0053, +0.0048] | +0.0013 [−0.0038, +0.0061] | **+0.0071 [+0.0014, +0.0125]** |
-| 4 s | −0.0033 [−0.0085, +0.0017] | −0.0008 [−0.0057, +0.0042] | +0.0038 [−0.0018, +0.0092] |
-| 3 s | −0.0047 [−0.0097, +0.0003] | −0.0000 [−0.0048, +0.0051] | +0.0042 [−0.0014, +0.0095] |
-| 2 s | **−0.0061 [−0.0114, −0.0008]** | −0.0034 [−0.0084, +0.0016] | +0.0042 [−0.0012, +0.0094] |
-| 1 s | **−0.0076 [−0.0128, −0.0023]** | −0.0031 [−0.0081, +0.0023] | +0.0033 [−0.0019, +0.0082] |
-| 0.2 s | **−0.0172 [−0.0224, −0.0119]** | **−0.0066 [−0.0118, −0.0015]** | −0.0044 [−0.0094, +0.0008] |
-| 1 frame | **−0.0189 [−0.0242, −0.0137]** | **−0.0082 [−0.0134, −0.0028]** | −0.0041 [−0.0093, +0.0012] |
+| 5 s | −0.0002 [−0.0044, +0.0039] | +0.0013 [−0.0034, +0.0059] | **+0.0071 [+0.0016, +0.0130]** |
+| 4 s | −0.0033 [−0.0082, +0.0019] | −0.0008 [−0.0056, +0.0041] | +0.0038 [−0.0017, +0.0098] |
+| 3 s | −0.0047 [−0.0101, +0.0006] | −0.0000 [−0.0054, +0.0055] | +0.0042 [−0.0017, +0.0099] |
+| 2 s | **−0.0061 [−0.0113, −0.0014]** | −0.0034 [−0.0092, +0.0020] | +0.0042 [−0.0018, +0.0098] |
+| 1 s | **−0.0076 [−0.0132, −0.0022]** | −0.0031 [−0.0086, +0.0027] | +0.0033 [−0.0024, +0.0088] |
+| 0.2 s | **−0.0172 [−0.0223, −0.0119]** | **−0.0066 [−0.0118, −0.0013]** | −0.0044 [−0.0096, +0.0008] |
+| 1 frame | **−0.0189 [−0.0241, −0.0137]** | **−0.0082 [−0.0139, −0.0024]** | −0.0041 [−0.0096, +0.0017] |
+
+### Intervals over matches (D63)
+
+The intervals resample whole matches, because situations from one match are not independent.
+They were first computed by resampling single situations. The change widens them only slightly,
+and no difference in the table above changes its verdict. Three log-loss comparisons in
+`summary.csv` and `comparisons.csv` do:
+
+- Ball only against the base rate, on `next_action`, without DTW: at 5 s (−0.0154
+  [−0.0323, +0.0011]) and at 3 s (−0.0168 [−0.0331, +0.0001]), the gain is no longer clear.
+- Ball + team shape against ball only, on `final_third` at 2 s: its log-loss is no longer clearly
+  worse (+0.0068 [−0.0002, +0.0137]).
 
 ## What it shows
 

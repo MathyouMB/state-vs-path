@@ -3,14 +3,14 @@
   "id": "last_0.2s",
   "name": "e3-last-0.2s",
   "status": "complete",
-  "started_at": "2026-12-15T18:16:18-07:00",
-  "finished_at": "2026-12-15T18:17:05-07:00",
-  "duration_seconds": 47.1,
+  "started_at": "2026-12-18T14:26:00-07:00",
+  "finished_at": "2026-12-18T14:26:48-07:00",
+  "duration_seconds": 48.1,
   "command": "svp evaluate --corpus /Users/matthew/p4a/outputs/experiments/corpus --methods ball --last-seconds ball=0.2 --band-seconds ball=0 --distance-specs experiments/e3/configs/last_0.2s/ball_team_shape.json --classifiers --matches all --situation-seconds 5 --workers 14 --name e3-last-0.2s --output-dir experiments/e3/results/last_0.2s",
   "git": {
-    "commit": "398aa0d8d36a46c757bbafd81bb74b30401c904d",
-    "branch": "experiments/e3-dtw-ablation",
-    "dirty": false
+    "commit": "907e68bc5672949de54da5474a2e427983715ca7",
+    "branch": "evaluation/match-level-bootstrap",
+    "dirty": true
   },
   "versions": {
     "python": "3.15.2",
@@ -137,7 +137,7 @@
       "folder": ".",
       "matches": 73,
       "situations": 7415,
-      "ranking_seconds": 42.5
+      "ranking_seconds": 44.5
     }
   ],
   "error": null

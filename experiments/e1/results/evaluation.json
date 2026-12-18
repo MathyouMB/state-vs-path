@@ -3,13 +3,13 @@
   "id": "results",
   "name": "e1-representation",
   "status": "complete",
-  "started_at": "2026-12-15T16:43:56-07:00",
-  "finished_at": "2026-12-15T16:59:00-07:00",
-  "duration_seconds": 904.7,
+  "started_at": "2026-12-18T13:42:09-07:00",
+  "finished_at": "2026-12-18T13:57:25-07:00",
+  "duration_seconds": 916.7,
   "command": "svp evaluate --corpus /Users/matthew/p4a/outputs/experiments/corpus --methods ball play2vec --distance-specs experiments/e1/configs/ball_team_shape.json --classifiers --matches all --situation-seconds 5 --workers 14 --name e1-representation --output-dir experiments/e1/results",
   "git": {
-    "commit": "928e8d2231235eac9f03d9b0654c37dc168f132c",
-    "branch": "experiments/e1-representation",
+    "commit": "907e68bc5672949de54da5474a2e427983715ca7",
+    "branch": "evaluation/match-level-bootstrap",
     "dirty": true
   },
   "versions": {
@@ -134,7 +134,7 @@
       "folder": ".",
       "matches": 73,
       "situations": 7415,
-      "ranking_seconds": 898.8
+      "ranking_seconds": 911.3
     }
   ],
   "error": null

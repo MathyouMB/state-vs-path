@@ -18,7 +18,7 @@ is D58.
 | `ball_team_shape` | `ball_position`: `ball_x`, `ball_y`<br>`team_centroids`: `att_centroid_x`, `att_centroid_y`, `def_centroid_x`, `def_centroid_y`<br>`team_compactness`: `att_compactness`, `def_compactness`<br>`team_extent`: `att_width`, `def_width`, `att_depth`, `def_depth` | [`configs/ball_team_shape.json`](configs/ball_team_shape.json) |
 
 - **The same for every method:** DTW with a band of 10 frames (0.4 s), 5 s situations, k = 20 (with
-  5, 10 and 40 as a sensitivity check), a prior strength of 1, and 2,000 paired-bootstrap resamples
+  5, 10 and 40 as a sensitivity check), a prior strength of 1, and 2,000 paired-bootstrap resamples of whole matches (D63)
   with seed 0.
 - **The data:** the 73 matches of D57 (Metrica 2, IDSSE 7, PFF 64), giving 7,415 situations.
 - **Classifier baselines:** none.
@@ -57,10 +57,12 @@ uv run svp evaluate --corpus outputs/experiments/corpus \
 - **What makes a result:** `--workers` only changes how fast the run goes, not its results.
 - **`--classifiers`:** given with no names, it leaves out the gradient-boosting baseline.
 - **Your output folder:** to keep the committed results, pass a different `--output-dir`.
-- **Run used here:** the corpus was prepared at `/Users/matthew/p4a/outputs/experiments/corpus`,
-  and the code was `928e8d2` (master `d2edb4c` plus this folder's configs).
-- **Why `dirty: true` in `evaluation.json`:** `docs/decisions.md` had an uncommitted edit (D58)
-  during the run. No code was changed.
+- **Run used here:** the corpus was prepared at `/Users/matthew/p4a/outputs/experiments/corpus`.
+  The evaluation was first run on code `928e8d2` (master `d2edb4c` plus this folder's configs). It
+  was run again on `907e68b`, when the intervals changed to resample whole matches (D63); these
+  are that run's results. The scores are identical in both runs, and only the intervals differ.
+- **Why `dirty: true` in `evaluation.json`:** the run writes its results into this folder, which
+  git tracks. No code was changed.
 
 ## Files
 
@@ -71,7 +73,7 @@ uv run svp evaluate --corpus outputs/experiments/corpus \
   - `evaluation.json`: the command, the commit, the package versions and the settings.
   - `run.json`: the corpus and what was left out of it.
   - `scores.csv`: every method, target and k.
-  - `comparisons.csv`: the paired-bootstrap differences.
+  - `comparisons.csv`: the paired-bootstrap differences, resampling whole matches.
   - `calibration.png`: the reliability diagrams.
 
 ## Results
@@ -90,17 +92,25 @@ bold.
 
 ### Ball + team shape against ball only
 
-The values are differences, `ball_team_shape − ball`, with their 95% paired-bootstrap intervals.
+The values are differences, `ball_team_shape − ball`, with their 95% paired-bootstrap intervals over matches.
 A negative difference means team shape helps.
 
 | Target | Brier diff | log-loss diff |
 |---|---|---|
-| next_action | +0.0001 [−0.0049, +0.0053] | +0.0043 [−0.0098, +0.0189] |
-| possession_end | +0.0001 [−0.0050, +0.0049] | −0.0050 [−0.0227, +0.0113] |
-| final_third | **+0.0096 [+0.0038, +0.0151]** worse | **+0.0135 [+0.0064, +0.0204]** worse |
+| next_action | +0.0001 [−0.0042, +0.0049] | +0.0043 [−0.0107, +0.0211] |
+| possession_end | +0.0001 [−0.0048, +0.0048] | −0.0050 [−0.0235, +0.0128] |
+| final_third | **+0.0096 [+0.0037, +0.0156]** worse | **+0.0135 [+0.0060, +0.0213]** worse |
 
 All other comparisons, including those against the base rate, are in
 [`results/comparisons.csv`](results/comparisons.csv).
+
+### Intervals over matches (D63)
+
+The intervals resample whole matches, because situations from one match are not independent.
+They were first computed by resampling single situations. The change widens them only slightly,
+and one verdict changes. Ball + team shape's log-loss gain over the base rate on `next_action`,
+−0.0141, is no longer clear: [−0.0310, +0.0035], where it was [−0.0283, −0.0004]. Every comparison
+in the tables above keeps its verdict.
 
 ## What it shows
 

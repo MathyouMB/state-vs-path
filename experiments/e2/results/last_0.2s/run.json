@@ -200,8 +200,8 @@
     }
   },
   "ranking_seconds": {
-    "ball": 20.5,
-    "ball_team_shape": 22.9
+    "ball": 20.0,
+    "ball_team_shape": 24.6
   },
   "classifier_seconds": {}
 }
