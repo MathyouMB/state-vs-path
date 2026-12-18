@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <title>P4A</title>
+  <title>State vs. Path</title>
   <defs>
     <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#1f8a4c"/>
@@ -36,6 +36,14 @@
     <circle cx="88" cy="30" r="10" fill="#ffd23f"/>
     <circle cx="94" cy="88" r="10" fill="#ffd23f"/>
     <circle cx="40" cy="92" r="9" fill="#ff5a5f"/>
+  </g>
+  <!-- the ball's path: where it was, fading with time -->
+  <g fill="#ffffff">
+    <circle cx="8" cy="66" r="2.5" opacity="0.2"/>
+    <circle cx="19" cy="70" r="3" opacity="0.3"/>
+    <circle cx="30" cy="72" r="3.6" opacity="0.4"/>
+    <circle cx="41" cy="71" r="4.4" opacity="0.55"/>
+    <circle cx="51" cy="68" r="5.2" opacity="0.7"/>
   </g>
   <!-- ball -->
   <circle cx="62" cy="64" r="7" fill="#ffffff" stroke="#0b3d24" stroke-width="2.5"/>
