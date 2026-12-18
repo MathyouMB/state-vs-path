@@ -5,8 +5,8 @@
 <h1 align="center">State vs. Path</h1>
 
 <p align="center">
-  <b>Precedent retrieval over soccer tracking data: is a moment defined by where everyone is, or by how they got there?</b><br>
-  A course project for COMP 5118, Trends in Big Data Management (Carleton University, Fall 2026)
+  <b>Is a moment in soccer about where everyone is, or how they got there?</b><br>
+  A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
 </p>
 
 <p align="center">
@@ -16,57 +16,37 @@
   </picture>
 </p>
 
-Coaches reason by precedent: *we have been in a situation like this before, so what happened
-next?* This project searches 73 matches of tracking data (all 22 players and the ball, 25 times a
-second) for the moments most like a given one, and turns what happened after them into a forecast.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#distance-functions-as-json">Distance functions as JSON</a> ·
+  <a href="#using-the-cli">Using the CLI</a> ·
+  <a href="#reproducing-the-paper">Reproducing the paper</a> ·
+  <a href="#what-is-where">What is where</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#getting-the-data">Getting the data</a>
+</p>
 
-The question in the name is what "most like" should mean:
+Coaches reason by precedent: *we've been here before, so what happened next?* This project
+finds the past moments most like a given one, across 73 matches of tracking data, and uses what
+happened after them as a forecast.
 
-- **The path:** two moments are alike if play got there the same way. The whole 5 s are compared
-  frame by frame, aligned with dynamic time warping (DTW). This is how trajectory search usually
-  works, including the lab's original [StratAlign](sources/stratalign_paper.pdf).
-- **The state:** two moments are alike if everyone is in the same place *now*. Only the last
-  frame is compared. How they got there does not count.
+But what makes two moments alike? We tried two answers:
 
-We compare two descriptions of a moment, each both ways:
+- **Path:** play got there the same way. We compare the last 5 s, aligned with dynamic time
+  warping, as the lab's original [StratAlign](sources/stratalign_paper.pdf) does.
+- **State:** everyone is in the same place right now. We compare only the last frame.
 
-- **Ball only** (`ball`): where the ball is.
-- **Ball + team shape** (`ball_team_shape`): the ball, and each team's centre, compactness, width
-  and depth.
+We describe a moment two ways, by the **ball** alone or by the **ball + team shape** (each
+team's centre, spread, width and depth), and score how well each forecasts what happens next in
+matches it has never seen.
 
-We judge them by which one's precedents **forecast what happens next** better, in matches the
-search has never seen: the next action, how the possession ends, and whether the ball reaches the
-final third. **Team shape helps only as a state.** Compared along the whole path, it adds nothing
-to the ball, and hurts on the final third. Compared at the last frame, it beats ball only on the
-next action and on how the possession ends, and ball + team shape at the last frame is the best
-of the 14 configurations on all three outcomes. Ball only hardly changes either way
-([`experiments/e2`](experiments/e2/README.md)). The animation above is one moment, picked to show
-the difference; the table is over 7,415.
+**The state forecasts better.** With the teams included, comparing just the last frame beats
+comparing the whole path, and the teams only help when compared that way
+([`experiments/`](experiments)).
 
-| Brier score at k = 20 (lower is better) | Ball, path | Ball, state | Ball + team shape, path | Ball + team shape, state |
-|---|---|---|---|---|
-| Next action | 0.3852 | 0.3874 | 0.3854 | **0.3685** |
-| Possession end | 0.5248 | 0.5226 | 0.5249 | **0.5144** |
-| Final third | 0.3672 | 0.3602 | 0.3768 | **0.3561** |
-
-## About this project
-
-This is a term project for [COMP 5118](sources/comp5118_course_page.html), taught by Dr. Ahmed
-El-Roby. It is the course-sized first part (P4-a) of Project 4 in the CARDS lab's research program,
-*From Pixels to Decisions* ([`sources/`](sources/README.md)).
-
-What it is, and is not:
-
-- It is a working search engine (`svp`), the evaluation behind the paper, and the experiments the
-  paper reports, each reproducible from one folder.
-- It measures how well precedents **forecast outcomes**, not whether a coach would call them
-  tactically similar.
-- The data is 73 matches: 2 from Metrica, 7 from IDSSE and 64 from the PFF FC World Cup 2022
-  release. SoccerTrack is prepared and searchable but left out of the evaluation (D57), and
-  SkillCorner is not used (D1).
-
-Every choice of this kind is recorded, with who agreed it and why, in
-[`docs/decisions.md`](docs/decisions.md). The D numbers in this README point there.
+That raises a question of its own: is forecasting what happens next the right test? A
+representation can predict outcomes well and still miss how play unfolded, which is much of what
+makes two situations tactically alike.
 
 ## Quick start
 
@@ -88,31 +68,15 @@ uv run svp evaluate --methods ball \
 | [`prepare`](#svp-prepare) | Loads the raw datasets into one shared format | `outputs/corpus/` |
 | [`evaluate`](#svp-evaluate) | Scores how well each distance's precedents forecast what happens next | `outputs/evaluations/` |
 | [`spec`](#distance-functions-as-json) | Prints a built-in distance as a JSON config | the terminal |
-| [`search`](#svp-search) | Finds the precedents of one moment and prints their forecasts | the terminal |
-| [`figure`](#svp-figure) | Draws the same search on a pitch | `outputs/figures/` |
+| [`search`](#svp-search-and-svp-figure) | Finds the precedents of one moment and prints their forecasts | the terminal |
+| [`figure`](#svp-search-and-svp-figure) | Draws the same search on a pitch | `outputs/figures/` |
 | [`benchmark`](#svp-benchmark) | Times nearest-neighbour search on corpora up to 10⁶ situations | `outputs/benchmarks/` |
 | [`feature-ablation`](#svp-feature-ablation) | Runs experiment E4, which other feature groups matter | `experiments/e4/` |
 
 ## Distance functions as JSON
 
-A distance function, the thing that says how alike two moments are, is a JSON file. These are the
-two this project compares, from [`experiments/e1/configs/`](experiments/e1/configs) (spread over more
-lines here; the files keep each group on one):
-
-```json
-{
-  "name": "ball",
-  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
-  "frame_cost": "euclidean",
-  "groups": [
-    {
-      "group": "ball_position",
-      "weight": 1.0,
-      "features": {"ball_x": {"scale": 1.0}, "ball_y": {"scale": 1.0}}
-    }
-  ]
-}
-```
+A distance function is a JSON file. This is ball + team shape, compared along the path
+([`experiments/e1/configs/ball_team_shape.json`](experiments/e1/configs/ball_team_shape.json)):
 
 ```json
 {
@@ -153,162 +117,83 @@ lines here; the files keep each group on one):
 }
 ```
 
-Every config has these four keys, all required:
-
-| Key | What it says |
+| Key | Meaning |
 |---|---|
-| `name` | What the distance is called in the results. A config passed to `evaluate` cannot take a built-in method's name, so `ball.json` above is the built-in `ball` written out, and is run as `--methods ball`. |
-| `time` | How the frames of two 5 s situations are lined up. See below. |
-| `frame_cost` | How two frames are compared. `"euclidean"`: the straight-line distance over every feature after scaling (the weights play no part). `"weighted_rms"`: each group's root-mean-square difference, then the weighted mean over the groups. |
-| `groups` | The feature groups compared, in order. Each is `{"group": name, "weight": w, "features": {...}}` and lists **every** feature of its group as `{"scale": s}`, the number its raw value is divided by. A weight of 0 leaves a group out of the cost. |
+| `name` | Its name in the results; not a built-in method's name. |
+| `time` | `last_frames`: `null` compares all 5 s (the path), `1` only the last frame (the state). `band_frames`: how far DTW may shift frames (`0` turns it off). |
+| `frame_cost` | `"euclidean"` or `"weighted_rms"` (each group's RMS difference, weighted). |
+| `groups` | The feature groups, each with a weight and every feature's scale. The groups are in [`docs/methods/features.md`](docs/methods/features.md). |
 
-**`time` is where path and state differ.** It is `{"kind": "dtw", "band_frames": B, "last_frames": L}`:
-
-| Setting | Meaning | Path | State |
-|---|---|---|---|
-| `last_frames` | Compare only the last `L` frames of each situation. `null` compares all 125 (5 s at 25 Hz). | `null` | `1` |
-| `band_frames` | Align the frames with DTW, letting frame *t* of one situation match frames up to `B` away in the other (10 frames = 0.4 s). `0` compares frame *t* with frame *t* only. | `10` | `10` (one frame has nothing to align) |
-| `feature_frames` | Optional. Compute the features from the last `F` frames only (`F` ≥ `L`), so that nothing earlier can change them. | | `1` for a strict state |
-
-So the state version of `ball_team_shape` is the same file with `"last_frames": 1`:
-[`experiments/e2/configs/last_1frame/ball_team_shape.json`](experiments/e2/configs/last_1frame/ball_team_shape.json).
-E2 has a folder for each window in between (4, 3, 2, 1 and 0.2 s).
-
-**The feature groups** used above. The others, such as pressure on the ball carrier or each team's
-velocity, are listed in [`docs/methods/features.md`](docs/methods/features.md).
-
-| Group | Features | Usual scale |
-|---|---|---|
-| `ball_position` | `ball_x`, `ball_y` | 105, 68 m (the pitch) |
-| `team_centroids` | `att_centroid_x`, `att_centroid_y`, `def_centroid_x`, `def_centroid_y`: each team's mean outfield position | 105, 68 m |
-| `team_compactness` | `att_compactness`, `def_compactness`: how spread out each team is | 62.5 m (half the pitch diagonal) |
-| `team_extent` | `att_width`, `def_width`, `att_depth`, `def_depth` | 68, 105 m |
-
-Positions are in metres from the centre spot, with the team in possession attacking towards +x
-(`att_` is that team, `def_` the other). Two things are the same for every config and are not
-keys: each comparison also tries the query mirrored left to right and keeps the nearer (D29), and
-a config that reads anything but the ball needs both teams tracked. An unknown key, group or
-feature, a group that does not list all its features, or a value of the wrong type is an error
-that names it.
-
-**Writing your own.** Print a built-in config, or copy one of the files above, change it, and
-evaluate it next to the others:
+The state version is the same file with `"last_frames": 1`
+([`experiments/e2/configs/last_1frame/`](experiments/e2/configs/last_1frame)). To try your own:
 
 ```bash
-uv run svp spec ball > my_configs/ball_last_2s.json   # set "name": "ball_last_2s", "last_frames": 50
-uv run svp evaluate --methods ball --distance-specs my_configs/*.json --matches development
+uv run svp spec ball > my_config.json      # a starting point; change "name" and anything else
+uv run svp evaluate --methods ball --distance-specs my_config.json
 ```
 
-Each file is compared under its own `name`, and the run's `evaluation.json` records the configs it
-used. The rest of the format, and the checks that a config gives exactly the same results as the
-built-in method it describes, are in [`docs/methods/distance_specs.md`](docs/methods/distance_specs.md).
+The full format is in [`docs/methods/distance_specs.md`](docs/methods/distance_specs.md).
 
 ## Using the CLI
 
+Run `uv run svp <command> --help` for every option.
+
 ### `svp prepare`
 
-Reads each match through its dataset's loader, puts it in one coordinate system (metres from the
-centre spot, 25 Hz) and saves it as `outputs/corpus/<dataset>/<match>/`, a `match.json` and a
-`tracking.npz`. This is the *prepared corpus* every other command reads. Matches already prepared
-are skipped, so run it once.
+Loads the raw data into `outputs/corpus/`. Run it once; prepared matches are skipped.
 
 ```bash
-uv run svp prepare --datasets metrica idsse pff       # the paper's 73 matches
-uv run svp prepare --datasets metrica                 # just Metrica (2 matches, a minute)
-uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus   # elsewhere
+uv run svp prepare --datasets metrica idsse pff
 ```
 
 ### `svp evaluate`
 
-The experiment behind every number in the paper. Each situation is the first 5 s of a possession.
-For every situation, its k nearest situations from other matches (leave one match out) forecast
-three outcomes, and the forecasts are scored against what happened by Brier score and log-loss,
-against the base rate and against `ball`. Differences come with paired-bootstrap intervals.
+Forecasts each situation from its 20 nearest situations in other matches, and scores the
+forecasts. Each run is saved to its own folder in `outputs/evaluations/`.
 
 ```bash
-# The path: ball only and ball + team shape over the whole 5 s (E1)
-uv run svp evaluate --methods ball \
-  --distance-specs experiments/e1/configs/ball_team_shape.json \
-  --classifiers --name path
+# Path: the whole 5 s
+uv run svp evaluate --methods ball --distance-specs experiments/e1/configs/ball_team_shape.json
 
-# The state: both at the last frame (E2)
+# State: the last frame
 uv run svp evaluate --methods ball --last-seconds ball=0.04 \
-  --distance-specs experiments/e2/configs/last_1frame/ball_team_shape.json \
-  --classifiers --name state
+  --distance-specs experiments/e2/configs/last_1frame/ball_team_shape.json
 ```
 
-`--last-seconds ball=0.04` runs the built-in `ball` with `"last_frames": 1`, so the comparisons
-against ball only are drawn at the last frame too. The options worth knowing:
+Useful options: `--matches development|test`, `--targets`, `--k`, `--name`.
 
-- **What to compare:** `--methods` (built-in distances), `--distance-specs FILE...` (JSON
-  configs), `--classifiers` (a gradient-boosting baseline; give none to skip it), `--targets`.
-- **Path or state, for a built-in method:** `--last-seconds ball=0.04` compares only its last
-  frame, and `--band-seconds ball=0` turns DTW off. `--situation-seconds 3` uses shorter
-  situations.
-- **Which data:** `--datasets`, `--matches development|test` (the D39 split), `--corpus`.
-- **The protocol:** `--k` (default 20), `--k-grid`, `--prior-strength`, `--bootstrap-resamples`,
-  `--seed`. The defaults were fixed in advance (D6).
-- **The options from a file:** `--config run.toml`.
+### `svp search` and `svp figure`
 
-Each run gets its own folder, `outputs/evaluations/<date>_<time>_<name>/`, so earlier results are
-kept. It holds `evaluation.json` (the command, git commit, package versions, settings and
-distance configs), `scores.csv`, `comparisons.csv` and a calibration plot. Open them in the
-evaluation browser (below).
-
-### `svp search`
-
-Takes the possession in progress at one moment of a match, and finds its 20 nearest situations in
-*other* matches. It prints them, and what happened after them as a forecast of the next action,
-how the possession ends and whether the ball reaches the final third.
+The precedents of one moment, printed or drawn on a pitch. They take built-in distances only.
 
 ```bash
-uv run svp search --match DFL-MAT-J03WOH --period 2 --possessions   # list a period's possessions
-uv run svp search --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball   # the animation's moment
-uv run svp search --match Sample_Game_1 --period 2 --at 6:19.1 --methods ball --json
-```
-
-`--at` is the time into the period (`MM:SS`, `MM:SS.s` or seconds). `search`, `figure` and the
-live browser take built-in distances only (`--methods`), not JSON configs, so of the two compared
-here they can search with `ball`.
-
-### `svp figure`
-
-The same search, saved as a PNG: the query, then its three nearest precedents.
-
-```bash
+uv run svp search --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball
 uv run svp figure --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball
 ```
 
 ### `svp benchmark`
 
-Times exact k-nearest-neighbour search on corpora grown to 10⁴, 10⁵ and 10⁶ situations with
-augmented copies (for speed only, D15), and checks a few answers against exhaustive search.
+Times nearest-neighbour search on corpora of up to 10⁶ situations.
 
 ```bash
 uv run svp benchmark --method ball
-uv run svp benchmark --method ball --sizes 10000 100000 --threads 12
 ```
 
 ### `svp feature-ablation`
 
-Experiment E4 goes beyond team shape: which other feature groups help, as a state or along the
-path. Its pre-registered protocol, exact commands and results are in
-[`experiments/e4/`](experiments/e4/README.md).
+Runs experiment E4. See [`experiments/e4/`](experiments/e4/README.md).
 
 ### The web pages
 
-Three local pages sit beside the CLI. Each serves a folder of `outputs/` and opens a browser.
-
 ```bash
 uv run python -m live_browser --open         # replay a match and search it as it plays
-uv run python -m evaluation_browser --open   # read and overlay svp evaluate runs
-uv run python -m benchmark_browser --open    # read and overlay svp benchmark runs
+uv run python -m evaluation_browser --open   # browse evaluate runs
+uv run python -m benchmark_browser --open    # browse benchmark runs
 ```
 
 ## Reproducing the paper
 
-Each experiment is a folder with its question, JSON configs, exact commands, logs and results
-(D58):
+Each experiment is a folder with its question, JSON configs, exact commands, logs and results:
 
 | Folder | Question | Answer, in short |
 |---|---|---|
@@ -378,8 +263,8 @@ Run it from the repository root; it resumes if interrupted. To fetch only some d
 | `metrica` | 180 MB | yes |
 | `idsse` | 2.6 GB | yes |
 | `pff-world-cup-2022` | 5.7 GB | yes |
-| `soccertrack` | 62 GB | prepared and searchable, not evaluated (D57) |
-| `skillcorner` | 1.9 GB | no (D1) |
+| `soccertrack` | 62 GB | prepared and searchable, not evaluated |
+| `skillcorner` | 1.9 GB | no |
 
 Each dataset keeps its own license (see the files in its folder). Do not make the Hugging Face copy
 public without checking them.
