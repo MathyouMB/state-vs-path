@@ -48,9 +48,8 @@ from .live_match import LiveQuery
 
 DEFAULT_K = PRIMARY_K
 
-# The distances that can be searched live, with the evaluation's settings (``methods``),
-# but without feature caching: live queries are new situations every time.
-# Every named distance (``NAMED_SPECS``), by name: how to build it for a corpus.
+# Every named distance (``NAMED_SPECS``), by name: how to build it for a corpus. None caches its
+# features, because live queries are new situations every time.
 SEARCH_METHODS: dict[str, Callable[[Mapping[SituationKey, str]], GroupedCostDistance]] = {
     name: partial(named_distance, name) for name in NAMED_SPECS
 }

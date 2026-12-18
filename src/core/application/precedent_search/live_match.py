@@ -76,7 +76,7 @@ class LiveMatch:
 
         if period is not None:
             return list(self._by_period.get(period, []))
-        return [p for rows in self._by_period.values() for p in rows]
+        return [possession for rows in self._by_period.values() for possession in rows]
 
     def query_at(
         self, period: int, row: int, min_frames: int = MIN_PREFIX_FRAMES
