@@ -17,7 +17,6 @@
 </p>
 
 <p align="center">
-  <a href="#about-this-project">About this project</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#distance-functions-as-json">Distance functions as JSON</a> ·
   <a href="#using-the-cli">Using the CLI</a> ·
@@ -48,25 +47,6 @@ comparing the whole path, and the teams only help when compared that way
 That raises a question of its own: is forecasting what happens next the right test? A
 representation can predict outcomes well and still miss how play unfolded, which is much of what
 makes two situations tactically alike.
-
-## About this project
-
-This is a term project for [COMP 5118](https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/), taught by Dr. Ahmed
-El-Roby. It is the course-sized first part (P4-a) of Project 4 in the CARDS lab's research program,
-*From Pixels to Decisions* ([`sources/`](sources/README.md)).
-
-What it is, and is not:
-
-- It is a working search engine (`svp`), the evaluation behind the paper, and the experiments the
-  paper reports, each reproducible from one folder.
-- It measures how well precedents **forecast outcomes**, not whether a coach would call them
-  tactically similar.
-- The data is 73 matches: 2 from Metrica, 7 from IDSSE and 64 from the PFF FC World Cup 2022
-  release. SoccerTrack is prepared and searchable but left out of the evaluation (D57), and
-  SkillCorner is not used (D1).
-
-Every choice of this kind is recorded, with who agreed it and why, in
-[`docs/decisions.md`](docs/decisions.md). The D numbers in this README point there.
 
 ## Quick start
 
@@ -188,8 +168,7 @@ uv run python -m benchmark_browser --open    # browse benchmark runs
 
 ## Reproducing the paper
 
-Each experiment is a folder with its question, JSON configs, exact commands, logs and results
-(D58):
+Each experiment is a folder with its question, JSON configs, exact commands, logs and results:
 
 | Folder | Question | Answer, in short |
 |---|---|---|
@@ -258,8 +237,8 @@ Run it from the repository root; it resumes if interrupted. To fetch only some d
 | `metrica` | 180 MB | yes |
 | `idsse` | 2.6 GB | yes |
 | `pff-world-cup-2022` | 5.7 GB | yes |
-| `soccertrack` | 62 GB | prepared and searchable, not evaluated (D57) |
-| `skillcorner` | 1.9 GB | no (D1) |
+| `soccertrack` | 62 GB | prepared and searchable, not evaluated |
+| `skillcorner` | 1.9 GB | no |
 
 Each dataset keeps its own license (see the files in its folder). Do not make the Hugging Face copy
 public without checking them.
