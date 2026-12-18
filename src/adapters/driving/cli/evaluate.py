@@ -325,7 +325,8 @@ def config_file_defaults(path: Path, parser: argparse.ArgumentParser) -> dict[st
     with path.open("rb") as handle:
         values = tomllib.load(handle)
 
-    known = {a.dest for a in parser._actions} - {"help", "config", "run", "resolve", "parser"}
+    not_settings = {"help", "config", "run", "resolve", "parser"}
+    known = {action.dest for action in parser._actions} - not_settings
     defaults = {key.replace("-", "_"): value for key, value in values.items()}
     unknown = sorted(set(defaults) - known)
     if unknown:
