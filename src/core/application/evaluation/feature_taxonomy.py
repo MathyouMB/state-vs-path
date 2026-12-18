@@ -1,6 +1,7 @@
-"""The feature groups of E4 (``experiments/e4/PROTOCOL.md``): their tactical categories, the
-observations each needs, and the three temporal configurations that compare them, with the
-strict single-frame state of its correction (``experiments/e4-a-correction/PROTOCOL.md``)."""
+"""The feature groups of E4 (``experiments/e4/e4-no-a-correction/PROTOCOL.md``): their tactical
+categories, the observations each needs, and the three temporal configurations that compare
+them, with the strict single-frame state of its correction
+(``experiments/e4/e4-a-correction/PROTOCOL.md``)."""
 
 from __future__ import annotations
 
@@ -156,7 +157,7 @@ TEMPORAL_CONFIGURATIONS: dict[str, TemporalConfiguration] = {
 }
 
 # The correction of A: only what one frame shows, every feature computed from the final frame
-# alone, so that no earlier frame can change it (``experiments/e4-a-correction/PROTOCOL.md``).
+# alone, so that no earlier frame can change it (``experiments/e4/e4-a-correction/PROTOCOL.md``).
 INSTANTANEOUS_STATE = TemporalConfiguration(
     "instantaneous_state",
     "final_frame",

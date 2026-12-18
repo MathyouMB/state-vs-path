@@ -1,6 +1,6 @@
 """``stratalign feature-ablation``: E4, the tactical feature ablation
-(``experiments/e4/PROTOCOL.md``), and its correction of configuration A
-(``experiments/e4-a-correction/PROTOCOL.md``).
+(``experiments/e4/e4-no-a-correction/PROTOCOL.md``), and its correction of configuration A
+(``experiments/e4/e4-a-correction/PROTOCOL.md``).
 
     stratalign feature-ablation develop --configurations current_state history_state
     stratalign feature-ablation develop --configurations trajectory
@@ -9,9 +9,9 @@
     stratalign feature-ablation figures
 
     stratalign feature-ablation develop --configurations instantaneous_state \
-        --results-dir experiments/e4-a-correction/results
+        --results-dir experiments/e4/e4-a-correction/results
     stratalign feature-ablation freeze --plan a_correction \
-        --results-dir experiments/e4-a-correction/results    # with E4's frozen B and C
+        --results-dir experiments/e4/e4-a-correction/results    # with E4's frozen B and C
 
 ``develop`` runs E4a, E4b and E4c on the development matches for each temporal
 configuration: the references, every trial's config, then forward selection. Every config's
@@ -97,7 +97,7 @@ from .evaluate import DEFAULT_WORKERS
 from .prepare import DEFAULT_CORPUS_DIR
 from .spec import config_text
 
-DEFAULT_RESULTS_DIR = Path("experiments") / "e4" / "results"
+DEFAULT_RESULTS_DIR = Path("experiments") / "e4" / "e4-no-a-correction" / "results"
 # What freeze, benchmark and figures do: E4 itself, or its correction of A beside E4's B and C.
 PLANS = ("e4", "a_correction")
 CORRECTION_CONFIGURATIONS = (INSTANTANEOUS_STATE.name, "history_state", "trajectory")
@@ -120,9 +120,9 @@ def add_parser(commands: Any) -> None:
         "feature-ablation",
         help="E4: which tactical feature groups contribute to predictive validity",
         description=(
-            "Experiment E4 (experiments/e4/PROTOCOL.md): category and group contributions, "
-            "forward selection on the development matches, and the frozen benchmark on the "
-            "test matches."
+            "Experiment E4 (experiments/e4/e4-no-a-correction/PROTOCOL.md): category and group "
+            "contributions, forward selection on the development matches, and the frozen "
+            "benchmark on the test matches."
         ),
     )
 

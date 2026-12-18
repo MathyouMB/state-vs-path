@@ -9,8 +9,9 @@ It did not:
   situation, so the frames before the final one could change the team-shape values at it.
 
 This correction re-runs A as a strict single-frame state. It changes nothing in
-[`experiments/e4/`](../e4/README.md): B (history-augmented state), C (full trajectory) and all
-E4 result files are kept as they were.
+[`../e4-no-a-correction/`](../e4-no-a-correction/README.md), E4 as it was first run: B
+(history-augmented state), C (full trajectory) and all E4 result files are kept as they were.
+[`../README.md`](../README.md) summarises E4 with the correction.
 
 The method is pre-registered in [`PROTOCOL.md`](PROTOCOL.md) (D60). The commits came in this
 order:
@@ -82,7 +83,8 @@ They do not measure tactical similarity as a coach would judge it.
 
 ## Setup
 
-E4's own setup applies unchanged ([`../e4/README.md`](../e4/README.md#setup)):
+E4's own setup applies unchanged
+([`../e4-no-a-correction/README.md`](../e4-no-a-correction/README.md#setup)):
 
 | Setting | Value |
 |---|---|
@@ -131,14 +133,16 @@ uv run stratalign feature-ablation develop --configurations instantaneous_state 
 
 # 3. Freeze with E4's frozen B and C, then E4d on the test matches (~10 min)
 uv run stratalign feature-ablation freeze --plan a_correction \
-  --results-dir outputs/experiments/e4-a-correction --e4-results-dir experiments/e4/results
+  --results-dir outputs/experiments/e4-a-correction \
+  --e4-results-dir experiments/e4/e4-no-a-correction/results
 uv run stratalign feature-ablation benchmark \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4-a-correction \
   --cache-dir outputs/experiments/e4_a_correction_cache --workers 14
 
 # 4. Figures: the corrected A beside E4's own B and C
 uv run stratalign feature-ablation figures --plan a_correction \
-  --results-dir outputs/experiments/e4-a-correction --e4-results-dir experiments/e4/results
+  --results-dir outputs/experiments/e4-a-correction \
+  --e4-results-dir experiments/e4/e4-no-a-correction/results
 ```
 
 - **Reusing E4's test scores.** For this run, E4's cached test scores were copied into the new
@@ -148,8 +152,8 @@ uv run stratalign feature-ablation figures --plan a_correction \
     deterministic, so the values should be the same.
   - A cached score is used only for an identical config key, and the comparisons check that both
     sides cover the same situations.
-- **Writing into this folder.** Drop `--results-dir` from steps 2 to 4 to write here instead of
-  under `outputs/`, overwriting the committed results.
+- **Writing into this folder.** Pass `--results-dir experiments/e4/e4-a-correction/results` in
+  steps 2 to 4 to write here instead of under `outputs/`, overwriting the committed results.
 - **The `plan` field.** It reads `"e4"` in the development `run_*.json`: `--plan` only affects
   `freeze`, `benchmark` and `figures`, so `develop` records its default.
 

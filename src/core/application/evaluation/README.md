@@ -17,13 +17,14 @@ recorded in `docs/decisions.md` (D6). The situations, the targets and the foreca
   reliability-diagram bins, and a paired bootstrap for differences between methods. It has no
   other project imports.
 
-E4, the tactical feature ablation (D59, `experiments/e4/PROTOCOL.md`), adds four modules:
+E4, the tactical feature ablation (D59, `experiments/e4/e4-no-a-correction/PROTOCOL.md`), adds four
+modules:
 
 - `feature_taxonomy.py`: `CATEGORIES` (the 29 feature groups in 8 tactical categories),
   `TEMPORAL_CLASSES` (instantaneous, current motion, historical summary) and the three
   `TEMPORAL_CONFIGURATIONS`: the current state, the history-augmented state (both the last
   frame only) and the full trajectory (all frames, DTW). `INSTANTANEOUS_STATE` is the corrected
-  current state of D60 (`experiments/e4-a-correction/PROTOCOL.md`): the instantaneous groups
+  current state of D60 (`experiments/e4/e4-a-correction/PROTOCOL.md`): the instantaneous groups
   only, every feature computed from the final frame alone; `ALL_CONFIGURATIONS` holds all four.
 - `ablation_configs.py`: `AblationConfig`, a feature composition compared one way, written as a
   standard weighted-RMS config; the E4a and E4b trials (standalone, additive, removal), the

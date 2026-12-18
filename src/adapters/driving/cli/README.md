@@ -69,13 +69,14 @@ the run records), passes them to the core, and passes on what comes back.
   (D38).
 
 - `feature_ablation.py`: `stratalign feature-ablation develop|freeze|benchmark|figures`, experiment
-  E4 (D59, `experiments/e4/PROTOCOL.md`). `develop` scores every E4a and E4b trial and runs forward
-  selection for each `--configurations` on the development matches, through a cache of each config's
-  per-situation scores (`--cache-dir`), so a stopped run resumes; `freeze` writes `frozen.json` from
-  the three selections; `benchmark` scores it on the test matches; `figures` draws the charts.
-  Results go to `--results-dir` (default `experiments/e4/results`). `--configurations
-  instantaneous_state` develops the corrected A (D60), and `--plan a_correction` freezes,
-  benchmarks and draws it beside E4's own B and C, read from `--e4-results-dir`.
+  E4 (D59, `experiments/e4/e4-no-a-correction/PROTOCOL.md`). `develop` scores every E4a and E4b
+  trial and runs forward selection for each `--configurations` on the development matches, through a
+  cache of each config's per-situation scores (`--cache-dir`), so a stopped run resumes; `freeze`
+  writes `frozen.json` from the three selections; `benchmark` scores it on the test matches;
+  `figures` draws the charts. Results go to `--results-dir` (default
+  `experiments/e4/e4-no-a-correction/results`). `--configurations instantaneous_state` develops the
+  corrected A (D60), and `--plan a_correction` freezes, benchmarks and draws it beside E4's own B
+  and C, read from `--e4-results-dir`.
 - `run_folders.py`: `output_folder` (the `--output-dir`, or a new timestamped folder under
   `--runs-dir`) and `command_line` (the command as typed), shared by `evaluate` and `benchmark`.
 

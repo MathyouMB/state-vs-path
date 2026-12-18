@@ -1,6 +1,6 @@
-"""The files of E4, the feature ablation (``experiments/e4/PROTOCOL.md``): a cache of each
-config's per-situation scores, so that an interrupted run resumes, and the CSV and JSON files
-of its results."""
+"""The files of E4, the feature ablation (``experiments/e4/e4-no-a-correction/PROTOCOL.md``): a
+cache of each config's per-situation scores, so that an interrupted run resumes, and the CSV
+and JSON files of its results."""
 
 from __future__ import annotations
 

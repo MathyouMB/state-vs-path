@@ -308,13 +308,13 @@ sequenceDiagram
 
 ### `stratalign feature-ablation`: experiment E4 (D59) and its correction of A (D60)
 
-`develop` runs E4a to E4c on the development matches; `freeze` writes the selected
-configurations; `benchmark` scores them once on the test matches (`experiments/e4/PROTOCOL.md`).
-Every feature is computed once per situation into a `FeatureTable`, which every config's
-distance reads, and each config's scores are cached, so a stopped run resumes. A second table
-holds the instantaneous groups computed from each situation's final frame alone, which the
-corrected A reads; `--plan a_correction` freezes and benchmarks it beside E4's frozen B and C
-(`experiments/e4-a-correction/PROTOCOL.md`).
+`develop` runs E4a to E4c on the development matches; `freeze` writes the selected configurations;
+`benchmark` scores them once on the test matches (`experiments/e4/e4-no-a-correction/PROTOCOL.md`).
+Every feature is computed once per situation into a `FeatureTable`, which every config's distance
+reads, and each config's scores are cached, so a stopped run resumes. A second table holds the
+instantaneous groups computed from each situation's final frame alone, which the corrected A reads;
+`--plan a_correction` freezes and benchmarks it beside E4's frozen B and C
+(`experiments/e4/e4-a-correction/PROTOCOL.md`).
 
 ```mermaid
 sequenceDiagram

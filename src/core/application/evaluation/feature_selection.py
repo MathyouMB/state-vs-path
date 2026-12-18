@@ -1,4 +1,5 @@
-"""E4c's greedy forward selection of feature groups (``experiments/e4/PROTOCOL.md``).
+"""E4c's greedy forward selection of feature groups
+(``experiments/e4/e4-no-a-correction/PROTOCOL.md``).
 
 From ball-only, each iteration adds every remaining eligible group to the current selection
 in turn, and keeps the one that raises the macro-averaged Brier skill most, if that gain

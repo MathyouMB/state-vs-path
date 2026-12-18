@@ -1,6 +1,6 @@
-"""The configurations E4 evaluates (``experiments/e4/PROTOCOL.md``): one distance config per
-feature composition and temporal configuration, the standalone, additive and removal trials
-of E4a and E4b, and the benchmark of E4d."""
+"""The configurations E4 evaluates (``experiments/e4/e4-no-a-correction/PROTOCOL.md``): one distance
+config per feature composition and temporal configuration, the standalone, additive and
+removal trials of E4a and E4b, and the benchmark of E4d."""
 
 from __future__ import annotations
 
@@ -319,7 +319,7 @@ def history_entries(selected: dict[str, tuple[str, ...]]) -> list[BenchmarkEntry
     ]
 
 
-# The correction's E4d (``experiments/e4-a-correction/PROTOCOL.md``): the same three tables,
+# The correction's E4d (``experiments/e4/e4-a-correction/PROTOCOL.md``): the same three tables,
 # for the corrected A beside E4's B and C. The global base rate is a row of its own.
 BASE_RATE = "base_rate"
 CORRECTED = INSTANTANEOUS_STATE.name

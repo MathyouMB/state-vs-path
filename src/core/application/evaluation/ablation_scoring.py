@@ -1,6 +1,6 @@
-"""Scoring E4's configurations (``experiments/e4/PROTOCOL.md``): one config's forecasts on
-every target, its gains over the base rate, the macro-averaged Brier skill that forward
-selection maximises, and match-level intervals for differences between configs."""
+"""Scoring E4's configurations (``experiments/e4/e4-no-a-correction/PROTOCOL.md``): one config's
+forecasts on every target, its gains over the base rate, the macro-averaged Brier skill that
+forward selection maximises, and match-level intervals for differences between configs."""
 
 from __future__ import annotations
 
@@ -250,8 +250,8 @@ def undefined_situations(spec: DistanceSpec, table: FeatureTable) -> list[Situat
 
     The frame cost skips a group that is undefined in a frame, and is undefined itself when
     every group is; such a situation's distance to every other is then undefined, so a
-    config with any is not supported (``experiments/e4/PROTOCOL.md``, missing values). A
-    flag is always defined."""
+    config with any is not supported (``experiments/e4/e4-no-a-correction/PROTOCOL.md``, missing
+    values). A flag is always defined."""
 
     if spec.flag is not None:
         return []

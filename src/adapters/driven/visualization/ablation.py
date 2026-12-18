@@ -1,7 +1,7 @@
-"""E4's figures (``experiments/e4/PROTOCOL.md``): category contribution bars, feature group
-contribution heatmaps and forward selection curves, drawn from E4's result files, for E4's
-three temporal configurations or for those of its correction of A
-(``experiments/e4-a-correction/PROTOCOL.md``)."""
+"""E4's figures (``experiments/e4/e4-no-a-correction/PROTOCOL.md``): category contribution bars,
+feature group contribution heatmaps and forward selection curves, drawn from E4's result
+files, for E4's three temporal configurations or for those of its correction of A
+(``experiments/e4/e4-a-correction/PROTOCOL.md``)."""
 
 from __future__ import annotations
 

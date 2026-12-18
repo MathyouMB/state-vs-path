@@ -1284,7 +1284,8 @@ Not decided yet. Do not act on these without asking the user.
 - **Agreed by:** Matthew (the E4 specification: "conducted from scratch … every eligible
   feature group must receive an equal opportunity to be selected … freeze the resulting
   configurations before executing E4d").
-- **Decision:** E4 follows `experiments/e4/PROTOCOL.md`, committed before any E4 score.
+- **Decision:** E4 follows `experiments/e4/e4-no-a-correction/PROTOCOL.md`, committed before any E4
+  score.
   - **Feature groups:** the 29 groups fall into 8 tactical categories and 3 temporal classes.
   - **Temporal configurations:** three are compared:
     - the current state (last frame, T1 + T2)
@@ -1319,7 +1320,7 @@ Not decided yet. Do not act on these without asking the user.
     `defensive_line` at the final frame. E4's protocol had judged this harmless for last-frame
     configurations; it is not.
 - **Decision:** the corrected A (`instantaneous_state`) follows
-  `experiments/e4-a-correction/PROTOCOL.md`, committed before any corrected score.
+  `experiments/e4/e4-a-correction/PROTOCOL.md`, committed before any corrected score.
   - **Eligible groups:** the 19 instantaneous groups only. The audit of every implementation
     keeps all 19 as instantaneous, provided each is computed from the final frame alone.
   - **Every feature is computed from the final frame alone.** A DTW spec can now say so:
@@ -1331,8 +1332,22 @@ Not decided yet. Do not act on these without asking the user.
     alone; E4d runs once on the test matches from a committed `frozen.json`.
   - **B and C are E4's, unchanged:** their frozen selections and, where a config is identical,
     their cached test scores.
-- **Kept as they are:** `experiments/e4/` and its results, `frozen.json` included. E4's
-  `current_state` stays in the code so that E4 still reproduces.
+- **Kept as they are:** E4's results (`experiments/e4/e4-no-a-correction/`), `frozen.json`
+  included. E4's `current_state` stays in the code so that E4 still reproduces.
 - **Code:** `distance_similarity_functions` gains `Dtw.feature_frames`; `evaluation` gains
   `INSTANTANEOUS_STATE`, the correction's benchmark plan and the final-frame feature table;
   `stratalign feature-ablation` gains `--plan a_correction`.
+
+### D61. E4 and its correction share one folder, `experiments/e4/`
+
+- **Date:** 2026-12-17
+- **Agreed by:** Matthew ("have the current e4 and e4a correct live in one e4 folder … a readme
+  that explains at a high level what went wrong and what the results should be with the
+  correction").
+- **Decision:** `experiments/e4/` holds both runs: `e4-no-a-correction/` (E4 as first run, D59)
+  and `e4-a-correction/` (the correction of A, D60). Its `README.md` explains what went wrong
+  with A and gives E4's results with the correction, which are the ones to cite.
+- **Kept as committed:** the protocols and result records of both runs, whose paths name the old
+  folders (`experiments/e4/`, `experiments/e4-a-correction/`).
+- **Code:** `stratalign feature-ablation` defaults `--results-dir` and `--e4-results-dir` to
+  `experiments/e4/e4-no-a-correction/results`.
