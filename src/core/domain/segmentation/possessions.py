@@ -32,6 +32,11 @@ IGNORED_TYPES = frozenset({EventType.CHALLENGE, EventType.CARD})
 CLOSING_REASONS = frozenset(event_type.value for event_type in CLOSING_TYPES)
 # The end_reason of a possession the other team took over without a closing event.
 UNMARKED_TURNOVER = "unmarked_turnover"
+# The end_reason of a possession closed by the next SET PIECE, and of one the period end closed.
+NEXT_RESTART = "next_restart"
+PERIOD_END = "period_end"
+# The start_reason of a possession opened by a continuing or closing event, not an opening one.
+INFERRED_START = "inferred"
 
 LATE_TURNOVER_FRAMES = round(1.0 / FRAME_SECONDS)  # 1 s
 
@@ -85,7 +90,7 @@ def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
             continue
 
         if event.type in OPENING_TYPES:
-            close("next_restart" if event.type == EventType.SET_PIECE else UNMARKED_TURNOVER)
+            close(NEXT_RESTART if event.type == EventType.SET_PIECE else UNMARKED_TURNOVER)
             current = _Open(event.team, event.type.value, [event])
             continue
 
@@ -102,13 +107,13 @@ def _segment_period(events: list[MatchEvent]) -> list[tuple[_Open, str]]:
             close(UNMARKED_TURNOVER)
 
         if current is None:
-            current = _Open(event.team, "inferred", [])
+            current = _Open(event.team, INFERRED_START, [])
 
         current.events.append(event)
         if event.type in CLOSING_TYPES:
             close(event.type.value)
 
-    close("period_end")
+    close(PERIOD_END)
     return closed
 
 

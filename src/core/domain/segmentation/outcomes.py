@@ -96,6 +96,7 @@ def reaches_final_third(window: SituationWindow) -> bool | None:
     observed = ball_x[~np.isnan(ball_x)]
     if observed.size == 0:
         return None
+
     return bool((observed > FINAL_THIRD_X_M).any())
 
 
