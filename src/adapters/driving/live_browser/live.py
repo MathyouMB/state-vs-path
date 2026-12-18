@@ -4,7 +4,7 @@ Playback is ``playback.Corpus``: the match list, a match's overview and its trac
 float32 chunks, with frames addressed by row index within a period.
 
 Search goes through ``precedent_search``, the same interface as
-``stratalign search``. Synthetic play (Google Research Football, prepared apart from the
+``svp search``. Synthetic play (Google Research Football, prepared apart from the
 corpus) can be watched and searched from, but is never searched as precedents (D15, D34);
 its possessions are labelled as the corpus would label them, so the outcome can be shown.
 

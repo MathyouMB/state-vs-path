@@ -152,7 +152,7 @@ def test_a_match_id_seen_twice_is_an_error() -> None:
 
 
 def test_a_dataset_that_was_not_prepared_is_an_error(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError, match="stratalign prepare --datasets pff"):
+    with pytest.raises(FileNotFoundError, match="svp prepare --datasets pff"):
         load_corpus(PreparedCorpus(tmp_path), ["pff"])
 
 

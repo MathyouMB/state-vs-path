@@ -1,7 +1,7 @@
 # Ball-only distance
 
 Config: `ball` in `src/core/domain/distance_similarity_functions/named_specs.py`
-(`stratalign spec ball`). Evaluation method: `ball`, StratAlign 1.0's distance and the baseline.
+(`svp spec ball`). Evaluation method: `ball`, StratAlign 1.0's distance and the baseline.
 
 Two situations are compared by their ball trajectories alone, under DTW.
 

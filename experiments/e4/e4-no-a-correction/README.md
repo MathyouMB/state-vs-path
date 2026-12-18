@@ -78,21 +78,21 @@ From the repository root, at this folder's final commit:
 
 ```bash
 # 1. The 73-match corpus (as in E1; skip if already prepared)
-uv run stratalign prepare --datasets metrica idsse pff --out outputs/experiments/corpus
+uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 
 # 2. E4a-E4c on the development matches (last frame ~50 min; trajectory ~5 h, resumable)
-uv run stratalign feature-ablation develop --configurations current_state history_state \
+uv run svp feature-ablation develop --configurations current_state history_state \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4 --workers 14
-uv run stratalign feature-ablation develop --configurations trajectory \
+uv run svp feature-ablation develop --configurations trajectory \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4 --workers 14
 
 # 3. Freeze, then E4d on the test matches (~20 min)
-uv run stratalign feature-ablation freeze --results-dir outputs/experiments/e4
-uv run stratalign feature-ablation benchmark \
+uv run svp feature-ablation freeze --results-dir outputs/experiments/e4
+uv run svp feature-ablation benchmark \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4 --workers 14
 
 # 4. Figures
-uv run stratalign feature-ablation figures --results-dir outputs/experiments/e4
+uv run svp feature-ablation figures --results-dir outputs/experiments/e4
 ```
 
 - **Resuming:** each configuration's per-situation scores are cached in `--cache-dir` (default
@@ -106,7 +106,7 @@ uv run stratalign feature-ablation figures --results-dir outputs/experiments/e4
 | Path | What it holds |
 |---|---|
 | `PROTOCOL.md` | the pre-registered method |
-| `results/configs/<key>.json` | every one of the 350 distance configs, in `stratalign spec` form (`last_frame_*` for A and B, which share them; `trajectory_*` for C) |
+| `results/configs/<key>.json` | every one of the 350 distance configs, in `svp spec` form (`last_frame_*` for A and B, which share them; `trajectory_*` for C) |
 | `results/development/<configuration>/trials.csv` | E4a and E4b, one row per trial and target: status, the scores and gains, the contribution and its match-level interval |
 | `results/development/<configuration>/references.csv` | ball-only, original multi-agent and full |
 | `results/development/<configuration>/selection.json` | every iteration: the candidates and their scores, the winner, its gain and interval, the stopping reason |

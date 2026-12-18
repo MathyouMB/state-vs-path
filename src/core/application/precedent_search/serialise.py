@@ -1,5 +1,5 @@
 """Precedent searches as plain data, for JSON: the live browser's API and
-``stratalign search --json``.
+``svp search --json``.
 """
 
 from __future__ import annotations

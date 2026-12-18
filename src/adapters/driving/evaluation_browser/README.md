@@ -1,6 +1,6 @@
 # evaluation_browser
 
-A local web tool for reading the results of `stratalign evaluate`: every evaluation in
+A local web tool for reading the results of `svp evaluate`: every evaluation in
 `outputs/evaluations/`, newest first, each with its runs (the run on every chosen dataset,
 and the D8 rerun without SoccerTrack). For each run: scores by k, the planned comparisons
 with their intervals, calibration and its settings. Any two runs, from the same
@@ -20,7 +20,7 @@ from the other tools', so they can all run at once.
 
 ## Evaluations and runs
 
-An **evaluation** is one timestamped folder `stratalign evaluate` wrote, such as
+An **evaluation** is one timestamped folder `svp evaluate` wrote, such as
 `outputs/evaluations/2026-11-28_10-15-02_full/`: any folder directly inside `--results`
 that has an `evaluation.json` or a `scores.csv`. They are listed newest first, by the
 `started_at` in `evaluation.json` (else by folder name). The sidebar shows each one's

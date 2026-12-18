@@ -116,6 +116,6 @@ def read_json(path: Path) -> Any:
 
 
 def write_config(folder: Path, key: str, mapping: Mapping[str, object]) -> Path:
-    """Write a distance config as ``<key>.json``, in the form of ``stratalign spec``."""
+    """Write a distance config as ``<key>.json``, in the form of ``svp spec``."""
 
     return write_json(Path(folder) / f"{key}.json", mapping)

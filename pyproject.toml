@@ -1,5 +1,5 @@
 [project]
-name = "stratalign2"
+name = "state-vs-path"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-stratalign = "cli.main:main"
+svp = "cli.main:main"
 
 [build-system]
 requires = ["hatchling"]

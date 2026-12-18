@@ -1,16 +1,16 @@
 # cli
 
-The `stratalign` command: the project's entry points, one subcommand each.
+The `svp` command: the project's entry points, one subcommand each.
 
 ```bash
-uv run stratalign prepare     # raw datasets -> prepared corpus (outputs/corpus/)
-uv run stratalign evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
-uv run stratalign benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
-uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
-uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
-uv run stratalign spec interaction > mine.json              # a distance as a config, to edit
-uv run stratalign evaluate --distance-specs mine.json --methods interaction   # and compare
-uv run stratalign --help
+uv run svp prepare     # raw datasets -> prepared corpus (outputs/corpus/)
+uv run svp evaluate    # prepared corpus -> scores (outputs/evaluations/<time>/)
+uv run svp benchmark   # exact k-NN speed at 10^4-10^6 situations (outputs/benchmarks/<time>/)
+uv run svp search --match Sample_Game_1 --at 12:34   # one moment's precedents (P4-c)
+uv run svp figure --match Sample_Game_1 --at 12:34   # the same, drawn (outputs/figures/)
+uv run svp spec interaction > mine.json              # a distance as a config, to edit
+uv run svp evaluate --distance-specs mine.json --methods interaction   # and compare
+uv run svp --help
 ```
 
 This package only handles the command line. A subcommand defines its arguments,
@@ -19,18 +19,18 @@ belongs in those packages, not here, so it can be tested and reused without the 
 `cli` is a driving adapter (D44): it opens the driven ones (the raw datasets, the prepared corpus,
 the run records), passes them to the core, and passes on what comes back.
 
-- `main.py`: `main()`, the `stratalign` command (registered under `[project.scripts]`
+- `main.py`: `main()`, the `svp` command (registered under `[project.scripts]`
   in `pyproject.toml`), and `build_parser()`, which adds every subcommand.
-- `prepare.py`: `stratalign prepare`. Options: `--datasets` (default: all four),
+- `prepare.py`: `svp prepare`. Options: `--datasets` (default: all four),
   `--raw-dir` (default `data/raw`), `--out` (default `outputs/corpus`) and
   `--overwrite`. Calls `corpus_preparation.prepare_corpus`. `--synthetic` prepares
   synthetic play instead (Google Research Football, `grf`), by default into
   `outputs/synthetic`, never the corpus folder (D15, D34); a corpus dataset with
   `--synthetic`, or `grf` without it, is refused.
-- `spec.py`: `stratalign spec NAME`. Prints a named method's distance as a JSON config
+- `spec.py`: `svp spec NAME`. Prints a named method's distance as a JSON config
   (`distance_similarity_functions.spec_to_mapping`), the form `evaluate --distance-specs` reads
   (D53, `docs/methods/distance_specs.md`).
-- `evaluate.py`: `stratalign evaluate`. Calls `situation_corpus.load_corpus`, then
+- `evaluate.py`: `svp evaluate`. Calls `situation_corpus.load_corpus`, then
   `evaluation.evaluate` and `run_records.write_result` for each run `runs_required` gives
   (with SoccerTrack included, a second run without it goes to the evaluation folder's
   `without_soccertrack/`, per D8). Each evaluation is written to a new timestamped
@@ -48,7 +48,7 @@ the run records), passes them to the core, and passes on what comes back.
   `methods = ["ball", "interaction"]`. Options on the command line override it, and
   the settings actually used are saved in `run.json` with the results.
 
-- `benchmark.py`: `stratalign benchmark`. Loads the prepared corpus, then calls
+- `benchmark.py`: `svp benchmark`. Loads the prepared corpus, then calls
   `evaluation.run_benchmark` and `run_records.write_benchmark`.
   Options: `--method` (`multi_agent`, `ball`, `interaction` or `end_state`), `--sizes` (10000 100000 1000000),
   `--queries` (50), `--k` (20), `--verify` (3 queries per size checked against an
@@ -68,7 +68,7 @@ the run records), passes them to the core, and passes on what comes back.
   the same): the flat one, the tree of boxes, or the tree ordered by prefix signatures
   (D38).
 
-- `feature_ablation.py`: `stratalign feature-ablation develop|freeze|benchmark|figures`, experiment
+- `feature_ablation.py`: `svp feature-ablation develop|freeze|benchmark|figures`, experiment
   E4 (D59, `experiments/e4/e4-no-a-correction/PROTOCOL.md`). `develop` scores every E4a and E4b
   trial and runs forward selection for each `--configurations` on the development matches, through a
   cache of each config's per-situation scores (`--cache-dir`), so a stopped run resumes; `freeze`
@@ -82,7 +82,7 @@ the run records), passes them to the core, and passes on what comes back.
 
 To add a subcommand, write a module with `add_parser(commands)` that registers its
 arguments and sets `run`, and add it to `build_parser()` in `main.py`.
-- `search.py`: `stratalign search`. The precedents and forecasts of one moment of a match:
+- `search.py`: `svp search`. The precedents and forecasts of one moment of a match:
   the possession in progress at `--at MM:SS` of `--period`, up to that moment (at most its
   first 5 s), searched under each distance with `precedent_search`, the same
   interface as the live browser. Options: `--match` (and `--dataset` if the ID is
@@ -96,7 +96,7 @@ arguments and sets `run`, and add it to `build_parser()` in `main.py`.
   with a message when the ID is missing or needs `--dataset`). `load_moment_match` finds
   and loads the match the options name (exiting if it has no such period), and
   `describe_moment` is the moment as both commands print it.
-- `figure.py`: `stratalign figure`. The same query and search as `search`, saved as a PNG
+- `figure.py`: `svp figure`. The same query and search as `search`, saved as a PNG
   (`visualization.comparison_figure`): the query once, then one row per distance with
   its three nearest precedents. Each panel is cut from its prepared match with
   `LiveMatch.window`, so it shows what happened next in the possession as well. Takes

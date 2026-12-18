@@ -97,7 +97,7 @@ alongside any speed-up from this index.
 
 ## Measured
 
-`stratalign benchmark --method multi_agent --threads 12 --index clustered`, Apple M4 Max, k = 20,
+`svp benchmark --method multi_agent --threads 12 --index clustered`, Apple M4 Max, k = 20,
 50 queries, each excluding its own match. Every exhaustive check was identical.
 
 The flat run for comparison is the D29 benchmark (`--index flat`, same settings).

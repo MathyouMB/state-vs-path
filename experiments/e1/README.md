@@ -23,7 +23,7 @@ is D58.
 - **The data:** the 73 matches of D57 (Metrica 2, IDSSE 7, PFF 64), giving 7,415 situations.
 - **Classifier baselines:** none.
 - **`ball`:** this is the built-in method. `configs/ball.json` is its config, exactly as
-  `stratalign spec ball` prints it, and a config gives the same results as the built-in method
+  `svp spec ball` prints it, and a config gives the same results as the built-in method
   (D53).
 - **`ball_team_shape`:** this is `multi_agent` without its `defensive_line` group. It keeps
   `multi_agent`'s frame cost (`weighted_rms`) and physical scales: 105 m for lengths, 68 m for
@@ -38,13 +38,13 @@ From the repository root, on the commit that added this folder:
 
 ```bash
 # 1. A fresh prepared corpus of the 73 matches (about 48 min on an M4 Max)
-uv run stratalign prepare --datasets metrica idsse pff --out outputs/experiments/corpus
+uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 
 # 2. Check that the ball-only config is the built-in ball method's config
-uv run stratalign spec ball | diff - experiments/e1/configs/ball.json
+uv run svp spec ball | diff - experiments/e1/configs/ball.json
 
 # 3. The evaluation (about 15 min with 14 workers)
-uv run stratalign evaluate --corpus outputs/experiments/corpus \
+uv run svp evaluate --corpus outputs/experiments/corpus \
   --methods ball play2vec \
   --distance-specs experiments/e1/configs/ball_team_shape.json \
   --classifiers \

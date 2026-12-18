@@ -1,6 +1,6 @@
 # Interaction-aware DTW distance
 
-Config: `interaction` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec interaction`). Its features are
+Config: `interaction` in `src/core/domain/distance_similarity_functions/named_specs.py` (`svp spec interaction`). Its features are
 in `features/` (`docs/methods/features.md`).
 
 It uses the `multi_agent` features plus local interactions around the ball carrier, all

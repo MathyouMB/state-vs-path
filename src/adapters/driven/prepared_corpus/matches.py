@@ -1,6 +1,6 @@
 """Write and read the prepared corpus: every dataset's matches, on disk in one format.
 
-``stratalign prepare`` loads every match through its dataset's loader and writes it here
+``svp prepare`` loads every match through its dataset's loader and writes it here
 (``corpus_preparation``). Everything after that reads the prepared copy, which is
 faster than parsing the raw files and needs no provider code.
 
@@ -144,7 +144,7 @@ def _read_meta(folder: Path) -> dict[str, Any]:
     if meta.get("schema_version") != SCHEMA_VERSION:
         raise PreparedMatchError(
             f"{folder}: schema version {meta.get('schema_version')!r}, expected "
-            f"{SCHEMA_VERSION}; run `stratalign prepare --overwrite` again"
+            f"{SCHEMA_VERSION}; run `svp prepare --overwrite` again"
         )
     if meta["frame_rate_hz"] != FRAME_RATE_HZ:
         raise PreparedMatchError(f"{folder}: {meta['frame_rate_hz']} Hz, expected {FRAME_RATE_HZ}")

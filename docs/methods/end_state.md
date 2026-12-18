@@ -1,6 +1,6 @@
 # End-state distance
 
-Config: `end_state` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec end_state`). Evaluation
+Config: `end_state` in `src/core/domain/distance_similarity_functions/named_specs.py` (`svp spec end_state`). Evaluation
 method: `end_state`. Its features are in `features/` (`docs/methods/features.md`).
 
 Two situations are compared by how they *end*: where the ball and both teams are, how they
@@ -33,7 +33,7 @@ targets; higher is better.
 ## Features
 
 Every feature is averaged over the last `state_frames` frames, by default `STATE_FRAMES` = 5
-(0.2 s). `stratalign evaluate --last-seconds end_state=1` sets another length (D41); the scales below
+(0.2 s). `svp evaluate --last-seconds end_state=1` sets another length (D41); the scales below
 stay the ones fitted at 0.2 s. Positions are in
 canonical coordinates (the team in possession attacks +x, centre origin); the attacking
 goal is at x = 52.5 m. Velocities are backward differences over `VELOCITY_LAG_FRAMES` = 5
@@ -119,7 +119,7 @@ there are now 42 and 41, about half of each dataset's again; the design did not 
 full log, with every experiment, the negative results, the match lists and the checks, is
 [end_state_development.md](end_state_development.md).
 
-**The 41 test matches (D39).** `stratalign evaluate`'s protocol within the test matches,
+**The 41 test matches (D39).** `svp evaluate`'s protocol within the test matches,
 every method: a test match's precedents, base rate and classifier training come from the
 other 40 only. Record `2026-12-01_16-59-47_end-state-test-41` (commit a5f2f29, clean
 checkout; the corpus restricted to the 41 by a script around the evaluate command, as its
@@ -167,7 +167,7 @@ methods.
 On those 24 `end_state` minus `ball` is -0.016 in mean Brier score (95% interval -0.022 to
 -0.011, bootstrap over matches), and log-loss is lower on all three targets.
 
-`stratalign evaluate` reports leave one match out over all 83 matches, so the 26 development
+`svp evaluate` reports leave one match out over all 83 matches, so the 26 development
 matches the design was chosen on are queries there too, which flatters `end_state` a little.
 Read the test-match figures as the clean estimate.
 
@@ -187,7 +187,7 @@ In short, from the log:
 
 ## The official evaluation (all 83 matches)
 
-`stratalign evaluate`, every method, D16 record `2026-12-01_14-50-59_corpus-83` (commit
+`svp evaluate`, every method, D16 record `2026-12-01_14-50-59_corpus-83` (commit
 a5f2f29, clean checkout, 1 h 47 min on 14 workers; `--retriever cascade`, whose rankings
 equal brute force's). k = 20, Brier / log-loss:
 
@@ -250,7 +250,7 @@ from -0.019 (better) to -0.004 (level) on possession end, and stayed level on fi
 
 ### The first official evaluation (50 matches, before D36)
 
-`stratalign evaluate`, every method, D16 record `2026-11-29_15-55-58_end-state` (commit
+`svp evaluate`, every method, D16 record `2026-11-29_15-55-58_end-state` (commit
 e11ee07, clean checkout, 51 min on 14 workers). k = 20, Brier / log-loss:
 
 | method | next action | possession end | final third | mean Brier gain |
@@ -293,9 +293,9 @@ had predicted these `end_state` scores to four decimals.
 A situation's features take about 1 ms (5.7 s for the 5,831 situations on one core). The
 distance is computed by the same compiled kernel as the DTW distances (`dtw/banded.py`), as a
 `GroupedCostDistance` of one frame, the end state, with no warping band and one `norm` term:
-a one-cell DTW is exactly that cell's cost. So `FeatureIndex` and `stratalign benchmark` work
+a one-cell DTW is exactly that cell's cost. So `FeatureIndex` and `svp benchmark` work
 for it unchanged, and the index's results equal brute force exactly (tested). Moving
-`distances_to` onto the kernel left `stratalign evaluate`'s `end_state` rows byte-identical
+`distances_to` onto the kernel left `svp evaluate`'s `end_state` rows byte-identical
 (`scores.csv` and the base-rate comparisons, both runs). Ranking the whole evaluation
 corpus with `end_state` alone, both runs, takes 50 s on 14 workers with the 50 matches; in
 the 83-match record its rankings took 98 s.
@@ -314,9 +314,9 @@ an ordinary one-frame `FeatureIndex` over row `frames - 1`. At 5 s it is the eva
 numbers per situation) and 6.4 s to compute, and a live search takes about 2 ms (median,
 95th percentile 3 ms; M4 Max, every core).
 
-### Speed at scale (`stratalign benchmark`)
+### Speed at scale (`svp benchmark`)
 
-`stratalign benchmark --method end_state --threads 12` (record
+`svp benchmark --method end_state --threads 12` (record
 `outputs/benchmarks/2026-11-29_17-12-02_m4-max-end-state-12t`, commit 778034f, clean
 checkout, Apple M4 Max, nothing else running), against the other distances' runs with the
 same settings after mirror invariance (D29; records `2026-11-28_14-15-57`, `14-18-44` and

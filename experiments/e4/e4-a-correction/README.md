@@ -124,23 +124,23 @@ From the repository root, at this folder's final commit:
 
 ```bash
 # 1. The 73-match corpus (as in E1; skip if already prepared)
-uv run stratalign prepare --datasets metrica idsse pff --out outputs/experiments/corpus
+uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 
 # 2. E4a-E4c for the corrected A on the development matches (~25 min)
-uv run stratalign feature-ablation develop --configurations instantaneous_state \
+uv run svp feature-ablation develop --configurations instantaneous_state \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4-a-correction \
   --cache-dir outputs/experiments/e4_a_correction_cache --workers 14
 
 # 3. Freeze with E4's frozen B and C, then E4d on the test matches (~10 min)
-uv run stratalign feature-ablation freeze --plan a_correction \
+uv run svp feature-ablation freeze --plan a_correction \
   --results-dir outputs/experiments/e4-a-correction \
   --e4-results-dir experiments/e4/e4-no-a-correction/results
-uv run stratalign feature-ablation benchmark \
+uv run svp feature-ablation benchmark \
   --corpus outputs/experiments/corpus --results-dir outputs/experiments/e4-a-correction \
   --cache-dir outputs/experiments/e4_a_correction_cache --workers 14
 
 # 4. Figures: the corrected A beside E4's own B and C
-uv run stratalign feature-ablation figures --plan a_correction \
+uv run svp feature-ablation figures --plan a_correction \
   --results-dir outputs/experiments/e4-a-correction \
   --e4-results-dir experiments/e4/e4-no-a-correction/results
 ```
@@ -167,7 +167,7 @@ uv run stratalign feature-ablation figures --plan a_correction \
 | `results/development/run_instantaneous_state.json` | the development run's commit, versions, population and timing |
 | `results/frozen.json` | the corrected selection, E4's B and C (with E4's freeze commit `4bd679f`), and E4d's 33 entries |
 | `results/test/benchmark.csv`, `comparisons.csv`, `run.json` | E4d: every row on every target, and the 30 planned comparisons with match-level intervals |
-| `results/configs/` | every config scored, as `stratalign spec` JSON (`final_frame_*`, plus the `last_frame_*` and `trajectory_*` rows of E4d) |
+| `results/configs/` | every config scored, as `svp spec` JSON (`final_frame_*`, plus the `last_frame_*` and `trajectory_*` rows of E4d) |
 | `results/figures/` | E4a, E4b and E4c with the corrected A beside E4's B and C, as `.png` and `.pdf` |
 | `logs/` | the development and test runs' output |
 

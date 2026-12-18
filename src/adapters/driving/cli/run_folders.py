@@ -20,6 +20,6 @@ def output_folder(args: argparse.Namespace) -> Path:
 
 
 def command_line(args: argparse.Namespace, subcommand: str) -> str:
-    """The ``stratalign`` command as typed, or just the subcommand when it was not recorded."""
+    """The ``svp`` command as typed, or just the subcommand when it was not recorded."""
 
-    return shlex.join(["stratalign", *getattr(args, "argv", [subcommand])])
+    return shlex.join(["svp", *getattr(args, "argv", [subcommand])])

@@ -73,8 +73,8 @@ One parser per dataset, the registry, and their cache:
 - `match_cache.py`: the shared in-memory match cache, keyed on each source file's
   path, size and modification time.
 
-`stratalign prepare` loads every match once, through `corpus_preparation`, and saves it in the
+`svp prepare` loads every match once, through `corpus_preparation`, and saves it in the
 prepared corpus (`prepared_corpus`), which is what everything else reads (D42).
 
 To see a loader's matches end to end, prepare them and draw a moment with
-`stratalign figure --match <match> --at MM:SS` (see `src/adapters/driving/cli/README.md`).
+`svp figure --match <match> --at MM:SS` (see `src/adapters/driving/cli/README.md`).

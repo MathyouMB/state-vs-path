@@ -26,7 +26,7 @@ def record(name: str | None, started: str, **extra: Any) -> dict[str, Any]:
         "started_at": started,
         "finished_at": started,
         "duration_seconds": 12.5,
-        "command": "stratalign benchmark",
+        "command": "svp benchmark",
         "git": {"commit": "abc123def4567890", "branch": "master", "dirty": False},
         "versions": {"python": "3.13.0"},
         "datasets": ["metrica"],

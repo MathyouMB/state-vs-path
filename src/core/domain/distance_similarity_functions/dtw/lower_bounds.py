@@ -68,7 +68,7 @@ def grouped_cost_lower_bounds(
     ``threads > 1`` splits the candidates into contiguous chunks bounded on that many
     threads. Each candidate's bound is computed by the same operations in the same order
     either way, so the result is identical; only the time changes. Keep the default when
-    the caller already runs in parallel processes (``stratalign evaluate`` does).
+    the caller already runs in parallel processes (``svp evaluate`` does).
     """
 
     check_threads(threads)

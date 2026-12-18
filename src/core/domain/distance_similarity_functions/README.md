@@ -65,7 +65,7 @@ swapped and compared.
 once, keyed by `(match_id, situation id)`. It is off by default; use it only when that key
 identifies one fixed situation (as in an evaluation run). They also take `last_frames`, which
 replaces a DTW spec's own `Dtw.last_frames`: how many frames at the end of each situation it
-compares (`stratalign evaluate --last-seconds`, D41). The features are computed from the whole
+compares (`svp evaluate --last-seconds`, D41). The features are computed from the whole
 situation first, unless the spec sets `Dtw.feature_frames`: then the situation is cut to its last
 `feature_frames` frames before any feature is computed, so that nothing earlier can change them
 (D60). An end state's `EndState.frames` is how many of the last frames it averages.

@@ -65,7 +65,7 @@ one frame.
 
 ## Measured
 
-`stratalign benchmark --index signatures --prefix-seconds 1 2 3 4 5 --queries-from
+`svp benchmark --index signatures --prefix-seconds 1 2 3 4 5 --queries-from
 outputs/synthetic --threads 12`, the same with `--index clustered`, and D35's flat runs: the
 same 50 Google Research Football possessions cut to 1 to 5 s, corpora of 10^4, 10^5 and 10^6
 situations grown with augmented variants (speed only, D15), k = 20, 12 threads, Apple M4

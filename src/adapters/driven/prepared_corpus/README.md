@@ -26,7 +26,7 @@ for prepared in list_prepared(Path("outputs/corpus"), ["metrica", "idsse"]):
   - `PreparedMatchError` means the folder is unfinished, or was written with another
     `SCHEMA_VERSION` or frame rate.
 
-**What fills it:** `stratalign prepare`, through `corpus_preparation`.
+**What fills it:** `svp prepare`, through `corpus_preparation`.
 
 **What is in it:** whole matches, not situations. Possessions and 5 s situations are cut from
 the matches afterwards (`situation_corpus`), so a new situation length or outcome label

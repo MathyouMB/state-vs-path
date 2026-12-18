@@ -229,6 +229,8 @@ decisions at the end of the log, and move an open question into the log once it 
 
 ### D11. The project is StratAlign 2.0; the original StratAlign is "StratAlign 1.0"
 
+- **Superseded in part by D62:** the project is now State vs. Path and its command `svp`.
+  StratAlign 1.0 still names the original method.
 - **Date:** 2026-11-27
 - **Agreed by:** Matthew
 - **Decision:** the project is called StratAlign 2.0, the name the research program gives
@@ -1351,3 +1353,24 @@ Not decided yet. Do not act on these without asking the user.
   folders (`experiments/e4/`, `experiments/e4-a-correction/`).
 - **Code:** `stratalign feature-ablation` defaults `--results-dir` and `--e4-results-dir` to
   `experiments/e4/e4-no-a-correction/results`.
+
+### D62. The project is State vs. Path, and its command is `svp`
+
+- **Date:** 2026-12-17
+- **Agreed by:** Matthew ("rename the project to something not stratalign2.0 cus this is my
+  course project and not the final publishable thing for my prof").
+- **Decision:** the project is called **State vs. Path**, after its paper, *State vs. Path:
+  Evaluating Outcome-Predictive Validity in Multi-Agent Tactical Precedent Retrieval*. The
+  repository and the `pyproject.toml` project are `state-vs-path`, and the command is `svp`
+  (`svp prepare`, `svp evaluate`, …). This replaces D11's name for the project and the
+  `stratalign` command of D11 and D12.
+- **Why:** this is a course project. StratAlign 2.0, the research program's name for Project 4,
+  is kept for the lab's final, publishable work.
+- **Kept as they are:**
+  - **StratAlign 1.0** still names the original, ball-only method (D11), and
+    `sources/stratalign_paper.pdf` keeps its name.
+  - Earlier decisions, the experiments' protocols and their result records keep the old names
+    (`stratalign` commands, the `stratalign2` package version). They record what was run.
+  - The Hugging Face dataset stays `p4a-raw`, and the logo and the local folder are not renamed.
+- **To do by hand:** rename the GitHub repository to `state-vs-path` (GitHub redirects the old
+  URL).

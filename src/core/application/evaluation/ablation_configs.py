@@ -68,7 +68,7 @@ class AblationConfig:
         return sum(len(FEATURE_GROUPS[group].features) for group in self.groups)
 
     def mapping(self) -> dict[str, object]:
-        """The distance config, in the form of ``stratalign spec``: weighted RMS frame cost,
+        """The distance config, in the form of ``svp spec``: weighted RMS frame cost,
         every group at weight 1 and every feature at its own physical scale."""
 
         spec = DistanceSpec(
@@ -82,7 +82,7 @@ class AblationConfig:
         return spec_to_mapping(spec)
 
     def spec(self) -> DistanceSpec:
-        """The spec its config describes, read back as ``stratalign evaluate`` reads it; a
+        """The spec its config describes, read back as ``svp evaluate`` reads it; a
         ``ValueError`` for a composition no config can describe (the carrier flag alone)."""
 
         return spec_from_mapping(self.mapping())

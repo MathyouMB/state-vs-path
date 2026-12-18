@@ -1,11 +1,11 @@
-"""``stratalign``: the project's command line, one subcommand per entry point.
+"""``svp``: the project's command line, one subcommand per entry point.
 
-    stratalign prepare    raw datasets -> prepared corpus (normalised matches on disk)
-    stratalign evaluate   prepared corpus -> scores of every retrieval method
-    stratalign benchmark  prepared corpus -> exact k-NN speed at 10^4-10^6 situations
-    stratalign search     one moment of a match -> its precedents and forecasts (P4-c)
-    stratalign figure     one moment of a match -> a pitch figure of it and its precedents
-    stratalign spec       a named method -> its distance as a JSON config
+    svp prepare    raw datasets -> prepared corpus (normalised matches on disk)
+    svp evaluate   prepared corpus -> scores of every retrieval method
+    svp benchmark  prepared corpus -> exact k-NN speed at 10^4-10^6 situations
+    svp search     one moment of a match -> its precedents and forecasts (P4-c)
+    svp figure     one moment of a match -> a pitch figure of it and its precedents
+    svp spec       a named method -> its distance as a JSON config
 
 Each subcommand has its own module here. A module only defines the subcommand's
 arguments, calls library code in the other packages, and prints the result; no pipeline
@@ -23,8 +23,8 @@ from . import benchmark, evaluate, feature_ablation, figure, prepare, search, sp
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="stratalign",
-        description="StratAlign 2.0: multi-agent precedent retrieval over soccer tracking data.",
+        prog="svp",
+        description="State vs. Path: multi-agent precedent retrieval over soccer tracking data.",
     )
 
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")

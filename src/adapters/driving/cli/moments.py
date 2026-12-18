@@ -1,4 +1,4 @@
-"""The options that pick a moment of a match, shared by ``stratalign search`` and ``figure``.
+"""The options that pick a moment of a match, shared by ``svp search`` and ``figure``.
 
 Times are the clock of the period (from its first frame), as in the live browser.
 """

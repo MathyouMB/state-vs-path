@@ -3,9 +3,9 @@
 Matplotlib plots on a 105 x 68 m centre-origin pitch.
 
 - `pitch.py`: `draw_pitch`, and `comparison_figure`, the query once and one row of up to three
-  precedents per distance (observed 5 s solid, continuation dashed; `stratalign figure`)
+  precedents per distance (observed 5 s solid, continuation dashed; `svp figure`)
 - `calibration.py`: `evaluation_calibration(result)`, one reliability diagram per method for the
-  final-third target of an `EvaluationResult`. `stratalign evaluate` draws it, and `run_records`
+  final-third target of an `EvaluationResult`. `svp evaluate` draws it, and `run_records`
   saves it as `calibration.png`.
 
 - `ablation.py`: `ablation_figures`, E4's figures (D59) from its result rows: category
@@ -17,7 +17,7 @@ Matplotlib plots on a 105 x 68 m centre-origin pitch.
 ## Drawing one moment's precedents
 
 ```bash
-uv run stratalign figure --match Sample_Game_1 --period 1 --at 12:34
+uv run svp figure --match Sample_Game_1 --period 1 --at 12:34
 ```
 
 draws the query at that moment and its three nearest precedents under each distance with

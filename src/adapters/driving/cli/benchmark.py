@@ -1,13 +1,13 @@
-"""``stratalign benchmark``: exact k-NN speed and pruning as the corpus grows (P4-b).
+"""``svp benchmark``: exact k-NN speed and pruning as the corpus grows (P4-b).
 
-    stratalign benchmark                                   # multi_agent at 10^4, 10^5, 10^6
-    stratalign benchmark --method ball --sizes 10000 100000
-    stratalign benchmark --method interaction --threads 12
-    stratalign benchmark --index clustered --threads 12        # ClusteredFeatureIndex
-    stratalign benchmark --index signatures --prefix-seconds 1 2 3 4 5   # PrefixSignatureIndex
-    stratalign benchmark --datasets metrica idsse --sizes 5000 --queries 10
-    stratalign benchmark --prefix-seconds 1 2 3 4 5 --queries-from outputs/synthetic
-    stratalign benchmark --prefix-seconds 1 2 3 4 5 --growing     # GrowingSearch updates
+    svp benchmark                                   # multi_agent at 10^4, 10^5, 10^6
+    svp benchmark --method ball --sizes 10000 100000
+    svp benchmark --method interaction --threads 12
+    svp benchmark --index clustered --threads 12        # ClusteredFeatureIndex
+    svp benchmark --index signatures --prefix-seconds 1 2 3 4 5   # PrefixSignatureIndex
+    svp benchmark --datasets metrica idsse --sizes 5000 --queries 10
+    svp benchmark --prefix-seconds 1 2 3 4 5 --queries-from outputs/synthetic
+    svp benchmark --prefix-seconds 1 2 3 4 5 --growing     # GrowingSearch updates
 
 Reads the prepared corpus, grows it with augmented variants of its situations (speed
 only, never quality: docs/decisions.md, D15) and times ``FeatureIndex`` searches at each
@@ -70,7 +70,7 @@ DEFAULT_RUNS_DIR = Path("outputs") / "benchmarks"
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``benchmark`` on the ``stratalign`` subcommand parser."""
+    """Register ``benchmark`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "benchmark",

@@ -10,7 +10,7 @@ A situation is left out, and counted with a reason, when:
 - its tracking is too incomplete for the multi-agent distances. It is then left out
   for *every* method, so all methods are scored on the same situations.
 
-``load_corpus`` builds it from the prepared corpus written by ``stratalign prepare``.
+``load_corpus`` builds it from the prepared corpus written by ``svp prepare``.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ class EvaluationCorpus:
     datasets: dict[str, str]  # match_id -> dataset
     excluded_by_match: dict[str, Counter[str]]
     # Each situation's first frame as a row index within its period (0 = the period's
-    # first frame), to find it again in the match (the live browser, ``stratalign
+    # first frame), to find it again in the match (the live browser, ``svp
     # search``). Not used by the evaluation itself.
     start_rows: dict[SituationKey, int] = field(default_factory=dict)
 
@@ -196,7 +196,7 @@ def load_corpus(
     if missing:
         raise FileNotFoundError(
             f"no prepared matches for {', '.join(missing)} in {store}; "
-            f"run `stratalign prepare --datasets {' '.join(missing)}` first"
+            f"run `svp prepare --datasets {' '.join(missing)}` first"
         )
 
     return build_corpus(

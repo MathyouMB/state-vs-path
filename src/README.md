@@ -1,6 +1,6 @@
 # src
 
-StratAlign 2.0 is a hexagon (ports and adapters, `docs/decisions.md`, D44). The **core** is the
+State vs. Path is a hexagon (ports and adapters, `docs/decisions.md`, D44). The **core** is the
 football, the methods, the experiments and the live search. The **adapters** around it connect it
 to everything else: files, kloppy, matplotlib, the command line, web pages.
 
@@ -18,10 +18,10 @@ src/
 Each package has its own `README.md` for the details. This page shows how they depend on each other
 and what runs when you use the entry points:
 
-1. [Preparing the corpus](#1-preparing-the-corpus-stratalign-prepare) (`stratalign prepare`)
+1. [Preparing the corpus](#1-preparing-the-corpus-svp-prepare) (`svp prepare`)
 2. [Loading the corpus](#2-loading-the-prepared-corpus-load_corpus), the step every
    other entry point starts with
-3. [The CLI](#3-the-cli-stratalign-evaluate-search-figure-benchmark) (`stratalign evaluate`,
+3. [The CLI](#3-the-cli-svp-evaluate-search-figure-benchmark) (`svp evaluate`,
    `search`, `figure`, `benchmark`, `feature-ablation`)
 4. [The live browser](#4-the-live-browser-live_browser) (`python -m live_browser`)
 
@@ -36,7 +36,7 @@ enforces it (`pyproject.toml`, `[tool.importlinter]`).
 
 | folder | package | what it is |
 |---|---|---|
-| `adapters/driving` | `cli` | the `stratalign` command: arguments and output only |
+| `adapters/driving` | `cli` | the `svp` command: arguments and output only |
 | | `live_browser` | a web page that replays a match and searches it as it plays (P4-c) |
 | | `evaluation_browser`, `benchmark_browser` | web pages for reading results |
 | `adapters/driven` | `dataset_loaders` | the raw data: one parser per dataset |
@@ -158,13 +158,13 @@ flowchart TD
 - **The core has something to give:** return it. Results and figures have no port, because the core
   never calls out to save or draw them.
 
-## 1. Preparing the corpus (`stratalign prepare`)
+## 1. Preparing the corpus (`svp prepare`)
 
 The raw provider files are parsed once and saved as the prepared corpus, one folder per
 match: `outputs/corpus/<dataset>/<match_id>/` holds `match.json` and `tracking.npz`. Only
 `prepared_corpus` writes and reads these files.
 Matches already prepared are skipped, unless you pass `--overwrite`.
-`stratalign prepare --synthetic` does the same for synthetic play (Google Research
+`svp prepare --synthetic` does the same for synthetic play (Google Research
 Football, `SYNTHETIC_DATASETS`), into `outputs/synthetic/` instead, so it never enters the
 corpus (D15, D34).
 
@@ -178,7 +178,7 @@ sequenceDiagram
     participant Store as prepared_corpus/matches.py<br/>PreparedCorpus, a MatchStore
     participant Disk as outputs/corpus
 
-    User->>CLI: stratalign prepare [--synthetic] --datasets ...
+    User->>CLI: svp prepare [--synthetic] --datasets ...
     CLI->>Source: raw_sources(raw_dir, datasets, synthetic)
     Note over CLI,Source: corpus datasets, or synthetic ones with --synthetic<br/>(saved in outputs/synthetic instead)
     CLI->>Prepare: prepare_corpus(sources, PreparedCorpus(out), overwrite)
@@ -204,7 +204,7 @@ sequenceDiagram
 
 `evaluate`, `benchmark`, `search`, `figure` and the live browser all start by turning the
 prepared matches into an `EvaluationCorpus`. Each match is cut into oriented, labelled
-situations: the first 5 s of each possession, or `situation_seconds` (`stratalign evaluate
+situations: the first 5 s of each possession, or `situation_seconds` (`svp evaluate
 --situation-seconds`, D40).
 
 ```mermaid
@@ -237,11 +237,11 @@ sequenceDiagram
     Corpus-->>Caller: EvaluationCorpus (situations, outcomes, teams, start_rows)
 ```
 
-## 3. The CLI (`stratalign evaluate`, `spec`, `search`, `figure`, `benchmark`)
+## 3. The CLI (`svp evaluate`, `spec`, `search`, `figure`, `benchmark`)
 
 `cli/main.py` builds one parser and hands each subcommand its `run`.
 
-### `stratalign evaluate`: the accuracy experiment (D6)
+### `svp evaluate`: the accuracy experiment (D6)
 
 ```mermaid
 sequenceDiagram
@@ -259,7 +259,7 @@ sequenceDiagram
     participant Report as evaluation/report.py and scoring.py
     participant Viz as visualization/calibration.py
 
-    User->>CLI: stratalign evaluate --datasets ... [--distance-specs FILE ...]
+    User->>CLI: svp evaluate --datasets ... [--distance-specs FILE ...]
     CLI->>Specs: spec_from_mapping(each JSON file), to check it (D53)
     CLI->>Corpus: load_corpus(PreparedCorpus(corpus), ...) (section 2)
     CLI->>Run: selected_matches (evaluation/development_split.py): all, development or test matches (D39)
@@ -291,7 +291,7 @@ sequenceDiagram
     CLI->>Records: finish_record (complete, failed or interrupted)
 ```
 
-### `stratalign spec`: a named method's distance as a config (D53)
+### `svp spec`: a named method's distance as a config (D53)
 
 ```mermaid
 sequenceDiagram
@@ -300,13 +300,13 @@ sequenceDiagram
     participant Methods as evaluation/methods.py
     participant Specs as distance_similarity_functions/<br/>spec_mapping.py
 
-    User->>CLI: stratalign spec interaction
+    User->>CLI: svp spec interaction
     CLI->>Methods: METHODS[name].spec
     CLI->>Specs: spec_to_mapping(spec)
     CLI-->>User: the JSON config, to edit and pass to evaluate --distance-specs
 ```
 
-### `stratalign feature-ablation`: experiment E4 (D59) and its correction of A (D60)
+### `svp feature-ablation`: experiment E4 (D59) and its correction of A (D60)
 
 `develop` runs E4a to E4c on the development matches; `freeze` writes the selected configurations;
 `benchmark` scores them once on the test matches (`experiments/e4/e4-no-a-correction/PROTOCOL.md`).
@@ -327,7 +327,7 @@ sequenceDiagram
     participant Records as run_records/ablation_files.py
     participant Viz as visualization/ablation.py
 
-    User->>CLI: stratalign feature-ablation develop --configurations ...
+    User->>CLI: svp feature-ablation develop --configurations ...
     CLI->>Corpus: load_corpus, then selected_matches (development)
     CLI->>Scoring: corpus_feature_table (every feature, once; and FINAL_FRAME_GROUPS)
     loop each temporal configuration
@@ -340,15 +340,15 @@ sequenceDiagram
         CLI->>Selection: forward_selection (evaluates through the cache)
         CLI->>Records: write_rows, write_json (trials, references, selection, candidates)
     end
-    User->>CLI: stratalign feature-ablation freeze, then benchmark
+    User->>CLI: svp feature-ablation freeze, then benchmark
     CLI->>Configs: benchmark_entries(selected), or correction_entries with --plan a_correction
     CLI->>Scoring: score_config on the test matches; built-in methods rank as in evaluate
     CLI->>Records: benchmark.csv, comparisons.csv
-    User->>CLI: stratalign feature-ablation figures
+    User->>CLI: svp feature-ablation figures
     CLI->>Viz: ablation_figures(rows)
 ```
 
-### `stratalign search` and `stratalign figure`: one moment of a match (D19)
+### `svp search` and `svp figure`: one moment of a match (D19)
 
 `figure` takes the same steps, draws the query and its precedents with
 `visualization/pitch.py`, and saves a PNG instead of printing.
@@ -366,7 +366,7 @@ sequenceDiagram
     participant Forecast as situation_corpus/prediction.py
     participant Serialise as precedent_search/serialise.py
 
-    User->>CLI: stratalign search --match ... --at MM:SS
+    User->>CLI: svp search --match ... --at MM:SS
     CLI->>Moments: load_moment_match(args): find_match, then load it
     Moments->>Prepared: list_prepared(corpus), PreparedMatch.load()
     CLI->>Live: LiveMatch(match): segment possessions, infer directions
@@ -388,7 +388,7 @@ sequenceDiagram
     CLI-->>User: precedents and forecasts
 ```
 
-### `stratalign benchmark`: speed at scale (P4-b, D15, D17)
+### `svp benchmark`: speed at scale (P4-b, D15, D17)
 
 `cli/benchmark.py` loads the corpus (section 2) and calls
 `evaluation/benchmark/speed.py`. For each size, `run_benchmark` grows the corpus with

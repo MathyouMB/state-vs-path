@@ -1,16 +1,16 @@
-"""``stratalign evaluate``: the predictive-validity evaluation (docs/decisions.md, D6).
+"""``svp evaluate``: the predictive-validity evaluation (docs/decisions.md, D6).
 
-    stratalign evaluate                                   # Metrica, IDSSE and PFF, every method
-    stratalign evaluate --datasets metrica                # a quick run (~1 min)
-    stratalign evaluate --methods ball interaction --targets final_third
-    stratalign evaluate --situation-seconds 3             # the first 3 s of each possession
-    stratalign evaluate --last-seconds ball=0.2 end_state=1   # compare only the situations' ends
-    stratalign evaluate --band-seconds ball=0 multi_agent=0   # frame by frame, without DTW
-    stratalign evaluate --matches development             # the 37 development matches only (D39, D57)
-    stratalign evaluate --config runs/full.toml           # settings from a file
-    stratalign evaluate --distance-specs ablation/*.json --methods ball   # distances as configs
+    svp evaluate                                   # Metrica, IDSSE and PFF, every method
+    svp evaluate --datasets metrica                # a quick run (~1 min)
+    svp evaluate --methods ball interaction --targets final_third
+    svp evaluate --situation-seconds 3             # the first 3 s of each possession
+    svp evaluate --last-seconds ball=0.2 end_state=1   # compare only the situations' ends
+    svp evaluate --band-seconds ball=0 multi_agent=0   # frame by frame, without DTW
+    svp evaluate --matches development             # the 37 development matches only (D39, D57)
+    svp evaluate --config runs/full.toml           # settings from a file
+    svp evaluate --distance-specs ablation/*.json --methods ball   # distances as configs
 
-Reads the prepared corpus (run ``stratalign prepare`` first). For every situation it
+Reads the prepared corpus (run ``svp prepare`` first). For every situation it
 retrieves the k nearest situations from *other* matches with each method, forecasts
 from their outcomes, and scores the forecasts against what happened. The classifier
 baselines (``--classifiers``) forecast from the situation's features directly. SoccerTrack is
@@ -35,7 +35,7 @@ Options given on the command line override the file. The settings actually used 
 written to ``run.json`` next to the results.
 
 ``--distance-specs`` adds distances described by JSON config files (D53,
-``docs/methods/distance_specs.md``), each a method under its config's name. ``stratalign spec
+``docs/methods/distance_specs.md``), each a method under its config's name. ``svp spec
 NAME`` prints a named method's config to start from. Given config files, a run compares only
 them unless ``--methods`` names built-in methods too.
 
@@ -95,7 +95,7 @@ PROGRESS_EVERY = 250
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``evaluate`` on the ``stratalign`` subcommand parser."""
+    """Register ``evaluate`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "evaluate",
@@ -188,7 +188,7 @@ def _add_method_options(parser: argparse.ArgumentParser) -> None:
         metavar="FILE",
         help=(
             "JSON files, each describing a distance to compare under its own name "
-            "(`stratalign spec NAME` prints a named method's)"
+            "(`svp spec NAME` prints a named method's)"
         ),
     )
 

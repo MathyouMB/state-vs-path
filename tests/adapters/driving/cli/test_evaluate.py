@@ -257,7 +257,7 @@ def test_each_evaluation_gets_a_new_timestamped_folder(
     assert len(folders) == 2
     assert all(re.fullmatch(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d.*", name) for name in folders)
     assert (record["name"], record["status"], record["id"]) == ("First try", "complete", named.name)
-    assert record["command"].startswith("stratalign evaluate --methods ball")
+    assert record["command"].startswith("svp evaluate --methods ball")
     assert record["datasets"] == ["metrica", "idsse", "pff", "soccertrack"]
     assert record["duration_seconds"] >= 0
     assert (named / "scores.csv").is_file()

@@ -1,6 +1,6 @@
 # benchmark_browser
 
-A local web tool for reading the results of `stratalign benchmark`: every benchmark in
+A local web tool for reading the results of `svp benchmark`: every benchmark in
 `outputs/benchmarks/`, newest first, each with its query latency by corpus size against the
 P4-b target (< 1 s), where each query's time goes, how much the lower bound prunes, every
 size in a table, and the benchmark's record and hardware. Any two benchmarks can be
@@ -20,7 +20,7 @@ default port (8767) is one above the evaluation browser's, so all three can run 
 
 ## Benchmarks
 
-A **benchmark** is one timestamped folder `stratalign benchmark` wrote (D17), such as
+A **benchmark** is one timestamped folder `svp benchmark` wrote (D17), such as
 `outputs/benchmarks/2026-11-28_10-15-02_m4/`: any folder directly inside `--results` that
 has a `benchmark.json` or a `results.csv`. They are listed newest first, by the
 `started_at` in `benchmark.json`; a benchmark without one (the older layout,
@@ -38,7 +38,7 @@ is listed before it has results.
 
 - **Benchmarks** on the left, newest first.
 - **Header**: the benchmark and its method, and the latency chart's scale (log or linear).
-  A benchmark that timed several query lengths (`stratalign benchmark --prefix-seconds`,
+  A benchmark that timed several query lengths (`svp benchmark --prefix-seconds`,
   D35) also has a picker of lengths (1 s ... 5 s): the whole page then shows that length's
   rows, and an overlaid benchmark its rows of the same length (older benchmarks' queries
   are all 5 s). A growing benchmark (`--growing`, D37) is marked "growing" in the list; its

@@ -1,6 +1,6 @@
 # corpus_preparation
 
-Raw matches in, matches in one format out: what `stratalign prepare` does.
+Raw matches in, matches in one format out: what `svp prepare` does.
 
 - `prepare.py`: `prepare_corpus(sources, store)` loads every match of the raw datasets and saves
   it, skipping the ones already there unless `overwrite` is set. It reports each match as a

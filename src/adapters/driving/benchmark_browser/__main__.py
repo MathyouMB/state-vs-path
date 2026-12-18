@@ -21,7 +21,7 @@ DEFAULT_RESULTS_DIR = Path("outputs") / "benchmarks"
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m benchmark_browser",
-        description="Read the results of `stratalign benchmark` in a web page.",
+        description="Read the results of `svp benchmark` in a web page.",
     )
 
     parser.add_argument(
@@ -43,7 +43,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     benchmarks = Benchmarks(args.results)
     count = len(benchmarks.benchmarks())
     if count == 0:
-        print(f"No benchmarks in {args.results}. Run `uv run stratalign benchmark` first.")
+        print(f"No benchmarks in {args.results}. Run `uv run svp benchmark` first.")
         return 1
 
     server = make_server(benchmarks, args.host, args.port)

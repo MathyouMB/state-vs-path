@@ -1,6 +1,6 @@
 """Evaluation folders: one timestamped folder per evaluation, with its metadata.
 
-Every ``stratalign evaluate`` writes a new folder, so earlier results are never
+Every ``svp evaluate`` writes a new folder, so earlier results are never
 overwritten and any number of evaluations can be kept and compared::
 
     outputs/evaluations/
@@ -35,7 +35,7 @@ that stopped early is recognisable. It records::
 The run on every chosen dataset has the id ``all`` and lives in the folder itself
 (``"folder": "."``); a D8 rerun has the id and folder ``without_soccertrack``.
 
-``stratalign benchmark`` keeps its runs the same way (D17): a timestamped folder under
+``svp benchmark`` keeps its runs the same way (D17): a timestamped folder under
 ``outputs/benchmarks/`` with the same record, written to ``benchmark.json``
 (``write_record(..., filename=BENCHMARK_FILE)``) and with ``config`` holding the
 benchmark's settings.
@@ -64,7 +64,7 @@ BENCHMARK_FILE = "benchmark.json"
 RUN_FILE = "run.json"  # one run's settings and results, beside its CSV files
 ALL_RUN_ID = "all"
 TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
-VERSIONED_PACKAGES = ("stratalign2", "numpy", "numba", "kloppy")
+VERSIONED_PACKAGES = ("state-vs-path", "numpy", "numba", "kloppy")
 MAX_FOLDER_ATTEMPTS = 999
 GIT_TIMEOUT_SECONDS = 10
 

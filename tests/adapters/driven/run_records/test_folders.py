@@ -52,7 +52,7 @@ def running_record(tmp_path: Path) -> dict[str, Any]:
     return start_record(
         tmp_path / "2026-11-28_10-15-02",
         name=None,
-        command="stratalign evaluate --methods ball",
+        command="svp evaluate --methods ball",
         corpus_dir=Path("outputs/corpus"),
         datasets=["metrica"],
         config=EvaluationConfig(methods=("ball",)),
@@ -135,5 +135,5 @@ def test_git_state_inside_this_repository() -> None:
 def test_versions_include_the_packages_that_change_results() -> None:
     found = versions()
 
-    assert set(found) >= {"python", "numpy", "numba", "stratalign2"}
+    assert set(found) >= {"python", "numpy", "numba", "state-vs-path"}
     assert found["numpy"]

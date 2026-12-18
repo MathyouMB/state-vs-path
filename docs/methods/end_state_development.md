@@ -43,7 +43,7 @@ development matches, so PFF has 32 of each. None of the design used them.
 With them there are 42 development matches (4,507 situations) and 41 test matches (4,581).
 The test matches were scored again on the 41 (`end_state.md`, "How it was developed").
 
-### A copy of the protocol, checked against `stratalign evaluate`
+### A copy of the protocol, checked against `svp evaluate`
 
 The experiments ran on precomputed distance matrices (5,831 x 5,831), with a copy of the D6
 forecast: the k nearest labelled precedents from other matches, ties broken by
@@ -427,7 +427,7 @@ needs tuning on held-out matches.
 
 ## 12. The official evaluation
 
-`stratalign evaluate` over all 50 matches, every method (D16 record
+`svp evaluate` over all 50 matches, every method (D16 record
 `2026-11-29_15-55-58_end-state`, commit e11ee07, run from a clean checkout so that no edit
 during the run could reach it, 3,090 s). The full tables are in `end_state.md`. In brief:
 
@@ -445,8 +445,8 @@ during the run could reach it, 3,090 s). The full tables are in `end_state.md`. 
 ## 13. Speed
 
 `end_state` became a one-frame `GroupedCostDistance` (commit 778034f) so that the feature
-index and `stratalign benchmark` could use it. Its `distances_to` now runs on the DTW kernel
-instead of numpy; `stratalign evaluate --methods end_state` then wrote `end_state` rows
+index and `svp benchmark` could use it. Its `distances_to` now runs on the DTW kernel
+instead of numpy; `svp evaluate --methods end_state` then wrote `end_state` rows
 byte-identical to the official record's, in both runs. Evaluating `end_state` alone takes
 50 s on 14 workers.
 
