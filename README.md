@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Precedent retrieval over soccer tracking data: is a moment defined by where everyone is, or by how they got there?</b><br>
-  A course project for COMP 5118, Trends in Big Data Management (Carleton University, Fall 2026)
+  A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ the difference; the table is over 7,415.
 
 ## About this project
 
-This is a term project for [COMP 5118](sources/comp5118_course_page.html), taught by Dr. Ahmed
+This is a term project for [COMP 5118](https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/), taught by Dr. Ahmed
 El-Roby. It is the course-sized first part (P4-a) of Project 4 in the CARDS lab's research program,
 *From Pixels to Decisions* ([`sources/`](sources/README.md)).
 
