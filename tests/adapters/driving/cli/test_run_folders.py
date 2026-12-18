@@ -30,7 +30,7 @@ def test_command_line_is_the_typed_command() -> None:
 
     line = command_line(typed, "evaluate")
 
-    assert line == "stratalign evaluate --name 'two words'"
+    assert line == "svp evaluate --name 'two words'"
 
 
 def test_command_line_without_a_typed_command_is_the_subcommand() -> None:
@@ -38,4 +38,4 @@ def test_command_line_without_a_typed_command_is_the_subcommand() -> None:
 
     line = command_line(untyped, "benchmark")
 
-    assert line == "stratalign benchmark"
+    assert line == "svp benchmark"

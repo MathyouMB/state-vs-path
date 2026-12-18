@@ -7,7 +7,7 @@ question in `decisions.md`.** Audited at `f63102b` (2026-11-28). The paths below
 ## 1. How the packages flow today
 
 ```
-data/raw ──► dataset_loaders ──(stratalign prepare)──► outputs/corpus (prepared.py)
+data/raw ──► dataset_loaders ──(svp prepare)──► outputs/corpus (prepared.py)
                idsse, metrica, pff, soccertrack → Match
                                    │
                                    ▼

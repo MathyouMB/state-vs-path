@@ -1,6 +1,6 @@
 """Prepare the corpus: load every raw match and save it in the shared format.
 
-``stratalign prepare`` runs ``prepare_corpus``. The raw matches come from ``MatchSource``s (the
+``svp prepare`` runs ``prepare_corpus``. The raw matches come from ``MatchSource``s (the
 parsers in ``dataset_loaders``) and go into a ``MatchStore`` (``prepared_corpus``).
 """
 

@@ -21,7 +21,7 @@ DEFAULT_RESULTS_DIR = Path("outputs") / "evaluations"
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m evaluation_browser",
-        description="Read the results of `stratalign evaluate` in a web page.",
+        description="Read the results of `svp evaluate` in a web page.",
     )
 
     parser.add_argument(
@@ -46,7 +46,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     n_evaluations = len(results.evaluations())
     n_runs = len(results.runs())
     if n_evaluations == 0:
-        print(f"No evaluations in {args.results}. Run `uv run stratalign evaluate` first.")
+        print(f"No evaluations in {args.results}. Run `uv run svp evaluate` first.")
         return 1
 
     server = make_server(results, args.host, args.port)

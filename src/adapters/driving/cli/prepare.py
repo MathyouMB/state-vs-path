@@ -1,9 +1,9 @@
-"""``stratalign prepare``: load the raw datasets and write the prepared corpus.
+"""``svp prepare``: load the raw datasets and write the prepared corpus.
 
-    stratalign prepare                            # every dataset
-    stratalign prepare --datasets metrica idsse   # only some
-    stratalign prepare --overwrite                # rewrite matches already prepared
-    stratalign prepare --synthetic                # Google Research Football, apart from the corpus
+    svp prepare                            # every dataset
+    svp prepare --datasets metrica idsse   # only some
+    svp prepare --overwrite                # rewrite matches already prepared
+    svp prepare --synthetic                # Google Research Football, apart from the corpus
 
 The work is done by ``corpus_preparation``. ``prepared_corpus.matches`` describes the files.
 """
@@ -24,7 +24,7 @@ DEFAULT_SYNTHETIC_DIR = Path("outputs") / "synthetic"
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``prepare`` on the ``stratalign`` subcommand parser."""
+    """Register ``prepare`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "prepare",

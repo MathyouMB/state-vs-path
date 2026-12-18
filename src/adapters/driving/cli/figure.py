@@ -1,10 +1,10 @@
-"""``stratalign figure``: one moment's query and its nearest precedents, drawn on the pitch.
+"""``svp figure``: one moment's query and its nearest precedents, drawn on the pitch.
 
-    stratalign figure --match Sample_Game_1 --period 1 --at 12:34
-    stratalign figure --match Sample_Game_1 --at 12:34 --methods ball interaction
-    stratalign figure --match Sample_Game_1 --at 12:34 --out outputs/figures/press.png
+    svp figure --match Sample_Game_1 --period 1 --at 12:34
+    svp figure --match Sample_Game_1 --at 12:34 --methods ball interaction
+    svp figure --match Sample_Game_1 --at 12:34 --out outputs/figures/press.png
 
-The query and the search are those of ``stratalign search``: the possession in progress
+The query and the search are those of ``svp search``: the possession in progress
 at that moment (at most its first 5 s), against situations from *other* matches, compared
 over the same number of frames. The figure shows the query once, then one row per
 distance with its three nearest precedents. Each panel draws the observed ball path solid
@@ -39,7 +39,7 @@ SCORE_FORMATS = {
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``figure`` on the ``stratalign`` subcommand parser."""
+    """Register ``figure`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "figure",
@@ -149,7 +149,7 @@ def _draw_figure(
 def run(args: argparse.Namespace) -> int:
     prepared, match = load_moment_match(args)
     if args.at is None:
-        raise SystemExit("give --at MM:SS (`stratalign search --possessions` lists them)")
+        raise SystemExit("give --at MM:SS (`svp search --possessions` lists them)")
 
     live = LiveMatch(match)
     query = live.query_at(args.period, args.at)

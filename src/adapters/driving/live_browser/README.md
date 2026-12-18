@@ -1,7 +1,7 @@
 # live_browser
 
 The tool for looking through the prepared corpus (`outputs/corpus/`, written by
-`stratalign prepare`), and the P4-c demo: play a match back on a pitch with its
+`svp prepare`), and the P4-c demo: play a match back on a pitch with its
 possessions and events, while the possession in progress is searched for precedents under
 every distance as it unfolds (D19). It replaced the corpus browser, whose playback and
 events it took over (D28).
@@ -14,7 +14,7 @@ uv run python -m live_browser --datasets metrica idsse --methods interaction
 
 Run it from the repository root, so the default `outputs/corpus` is found.
 
-**Synthetic play.** Google Research Football games prepared with `uv run stratalign
+**Synthetic play.** Google Research Football games prepared with `uv run svp
 prepare --synthetic` (`outputs/synthetic`, or `--synthetic <dir>`) are listed under `grf`,
 tagged *synthetic*. They play and are searched from like any match, but are never
 indexed, so every precedent comes from the real corpus (D15, D34). Their possessions are
@@ -92,7 +92,7 @@ forecasts.
 - `live.py`: what is served. `LiveBrowser` uses `playback.Corpus` for playback and builds a
   `precedent_search.PrecedentSearch` over the prepared corpus in a background thread
   (`start_indexing`); `live` answers a moment with `LiveMatch.query_at` and
-  `PrecedentSearch.search` (the interface `stratalign search` uses too), `situations`
+  `PrecedentSearch.search` (the interface `svp search` uses too), `situations`
   marks which possessions are in the corpus, and `situation` gives a precedent's
   oriented tracking for the preview.
 - `server.py`: the HTTP routes (listed at the top of the file). A request can only reach

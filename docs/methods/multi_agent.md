@@ -1,6 +1,6 @@
 # Multi-agent DTW distance
 
-Config: `multi_agent` in `src/core/domain/distance_similarity_functions/named_specs.py` (`stratalign spec multi_agent`). Its features are
+Config: `multi_agent` in `src/core/domain/distance_similarity_functions/named_specs.py` (`svp spec multi_agent`). Its features are
 in `features/` (`docs/methods/features.md`).
 
 ## Input requirements

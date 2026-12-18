@@ -1,33 +1,36 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="StratAlign 2.0 logo" width="128">
+  <img src="assets/logo.svg" alt="State vs. Path logo" width="128">
 </p>
 
-<h1 align="center">StratAlign 2.0</h1>
+<h1 align="center">State vs. Path</h1>
 
 <p align="center"><b>Multi-agent precedent retrieval over soccer tracking data</b></p>
 
 Coaches reason by precedent: *we have been in a situation like this before, so what
-happened next?* StratAlign 2.0 finds the past situations most similar to a given one,
+happened next?* State vs. Path finds the past situations most similar to a given one,
 using the tracking of all 22 players and the ball, and turns what happened after them
 into a forecast of what happens next.
 
 ## The name
 
-StratAlign 2.0 is Project 4 of the CARDS lab's research program,
-*From Pixels to Decisions* (`sources/cards_soccer_analytics_research_program.pdf`),
-which gives the project this name. It builds on the lab's original
+State vs. Path is a course project, named after its paper, *State vs. Path: Evaluating
+Outcome-Predictive Validity in Multi-Agent Tactical Precedent Retrieval*. It works on
+Project 4 of the CARDS lab's research program, *From Pixels to Decisions*
+(`sources/cards_soccer_analytics_research_program.pdf`). The program calls that project
+StratAlign 2.0, and that name is kept for the lab's final, publishable work, not for this
+repository (D62). It builds on the lab's original
 [StratAlign](sources/stratalign_paper.pdf), which retrieves similar possessions by
 the ball's trajectory alone.
 
-To keep the two apart:
+To keep them apart:
 
-- **StratAlign 2.0** is this project: the system as a whole.
+- **State vs. Path** is this project: the system as a whole.
 - **StratAlign 1.0** is the original, ball-only method. Here it is a baseline the
   other methods are compared against, called `ball` in the code.
 
-The repository and the `pyproject.toml` project are `stratalign2`; the Hugging Face
-dataset is still `p4a-raw`, after the first part of the project. The name covers more
-than that first part:
+The repository and the `pyproject.toml` project are `state-vs-path`, and the command is
+`svp`. The Hugging Face dataset is still `p4a-raw`, after the first part of Project 4,
+which covers more than that first part:
 
 | Part | What it covers | Status |
 |---|---|---|
@@ -45,18 +48,18 @@ of the evaluation for the checkpoint paper (D57). Project decisions are recorded
 
 ## Using it
 
-Everything runs through one command, `stratalign`, from the repository root:
+Everything runs through one command, `svp`, from the repository root:
 
 ```bash
-uv run stratalign prepare                            # raw data -> outputs/corpus/
-uv run stratalign evaluate --datasets metrica        # a quick evaluation (~30 s)
-uv run stratalign evaluate                           # the full evaluation
-uv run stratalign evaluate --situation-seconds 3     # the same, on 3 s situations, not 5 s
-uv run stratalign benchmark                          # k-NN speed at 10^4-10^6 situations
-uv run stratalign benchmark --index clustered        # the same, with the opt-in clustered index
-uv run stratalign search --match Sample_Game_1 --at 12:34   # one moment's precedents
-uv run stratalign figure --match Sample_Game_1 --at 12:34   # the same, drawn as a PNG
-uv run stratalign --help                             # every command and option
+uv run svp prepare                            # raw data -> outputs/corpus/
+uv run svp evaluate --datasets metrica        # a quick evaluation (~30 s)
+uv run svp evaluate                           # the full evaluation
+uv run svp evaluate --situation-seconds 3     # the same, on 3 s situations, not 5 s
+uv run svp benchmark                          # k-NN speed at 10^4-10^6 situations
+uv run svp benchmark --index clustered        # the same, with the opt-in clustered index
+uv run svp search --match Sample_Game_1 --at 12:34   # one moment's precedents
+uv run svp figure --match Sample_Game_1 --at 12:34   # the same, drawn as a PNG
+uv run svp --help                             # every command and option
 ```
 
 1. **`prepare`** loads each match through its dataset's loader, already normalised
@@ -91,7 +94,7 @@ uv run stratalign --help                             # every command and option
    `outputs/figures/`: the query, then each distance's three nearest precedents (D21).
 
 For `evaluate`, `--datasets`, `--methods`, `--targets`, `--situation-seconds`, `--k` and the other
-options choose what to run. `--config run.toml` reads them from a file. See `uv run stratalign <command> --help`
+options choose what to run. `--config run.toml` reads them from a file. See `uv run svp <command> --help`
 and [`src/adapters/driving/cli/README.md`](src/adapters/driving/cli/README.md).
 
 ## Tools
@@ -104,7 +107,7 @@ Three local web pages for working with the data, beside the command line in
   and events, as if it were live, while the possession in progress is searched for
   precedents under every distance as it unfolds, with their outcome forecasts side by side;
   pause anywhere, pick any possession or event, preview a precedent and jump to it. The same
-  search is on the command line as `stratalign search` (D19), and `stratalign figure` saves
+  search is on the command line as `svp search` (D19), and `svp figure` saves
   a moment and its precedents as a pitch figure (D21).
 
   ```bash
@@ -112,7 +115,7 @@ Three local web pages for working with the data, beside the command line in
   ```
 
 - [`src/adapters/driving/evaluation_browser`](src/adapters/driving/evaluation_browser/README.md): a local web page for
-  reading the results of `stratalign evaluate`: every evaluation in `outputs/evaluations/`,
+  reading the results of `svp evaluate`: every evaluation in `outputs/evaluations/`,
   newest first, with scores by k, the planned comparisons with their intervals,
   calibration and each run's settings; any two runs can be overlaid.
 
@@ -121,7 +124,7 @@ Three local web pages for working with the data, beside the command line in
   ```
 
 - [`src/adapters/driving/benchmark_browser`](src/adapters/driving/benchmark_browser/README.md): a local web page for
-  reading the results of `stratalign benchmark`: every benchmark in `outputs/benchmarks/`,
+  reading the results of `svp benchmark`: every benchmark in `outputs/benchmarks/`,
   newest first, with query latency by corpus size against the 1 s target, where the time
   goes, pruning, every size in a table, and each benchmark's record and hardware; any two
   benchmarks can be overlaid.

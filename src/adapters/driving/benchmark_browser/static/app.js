@@ -1,7 +1,7 @@
-// Benchmark browser: read the results of `stratalign benchmark`, one benchmark at a time.
+// Benchmark browser: read the results of `svp benchmark`, one benchmark at a time.
 //
 // The server (server.py) lists the benchmarks (one timestamped folder per
-// `stratalign benchmark`, newest first, each with its benchmark.json; D17) and sends one
+// `svp benchmark`, newest first, each with its benchmark.json; D17) and sends one
 // benchmark's results.csv (one row per corpus size and query length, numbers parsed), run.json and
 // benchmark.json as JSON. Latency is one exact k-NN query at a time; corpora above the
 // real size are grown with augmented situations, for speed only (D15).
@@ -815,7 +815,7 @@ async function start() {
   }
   if (!state.benchmarks.length) {
     $("run-title").textContent = "No benchmarks";
-    setStatus("No benchmarks found. Run `uv run stratalign benchmark` first.");
+    setStatus("No benchmarks found. Run `uv run svp benchmark` first.");
     return;
   }
   renderList();

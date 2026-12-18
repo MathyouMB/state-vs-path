@@ -172,4 +172,4 @@ def test_main_reports_an_empty_corpus(tmp_path: Path, capsys: pytest.CaptureFixt
     exit_code = main(["--corpus", str(tmp_path)])
 
     assert exit_code == 1
-    assert "stratalign prepare" in capsys.readouterr().out
+    assert "svp prepare" in capsys.readouterr().out

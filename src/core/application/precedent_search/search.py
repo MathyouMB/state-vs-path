@@ -1,4 +1,4 @@
-"""Precedent search for one moment of a match: the interface ``stratalign search`` and the
+"""Precedent search for one moment of a match: the interface ``svp search`` and the
 live browser share (P4-c, D19).
 
 ``PrecedentSearch.search(query)`` returns, under each distance, the nearest situations

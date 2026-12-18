@@ -119,4 +119,4 @@ def test_main_reports_an_empty_folder(tmp_path: Path, capsys: pytest.CaptureFixt
     exit_code = main(["--results", str(tmp_path)])
 
     assert exit_code == 1
-    assert "stratalign evaluate" in capsys.readouterr().out
+    assert "svp evaluate" in capsys.readouterr().out

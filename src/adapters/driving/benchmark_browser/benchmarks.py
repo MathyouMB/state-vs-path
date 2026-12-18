@@ -1,6 +1,6 @@
 """What the browser serves: the benchmarks on disk and each one's files.
 
-``stratalign benchmark`` writes each **benchmark** into its own timestamped folder under
+``svp benchmark`` writes each **benchmark** into its own timestamped folder under
 ``outputs/benchmarks/`` (D17), holding ``results.csv`` (one row per corpus size and query
 length), ``run.json`` (settings, hardware and the same results) and ``benchmark.json`` (the
 record: status, start and end time, command, git commit, versions, settings, method,
@@ -167,7 +167,7 @@ def summary(benchmark: Benchmark, results: list[dict[str, Any]]) -> dict[str, An
 
 
 class Benchmarks:
-    """The benchmarks ``stratalign benchmark`` wrote: a folder of them, or a single one.
+    """The benchmarks ``svp benchmark`` wrote: a folder of them, or a single one.
 
     Nothing is cached: the files are small, and a new benchmark shows up on the next
     request.

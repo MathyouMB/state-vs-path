@@ -39,7 +39,7 @@ From the repository root, on the commit that added this folder:
 
 ```bash
 # 1. The 73-match corpus, as in E1 (skip it if the corpus is already prepared)
-uv run stratalign prepare --datasets metrica idsse pff --out outputs/experiments/corpus
+uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 
 # 2. Seven evaluations, one per window (about 10 min in all with 14 workers)
 OUT=outputs/experiments/e3 experiments/e3/run.sh

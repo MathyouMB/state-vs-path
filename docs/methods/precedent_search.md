@@ -2,7 +2,7 @@
 
 Code: `src/core/application/precedent_search/` (`LiveMatch` in `live_match.py`, `PrecedentSearch` in
 `search.py`), used by
-`stratalign search` (`src/adapters/driving/cli/search.py`) and the live browser (`src/adapters/driving/live_browser`). D19
+`svp search` (`src/adapters/driving/cli/search.py`) and the live browser (`src/adapters/driving/live_browser`). D19
 records the decision to build the P4-c demo this way.
 
 **The query.** Watching a match, the current possession is the query.
@@ -42,7 +42,7 @@ takes 8-20 ms on an M4 Max with every core, so the browser can search again ever
 query grows. None of the remaining P4-b indexing (prefix signatures, clusters) is needed at
 this size.
 
-**Speed at scale (D35).** `stratalign benchmark --prefix-seconds 1 2 3 4 5 --queries-from
+**Speed at scale (D35).** `svp benchmark --prefix-seconds 1 2 3 4 5 --queries-from
 outputs/synthetic --threads 12` times the live search on corpora grown to 10^4, 10^5 and
 10^6 situations with augmented variants (speed only, D15). The queries are 50 possessions
 of Google Research Football games, which are never indexed, each cut to 1-5 s and searched
@@ -93,9 +93,9 @@ in all) found exactly the neighbours brute force finds. Median latency at 10^6 s
 
 **Following a possession (D37).** The live search searches afresh at every frame. A
 `GrowingSearch` ([growing_search.md](growing_search.md)) gives the same answers but updates
-them as the possession grows, which `stratalign benchmark --growing` measures on the same
+them as the possession grows, which `svp benchmark --growing` measures on the same
 GRF possessions. At 10^6 situations an update takes a median of 3.2 ms under `ball`, 8.8
 ms under `multi_agent` and 38 ms under `interaction`, against 24-1,072 ms for
 the fresh searches above, and starting one takes 21, 63 and 284 ms. The
-live browser and `stratalign search` do not use it yet: at the real corpus's size a fresh
+live browser and `svp search` do not use it yet: at the real corpus's size a fresh
 search takes a few milliseconds.

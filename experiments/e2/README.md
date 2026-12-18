@@ -47,13 +47,13 @@ From the repository root, on the commit that added this folder:
 
 ```bash
 # 1. The 73-match corpus, as in E1 (skip if already prepared)
-uv run stratalign prepare --datasets metrica idsse pff --out outputs/experiments/corpus
+uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus
 
 # 2. Seven evaluations, one per window (about 15 min in all with 14 workers)
 OUT=outputs/experiments/e2 experiments/e2/run.sh
 ```
 
-- **What `run.sh` runs:** one `stratalign evaluate` per window. The full command of each run is
+- **What `run.sh` runs:** one `svp evaluate` per window. The full command of each run is
   also recorded in `results/last_<window>/evaluation.json`.
 - **The runs here:** they used the corpus at `outputs/experiments/corpus` and code `f1d6a89`
   (master `d2edb4c` plus these configs), with a clean working tree.

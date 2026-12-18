@@ -67,7 +67,7 @@ src/core/domain         nearest_neighbor_retrieval_algorithms
   `adapters/` (D44).
 
 [`src/README.md`](src/README.md) draws this as Mermaid diagrams: the package dependencies,
-and a sequence diagram for each entry point (`stratalign prepare`, loading the prepared
+and a sequence diagram for each entry point (`svp prepare`, loading the prepared
 corpus, the CLI subcommands, the live browser). **Keep them current:** when you add, move,
 rename or remove a package or module, change what imports what between packages, or change
 what an entry point calls, update the diagrams in the same PR.

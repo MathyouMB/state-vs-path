@@ -46,7 +46,7 @@ A whole run is built from these, one module per step:
 
 - `methods.py`: `METHODS`, every retrieval method by name. Every fixed one is a distance spec
   (`NAMED_SPECS`, D52), and `spec_method` makes any spec a method, as for a config file passed to
-  `stratalign evaluate --distance-specs` (`EvaluationConfig.distance_specs`, D53). `Method.rank` ranks a
+  `svp evaluate --distance-specs` (`EvaluationConfig.distance_specs`, D53). `Method.rank` ranks a
   corpus, using `cross_match_rankings` for a fixed distance and `per_fold_rankings`
   for play2vec. `last_frames` makes a fixed distance compare only that many of each
   situation's last frames (`--last-seconds`, D41), and `band_frames` sets a DTW distance's band
@@ -72,13 +72,13 @@ A whole run is built from these, one module per step:
   returns an `EvaluationResult`. `runs_required` applies D8: with SoccerTrack in the corpus, the
   run is repeated without it.
 
-Run it with `stratalign evaluate`
+Run it with `svp evaluate`
 (see `src/adapters/driving/cli/README.md`):
 
 ```bash
-uv run stratalign evaluate --datasets metrica        # about 30 s
-uv run stratalign evaluate                           # every dataset and method
-uv run stratalign evaluate --situation-seconds 3     # 3 s situations instead of 5 s (D40)
+uv run svp evaluate --datasets metrica        # about 30 s
+uv run svp evaluate                           # every dataset and method
+uv run svp evaluate --situation-seconds 3     # 3 s situations instead of 5 s (D40)
 ```
 
 Nothing here reads or writes files. `run_records` keeps the results: the timestamped folders, their
@@ -99,7 +99,7 @@ situations, then augmented ones) and times the same real queries, each excluding
 match: build time, memory, latency (median, p95, max; bound and refine), pruning, and an
 exhaustive-search check of a few queries per size. Latency is one query at a time, with
 bounding on `config.threads` threads (default 1; the results are the same for any), and
-`run_records` saves the machine with the results. Run it with `stratalign benchmark`.
+`run_records` saves the machine with the results. Run it with `svp benchmark`.
 With `config.prefix_frames` the queries are searched at each of those lengths instead
 (`prefix_query`: a query's first frames), in the index's `prefix`, as the live search
 searches a possession in progress; for `end_state` the index is then a `StateIndex`.

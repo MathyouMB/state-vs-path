@@ -86,7 +86,7 @@ def test_the_benchmark_browser_reads_back_what_was_written(tmp_path: Path) -> No
     record = start_record(
         folder,
         name="Small",
-        command="stratalign benchmark --method ball",
+        command="svp benchmark --method ball",
         corpus_dir=tmp_path,
         datasets=["metrica"],
         config=config,

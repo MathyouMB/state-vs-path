@@ -42,7 +42,7 @@ class UnknownMatchError(KeyError):
 class Corpus:
     """A prepared corpus on disk, with the most recently opened matches kept in memory.
 
-    ``synthetic_dir`` optionally adds prepared synthetic play (``stratalign prepare
+    ``synthetic_dir`` optionally adds prepared synthetic play (``svp prepare
     --synthetic``), which can be watched like any match but is not part of the corpus.
     A PFF match is about 120 MB of arrays, so only ``cache_size`` matches are kept.
     Safe to share between the server's request threads.

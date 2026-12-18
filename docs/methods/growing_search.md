@@ -120,7 +120,7 @@ The benchmark checks it against an exhaustive search at 10^4-10^6.
 
 ## Measured
 
-`stratalign benchmark --prefix-seconds 1 2 3 4 5 --growing --queries-from outputs/synthetic
+`svp benchmark --prefix-seconds 1 2 3 4 5 --growing --queries-from outputs/synthetic
 --threads 12`: the same 50 Google Research Football possessions as D35's fresh searches,
 each followed a frame at a time from 1 s to 5 s (101 updates), against corpora of 10^4,
 10^5 and 10^6 situations grown with augmented variants (speed only, D15) of the same 5,831

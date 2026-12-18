@@ -10,7 +10,7 @@ for window in 5s:5 4s:4 3s:3 2s:2 1s:1 0.2s:0.2 1frame:0.04; do
   label=${window%%:*}
   seconds=${window#*:}
 
-  uv run stratalign evaluate --corpus "$CORPUS" \
+  uv run svp evaluate --corpus "$CORPUS" \
     --methods ball --last-seconds "ball=$seconds" \
     --distance-specs "experiments/e2/configs/last_$label/ball_team_shape.json" \
     --classifiers \

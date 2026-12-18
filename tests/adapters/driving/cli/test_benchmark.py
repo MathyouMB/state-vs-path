@@ -155,7 +155,7 @@ def test_each_benchmark_gets_a_timestamped_folder_with_its_record(
     assert record["id"] == folder.name and record["name"] == "Smoke Test"
     assert record["method"] == "ball"
     assert record["config"]["sizes"] == [12, 40]
-    assert record["command"].startswith("stratalign benchmark --method ball")
+    assert record["command"].startswith("svp benchmark --method ball")
     assert record["finished_at"] and record["duration_seconds"] >= 0
     assert record["hardware"]["threads_per_query"] == 1
     assert [r["size"] for r in record["results"]] == [12, 40]

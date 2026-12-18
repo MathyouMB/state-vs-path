@@ -3,7 +3,7 @@
 uv run python -m live_browser                          # outputs/corpus, port 8768
 uv run python -m live_browser --datasets metrica idsse --open
 
-Synthetic play prepared with ``stratalign prepare --synthetic`` (``outputs/synthetic``) is
+Synthetic play prepared with ``svp prepare --synthetic`` (``outputs/synthetic``) is
 listed too: it can be watched and searched from, but is never a precedent.
 """
 
@@ -80,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     n_corpus = len(list_prepared(args.corpus))
     if n_corpus == 0:
-        print(f"No prepared matches in {args.corpus}. Run `uv run stratalign prepare` first.")
+        print(f"No prepared matches in {args.corpus}. Run `uv run svp prepare` first.")
         return 1
 
     n_synthetic = len(browser.corpus.synthetic_matches())

@@ -1,9 +1,9 @@
-"""``stratalign search``: the precedents of one moment of a match (P4-c, from a terminal).
+"""``svp search``: the precedents of one moment of a match (P4-c, from a terminal).
 
-    stratalign search --match Sample_Game_1 --period 1 --at 12:34
-    stratalign search --match Sample_Game_1 --period 2 --at 3:05.5 --methods interaction
-    stratalign search --match Sample_Game_1 --possessions          # list them, then pick
-    stratalign search --match Sample_Game_1 --at 12:34 --json      # what the live browser gets
+    svp search --match Sample_Game_1 --period 1 --at 12:34
+    svp search --match Sample_Game_1 --period 2 --at 3:05.5 --methods interaction
+    svp search --match Sample_Game_1 --possessions          # list them, then pick
+    svp search --match Sample_Game_1 --at 12:34 --json      # what the live browser gets
 
 The possession in progress at that moment, from its first frame up to the moment (at
 most its first 5 s), is the query. Under each distance it prints the k nearest
@@ -41,7 +41,7 @@ PRECEDENTS_SHOWN = 5
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``search`` on the ``stratalign`` subcommand parser."""
+    """Register ``search`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "search",

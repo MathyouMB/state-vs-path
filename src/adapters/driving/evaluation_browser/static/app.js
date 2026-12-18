@@ -1,7 +1,7 @@
-// Evaluation browser: read the results of `stratalign evaluate`, one run at a time.
+// Evaluation browser: read the results of `svp evaluate`, one run at a time.
 //
 // The server (server.py) lists the evaluations (one timestamped folder per
-// `stratalign evaluate`, newest first, each with its evaluation.json) and their runs (the
+// `svp evaluate`, newest first, each with its evaluation.json) and their runs (the
 // run on every chosen dataset, and D8's rerun without SoccerTrack). It sends each run's
 // scores.csv, comparisons.csv and run.json as JSON, with numbers already parsed. Scores are mean Brier score and log-loss, so lower is better; a
 // comparison is the mean difference (method minus baseline) with a 95% bootstrap interval.
@@ -956,7 +956,7 @@ async function start() {
   state.runs = state.evaluations.flatMap((e) => e.runs.map((r) => ({ ...r, evaluation: e.id })));
   if (!state.runs.length) {
     $("run-title").textContent = "No results";
-    setStatus("No evaluation runs found. Run `uv run stratalign evaluate` first.");
+    setStatus("No evaluation runs found. Run `uv run svp evaluate` first.");
     return;
   }
   renderRunList();

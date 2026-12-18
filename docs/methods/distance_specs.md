@@ -59,15 +59,15 @@ From these the engine derives:
 
 ## Config files
 
-A spec can be written as JSON, a distance config file (`spec_mapping.py`). `stratalign spec NAME`
-prints a named method's config, and `stratalign evaluate --distance-specs FILE ...` compares each
+A spec can be written as JSON, a distance config file (`spec_mapping.py`). `svp spec NAME`
+prints a named method's config, and `svp evaluate --distance-specs FILE ...` compares each
 file's distance under its own name. Given config files, a run compares only them, unless
 `--methods` names built-in methods too. The run's `evaluation.json` records the configs it
 compared (`config.distance_specs`). An ablation is a folder of configs:
 
 ```bash
-uv run stratalign spec interaction > ablation/interaction_last_1s.json   # edit it
-uv run stratalign evaluate --distance-specs ablation/*.json --matches development
+uv run svp spec interaction > ablation/interaction_last_1s.json   # edit it
+uv run svp evaluate --distance-specs ablation/*.json --matches development
 ```
 
 Every config has the same four keys, all required, and writes every value out; nothing is
@@ -124,7 +124,7 @@ the wrong type, is an error that names it.
 `evaluate` run with 13 configs and no built-in method reproduced, row for row, the scores of the
 code before (`26a4bc3`). The 13 were:
 
-- the 5 named methods exported with `stratalign spec` (its defaults run);
+- the 5 named methods exported with `svp spec` (its defaults run);
 - `ball`, `multi_agent` and `interaction` with `"last_frames": 25`, `interaction_no_pressure` with
   5 and `end_state` with `"state_frames": 25` (its `--last-seconds` run);
 - `ball`, `multi_agent` and `interaction` with `"band_frames": 0` (its `--band-seconds 0` run).
@@ -133,7 +133,7 @@ All 26 comparisons, with and without SoccerTrack, were byte-identical (2026-12-1
 
 **The state-versus-path grid, rebuilt from configs.** The 12 cells of D47's grid (ball,
 multi-agent and interaction × 5 s with DTW, 5 s without, the last 1 s, the last frame) as 12 config
-files (`"band_frames"` 10 or 0, `"last_frames"` null, 25 or 1), in one `stratalign evaluate
+files (`"band_frames"` 10 or 0, `"last_frames"` null, 25 or 1), in one `svp evaluate
 --matches development --distance-specs grid/*.json` on the prepared corpus (42 development
 matches, 4,507 situations; D54's code, 2026-12-15). Every k = 20 row (Brier score, log-loss and
 count, with the base rate's) was byte-identical to D48's four master runs
@@ -141,7 +141,7 @@ count, with the base rate's) was byte-identical to D48's four master runs
 gain tables (`docs/methods/state_versus_path.md`, PR #246) came out equal to five decimals.
 
 **A built-in method and its config give the same results.** Each of `ball`, `multi_agent`,
-`interaction`, `interaction_no_pressure` and `end_state` was exported with `stratalign spec`,
+`interaction`, `interaction_no_pressure` and `end_state` was exported with `svp spec`,
 renamed `*_config`, and run next to the built-in one in the same `evaluate` (the 23 frozen
 matches of the next section). Every score was byte-identical, with and without SoccerTrack.
 `evaluate` built from the specs also gave byte-identical results to the code before, in the
@@ -169,14 +169,14 @@ The refactor (D52) kept every output identical:
   both. A term of weight 0 adds nothing, so the distances and bounds are unchanged, and no
   recorded run sets a shape weight to 0.
 - **Full evaluations:** a frozen copy of 23 prepared matches (Metrica 2, IDSSE 7, PFF 4,
-  SoccerTrack 10) was used. `stratalign evaluate` gave byte-identical `scores.csv` and
+  SoccerTrack 10) was used. `svp evaluate` gave byte-identical `scores.csv` and
   `comparisons.csv`, pixel-identical `calibration.png` and the same records (timings aside), with
   and without SoccerTrack, in three runs:
   - every method and the classifier;
   - `--last-seconds` set for five methods;
   - `--band-seconds 0` for four.
-- **The live search and the benchmark:** `stratalign search` at 15 moments of five matches gave the
-  same precedents and forecasts. `stratalign benchmark` (10^4 situations, 40 queries) gave the same
+- **The live search and the benchmark:** `svp search` at 15 moments of five matches gave the
+  same precedents and forecasts. `svp benchmark` (10^4 situations, 40 queries) gave the same
   pruning and exhaustive checks for each of the four distances.
 - **Speed:** `multi_agent`, `interaction` and `end_state` compute their features and score
   candidates as fast as before or faster. The ball distance's class cached nothing, so it built every

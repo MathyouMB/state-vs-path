@@ -63,7 +63,7 @@ dropped.
 
 ## Situation length
 
-A situation is the first 5 s of a possession. `stratalign evaluate --situation-seconds` sets
+A situation is the first 5 s of a possession. `svp evaluate --situation-seconds` sets
 another length (D40). The length decides which possessions are long enough to be used.
 Measured on 2026-12-06 over the 83 prepared matches (31,823 possessions, 2,014 of them ending
 in a shot):

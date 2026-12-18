@@ -1,16 +1,16 @@
-"""``stratalign feature-ablation``: E4, the tactical feature ablation
+"""``svp feature-ablation``: E4, the tactical feature ablation
 (``experiments/e4/e4-no-a-correction/PROTOCOL.md``), and its correction of configuration A
 (``experiments/e4/e4-a-correction/PROTOCOL.md``).
 
-    stratalign feature-ablation develop --configurations current_state history_state
-    stratalign feature-ablation develop --configurations trajectory
-    stratalign feature-ablation freeze          # the selected configs and E4d's plan
-    stratalign feature-ablation benchmark       # E4d, on the test matches
-    stratalign feature-ablation figures
+    svp feature-ablation develop --configurations current_state history_state
+    svp feature-ablation develop --configurations trajectory
+    svp feature-ablation freeze          # the selected configs and E4d's plan
+    svp feature-ablation benchmark       # E4d, on the test matches
+    svp feature-ablation figures
 
-    stratalign feature-ablation develop --configurations instantaneous_state \
+    svp feature-ablation develop --configurations instantaneous_state \
         --results-dir experiments/e4/e4-a-correction/results
-    stratalign feature-ablation freeze --plan a_correction \
+    svp feature-ablation freeze --plan a_correction \
         --results-dir experiments/e4/e4-a-correction/results    # with E4's frozen B and C
 
 ``develop`` runs E4a, E4b and E4c on the development matches for each temporal
@@ -114,7 +114,7 @@ TEST: MatchSelection = "test"
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``feature-ablation`` on the ``stratalign`` subcommand parser."""
+    """Register ``feature-ablation`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "feature-ablation",

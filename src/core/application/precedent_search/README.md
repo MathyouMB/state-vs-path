@@ -1,7 +1,7 @@
 # precedent_search
 
-Precedent search for one moment of a match: the interface `stratalign search`,
-`stratalign figure` and the live browser (`live_browser`, P4-c, D19) share. Its corpus,
+Precedent search for one moment of a match: the interface `svp search`,
+`svp figure` and the live browser (`live_browser`, P4-c, D19) share. Its corpus,
 targets and forecasts are `situation_corpus`'s, the ones the experiments use. It does not import
 the experiments (`evaluation`). Why it works this way: `docs/methods/precedent_search.md`.
 
@@ -10,7 +10,7 @@ the experiments (`evaluation`). Why it works this way: `docs/methods/precedent_s
   situations, or says why there is nothing to search (no possession, under 1 s of it,
   ball not tracked). `LiveMatch.window(period, start_row, frames)` cuts the possession
   that starts at that row the same way, with the rest of it as the continuation, for
-  `stratalign figure`.
+  `svp figure`.
 - `search.py`: `PrecedentSearch` indexes the evaluation corpus once per distance
   (`ball`, `multi_agent`, `interaction`, `end_state`; about 18 s for all four datasets) and
   `search(query)` returns, per distance, the k nearest situations from other matches by

@@ -1,8 +1,8 @@
-"""``stratalign spec``: a named method's distance as a JSON config, to start an ablation from.
+"""``svp spec``: a named method's distance as a JSON config, to start an ablation from.
 
-    stratalign spec interaction                        # print it
-    stratalign spec interaction > ablation/mine.json   # then edit and run it:
-    stratalign evaluate --distance-specs ablation/mine.json --methods interaction
+    svp spec interaction                        # print it
+    svp spec interaction > ablation/mine.json   # then edit and run it:
+    svp evaluate --distance-specs ablation/mine.json --methods interaction
 
 The keys are in ``docs/methods/distance_specs.md``, "Config files".
 """
@@ -20,7 +20,7 @@ INDENT = "  "
 
 
 def add_parser(commands: Any) -> None:
-    """Register ``spec`` on the ``stratalign`` subcommand parser."""
+    """Register ``spec`` on the ``svp`` subcommand parser."""
 
     parser: argparse.ArgumentParser = commands.add_parser(
         "spec",

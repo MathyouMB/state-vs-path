@@ -1,6 +1,6 @@
 """What the browser serves: the evaluations on disk, their runs, and each run's files.
 
-``stratalign evaluate`` writes each **evaluation** into its own timestamped folder under
+``svp evaluate`` writes each **evaluation** into its own timestamped folder under
 ``outputs/evaluations/`` (``run_records``), with an ``evaluation.json`` describing
 it. Inside, the evaluation's **runs**: the run on every chosen dataset in the folder
 itself (``scores.csv``, ``comparisons.csv``, ``calibration.png``, ``run.json``), and under
@@ -181,7 +181,7 @@ def corpus_summary(record: dict[str, Any] | None) -> dict[str, Any]:
 
 
 class Results:
-    """The evaluations ``stratalign evaluate`` wrote: a folder of them, or a single one.
+    """The evaluations ``svp evaluate`` wrote: a folder of them, or a single one.
 
     Nothing is cached: the files are small, and a new evaluation shows up on the next
     request.

@@ -128,7 +128,7 @@ def test_the_evaluation_browser_reads_back_what_was_written(tmp_path: Path) -> N
     record = start_record(
         folder,
         name="Small",
-        command="stratalign evaluate --methods ball",
+        command="svp evaluate --methods ball",
         corpus_dir=tmp_path,
         datasets=["metrica", "idsse"],
         config=SMALL,
