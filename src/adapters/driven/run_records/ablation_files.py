@@ -43,7 +43,8 @@ class ScoreCache:
             for target in [str(name) for name in stored["targets"]]:
                 matches, ids = stored[f"{target}.matches"], stored[f"{target}.ids"]
                 keys = tuple(
-                    (str(match), str(sid)) for match, sid in zip(matches, ids, strict=True)
+                    (str(match), str(situation_id))
+                    for match, situation_id in zip(matches, ids, strict=True)
                 )
                 arrays = [stored[f"{target}.{name}"] for name in SCORE_ARRAYS]
                 by_target[target] = TargetScores(keys, *arrays)
@@ -59,7 +60,9 @@ class ScoreCache:
         }
         for target, target_scores in scores.by_target.items():
             arrays[f"{target}.matches"] = np.array([match for match, _ in target_scores.keys])
-            arrays[f"{target}.ids"] = np.array([sid for _, sid in target_scores.keys])
+            arrays[f"{target}.ids"] = np.array(
+                [situation_id for _, situation_id in target_scores.keys]
+            )
             for name in SCORE_ARRAYS:
                 arrays[f"{target}.{name}"] = getattr(target_scores, name)
 
