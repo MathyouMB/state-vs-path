@@ -38,6 +38,10 @@ from soccer_situation_domain import FRAME_RATE_HZ
 from .moments import add_moment_arguments, clock, describe_moment, load_moment_match
 
 PRECEDENTS_SHOWN = 5
+# The forecast table's columns: the target, the class, one per distance, the base rate.
+TARGET_WIDTH = 16
+CLASS_WIDTH = 12
+BASE_RATE_WIDTH = 8
 
 
 def add_parser(commands: Any) -> None:
@@ -91,7 +95,7 @@ def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -
     if searched:
         width = max(len(result.method) for result in searched) + 2
         methods = "".join(f"{result.method:>{width}}" for result in searched)
-        lines.append(" " * 28 + methods + f"{'base':>8}")
+        lines.append(" " * (TARGET_WIDTH + CLASS_WIDTH) + methods + f"{'base':>{BASE_RATE_WIDTH}}")
         for target_index, forecast in enumerate(searched[0].forecasts):
             for class_index, class_name in enumerate(forecast.classes):
                 target = forecast.target if class_index == 0 else ""
@@ -100,7 +104,11 @@ def format_results(results: list[MethodSearch], shown: int = PRECEDENTS_SHOWN) -
                     for result in searched
                 )
                 base_rate = forecast.base_rate[class_index]
-                lines.append(f"{target:<16}{class_name:<12}{probabilities}{base_rate:>8.0%}")
+
+                lines.append(
+                    f"{target:<{TARGET_WIDTH}}{class_name:<{CLASS_WIDTH}}"
+                    f"{probabilities}{base_rate:>{BASE_RATE_WIDTH}.0%}"
+                )
 
     for result in results:
         lines.append("")
