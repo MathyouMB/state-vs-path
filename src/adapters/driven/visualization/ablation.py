@@ -19,6 +19,7 @@ from matplotlib.ticker import MaxNLocator
 from numpy.typing import NDArray
 
 from evaluation import CATEGORIES, TEMPORAL_CONFIGURATIONS
+from situation_corpus import TARGET_NAMES
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e2dc", "#fcfcfb"
 UNSUPPORTED_FILL, INELIGIBLE_FILL = "#bdbcb6", "#f0efec"
@@ -38,7 +39,6 @@ CONFIGURATION_LABELS = {
     "trajectory": "C: full trajectory",
 }
 E4_CONFIGURATIONS = tuple(TEMPORAL_CONFIGURATIONS)
-TARGETS = ("next_action", "possession_end", "final_third")
 TARGET_LABELS = {
     "next_action": "Next action",
     "possession_end": "Possession end",
@@ -124,9 +124,9 @@ def category_bars(
 
     chosen = [row for row in rows if row["stage"] == "E4a" and row["mode"] == mode]
     figure = Figure(figsize=(12, 5.2), layout="constrained", facecolor=SURFACE)
-    panels = figure.subplots(1, len(TARGETS), sharey=True)
+    panels = figure.subplots(1, len(TARGET_NAMES), sharey=True)
 
-    for axes, target in zip(panels, TARGETS, strict=True):
+    for axes, target in zip(panels, TARGET_NAMES, strict=True):
         category_panel(axes, chosen, target, mode, metric, configurations)
 
     panels[0].set_yticks(range(len(CATEGORIES)), [label(name) for name in CATEGORIES])
@@ -232,7 +232,7 @@ GROUPS = [group for groups in CATEGORIES.values() for group in groups]
 def columns(configurations: Sequence[str]) -> list[tuple[str, str]]:
     """The heatmap's columns: every target of each configuration in turn."""
 
-    return [(name, target) for name in configurations for target in TARGETS]
+    return [(name, target) for name in configurations for target in TARGET_NAMES]
 
 
 def group_heatmap(
@@ -293,10 +293,10 @@ def label_heatmap(axes: Axes, configurations: Sequence[str]) -> None:
     for boundary in boundaries:
         axes.axhline(boundary - 0.5, color=INK, linewidth=0.8)
 
-    for boundary in range(len(TARGETS), len(cells), len(TARGETS)):
+    for boundary in range(len(TARGET_NAMES), len(cells), len(TARGET_NAMES)):
         axes.axvline(boundary - 0.5, color=INK, linewidth=1.2)
 
-    middles = [index * len(TARGETS) + 1 for index in range(len(configurations))]
+    middles = [index * len(TARGET_NAMES) + 1 for index in range(len(configurations))]
     names = [CONFIGURATION_LABELS[name] for name in configurations]
     axes.secondary_xaxis("top").set_xticks(middles, names, fontsize=9)
 
@@ -432,12 +432,12 @@ def target_curves(
     """E4c by target: each branch's Brier and log-loss gain as it adds groups."""
 
     figure = Figure(figsize=(12, 6.5), layout="constrained", facecolor=SURFACE)
-    panels = figure.subplots(len(METRICS), len(TARGETS))
+    panels = figure.subplots(len(METRICS), len(TARGET_NAMES))
 
     for (metric_index, metric), (target_index, target) in (
         (metric_item, target_item)
         for metric_item in enumerate(METRICS)
-        for target_item in enumerate(TARGETS)
+        for target_item in enumerate(TARGET_NAMES)
     ):
         axes = panels[metric_index, target_index]
         for name, selection in selections.items():
