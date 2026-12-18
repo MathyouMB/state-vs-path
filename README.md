@@ -95,113 +95,39 @@ uv run svp evaluate --methods ball \
 
 ## Distance functions as JSON
 
-A distance function, the thing that says how alike two moments are, is a JSON file. These are the
-two this project compares, from [`experiments/e1/configs/`](experiments/e1/configs) (spread over more
-lines here; the files keep each group on one):
+A distance function is a JSON file. This is ball + team shape, compared along the path
+([`experiments/e1/configs/`](experiments/e1/configs), shortened):
 
-```json
-{
-  "name": "ball",
-  "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
-  "frame_cost": "euclidean",
-  "groups": [
-    {
-      "group": "ball_position",
-      "weight": 1.0,
-      "features": {"ball_x": {"scale": 1.0}, "ball_y": {"scale": 1.0}}
-    }
-  ]
-}
 ```
-
-```json
 {
   "name": "ball_team_shape",
   "time": {"kind": "dtw", "band_frames": 10, "last_frames": null},
   "frame_cost": "weighted_rms",
   "groups": [
-    {
-      "group": "ball_position",
-      "weight": 1.0,
-      "features": {"ball_x": {"scale": 105.0}, "ball_y": {"scale": 68.0}}
-    },
-    {
-      "group": "team_centroids",
-      "weight": 1.0,
-      "features": {
-        "att_centroid_x": {"scale": 105.0}, "att_centroid_y": {"scale": 68.0},
-        "def_centroid_x": {"scale": 105.0}, "def_centroid_y": {"scale": 68.0}
-      }
-    },
-    {
-      "group": "team_compactness",
-      "weight": 1.0,
-      "features": {
-        "att_compactness": {"scale": 62.5479815821422},
-        "def_compactness": {"scale": 62.5479815821422}
-      }
-    },
-    {
-      "group": "team_extent",
-      "weight": 1.0,
-      "features": {
-        "att_width": {"scale": 68.0}, "def_width": {"scale": 68.0},
-        "att_depth": {"scale": 105.0}, "def_depth": {"scale": 105.0}
-      }
-    }
+    {"group": "ball_position", "weight": 1.0, "features": {"ball_x": {"scale": 105.0}, ...}},
+    {"group": "team_centroids", "weight": 1.0, "features": {...}},
+    {"group": "team_compactness", "weight": 1.0, "features": {...}},
+    {"group": "team_extent", "weight": 1.0, "features": {...}}
   ]
 }
 ```
 
-Every config has these four keys, all required:
-
-| Key | What it says |
+| Key | Meaning |
 |---|---|
-| `name` | What the distance is called in the results. A config passed to `evaluate` cannot take a built-in method's name, so `ball.json` above is the built-in `ball` written out, and is run as `--methods ball`. |
-| `time` | How the frames of two 5 s situations are lined up. See below. |
-| `frame_cost` | How two frames are compared. `"euclidean"`: the straight-line distance over every feature after scaling (the weights play no part). `"weighted_rms"`: each group's root-mean-square difference, then the weighted mean over the groups. |
-| `groups` | The feature groups compared, in order. Each is `{"group": name, "weight": w, "features": {...}}` and lists **every** feature of its group as `{"scale": s}`, the number its raw value is divided by. A weight of 0 leaves a group out of the cost. |
+| `name` | Its name in the results; not a built-in method's name. |
+| `time` | `last_frames`: `null` compares all 5 s (the path), `1` only the last frame (the state). `band_frames`: how far DTW may shift frames (`0` turns it off). |
+| `frame_cost` | `"euclidean"` or `"weighted_rms"` (each group's RMS difference, weighted). |
+| `groups` | The feature groups, each with a weight and every feature's scale. The groups are in [`docs/methods/features.md`](docs/methods/features.md). |
 
-**`time` is where path and state differ.** It is `{"kind": "dtw", "band_frames": B, "last_frames": L}`:
-
-| Setting | Meaning | Path | State |
-|---|---|---|---|
-| `last_frames` | Compare only the last `L` frames of each situation. `null` compares all 125 (5 s at 25 Hz). | `null` | `1` |
-| `band_frames` | Align the frames with DTW, letting frame *t* of one situation match frames up to `B` away in the other (10 frames = 0.4 s). `0` compares frame *t* with frame *t* only. | `10` | `10` (one frame has nothing to align) |
-| `feature_frames` | Optional. Compute the features from the last `F` frames only (`F` ≥ `L`), so that nothing earlier can change them. | | `1` for a strict state |
-
-So the state version of `ball_team_shape` is the same file with `"last_frames": 1`:
-[`experiments/e2/configs/last_1frame/ball_team_shape.json`](experiments/e2/configs/last_1frame/ball_team_shape.json).
-E2 has a folder for each window in between (4, 3, 2, 1 and 0.2 s).
-
-**The feature groups** used above. The others, such as pressure on the ball carrier or each team's
-velocity, are listed in [`docs/methods/features.md`](docs/methods/features.md).
-
-| Group | Features | Usual scale |
-|---|---|---|
-| `ball_position` | `ball_x`, `ball_y` | 105, 68 m (the pitch) |
-| `team_centroids` | `att_centroid_x`, `att_centroid_y`, `def_centroid_x`, `def_centroid_y`: each team's mean outfield position | 105, 68 m |
-| `team_compactness` | `att_compactness`, `def_compactness`: how spread out each team is | 62.5 m (half the pitch diagonal) |
-| `team_extent` | `att_width`, `def_width`, `att_depth`, `def_depth` | 68, 105 m |
-
-Positions are in metres from the centre spot, with the team in possession attacking towards +x
-(`att_` is that team, `def_` the other). Two things are the same for every config and are not
-keys: each comparison also tries the query mirrored left to right and keeps the nearer (D29), and
-a config that reads anything but the ball needs both teams tracked. An unknown key, group or
-feature, a group that does not list all its features, or a value of the wrong type is an error
-that names it.
-
-**Writing your own.** Print a built-in config, or copy one of the files above, change it, and
-evaluate it next to the others:
+The state version is the same file with `"last_frames": 1`
+([`experiments/e2/configs/last_1frame/`](experiments/e2/configs/last_1frame)). To try your own:
 
 ```bash
-uv run svp spec ball > my_configs/ball_last_2s.json   # set "name": "ball_last_2s", "last_frames": 50
-uv run svp evaluate --methods ball --distance-specs my_configs/*.json --matches development
+uv run svp spec ball > my_config.json      # a starting point; change "name" and anything else
+uv run svp evaluate --methods ball --distance-specs my_config.json
 ```
 
-Each file is compared under its own `name`, and the run's `evaluation.json` records the configs it
-used. The rest of the format, and the checks that a config gives exactly the same results as the
-built-in method it describes, are in [`docs/methods/distance_specs.md`](docs/methods/distance_specs.md).
+The full format is in [`docs/methods/distance_specs.md`](docs/methods/distance_specs.md).
 
 ## Using the CLI
 
