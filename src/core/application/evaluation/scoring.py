@@ -27,6 +27,7 @@ from numpy.typing import NDArray
 LOG_LOSS_FLOOR = 1e-15
 ROW_SUM_TOLERANCE = 1e-9
 DEFAULT_BOOTSTRAP_RESAMPLES = 2000
+DEFAULT_CONFIDENCE = 0.95
 
 
 def _check(probs: NDArray[np.float64], y: NDArray[np.int64]) -> None:
@@ -108,7 +109,7 @@ def paired_bootstrap(
     scores_b: NDArray[np.float64],
     *,
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
-    confidence: float = 0.95,
+    confidence: float = DEFAULT_CONFIDENCE,
     seed: int = 0,
 ) -> BootstrapInterval:
     """Percentile interval for mean(scores_a - scores_b), resampling forecasts with replacement.
@@ -167,7 +168,7 @@ def match_totals(
 
 
 def percentile_interval(
-    observed: float, resampled: NDArray[np.float64], confidence: float = 0.95
+    observed: float, resampled: NDArray[np.float64], confidence: float = DEFAULT_CONFIDENCE
 ) -> BootstrapInterval:
     """The percentile interval of ``resampled`` statistics around the ``observed`` one."""
 
@@ -185,7 +186,7 @@ def paired_match_bootstrap(
     matches: Sequence[str],
     *,
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
-    confidence: float = 0.95,
+    confidence: float = DEFAULT_CONFIDENCE,
     seed: int = 0,
 ) -> BootstrapInterval:
     """Percentile interval for mean(scores_a - scores_b), resampling whole matches with
