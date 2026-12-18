@@ -344,7 +344,7 @@ OUT=outputs/experiments/e2 experiments/e2/run.sh       # for example, E2's seven
 | `data/raw/` | The raw datasets, not in Git (see below). Read-only. |
 | `outputs/` | Everything the CLI writes: the prepared corpus, evaluations, figures, benchmarks. Not in Git. |
 
-The code is arranged as ports and adapters (D44): the core touches no files or plots, and imports
+The code is hexagonal (ports and adapters): the core touches no files or plots, and imports
 only point inward. [`src/README.md`](src/README.md) draws how the packages depend on each other
 and what each command calls, and every package has a README of its own.
 
