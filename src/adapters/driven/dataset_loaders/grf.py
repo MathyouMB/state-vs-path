@@ -265,7 +265,9 @@ def derive_events(game: GrfGame) -> tuple[MatchEvent, ...]:
             restart_pending, last = True, None
             continue
 
-        goal_follows = any(step <= g <= step + GOAL_AFTER_CROSSING_STEPS for g in goal_steps)
+        goal_follows = any(
+            step <= goal_step <= step + GOAL_AFTER_CROSSING_STEPS for goal_step in goal_steps
+        )
         if step in crossings and not goal_follows and last is not None:
             add(last.team, EventType.BALL_OUT, step)
             restart_pending, last = True, None
