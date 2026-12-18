@@ -5,7 +5,7 @@
 <h1 align="center">State vs. Path</h1>
 
 <p align="center">
-  <b>Precedent retrieval over soccer tracking data: is a moment defined by where everyone is, or by how they got there?</b><br>
+  <b>Is a moment in soccer about where everyone is, or how they got there?</b><br>
   A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
 </p>
 
@@ -88,8 +88,8 @@ uv run svp evaluate --methods ball \
 | [`prepare`](#svp-prepare) | Loads the raw datasets into one shared format | `outputs/corpus/` |
 | [`evaluate`](#svp-evaluate) | Scores how well each distance's precedents forecast what happens next | `outputs/evaluations/` |
 | [`spec`](#distance-functions-as-json) | Prints a built-in distance as a JSON config | the terminal |
-| [`search`](#svp-search) | Finds the precedents of one moment and prints their forecasts | the terminal |
-| [`figure`](#svp-figure) | Draws the same search on a pitch | `outputs/figures/` |
+| [`search`](#svp-search-and-svp-figure) | Finds the precedents of one moment and prints their forecasts | the terminal |
+| [`figure`](#svp-search-and-svp-figure) | Draws the same search on a pitch | `outputs/figures/` |
 | [`benchmark`](#svp-benchmark) | Times nearest-neighbour search on corpora up to 10⁶ situations | `outputs/benchmarks/` |
 | [`feature-ablation`](#svp-feature-ablation) | Runs experiment E4, which other feature groups matter | `experiments/e4/` |
 
@@ -205,104 +205,59 @@ built-in method it describes, are in [`docs/methods/distance_specs.md`](docs/met
 
 ## Using the CLI
 
+Run `uv run svp <command> --help` for every option.
+
 ### `svp prepare`
 
-Reads each match through its dataset's loader, puts it in one coordinate system (metres from the
-centre spot, 25 Hz) and saves it as `outputs/corpus/<dataset>/<match>/`, a `match.json` and a
-`tracking.npz`. This is the *prepared corpus* every other command reads. Matches already prepared
-are skipped, so run it once.
+Loads the raw data into `outputs/corpus/`. Run it once; prepared matches are skipped.
 
 ```bash
-uv run svp prepare --datasets metrica idsse pff       # the paper's 73 matches
-uv run svp prepare --datasets metrica                 # just Metrica (2 matches, a minute)
-uv run svp prepare --datasets metrica idsse pff --out outputs/experiments/corpus   # elsewhere
+uv run svp prepare --datasets metrica idsse pff
 ```
 
 ### `svp evaluate`
 
-The experiment behind every number in the paper. Each situation is the first 5 s of a possession.
-For every situation, its k nearest situations from other matches (leave one match out) forecast
-three outcomes, and the forecasts are scored against what happened by Brier score and log-loss,
-against the base rate and against `ball`. Differences come with paired-bootstrap intervals.
+Forecasts each situation from its 20 nearest situations in other matches, and scores the
+forecasts. Each run is saved to its own folder in `outputs/evaluations/`.
 
 ```bash
-# The path: ball only and ball + team shape over the whole 5 s (E1)
-uv run svp evaluate --methods ball \
-  --distance-specs experiments/e1/configs/ball_team_shape.json \
-  --classifiers --name path
+# Path: the whole 5 s
+uv run svp evaluate --methods ball --distance-specs experiments/e1/configs/ball_team_shape.json
 
-# The state: both at the last frame (E2)
+# State: the last frame
 uv run svp evaluate --methods ball --last-seconds ball=0.04 \
-  --distance-specs experiments/e2/configs/last_1frame/ball_team_shape.json \
-  --classifiers --name state
+  --distance-specs experiments/e2/configs/last_1frame/ball_team_shape.json
 ```
 
-`--last-seconds ball=0.04` runs the built-in `ball` with `"last_frames": 1`, so the comparisons
-against ball only are drawn at the last frame too. The options worth knowing:
+Useful options: `--matches development|test`, `--targets`, `--k`, `--name`.
 
-- **What to compare:** `--methods` (built-in distances), `--distance-specs FILE...` (JSON
-  configs), `--classifiers` (a gradient-boosting baseline; give none to skip it), `--targets`.
-- **Path or state, for a built-in method:** `--last-seconds ball=0.04` compares only its last
-  frame, and `--band-seconds ball=0` turns DTW off. `--situation-seconds 3` uses shorter
-  situations.
-- **Which data:** `--datasets`, `--matches development|test` (the D39 split), `--corpus`.
-- **The protocol:** `--k` (default 20), `--k-grid`, `--prior-strength`, `--bootstrap-resamples`,
-  `--seed`. The defaults were fixed in advance (D6).
-- **The options from a file:** `--config run.toml`.
+### `svp search` and `svp figure`
 
-Each run gets its own folder, `outputs/evaluations/<date>_<time>_<name>/`, so earlier results are
-kept. It holds `evaluation.json` (the command, git commit, package versions, settings and
-distance configs), `scores.csv`, `comparisons.csv` and a calibration plot. Open them in the
-evaluation browser (below).
-
-### `svp search`
-
-Takes the possession in progress at one moment of a match, and finds its 20 nearest situations in
-*other* matches. It prints them, and what happened after them as a forecast of the next action,
-how the possession ends and whether the ball reaches the final third.
+The precedents of one moment, printed or drawn on a pitch. They take built-in distances only.
 
 ```bash
-uv run svp search --match DFL-MAT-J03WOH --period 2 --possessions   # list a period's possessions
-uv run svp search --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball   # the animation's moment
-uv run svp search --match Sample_Game_1 --period 2 --at 6:19.1 --methods ball --json
-```
-
-`--at` is the time into the period (`MM:SS`, `MM:SS.s` or seconds). `search`, `figure` and the
-live browser take built-in distances only (`--methods`), not JSON configs, so of the two compared
-here they can search with `ball`.
-
-### `svp figure`
-
-The same search, saved as a PNG: the query, then its three nearest precedents.
-
-```bash
+uv run svp search --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball
 uv run svp figure --match DFL-MAT-J03WOH --period 2 --at 38:56 --methods ball
 ```
 
 ### `svp benchmark`
 
-Times exact k-nearest-neighbour search on corpora grown to 10⁴, 10⁵ and 10⁶ situations with
-augmented copies (for speed only, D15), and checks a few answers against exhaustive search.
+Times nearest-neighbour search on corpora of up to 10⁶ situations.
 
 ```bash
 uv run svp benchmark --method ball
-uv run svp benchmark --method ball --sizes 10000 100000 --threads 12
 ```
 
 ### `svp feature-ablation`
 
-Experiment E4 goes beyond team shape: which other feature groups help, as a state or along the
-path. Its pre-registered protocol, exact commands and results are in
-[`experiments/e4/`](experiments/e4/README.md).
+Runs experiment E4. See [`experiments/e4/`](experiments/e4/README.md).
 
 ### The web pages
 
-Three local pages sit beside the CLI. Each serves a folder of `outputs/` and opens a browser.
-
 ```bash
 uv run python -m live_browser --open         # replay a match and search it as it plays
-uv run python -m evaluation_browser --open   # read and overlay svp evaluate runs
-uv run python -m benchmark_browser --open    # read and overlay svp benchmark runs
+uv run python -m evaluation_browser --open   # browse evaluate runs
+uv run python -m benchmark_browser --open    # browse benchmark runs
 ```
 
 ## Reproducing the paper
