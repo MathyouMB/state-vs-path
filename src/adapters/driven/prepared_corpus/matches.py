@@ -175,7 +175,10 @@ def list_prepared(corpus_dir: Path, datasets: Sequence[str] | None = None) -> li
     """
 
     root = Path(corpus_dir)
-    names = sorted(p.name for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+    if not root.is_dir():
+        return []
+
+    names = sorted(p.name for p in root.iterdir() if p.is_dir())
     if datasets is not None:
         names = [n for n in names if n in datasets]
 
