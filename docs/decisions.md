@@ -1388,3 +1388,21 @@ Not decided yet. Do not act on these without asking the user.
 - **Re-run:** E1, E2 and E3 are run again from scratch on the same corpus, configs and commands.
   Their scores are unchanged (the bootstrap touches only the intervals); their
   `comparisons.csv`, `summary.csv` and READMEs are replaced by the new run's.
+
+### D64. E2's and E3's shortened windows compute team shape from the compared frames only
+
+- **Date:** 2026-12-18
+- **Agreed by:** Matthew ("we need to rerun e2 now (ie I would not merge the poisoned e2
+  results)", after the audit found that E2's last-frame state was not a pure state).
+- **Decision:** in E2 and E3, every `ball_team_shape.json` that compares fewer than the 5 s
+  sets `"feature_frames"` equal to its `"last_frames"` (D60's `Dtw.feature_frames`). The
+  features are then computed from the compared frames alone, so the goalkeepers are found in
+  those frames too. The 5 s configs, which compare the whole situation, are unchanged, and so is
+  `ball` (it reads only the ball).
+- **Why:** without it, the goalkeepers were the deepest players *on average over the 5 s*, and
+  `team_centroids`, `team_compactness` and `team_extent` leave them out. The frames before the
+  window could then change a compared value, which is the flaw D60 corrected in E4's
+  configuration A. E2's last-frame run was therefore not a pure state, and the README's "state"
+  column came from it.
+- **Re-run:** E2's and E3's 4 s to 1-frame windows are run again; their earlier results are
+  replaced, not kept beside the new ones.
