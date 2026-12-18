@@ -2,18 +2,20 @@
 
     uv run python scripts/readme_hero.py    # assets/state-vs-path.svg and state-vs-path-still.svg
 
-One possession of an IDSSE match, searched twice: by its path (``ball``, the whole 5 s aligned
-with DTW) and by its state (``end_state``, its last instant). Each search's 20 precedents show
-their own 5 s, then whether their ball went on to reach the final third. It is the answer of
-``svp search --match DFL-MAT-J03WOY --at 17:17.04 --methods ball end_state``. The SVG moves with CSS
-keyframes, which GitHub plays in an image. Every element's plain style is how it looks when the
-story is over, so the still version, for readers who prefer reduced motion, is the same figure
-without the keyframes.
+One possession of an IDSSE match, searched twice with ball + team shape: by its path (the whole
+5 s aligned with DTW, ``experiments/e1/configs/ball_team_shape.json``) and by its state (the last
+frame, ``experiments/e2/configs/last_1frame/ball_team_shape.json``). Each search ranks every
+situation of the other matches, as ``svp evaluate`` does, and its 20 nearest show their own 5 s,
+then whether their ball went on to reach the final third. The SVG moves with CSS keyframes, which
+GitHub plays in an image. Every element's plain style is how it looks when the story is over, so
+the still version, for readers who prefer reduced motion, is the same figure without the
+keyframes.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -22,9 +24,15 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from distance_similarity_functions import NAMED_SPECS, distance_from_spec, spec_with
-from precedent_search import PREFIX_FRAMES, LiveMatch, LiveQuery, MethodSearch, PrecedentSearch
+from distance_similarity_functions import (
+    DistanceSpec,
+    distance_from_spec,
+    spec_from_mapping,
+    spec_with,
+)
+from precedent_search import PREFIX_FRAMES, LiveMatch
 from prepared_corpus import PreparedCorpus, PreparedMatch
+from situation_corpus import EvaluationCorpus, load_corpus
 from soccer_situation_domain import (
     FINAL_THIRD_X_M,
     FRAME_RATE_HZ,
@@ -34,6 +42,7 @@ from soccer_situation_domain import (
     PITCH_LENGTH_M,
     PITCH_WIDTH_M,
     PREFIX_SECONDS,
+    Situation,
     TrackingSequence,
     mirrored,
     situation_key,
@@ -41,10 +50,12 @@ from soccer_situation_domain import (
 
 Points = NDArray[np.float64]  # (..., 2): x and y
 
-MATCH, PERIOD, NOW_SECONDS = "DFL-MAT-J03WOY", 1, 17 * 60 + 17.04  # the 5 s end at this frame
+# The possession: its match, period and first frame in the period.
+MATCH, PERIOD, START_ROW = "DFL-MAT-J03WOH", 2, 58282
 DATASETS = ("metrica", "idsse", "pff")  # the evaluated corpus (D57)
-PATH_METHOD, STATE_METHOD = "ball", "end_state"
-REACHED = "yes"  # the final_third class for a ball that gets there
+PATH_CONFIG = Path("experiments/e1/configs/ball_team_shape.json")
+STATE_CONFIG = Path("experiments/e2/configs/last_1frame/ball_team_shape.json")
+K = 20  # the evaluation's primary k (D6)
 CREDIT = "Tracking data: Metrica, IDSSE, PFF FC"
 MIRROR_TOLERANCE = 1e-9  # two ways of computing one distance may differ by rounding
 # How much of a future is drawn if its ball never reaches the final third.
@@ -61,6 +72,7 @@ LOOP_END = 20.5  # everything fades, and the loop starts again
 LOOP = 21.0
 FUTURES_SPEED = 2.0  # seconds of play per second of animation
 REVEAL_SPEED = 2.0
+QUESTION_SECONDS = 1.5  # the shortest time "And this one?" is shown
 INSTANT = 0.01  # two keyframes at the same time would cancel each other
 PLAY_STOPS = 16  # how many positions the 5 s of play are cut to; the browser glides between them
 MIN_STEP_M = 0.2  # the ball has to move this far for a new point of its path
@@ -107,7 +119,6 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,san
 .name{font-size:22px;font-weight:800;letter-spacing:1.5px}
 .how{font-size:15px;fill:#b9cdc3}
 .count{font-size:18px;font-weight:700}
-.forecast{font-size:15px;fill:#b9cdc3}
 .credit{font-size:12px;fill:#b9cdc3;fill-opacity:.7}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 """
@@ -117,11 +128,9 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,san
 class Precedents:
     """One search's precedents: each one's ball in its own 5 s, and after them."""
 
-    method: str
     pasts: Sequence[Points]
     futures: Sequence[Points]  # to the final third, or LONGEST_FUTURE_SECONDS if it never got there
     reached: Sequence[bool]  # whether the ball reached the final third before the possession ended
-    forecast: float  # the search's probability that it will
 
 
 @dataclass(frozen=True)
@@ -135,13 +144,18 @@ class Moment:
     path: Precedents
     state: Precedents
     other_matches: int
-    base_rate: float
 
     @property
     def seconds_to_entry(self) -> float:
         """From the end of the query's 5 s to its ball entering the final third."""
 
         return (len(self.what_happened) - 1) * FRAME_SECONDS
+
+    @property
+    def now_seconds(self) -> float:
+        """The match clock in the period when the query's 5 s end."""
+
+        return (START_ROW + PREFIX_FRAMES - 1) * FRAME_SECONDS
 
 
 def until_final_third(ball: Points) -> tuple[Points, bool]:
@@ -160,69 +174,69 @@ def ball_after(past: TrackingSequence, future: TrackingSequence) -> Points:
     return np.vstack([past.ball[-1:, :2], future.ball[:, :2]])
 
 
+def read_config(path: Path) -> DistanceSpec:
+    return spec_from_mapping(json.loads(path.read_text(encoding="utf-8")))
+
+
 def precedents(
-    search: PrecedentSearch,
-    query: LiveQuery,
-    result: MethodSearch,
+    corpus: EvaluationCorpus,
+    query: Situation,
+    spec: DistanceSpec,
     matches: dict[str, PreparedMatch],
 ) -> Precedents:
-    """Each precedent's ball, drawn mirrored where its mirror image is the one that matched
-    (D29)."""
+    """The ``K`` situations of other matches nearest to ``query`` under ``spec``, each drawn
+    mirrored where its mirror image is the one that matched (D29)."""
 
-    teams = {**search.corpus.teams, situation_key(query.situation): query.team}
-    unmirrored = spec_with(NAMED_SPECS[result.method], mirror_invariant=False)
-    unmirrored_distance = distance_from_spec(unmirrored, teams)
+    candidates = [situation for situation in corpus.situations if situation.match_id != MATCH]
+    distances = distance_from_spec(spec, corpus.teams).distances_to(query, candidates)
+    nearest = np.argsort(distances, kind="stable")[:K]
+    unmirrored = distance_from_spec(spec_with(spec, mirror_invariant=False), corpus.teams)
 
     pasts, futures, reached = [], [], []
-    for precedent in result.precedents:
-        match_id, _ = precedent.key
-        live = LiveMatch(matches[match_id].load())
-        window = live.window(precedent.period, precedent.start_row, query.frames)
+    for index in nearest:
+        precedent = candidates[index]
+        key = situation_key(precedent)
+        live = LiveMatch(matches[precedent.match_id].load())
+        window = live.window(precedent.period, corpus.start_rows[key], PREFIX_FRAMES)
         past, future = window.situation.tracking, window.continuation
 
-        distance = unmirrored_distance(query.situation, search.situation(precedent.key))
-        if distance > precedent.distance + MIRROR_TOLERANCE:
+        if unmirrored(query, precedent) > distances[index] + MIRROR_TOLERANCE:
             past, future = mirrored(past), mirrored(future)
 
         drawn, _ = until_final_third(ball_after(past, future))
         pasts.append(past.ball[:, :2])
         futures.append(drawn)
-        reached.append(bool(precedent.outcome.reaches_final_third))
+        reached.append(bool(corpus.outcomes[key].reaches_final_third))
 
-    forecast = next(found for found in result.forecasts if found.target == "final_third")
-    return Precedents(
-        method=result.method,
-        pasts=pasts,
-        futures=futures,
-        reached=reached,
-        forecast=forecast.probabilities[forecast.classes.index(REACHED)],
-    )
+    return Precedents(pasts=pasts, futures=futures, reached=reached)
 
 
 def find_moment(corpus_dir: Path) -> Moment:
-    """Search the prepared corpus with the possession in progress at ``NOW_SECONDS``."""
+    """Search the prepared corpus with the 5 s situation that starts at ``START_ROW``."""
 
     store = PreparedCorpus(corpus_dir)
     matches = {stored.match_id: stored for stored in store.matches()}
-    live = LiveMatch(matches[MATCH].load())
-    query = live.query_at(PERIOD, round(NOW_SECONDS / FRAME_SECONDS))
-    if not isinstance(query, LiveQuery) or query.frames != PREFIX_FRAMES:
-        raise SystemExit(f"no complete 5 s query at {NOW_SECONDS} s")
+    corpus = load_corpus(store, DATASETS)
+    query = next(
+        situation
+        for situation in corpus.situations
+        if situation.match_id == MATCH
+        and situation.period == PERIOD
+        and corpus.start_rows[situation_key(situation)] == START_ROW
+    )
 
-    search = PrecedentSearch.load(store, DATASETS, methods=[PATH_METHOD, STATE_METHOD])
-    path_result, state_result = search.search(query)
-    path = precedents(search, query, path_result, matches)
-    state = precedents(search, query, state_result, matches)
+    path = precedents(corpus, query, read_config(PATH_CONFIG), matches)
+    state = precedents(corpus, query, read_config(STATE_CONFIG), matches)
 
-    window = live.window(PERIOD, query.start_row, query.frames)
+    window = LiveMatch(matches[MATCH].load()).window(PERIOD, START_ROW, PREFIX_FRAMES)
     tracking = window.situation.tracking
     what_happened, reached = until_final_third(ball_after(tracking, window.continuation))
     if not reached:
         raise SystemExit("the figure says this ball reached the final third, and it did not")
 
     teams = (tracking.home_players, tracking.away_players)
-    attackers, defenders = teams if query.team == HOME else reversed(teams)
-    forecast = next(found for found in state_result.forecasts if found.target == "final_third")
+    in_possession = corpus.teams[situation_key(query)]
+    attackers, defenders = teams if in_possession == HOME else reversed(teams)
 
     return Moment(
         ball=tracking.ball[:, :2],
@@ -231,8 +245,7 @@ def find_moment(corpus_dir: Path) -> Moment:
         what_happened=what_happened,
         path=path,
         state=state,
-        other_matches=len(search.corpus.matches) - 1,
-        base_rate=forecast.base_rate[forecast.classes.index(REACHED)],
+        other_matches=len(corpus.matches) - 1,
     )
 
 
@@ -530,7 +543,11 @@ def clock_label(second: int) -> str:
 def clock(timeline: Timeline, moment: Moment) -> str:
     """The match clock: it runs, stops while the corpus is searched, and runs on."""
 
-    now, played, to_entry = int(NOW_SECONDS), round(PREFIX_SECONDS), round(moment.seconds_to_entry)
+    now, played, to_entry = (
+        int(moment.now_seconds),
+        round(PREFIX_SECONDS),
+        round(moment.seconds_to_entry),
+    )
     ticks = [(now - played + second, second * FREEZE / played) for second in range(played + 1)]
     ticks += [(now + second, reveal_time(second)) for second in range(1, to_entry + 1)]
 
@@ -548,7 +565,8 @@ def clock(timeline: Timeline, moment: Moment) -> str:
 def captions(timeline: Timeline, moment: Moment) -> str:
     """The line at the top that tells the story."""
 
-    finished = reveal_time(moment.seconds_to_entry)
+    # The question stays up long enough to be read, however soon the ball gets there.
+    finished = max(reveal_time(moment.seconds_to_entry), REVEAL + QUESTION_SECONDS)
     lines = [
         (0, FREEZE + 0.2, "Five seconds into a possession."),
         (ASK, MEET, f"Search {moment.other_matches} other matches: the 20 most similar moments."),
@@ -560,8 +578,8 @@ def captions(timeline: Timeline, moment: Moment) -> str:
         for start, end, words in lines
     ]
     answer = f"caption {timeline.appear(finished)}"
-    said = f"path said {moment.path.forecast:.0%}, state {moment.state.forecast:.0%}"
-    verdict = f"It did. The {said}."
+    state, path = sum(moment.state.reached), sum(moment.path.reached)
+    verdict = f"It did, like {state} of the state's 20. The path's: {path}."
     shown.append(text(GUTTER + 4, 52, answer, verdict))
 
     return "\n".join(shown)
@@ -579,7 +597,9 @@ def label(timeline: Timeline, found: Precedents, name: str, how: str, left: floa
     # The count so far after each entry, once per tenth of a second: entries at the same moment
     # go up together.
     entries = sorted(entry_time(future) for future in reaching(found))
-    so_far = {round(time, 1): count for count, time in enumerate(entries, start=1)}
+    so_far = {round(FUTURES, 1): 0} | {
+        round(time, 1): count for count, time in enumerate(entries, start=1)
+    }
     times = list(so_far)
     classes = [timeline.until_replaced(start, end) for start, end in pairwise(times)]
     classes.append(timeline.appear(times[-1], INSTANT))
@@ -591,9 +611,6 @@ def label(timeline: Timeline, found: Precedents, name: str, how: str, left: floa
 
     key = f'cx="{left + 10:.1f}" cy="{top + 54}" r="6.5"'
     dot = f'<circle class="entry {timeline.appear(times[0], INSTANT)}" {key}/>'
-    forecast = f"forecast {timeline.appear(times[-1] + 0.4)}"
-    said = f"forecast: {found.forecast:.0%}"
-    counts.append(text(left + PANEL_WIDTH - 4, top + 60, forecast, said, "end"))
 
     return "\n".join([*heading, dot, *counts])
 
@@ -621,8 +638,8 @@ def hero_svg(moment: Moment, still: bool) -> str:
         panel(timeline, moment, moment.path, 0),
         panel(timeline, moment, moment.state, 1),
         f'<g class="{named}">',
-        label(timeline, moment.path, "PATH", "the whole 5 s, aligned (ball, DTW)", path_left),
-        label(timeline, moment.state, "STATE", "the last instant (end_state)", state_left),
+        label(timeline, moment.path, "PATH", "ball + team shape, the whole 5 s (DTW)", path_left),
+        label(timeline, moment.state, "STATE", "ball + team shape, the last frame", state_left),
         "</g>",
         clock(timeline, moment),
         captions(timeline, moment),
@@ -654,12 +671,9 @@ def main() -> None:
     for name, still in (("state-vs-path.svg", False), ("state-vs-path-still.svg", True)):
         (args.out_dir / name).write_text(hero_svg(moment, still), encoding="utf-8")
 
-    for found in (moment.path, moment.state):
-        print(
-            f"{found.method}: {sum(found.reached)} of {len(found.reached)} reached the final "
-            f"third, forecast {found.forecast:.1%}"
-        )
-    print(f"base rate {moment.base_rate:.1%}; drawn in {args.out_dir}")
+    for name, found in (("path", moment.path), ("state", moment.state)):
+        print(f"{name}: {sum(found.reached)} of {len(found.reached)} reached the final third")
+    print(f"drawn in {args.out_dir}")
 
 
 if __name__ == "__main__":
