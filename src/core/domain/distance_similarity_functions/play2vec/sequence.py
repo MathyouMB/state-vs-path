@@ -32,6 +32,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from .skipgram import sigmoid
+
 Array = NDArray[np.float64]
 CLIP_NORM = 5.0
 # Adam's default decay rates for the gradient's running mean and square, and its epsilon
@@ -40,11 +42,6 @@ ADAM_BETA1 = 0.9
 ADAM_BETA2 = 0.999
 ADAM_EPSILON = 1e-8
 MIN_PROBABILITY = 1e-300  # a smaller probability is raised to this before its log is taken
-
-
-def _sigmoid(x: Array) -> Array:
-    out: Array = 0.5 * (1.0 + np.tanh(0.5 * x))
-    return out
 
 
 @dataclass
@@ -89,8 +86,8 @@ def gru_forward(params: GRUParams, x: Array, h0: Array) -> tuple[Array, list[_St
         gx = x[:, t] @ params.wx + params.bx
         gh = h @ params.uh + params.bh
 
-        z = _sigmoid(gx[:, :hidden] + gh[:, :hidden])
-        r = _sigmoid(gx[:, hidden : 2 * hidden] + gh[:, hidden : 2 * hidden])
+        z = sigmoid(gx[:, :hidden] + gh[:, :hidden])
+        r = sigmoid(gx[:, hidden : 2 * hidden] + gh[:, hidden : 2 * hidden])
         gh_n = gh[:, 2 * hidden :]
         n = np.tanh(gx[:, 2 * hidden :] + r * gh_n)
 

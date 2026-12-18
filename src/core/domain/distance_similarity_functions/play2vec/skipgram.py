@@ -24,7 +24,9 @@ NOISE_POWER = 0.75  # negatives are drawn from the unigram counts raised to this
 MIN_LEARNING_RATE_SHARE = 1e-4  # the decaying learning rate never falls below this share
 
 
-def _sigmoid(x: NDArray[np.float64]) -> NDArray[np.float64]:
+def sigmoid(x: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The logistic function, written with tanh so it never overflows."""
+
     out: NDArray[np.float64] = 0.5 * (1.0 + np.tanh(0.5 * x))
     return out
 
@@ -91,7 +93,7 @@ def train_skipgram(
             score = np.einsum("bd,bkd->bk", v, u)
 
             # d(loss)/d(score) for -log s(sign * score)
-            grad_score = -sign * _sigmoid(-sign * score)  # (B, 1 + n)
+            grad_score = -sign * sigmoid(-sign * score)  # (B, 1 + n)
             grad_v = np.einsum("bk,bkd->bd", grad_score, u)
             grad_u = grad_score[:, :, None] * v[:, None, :]
 
