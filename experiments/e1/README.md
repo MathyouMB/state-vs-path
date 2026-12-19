@@ -1,7 +1,5 @@
 # E1. Representation comparison
 
-**RQ1: does adding team shape improve predictive validity over ball-only similarity?**
-
 Each situation is the first 5 s of a possession. For every situation we retrieve its k nearest
 situations from *other* matches (leave one match out). Their outcomes make a forecast, and we
 score that forecast against what actually happened, using the Brier score and log-loss (lower is
@@ -118,7 +116,7 @@ in the tables above keeps its verdict.
    - On `next_action` and `possession_end`, the difference is indistinguishable from zero on both
      metrics.
    - On `final_third`, it is clearly worse.
-   - So on this corpus the answer to RQ1 is no, for this way of adding team shape: these 12
+   - So on this corpus adding team shape does not help, at least in this form: these 12
      features, weighted equally, compared frame by frame along a DTW path.
 2. **Ball-only retrieval and ball + team shape both beat the base rate.**
    - On `final_third` the gain is large: Brier −0.132 for ball and −0.122 for ball + team shape.
