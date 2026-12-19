@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Is a moment in soccer about where everyone is, or how they got there?</b><br>
-  A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
+  A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)<br>
+  📄 <b><a href="report.pdf">Read the report</a></b>: <i>State vs. Path: Evaluating Outcome-Predictive Validity in Multi-Agent Tactical Precedent Retrieval</i>
 </p>
 
 <p align="center">
