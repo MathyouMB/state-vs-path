@@ -262,13 +262,13 @@ better.
 | Representation | Groups | Macro Brier skill | Next action | Possession end | Final-third entry |
 |---|---|---|---|---|---|
 | base rate | — | 0 | 0 (0) | 0 (0) | 0 (0) |
-| original ball method | — | 0.0959 | 0.064 (+0.011) | −0.012 (−0.068) | 0.236 (+0.136) |
+| original ball method | — | 0.0959 | 0.064 (+0.011) | −0.012 (−0.067) | 0.236 (+0.136) |
 | play2vec | — | 0.0636 | 0.023 (−0.013) | −0.027 (−0.093) | 0.195 (+0.108) |
-| ball-only, corrected A | 1 | 0.1059 | 0.057 (+0.005) | 0.008 (−0.042) | 0.253 (+0.154) |
+| ball-only, corrected A | 1 | 0.1059 | 0.057 (+0.005) | 0.008 (−0.041) | 0.253 (+0.154) |
 | original multi-agent, trajectory | 4 | 0.0953 | 0.067 (+0.009) | −0.006 (−0.063) | 0.224 (+0.128) |
 | all 19 groups, corrected A | 19 | 0.1296 | 0.116 (+0.054) | 0.017 (−0.051) | 0.256 (+0.151) |
 | **selected, corrected A** | 3 | **0.1324** | 0.106 (+0.041) | 0.018 (−0.056) | 0.274 (+0.165) |
-| E4's selected B | 3 | 0.1415 | 0.118 (+0.066) | 0.028 (−0.019) | 0.278 (+0.163) |
+| E4's selected B | 3 | 0.1415 | 0.118 (+0.066) | 0.028 (−0.018) | 0.278 (+0.163) |
 | E4's selected C | 3 | 0.1094 | 0.072 (+0.009) | 0.001 (−0.045) | 0.254 (+0.147) |
 
 How the corrected selection compares with each row. Each cell is a difference: the macro Brier
