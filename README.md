@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="experiments">Experiments and results</a> ·
   <a href="#distance-functions-as-json">Distance functions as JSON</a> ·
   <a href="#using-the-cli">Using the CLI</a> ·
   <a href="#reproducing-the-paper">Reproducing the paper</a> ·
@@ -41,8 +42,11 @@ team's centre, spread, width and depth), and score how well each forecasts what 
 matches it has never seen.
 
 **The state forecasts better.** With the teams included, comparing just the last frame beats
-comparing the whole path, and the teams only help when compared that way
-([`experiments/`](experiments)).
+comparing the whole path, and the teams only help when compared that way.
+
+> **See the experiments:** [`experiments/`](experiments) holds E1 to E4, each with its question,
+> JSON configs, exact commands, logs and results. The [key results](experiments/README.md) gathers
+> their headline numbers on one page.
 
 That raises a question of its own: is forecasting what happens next the right test? A
 representation can predict outcomes well and still miss how play unfolded, which is much of what
@@ -194,7 +198,9 @@ uv run python -m benchmark_browser --open    # browse benchmark runs
 
 ## Reproducing the paper
 
-Each experiment is a folder with its question, JSON configs, exact commands, logs and results:
+Each experiment is a folder with its question, JSON configs, exact commands, logs and results.
+Their headline numbers, with confidence intervals, are on one page in
+[`experiments/README.md`](experiments/README.md).
 
 | Folder | Question | Answer, in short |
 |---|---|---|
