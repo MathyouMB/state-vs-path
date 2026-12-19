@@ -37,9 +37,9 @@ The hard part is deciding what "similar" means. We tried two answers:
   time warping, the way the lab's original [StratAlign](sources/stratalign_paper.pdf) does.
 - **State:** everyone is in the same place right now. We compare only the last frame.
 
-**What we found:** the current state forecasts better than the path. With the teams included, comparing just
-the last frame beats comparing the whole 5 seconds. The teams only help when they're compared
-that way.
+**What we found:** the current state forecasts better than the path. With the teams included,
+comparing just the last frame beats comparing the whole 5 seconds. The teams only help when
+they're compared that way.
 
 This leaves a bigger question open: is "what happens next" the right test? A description of play
 can predict outcomes well and still miss how the play unfolded, and that's a big part of what
