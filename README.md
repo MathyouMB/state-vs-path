@@ -27,29 +27,22 @@
   <a href="#getting-the-data">Getting the data</a>
 </p>
 
-Coaches reason by precedent: *we've been here before, so what happened next?* This project
-finds the past moments most like a given one, across 73 matches of tracking data, and uses what
-happened after them as a forecast.
+When coaches look at a moment in a match, they often think: *we've seen this before, so what
+happened next?* This project does that with data. Given a moment, it finds the most similar
+moments in 73 matches of tracking data and uses what followed them as a forecast.
 
-But what makes two moments alike? We tried two answers:
+The hard part is deciding what "similar" means. We tried two answers:
 
-- **Path:** play got there the same way. We compare the last 5 s, aligned with dynamic time
-  warping, as the lab's original [StratAlign](sources/stratalign_paper.pdf) does.
+- **Path:** play got there the same way. We compare the last 5 seconds, lined up with dynamic
+  time warping, the way the lab's original [StratAlign](sources/stratalign_paper.pdf) does.
 - **State:** everyone is in the same place right now. We compare only the last frame.
 
-We describe a moment two ways, by the **ball** alone or by the **ball + team shape** (each
-team's centre, spread, width and depth), and score how well each forecasts what happens next in
-matches it has never seen.
+**What we found:** the current state forecasts better than the path. With the teams included,
+comparing just the last frame beats comparing the whole 5 seconds. The teams only help when
+they're compared that way.
 
-**The state forecasts better.** With the teams included, comparing just the last frame beats
-comparing the whole path, and the teams only help when compared that way.
-
-> **See the experiments:** [`experiments/`](experiments) holds E1 to E4, each with its question,
-> JSON configs, exact commands, logs and results. The [key results](experiments/README.md) gathers
-> their headline numbers on one page.
-
-That raises a question of its own: is forecasting what happens next the right test? A
-representation can predict outcomes well and still miss how play unfolded, which is much of what
+This leaves a bigger question open: is "what happens next" the right test? A description of play
+can predict outcomes well and still miss how the play unfolded, and that's a big part of what
 makes two situations tactically alike.
 
 ## Quick start
