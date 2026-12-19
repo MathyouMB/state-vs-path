@@ -6,17 +6,8 @@
 
 <p align="center">
   <b>Is a moment in soccer about where everyone is, or how they got there?</b><br>
-  A course project for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
+  <a href="report.pdf">A course project</a> for <a href="https://people.scs.carleton.ca/~ahmedelroby/COMP5118_F26/">COMP 5118, Trends in Big Data Management</a> (Carleton University, Fall 2026)
 </p>
-
-<hr>
-
-<p align="center">
-  📄 <b><a href="report.pdf">Read the report</a></b><br>
-  <i>State vs. Path: Evaluating Outcome-Predictive Validity in Multi-Agent Tactical Precedent Retrieval</i>
-</p>
-
-<hr>
 
 <p align="center">
   <picture>
@@ -24,6 +15,8 @@
     <img src="assets/state-vs-path.gif" width="100%" alt="Two pitches, side by side, show the same five seconds of a possession: the ball is played back, then long down the right towards the final third. Each pitch is then searched with ball + team shape for the 20 most similar moments in 72 other matches: on the left by its path, the whole five seconds aligned in time, and on the right by its state, the last frame. The path's precedents follow a similar route but end spread over the pitch, and 9 of the 20 go on to reach the final third. The state's come from all over but end where this one ends, at the edge of the final third, and 19 of the 20 reach it. Then the real continuation is shown: it reaches the final third.">
   </picture>
 </p>
+
+<hr>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -35,6 +28,8 @@
   <a href="#development">Development</a> ·
   <a href="#getting-the-data">Getting the data</a>
 </p>
+
+<hr>
 
 When coaches look at a moment in a match, they often think: *we've seen this before, so what
 happened next?* This project does that with data. Given a moment, it finds the most similar
