@@ -1,8 +1,5 @@
 # E4 protocol: tactical feature exploration and ablation
 
-**RQ4: Which tactical feature groups contribute to predictive validity, and how does their
-contribution depend on the temporal representation?**
-
 Every rule below was fixed and committed before any E4 configuration was scored. The commit
 that adds this file comes before the first result file in `git log`. Any departure from it
 is listed in the README under "Deviations", with the reason.

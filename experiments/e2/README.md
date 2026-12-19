@@ -3,7 +3,7 @@
 **How much of a situation should be compared, and does the answer change whether team shape
 helps?**
 
-E2 is E1 (`experiments/e1/`, RQ1) repeated with a shrinking temporal window, for ball only and
+E2 is E1 (`experiments/e1/`) repeated with a shrinking temporal window, for ball only and
 ball + team shape.
 
 - **What stays the same:** every situation is still the first 5 s of a possession, and the

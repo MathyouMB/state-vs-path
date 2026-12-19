@@ -1,8 +1,5 @@
 # E4. Tactical feature exploration and ablation
 
-**RQ4: Which tactical feature groups contribute to predictive validity, and how does their
-contribution depend on the temporal representation?**
-
 E4 compares feature groups under three temporal representations:
 
 - **A, the current state:** compares only the final frame, and should use only what that

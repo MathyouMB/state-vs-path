@@ -1,8 +1,5 @@
 # E4 without the A correction: tactical feature exploration and ablation
 
-**RQ4: Which tactical feature groups contribute to predictive validity, and how does their
-contribution depend on the temporal representation?**
-
 The method is pre-registered in [`PROTOCOL.md`](PROTOCOL.md), committed in `1e020a3` before
 any E4 configuration was scored (D59). This README gives the results, how to reproduce them,
 and every departure from the protocol.
