@@ -16,8 +16,7 @@ live prefix grows" (Project 4, problem statement (iv)).
   ``2 * window + 1`` cells, not a new table.
 
 A query that does not continue the last one (another possession, or a shorter query)
-starts a new search. Why the answer is exact, and what it costs:
-``docs/methods/growing_search.md``.
+starts a new search.
 """
 
 from __future__ import annotations

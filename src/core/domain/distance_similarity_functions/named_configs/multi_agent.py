@@ -1,5 +1,5 @@
 """``multi_agent``: the ball and both teams' shape, each feature on a whole-pitch scale, along a
-DTW path (``docs/methods/multi_agent.md``)."""
+DTW path."""
 
 from distance_similarity_functions.checks import DEFAULT_WINDOW_FRAMES
 from distance_similarity_functions.features.scales import HALF_DIAGONAL_M

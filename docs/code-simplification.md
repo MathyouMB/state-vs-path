@@ -23,8 +23,8 @@ than the old one? This is D18 applied to existing code.
    behaviour, don't make it.
 2. **Tests are not edited to make a refactor pass.** If a test fails, the refactor changed
    behaviour, so revert it. Adding a test for a helper you made public is fine.
-3. **Understand the code before you change it (Chesterton's fence).** Read the package README,
-   the matching `docs/methods/` page and `git log -p` for the lines in question. Code that looks
+3. **Understand the code before you change it (Chesterton's fence).** Read the package README
+   and `git log -p` for the lines in question. Code that looks
    odd is often a recorded dataset quirk (see the list below).
 4. **Follow the conventions in AGENTS.md** and don't impose outside preferences: imports point
    inward, other packages are imported from their root, sibling imports are relative, method
@@ -49,7 +49,6 @@ than the old one? This is D18 applied to existing code.
 | A private copy of a public function | Call the public one |
 | A hand-written counting or building loop | `Counter`, or a comprehension, when the result is clearer |
 | A comment that repeats the code, or a `# --- section ---` banner | Delete it |
-| Rationale inside a docstring | Move it to `docs/methods/<method>.md` |
 
 ## What not to do
 

@@ -1,5 +1,5 @@
 """``interaction``: ``multi_agent``'s groups and the players around the ball carrier, along a
-DTW path, with the carrier flag off (``docs/methods/interaction.md``)."""
+DTW path, with the carrier flag off."""
 
 from distance_similarity_functions.checks import DEFAULT_WINDOW_FRAMES
 from distance_similarity_functions.features.scales import (

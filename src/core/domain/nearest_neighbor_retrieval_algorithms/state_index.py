@@ -4,8 +4,6 @@ queries of any length.
 ``StateIndex.build(distance, situations)`` stores the state every situation has after each
 of its frames. ``prefix(frames)`` is a ``FeatureIndex`` over the states after the first
 ``frames`` frames: the situations cut to a query's length, compared as the query is.
-
-Why it stores every frame: ``docs/methods/precedent_search.md``.
 """
 
 from __future__ import annotations

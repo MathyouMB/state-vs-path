@@ -6,9 +6,7 @@ ball columns, such as height, are unchanged, and +1 is the identity. Missing (Na
 stay missing, and inputs are never modified.
 
 In each period a team attacks away from its goalkeeper: the player whose mean x is furthest
-from the centre line, among those on the pitch for at least MIN_PRESENCE of the period. Why a
-half-turn, and how a contradiction between the two teams is settled:
-``docs/methods/attacking_direction.md``.
+from the centre line, among those on the pitch for at least MIN_PRESENCE of the period.
 """
 
 from __future__ import annotations

@@ -126,7 +126,7 @@ A distance function is a JSON file. This is ball + team shape, compared along th
 | `name` | Its name in the results; not a built-in method's name. |
 | `time` | `last_frames`: `null` compares all 5 s (the path), `1` only the last frame (the state). `feature_frames` (optional): compute the features from only the last frames, so nothing before them changes a compared value. `band_frames`: how far DTW may shift frames (`0` turns it off). |
 | `frame_cost` | `"euclidean"` or `"weighted_rms"` (each group's RMS difference, weighted). |
-| `groups` | The feature groups, each with a weight and every feature's scale. The groups are in [`docs/methods/features.md`](docs/methods/features.md). |
+| `groups` | The feature groups, each with a weight and every feature's scale. The groups are the folders of [`features/`](src/core/domain/distance_similarity_functions/features). |
 
 The state version is the same file with `"last_frames": 1, "feature_frames": 1`
 ([`experiments/e2/configs/last_1frame/`](experiments/e2/configs/last_1frame)), so the teams are
@@ -136,8 +136,6 @@ read from the last frame alone (D64). To try your own:
 uv run svp spec ball > my_config.json      # a starting point; change "name" and anything else
 uv run svp evaluate --methods ball --distance-specs my_config.json
 ```
-
-The full format is in [`docs/methods/distance_specs.md`](docs/methods/distance_specs.md).
 
 ## Using the CLI
 
@@ -226,7 +224,6 @@ OUT=outputs/experiments/e2 experiments/e2/run.sh       # for example, E2's seven
 | [`tests/`](tests) | The tests, in the same folders as `src/`. |
 | [`experiments/`](experiments) | E1 to E4, the paper's experiments, with their JSON configs, each reproducible from its folder. |
 | [`docs/decisions.md`](docs/decisions.md) | Every project decision, numbered (D1, D2, ...), with who agreed it and why. |
-| [`docs/methods/`](docs/methods/README.md) | How each method works and why it was designed that way. |
 | [`sources/`](sources/README.md) | The course page, the proposal, the research program and the original StratAlign paper. |
 | [`assets/`](assets) | The logo and this page's animation. |
 | [`scripts/`](scripts) | The quality gate (`check.sh`) and the scripts that draw this page's animation. |

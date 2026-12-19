@@ -4,7 +4,7 @@
     svp spec interaction > ablation/mine.json   # then edit and run it:
     svp evaluate --distance-specs ablation/mine.json --methods interaction
 
-The keys are in ``docs/methods/distance_specs.md``, "Config files".
+The keys are in the README, "Distance functions as JSON".
 """
 
 from __future__ import annotations

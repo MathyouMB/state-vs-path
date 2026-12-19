@@ -14,7 +14,7 @@ and column (``TableEdges``) are needed for that: ``2 * window + 1`` cells per ca
 Exactness: every cell is computed by the same operations on the same values as in
 ``banded.grouped_cost_dtw`` (the same frame cost, ``banded.frame_costs``, and the same
 recursion), so a grown table's distance equals ``grouped_cost_dtw`` on the two prefixes
-exactly. Why the extension is the whole table: ``docs/methods/growing_search.md``.
+exactly.
 """
 
 from __future__ import annotations

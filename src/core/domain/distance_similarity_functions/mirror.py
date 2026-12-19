@@ -3,8 +3,7 @@
 
 A distance compares the query, and its mirror image, with each candidate and keeps the smaller
 value. Its ``mirror_columns`` name the per-frame feature columns that change sign under the
-reflection; every other column is unchanged by it. Why taking the smaller value is exact, and
-keeps the lower bounds valid: ``docs/methods/mirror_invariance.md``.
+reflection; every other column is unchanged by it.
 """
 
 from __future__ import annotations

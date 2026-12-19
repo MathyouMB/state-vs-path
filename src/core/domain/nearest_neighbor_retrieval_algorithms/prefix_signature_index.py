@@ -9,8 +9,7 @@ the research program's prefix-signature indexing (P4-b: "coarse zone-sequence si
 a growing prefix maps to a stable, refinable candidate set").
 
 Any order is exact (``clustered_index``), so ``search`` returns exactly what
-``FeatureIndex.search`` returns, for prefixes too. Why and what it gains:
-``docs/methods/prefix_signatures.md``.
+``FeatureIndex.search`` returns, for prefixes too.
 """
 
 from __future__ import annotations

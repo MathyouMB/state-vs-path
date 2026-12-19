@@ -56,7 +56,7 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   (`distance_similarity_functions.dtw.growing`), which grow by 21 cells per frame. A query
   that does not continue the last one starts again. Not for `end_state`, whose state is
   replaced, not extended, by a new frame. Only the speed benchmark uses it
-  (`svp benchmark --growing`). Why and how: `docs/methods/growing_search.md`.
+  (`svp benchmark --growing`).
 
 - `clustered_index.py`: `ClusteredFeatureIndex`, a `FeatureIndex` that also groups similar
   situations into a tree of boxes (per frame and feature, the min and max over the
@@ -66,7 +66,7 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   what `FeatureIndex.search` returns (prefixes too). It keeps a second copy of the features,
   blocked by box, so it needs a little more than twice the memory. Only the speed
   benchmark builds one (`svp benchmark --index clustered`); the defaults use
-  `FeatureIndex`. Why and how: `docs/methods/clustered_index.md`. `build` puts the
+  `FeatureIndex`. `build` puts the
   situations in order by `summary` (evenly spaced frames of the whole situation), which a
   subclass can replace.
 
@@ -76,7 +76,7 @@ Ways to find the `k` situations in a corpus closest to a query, using any
   the first blocks, so situations that start alike share boxes and a query that is only a
   prefix so far (the live search's) skips more of them. Its answers are exactly the
   clustered and flat indexes'. Only the speed benchmark builds one (`svp benchmark
-  --index signatures`). Why and what it gains: `docs/methods/prefix_signatures.md`.
+  --index signatures`).
 
 If the distance has `distances_to` (`distance_similarity_functions.base.BatchDistanceFunction`),
 `BruteForceRetriever` scores all candidates in one batched call; the results are the same.

@@ -14,7 +14,7 @@ is listed in the README under "Deviations", with the reason.
   invariance), the leave-one-match-out evaluation, the scoring rules and the D39/D57 split.
 - **What E4 does not reuse:** no earlier feature-selection result, ranking, optimised
   composition, weight or temporal tuning informs it. The earlier DTW feature ablation
-  (`docs/methods/dtw_ablation*`, PR #261) was not opened while E4 was designed or run.
+  (PR #261) was not opened while E4 was designed or run.
 - **The only finding behind E4's settings:** none. E1's DTW band (10 frames) is a predefined
   setting, not a result. The three temporal configurations are those of the specification.
 - **A disclosure:** the agent's notes from earlier sessions hold a one-line summary of an earlier

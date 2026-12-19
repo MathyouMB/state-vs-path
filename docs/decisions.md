@@ -1,8 +1,14 @@
 # Decisions
 
+> ⚠️ These are instructions given to the AI coding agents that worked on this repository: the decisions they were told to follow, recorded as they were made.
+
 Project decisions that are not obvious from the code: what was agreed, with whom, and why.
 Agents and contributors must follow these. Do not reverse one without asking the user. Add new
 decisions at the end of the log, and move an open question into the log once it is settled.
+
+Documents some decisions cite, such as `docs/methods/` and `docs/module-rebalance-proposal.md`,
+were removed after the [`dec-18` release](https://github.com/MathyouMB/state-vs-path/releases/tag/dec-18),
+which still has them.
 
 ## Decision log
 

@@ -3,7 +3,7 @@ live browser share (P4-c, D19).
 
 ``PrecedentSearch.search(query)`` returns, under each distance, the nearest situations
 from other matches by the first as many frames as the query has (``live_match``), and the
-forecasts their outcomes give. Why it works this way: ``docs/methods/precedent_search.md``.
+forecasts their outcomes give.
 
     search = PrecedentSearch.load(PreparedCorpus(Path("outputs/corpus")))
     query = LiveMatch(match).query_at(period=1, row=12_345)

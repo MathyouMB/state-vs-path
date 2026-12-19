@@ -4,8 +4,7 @@ Within each period, events open (``OPENING_TYPES``), continue (``CONTINUING_TYPE
 (``CLOSING_TYPES``) a possession, and ``IGNORED_TYPES`` are skipped. A continuing or closing
 event of the other team closes the open possession as an ``UNMARKED_TURNOVER`` and opens an
 "inferred" one. A possession runs from its first event's start frame to the latest end frame
-among its events, clipped so that possessions never overlap. Where the rules come from, every
-start and end reason, and the limitations: ``docs/methods/possessions.md``.
+among its events, clipped so that possessions never overlap.
 """
 
 from __future__ import annotations

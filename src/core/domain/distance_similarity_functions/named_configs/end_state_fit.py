@@ -1,6 +1,5 @@
 """``end_state``'s scales (each feature's spread over the corpus' end states) and its carrier
-features' fill values, as ``fit_state_scales`` fitted them on 83 matches
-(``docs/methods/end_state.md``, "Refitted on 83 matches")."""
+features' fill values, as ``fit_state_scales`` fitted them on 83 matches."""
 
 BALL_X_SPREAD_M = 23.0
 BALL_Y_SPREAD_M = 19.0

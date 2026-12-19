@@ -86,8 +86,7 @@ behaviour stays byte-identical, one theme per commit, refactors are kept apart f
 - No magic numbers or indices. Name a column (`values[:, PRESSURE]`), and derive a constant from
   its meaning (`round(0.2 / FRAME_SECONDS)`, not `5  # 0.2 s at 25 Hz`).
 - Use types for closed sets of values (`Literal`, `Enum`), not `str` plus a comment.
-- A docstring says what a thing is or returns, in a sentence or two. Why it was designed that way
-  (scales, thresholds, earlier versions, diagnostic numbers) goes in `docs/methods/<method>.md`.
+- A docstring says what a thing is or returns, in a sentence or two.
 - A helper used by another module is public; never import a `_private` name across modules.
 - Comments are for what the code cannot say: a source's quirk, a reference, a non-obvious why.
 - Write code in paragraphs (D45). Put a blank line where you would pause if you explained the code

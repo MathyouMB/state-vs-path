@@ -2,7 +2,7 @@
 
 ``LiveMatch.query_at(period, row)`` is the possession in progress, from its first frame to
 ``row`` (at most 5 s), oriented like the corpus situations, or a ``NoQuery`` that says why
-there is nothing to search. Why it works this way: ``docs/methods/precedent_search.md``.
+there is nothing to search.
 """
 
 from __future__ import annotations

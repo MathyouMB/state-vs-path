@@ -3,7 +3,7 @@
 Precedent search for one moment of a match: the interface `svp search`,
 `svp figure` and the live browser (`live_browser`, P4-c, D19) share. Its corpus,
 targets and forecasts are `situation_corpus`'s, the ones the experiments use. It does not import
-the experiments (`evaluation`). Why it works this way: `docs/methods/precedent_search.md`.
+the experiments (`evaluation`).
 
 - `live_match.py`: `LiveMatch(match).query_at(period, row)` cuts the possession in
   progress from its first frame to `row` (at most 5 s), oriented like the corpus
