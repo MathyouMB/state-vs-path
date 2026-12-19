@@ -45,10 +45,6 @@ seen.
 the last frame beats comparing the whole 5 seconds. The teams only help when they're compared
 that way.
 
-> **See the experiments:** [`experiments/`](experiments) has one folder for each of E1 to E4: the
-> question, the JSON configs, the exact commands, the logs and the results. The
-> [key results](experiments/README.md) page puts the headline numbers in one place.
-
 This leaves a bigger question open: is "what happens next" the right test? A description of play
 can predict outcomes well and still miss how the play unfolded, and that's a big part of what
 makes two situations tactically alike.
