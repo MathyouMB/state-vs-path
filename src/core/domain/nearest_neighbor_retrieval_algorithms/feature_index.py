@@ -9,8 +9,6 @@ situations.
 
 For a mirror-invariant distance (``distance_similarity_functions.mirror``) the query and its
 mirror image are both compared, and every bound and distance is the smaller of the two.
-
-Why the pruning is exact, memory use, flags and threads: ``docs/methods/feature_index.md``.
 """
 
 from __future__ import annotations
@@ -234,7 +232,7 @@ class FeatureIndex:
     def prefix(self, frames: int) -> FeatureIndex:
         """This index cut to each stored situation's first ``frames`` frames.
 
-        Searching it with a ``frames``-long query is exact (``docs/methods/feature_index.md``).
+        Searching it with a ``frames``-long query is exact.
         The stored features are shared, not copied, and each length is made once.
         """
 

@@ -8,8 +8,6 @@ summarised into one fixed-length vector per situation and fed to scikit-learn's
 ``HistGradientBoostingClassifier``. Like every learned method it is refitted for each
 held-out match, on the other matches only, once per target (docs/decisions.md, D6).
 A classifier's forecast does not depend on k.
-
-Features, settings and what this baseline does not do: ``docs/methods/gradient_boosting.md``.
 """
 
 from __future__ import annotations

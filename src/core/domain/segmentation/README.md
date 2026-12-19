@@ -4,8 +4,7 @@ Turns a loaded match into `Possession`s and `Situation`s (5 s by default) for re
 
 - `possessions.py`: rule-based possession segmentation, from Metrica's event
   definitions: `segment_possessions(match)` gives each possession as a
-  `PossessionSegment`, with how it started and ended. The rules, their limitations
-  and how often each applies: `docs/methods/possessions.md`.
+  `PossessionSegment`, with how it started and ended.
 - `situations.py`: situation extraction. Each situation is the first `prefix_seconds` of
   a possession, 5 s by default (`SituationWindow.situation`); what followed is kept separately as its
   continuation. `extract_situations` also says why each other possession was left out

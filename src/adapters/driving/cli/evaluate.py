@@ -34,8 +34,8 @@ A ``--config`` file is TOML whose keys are the option names, for example::
 Options given on the command line override the file. The settings actually used are
 written to ``run.json`` next to the results.
 
-``--distance-specs`` adds distances described by JSON config files (D53,
-``docs/methods/distance_specs.md``), each a method under its config's name. ``svp spec
+``--distance-specs`` adds distances described by JSON config files (D53),
+each a method under its config's name. ``svp spec
 NAME`` prints a named method's config to start from. Given config files, a run compares only
 them unless ``--methods`` names built-in methods too.
 

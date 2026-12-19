@@ -1,5 +1,4 @@
-"""``end_state``: one state per situation, each feature divided by its spread over the corpus
-(``docs/methods/end_state.md``)."""
+"""``end_state``: one state per situation, each feature divided by its spread over the corpus."""
 
 from distance_similarity_functions.composed import STATE_FRAMES
 

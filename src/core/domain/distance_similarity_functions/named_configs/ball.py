@@ -1,4 +1,4 @@
-"""``ball``: the ball's positions in metres, along a DTW path (``docs/methods/ball.md``)."""
+"""``ball``: the ball's positions in metres, along a DTW path."""
 
 from distance_similarity_functions.checks import DEFAULT_WINDOW_FRAMES
 

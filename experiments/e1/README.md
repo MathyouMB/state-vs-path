@@ -13,7 +13,7 @@ is D58.
 | Method | What it compares | Config |
 |---|---|---|
 | `base_rate` | nothing: always forecasts the outcome frequencies of the other matches | (built in) |
-| `play2vec` | learned play embeddings, refitted for each held-out match ([`docs/methods/play2vec.md`](../../docs/methods/play2vec.md)) | (built in) |
+| `play2vec` | learned play embeddings, refitted for each held-out match | (built in) |
 | `ball` (ball-only) | `ball_position`: `ball_x`, `ball_y` | [`configs/ball.json`](configs/ball.json) |
 | `ball_team_shape` | `ball_position`: `ball_x`, `ball_y`<br>`team_centroids`: `att_centroid_x`, `att_centroid_y`, `def_centroid_x`, `def_centroid_y`<br>`team_compactness`: `att_compactness`, `def_compactness`<br>`team_extent`: `att_width`, `def_width`, `att_depth`, `def_depth` | [`configs/ball_team_shape.json`](configs/ball_team_shape.json) |
 

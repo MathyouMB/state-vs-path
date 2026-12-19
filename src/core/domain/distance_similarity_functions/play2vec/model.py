@@ -8,8 +8,6 @@ vectors. It is fitted on data, so evaluation refits it per held-out match.
 The model is not symmetric under a left-right reflection, so the mirror-invariant distance
 (the default, D29) embeds each situation and its mirror image and keeps the smallest of the
 four distances between them.
-
-Stages, differences from the paper and leakage: ``docs/methods/play2vec.md``.
 """
 
 from __future__ import annotations

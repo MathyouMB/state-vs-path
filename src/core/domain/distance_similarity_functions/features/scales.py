@@ -1,4 +1,4 @@
-"""The physical ranges features are divided by (``docs/methods/features.md``, "Scales")."""
+"""The physical ranges features are divided by."""
 
 import numpy as np
 

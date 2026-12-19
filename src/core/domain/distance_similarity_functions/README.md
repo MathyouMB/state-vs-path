@@ -9,7 +9,7 @@ swapped and compared.
   query and its mirror image (y -> -y) with each candidate and keeps the smaller value,
   so a mirrored copy is at distance zero. Each DTW distance names the feature columns a
   reflection negates (`mirror_columns`); `mirror_invariant=False` gives the distance
-  without it. See `docs/methods/mirror_invariance.md`.
+  without it.
 - `named_configs/`: the named distances, `ball`, `multi_agent`, `interaction` and `end_state`, as
   configs, one file each (`NAMED_CONFIGS` holds them by name). `config_types.py` types a config
   (`DistanceConfig`, `DtwTime`, `EndStateTime`, `GroupConfig`, `FeatureSettings`), each type being
@@ -18,8 +18,7 @@ swapped and compared.
   `end_state`'s fitted spreads and fills in `end_state_fit.py` (D55).
 - `named_specs.py`: the named configs read into specs (`NAMED_SPECS`) by the same reader as a
   config file. `named_distance(name, teams)` builds one. A distance is data here, not a class:
-  adding one means adding a config (D54). Why each is set as it is: `docs/methods/ball.md`,
-  `multi_agent.md`, `interaction.md`, `end_state.md`.
+  adding one means adding a config (D54).
 - `composed.py`: the platform every hand-built distance runs on. A `DistanceSpec` says which
   feature groups a distance compares, with what weights, along a DTW path (`Dtw`) or as an end
   state (`EndState`), with what frame cost, scales and flag. `distance_from_spec` makes it a
@@ -27,7 +26,6 @@ swapped and compared.
   which checks the tracking, computes and scales the features, and gives the per-pair
   reference (`__call__`), the batched `distances_to` and the lower bounds. `spec_with` changes a
   spec's settings (weights, band, end-state frames, scales, mirroring, the carrier settings).
-  See `docs/methods/distance_specs.md`.
 - `fitting.py`: `fit_state_scales`, an end state's scales (each feature's spread) and its carrier
   features' fill values, fitted to raw states from the corpus, as `end_state`'s were.
 - `spec_mapping.py`: a spec as JSON-shaped data and back (`spec_to_mapping`,
@@ -45,8 +43,7 @@ swapped and compared.
   `base.FeatureGroup` is the features a distance compares together. `frames.Frames` holds the
   steps several features share (observed players, outfield, centroids, the ball carrier,
   velocities), each computed once. The named distances list the groups they compare. Another 15 groups (39 features) hold the features `end_state` tried and left
-  out (`docs/methods/end_state_development.md`, section 5), which no distance uses. See
-  `docs/methods/features.md`.
+  out, which no distance uses.
 - `play2vec/`: `Play2VecDistance` (`play2vec/model.py`), the learned-embedding baseline in the style
   of play2vec (Wang et al., KDD 2019). Situations are cut into 0.2 s segments,
   each segment becomes a token (k-means over player-order-free features:
@@ -58,8 +55,7 @@ swapped and compared.
   evaluation refits it per held-out match (`Play2VecFitter`, picklable, with segment
   features computed once by `precompute_features`). It has `distances_to`, so
   retrieval scores all candidates in one vectorised step. Defaults in
-  `Play2VecConfig` are untuned. Differences from the paper are listed in
-  `docs/methods/play2vec.md`.
+  `Play2VecConfig` are untuned.
 
 `distance_from_spec` (and `named_distance`) take `cache=True` to compute each situation's features
 once, keyed by `(match_id, situation id)`. It is off by default; use it only when that key

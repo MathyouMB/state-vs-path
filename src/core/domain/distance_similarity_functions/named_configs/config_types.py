@@ -1,4 +1,4 @@
-"""The shape of a distance config (``docs/methods/distance_specs.md``, "Config files"), as types.
+"""The shape of a distance config, as types.
 
 Each type is the JSON object it describes, so a config built from them is the config itself, and
 ``spec_from_mapping`` reads it as it reads a config file.

@@ -1,5 +1,4 @@
-"""Scales and fill values fitted to the corpus, as ``end_state``'s are
-(``docs/methods/end_state.md``, "Scales")."""
+"""Scales and fill values fitted to the corpus, as ``end_state``'s are."""
 
 import numpy as np
 from numpy.typing import NDArray

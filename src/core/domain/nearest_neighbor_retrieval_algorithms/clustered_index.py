@@ -7,8 +7,7 @@ per-frame, per-feature min and max of each run of ``leaf_size`` situations, then
 at most the bound of every situation in it, so a search skips a box whose bound is above the
 k-th distance found so far without reading the situations inside it.
 
-``search`` returns exactly what ``FeatureIndex.search`` returns. Why it is exact, how the order
-is made and what it costs: ``docs/methods/clustered_index.md``.
+``search`` returns exactly what ``FeatureIndex.search`` returns.
 """
 
 from __future__ import annotations

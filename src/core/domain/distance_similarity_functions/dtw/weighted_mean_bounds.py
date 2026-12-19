@@ -4,8 +4,6 @@
 (``"rms_if_defined"``) count only where both frames define them, and when a flag term is used,
 so the interaction distance can be pruned like the others. A candidate with NaN in an
 always-active column gets -inf.
-
-The proof: ``docs/methods/weighted_mean_bounds.md``.
 """
 
 from __future__ import annotations
@@ -261,7 +259,7 @@ def _kernel(
     has_flags: bool,
     rows: NDArray[np.int64],
 ) -> NDArray[np.float64]:
-    """sum_j frame_bound(j) / n per candidate in ``rows`` (docs/methods/weighted_mean_bounds.md)."""
+    """sum_j frame_bound(j) / n per candidate in ``rows``."""
 
     result = np.empty(len(rows))
     _bounds_range(

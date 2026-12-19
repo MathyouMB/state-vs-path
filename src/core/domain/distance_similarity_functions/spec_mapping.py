@@ -2,7 +2,7 @@
 
 Every config has the same four keys, all required, and writes every value out: ``name``,
 ``time``, ``frame_cost`` and ``groups``, where each group lists every one of its features with
-its scale. The format: ``docs/methods/distance_specs.md``, "Config files".
+its scale.
 
 Mirror invariance, the carrier distance and the velocity lag are not keys: every config uses
 ``DistanceSpec``'s defaults (``CONSTANT_FIELDS``). Whether a distance needs player tracking

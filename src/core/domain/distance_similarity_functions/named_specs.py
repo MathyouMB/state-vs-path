@@ -2,8 +2,7 @@
 
 Each config is in the form of a config file, written out in full, and ``NAMED_SPECS`` reads them with
 ``spec_from_mapping``, the same reader ``svp evaluate --distance-specs`` uses. Adding a
-distance means adding a config to ``named_configs/``, or a config file. Why each one is set as it is:
-``docs/methods/ball.md``, ``multi_agent.md``, ``interaction.md`` and ``end_state.md``.
+distance means adding a config to ``named_configs/``, or a config file.
 """
 
 from collections.abc import Mapping

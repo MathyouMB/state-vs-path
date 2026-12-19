@@ -2,9 +2,6 @@
 compared along a DTW path or as an end state) and ``distance_from_spec`` turns it into a
 distance. Everything else is shared: validating the tracking, computing and scaling the
 features, mirror invariance, caching, the batched kernels and the lower bounds.
-
-How a spec maps to the frame cost, and the specs of the named distances:
-``docs/methods/distance_specs.md``.
 """
 
 from __future__ import annotations

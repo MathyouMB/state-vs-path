@@ -60,7 +60,7 @@ A whole run is built from these, one module per step:
   frame features into one vector; `classifier_forecasts` fits scikit-learn's
   `HistGradientBoostingClassifier` once per held-out match, on the other matches only,
   and forecasts that match's situations. The forecast does not depend on k, so the
-  same scores appear at every k. Features and settings: `docs/methods/gradient_boosting.md`.
+  same scores appear at every k.
 - `development_split.py`: `DEVELOPMENT_MATCHES` and `TEST_MATCHES`, the 37 and 36 matches of
   D39 without SoccerTrack's (D57), `EVALUATED_DATASETS`, the datasets `evaluate` reads by
   default (all but SoccerTrack), `half_split`, the rule that drew them (a test checks that it

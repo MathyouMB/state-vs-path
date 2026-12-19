@@ -4,8 +4,6 @@
 value never larger than ``grouped_cost_dtw`` with the same arguments (LB_Keogh, generalised to
 weighted groups of features). Only ``"rms"`` and ``"norm"`` terms are supported; frame costs with
 ``"rms_if_defined"`` terms are bounded by ``weighted_mean_bounds``. A candidate with NaN gets -inf.
-
-The proof, and why it also holds in floating point: ``docs/methods/lower_bounds.md``.
 """
 
 from __future__ import annotations
@@ -170,7 +168,7 @@ def _bound_range(
     """Write the bounds of candidates [begin, end) into ``result[begin:end]``.
 
     The inner loops are branch-free so they vectorise across candidates: the gap is
-    ``max(v - hi, lo - v, 0)`` (the gap to [lower, upper] in docs/methods/lower_bounds.md) and
+    ``max(v - hi, lo - v, 0)`` (the gap to [lower, upper]) and
     ``nans`` accumulates ``v - v``, which is 0 unless v is NaN.
     """
 

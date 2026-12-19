@@ -30,7 +30,7 @@ CONTROL_FRAMES_AT_ONCE = 25
 
 
 class MissingPlayerObservationError(ValueError):
-    """Player tracking is below the minimum completeness in docs/methods/multi_agent.md."""
+    """Player tracking is below the minimum completeness a distance needs."""
 
 
 def observed_players(players: NDArray[np.float64], team: str) -> NDArray[np.float64]:

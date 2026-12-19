@@ -29,7 +29,7 @@ the run records), passes them to the core, and passes on what comes back.
   `--synthetic`, or `grf` without it, is refused.
 - `spec.py`: `svp spec NAME`. Prints a named method's distance as a JSON config
   (`distance_similarity_functions.spec_to_mapping`), the form `evaluate --distance-specs` reads
-  (D53, `docs/methods/distance_specs.md`).
+  (D53).
 - `evaluate.py`: `svp evaluate`. Calls `situation_corpus.load_corpus`, then
   `evaluation.evaluate` and `run_records.write_result` for each run `runs_required` gives
   (with SoccerTrack included, a second run without it goes to the evaluation folder's
